@@ -14,6 +14,7 @@
 
 - [ ] O **título** segue o Conventional Commits (`tipo(escopo): descrição`) e tem **no máximo 100 caracteres**, e a **branch** é `tipo/descricao` com o mesmo tipo
 - [ ] As **mensagens dos commits** também seguem o padrão (delas saem a versão e o `CHANGELOG.md`)
+- [ ] Commits feitos por **IA** têm o trailer `Co-Authored-By:` da ferramenta e o diff foi **revisado por um humano** ([regra](https://github.com/imozart/git-nexus/blob/main/CONTRIBUTING.md#commits-feitos-por-ia)); se não houve IA, marque também
 - [ ] Testes escritos ou ajustados (`pnpm typecheck` e `pnpm test` passam)
 - [ ] Textos novos da interface estão em `pt-BR.ts` **e** `en.ts`
 - [ ] Documentação atualizada, se a mudança afeta o uso ou a infraestrutura
