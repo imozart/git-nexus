@@ -109,7 +109,7 @@ const PREFIX = 'gitnexus.';
  * de propósito: não são configuração e não devem viajar para outra máquina.
  */
 export const PREF_KEYS: readonly string[] = [
-  'autoFetch', 'collapseUnchanged', 'commitPolicy', 'diffMode', 'diffSource', 'fontCode', 'fontUi', 'gitLogFilter', 'gitLogMask', 'gitLogMax', 'ligatures', 'locale', 'mergeView.ignoreSpace',
+  'autoFetch', 'collapseUnchanged', 'commitPolicy', 'diffMode', 'diffSource', 'diffWords', 'fontCode', 'fontUi', 'gitLogFilter', 'gitLogMask', 'gitLogMax', 'ligatures', 'locale', 'mergeView.ignoreSpace',
   'mergeView.invisibles', 'mergeView.sideBySide', 'motion', 'newConflictResolver', 'notifications', 'shortcuts', 'showCommitPanel', 'showConflictList', 'showFilesPanel',
   'showGitLog', 'theme', 'updateCheck',
 ].map((k) => PREFIX + k);

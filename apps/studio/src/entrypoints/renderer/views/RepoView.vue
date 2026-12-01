@@ -13,6 +13,7 @@ import { useFileEncodingStore } from '../stores/file-encoding';
 import { useSearchStore } from '../stores/search';
 import { maskForPath } from '../search-filters-core';
 import { useWorkspaceStore } from '../stores/workspace';
+import { diffMode } from '../diff-view-prefs';
 import BranchPicker from '../components/BranchPicker.vue';
 import SyncButton from '../components/SyncButton.vue';
 import ChangesTree from '../components/ChangesTree.vue';
@@ -44,7 +45,6 @@ const loading = ref(false);
 const rootEl = ref<HTMLElement>();
 
 // --- preferências de layout (persistem no localStorage do diretório portátil) -------------
-const MODE_KEY = 'gitnexus.diffMode';
 const COMMIT_KEY = 'gitnexus.showCommitPanel';
 const COLLAPSE_KEY = 'gitnexus.collapseUnchanged';
 const SOURCE_KEY = 'gitnexus.diffSource';
@@ -60,17 +60,15 @@ const SOURCES: Array<{ id: Source; label: MessageKey; hint: MessageKey }> = [
 const stored = localStorage.getItem(SOURCE_KEY);
 const source = ref<Source>(stored === 'index' || stored === 'staged' ? stored : 'head');
 const sourceOptions = computed(() => SOURCES.map((o) => ({ value: o.id, label: t(o.label), title: t(o.hint) })));
-const viewMode = ref<'split' | 'unified'>(localStorage.getItem(MODE_KEY) === 'unified' ? 'unified' : 'split');
+/** A mesma preferência do detalhe do commit e da comparação (`diff-view-prefs.ts`): trocar aqui vale lá. */
+const viewMode = diffMode;
 const viewOptions = computed(() => [
   { value: 'split' as const, label: t('rv.split') },
   { value: 'unified' as const, label: t('rv.unified') },
 ]);
 const showCommit = ref(localStorage.getItem(COMMIT_KEY) !== '0');
 const collapse = ref(localStorage.getItem(COLLAPSE_KEY) !== '0');
-watch(viewMode, (m) => {
-  localStorage.setItem(MODE_KEY, m);
-  void loadDiff();
-});
+watch(viewMode, () => void loadDiff());
 watch(source, (v) => {
   localStorage.setItem(SOURCE_KEY, v);
   void loadDiff();

@@ -3,7 +3,7 @@
 // o diff. Quem usa (o Grafo, a comparação) só diz QUAL commit; aqui se carrega o que falta, com o cuidado de não pedir ao Git a cada tecla (120 ms de pausa), de ignorar o carregamento
 // que ficou para trás e de guardar os últimos 20 commits vistos.
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
 import type { CiStatus, CommitDetail, CommitFile, CommitInfo, CommitRefs, HistoryHit, HistoryQuery, RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { dateLocale, t, type MessageKey } from '../i18n';
@@ -11,6 +11,7 @@ import { KIND_KEY, KIND_TONE, kindNumbers, rangerFor } from '../history-search-c
 import { Lru } from '../commit-detail-core';
 import { agoText } from '../sync';
 import { avatarOf } from '../graph-core';
+import CommitDiffList from './CommitDiffList.vue';
 import CommitFiles from './CommitFiles.vue';
 import DiffPre from './DiffPre.vue';
 
@@ -115,9 +116,23 @@ onBeforeUnmount(() => {
   gen++;
 });
 
+/** Um arquivo por vez (o escolhido na lista) ou todos de uma vez, cada um recolhível (#344). Vale para os próximos commits até a pessoa trocar. */
+const allMode = ref<'one' | 'all'>('one');
+const allOptions = computed(() => [
+  { value: 'one' as const, label: t('cd.view.one'), title: t('cd.view.oneTip') },
+  { value: 'all' as const, label: t('cd.view.all'), title: t('cd.view.allTip') },
+]);
+const list = ref<InstanceType<typeof CommitDiffList>>();
+const loadFileDiff = (path: string): Promise<string> => api.getCommitFileDiff(props.repo.path, hash.value, path);
+// de volta a "Um arquivo": o escolhido na lista enquanto estava em "Todos" ainda não teve o diff pedido
+watch(allMode, (m) => {
+  if (m === 'one' && diffFile.value) void showFile(diffFile.value);
+});
+
 async function showFile(path: string): Promise<void> {
   const h = hash.value;
   diffFile.value = path;
+  if (allMode.value === 'all') return void list.value?.reveal(path);
   diffBusy.value = true;
   try {
     const text = await api.getCommitFileDiff(props.repo.path, h, path);
@@ -232,8 +247,12 @@ defineExpose({ focus: () => (root.value as HTMLElement | undefined)?.focus() });
 
       <p v-if="loading && !detail" class="muted" role="status" data-testid="cd-loading">{{ t('cd.loading') }}</p>
       <CommitFiles v-if="detail" :files="files" :selected="diffFile" :actions="!readonly" :touched="touched" @select="showFile" @file-at="emit('file-at', $event)" @history="emit('file-history', $event)" @blame="emit('blame', $event)" />
-      <p v-if="diffBusy" class="muted" role="status">{{ t('cd.loading') }}</p>
-      <DiffPre v-if="diffFile && !diffBusy" :text="diffText" :ranger="ranger" :label="t('cd.diffOf', { file: diffFile })" testid="gv-diff" @nav-file="navFile" />
+      <GnSegmented v-if="detail && files.length > 1" v-model="allMode" class="cd__view" :options="allOptions" :aria-label="t('cd.view.label')" data-testid="cd-view" />
+      <CommitDiffList v-if="detail && allMode === 'all' && files.length > 1" ref="list" :key="hash" :files="files" :load="loadFileDiff" :ranger="ranger" @error="emit('error', $event)" />
+      <template v-else>
+        <p v-if="diffBusy" class="muted" role="status">{{ t('cd.loading') }}</p>
+        <DiffPre v-if="diffFile && !diffBusy" :text="diffText" :ranger="ranger" :label="t('cd.diffOf', { file: diffFile })" testid="gv-diff" @nav-file="navFile" />
+      </template>
     </template>
   </aside>
 </template>
@@ -254,6 +273,7 @@ defineExpose({ focus: () => (root.value as HTMLElement | undefined)?.focus() });
   &__chips { display: flex; flex-wrap: wrap; gap: 4px; }
   &__chip { padding: 0 6px; font-size: 11px; line-height: 17px; border: 1px solid var(--gn-border); border-radius: 999px; &[data-kind='tag'] { border-color: var(--gn-warn); } &[data-kind='branch'] { border-color: var(--gn-accent); } }
   &__hit, &__ci { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+  &__view { margin-top: 10px; }
   &__ops { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   &__note { margin: 8px 0 0; padding: 6px 10px; font-size: 12px; border-radius: var(--gn-radius); border: 1px solid var(--gn-border); &--ok { color: var(--gn-success); border-color: var(--gn-success); } &--err { color: var(--gn-warn); border-color: var(--gn-warn); } }
   h4 { margin: 12px 0 4px; font-size: 12px; }
