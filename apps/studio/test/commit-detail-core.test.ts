@@ -1,7 +1,7 @@
 // Detalhe do commit fixo (#293) e comparação (#295): divisão, arquivos, barra, cache, visitas e trechos do diff.
 import { describe, expect, it } from 'vitest';
 import {
-  Lru, SPLIT_LIMITS, Visited, barOf, clampSize, commitsMarkdown, countLabel, groupFiles, hunkStarts, maxChanges, neighbour, nextHunk, parseSplit, resized, swapped, totalsOf, withOrient,
+  Lru, SPLIT_LIMITS, Visited, barOf, changeRequestRefs, clampSize, commitsMarkdown, countLabel, groupFiles, hunkStarts, maxChanges, neighbour, nextHunk, parseSplit, pickOrder, resized, swapped, totalsOf, withOrient,
 } from '../src/entrypoints/renderer/commit-detail-core';
 
 const F = (path: string, added = 0, removed = 0, extra = {}) => ({ status: 'M', path, added, removed, ...extra });
@@ -106,5 +106,29 @@ describe('comparação', () => {
     expect(commitsMarkdown([{ shortHash: 'abc1234', subject: 'feat: x' }, { shortHash: 'def5678', subject: 'fix: y' }])).toBe('- abc1234 feat: x\n- def5678 fix: y');
     expect(commitsMarkdown([])).toBe('');
     expect(swapped('main', 'feat')).toEqual({ base: 'feat', target: 'main' });
+  });
+});
+
+describe('ações da comparação (#344)', () => {
+  const b = { locals: ['main', 'feat/x'], remotes: ['origin/main', 'origin/feat/x'], current: 'main' };
+
+  it('PR/MR: origem = alvo (branch local), destino = base (local ou remota, sem o remoto)', () => {
+    expect(changeRequestRefs('main', 'feat/x', b)).toEqual({ base: 'main', head: 'feat/x' });
+    expect(changeRequestRefs('origin/main', 'feat/x', b)).toEqual({ base: 'main', head: 'feat/x' });
+    expect(changeRequestRefs('feat/x', 'HEAD', b)).toEqual({ base: 'feat/x', head: 'main' });
+  });
+
+  it('PR/MR: nada quando o alvo não é branch local, a base não é branch ou as duas são a mesma', () => {
+    expect(changeRequestRefs('main', 'origin/feat/x', b)).toBeNull();
+    expect(changeRequestRefs('main', 'a1b2c3d', b)).toBeNull();
+    expect(changeRequestRefs('v1.0', 'feat/x', b)).toBeNull();
+    expect(changeRequestRefs('origin/main', 'main', b)).toBeNull();
+    expect(changeRequestRefs('main', 'HEAD', { ...b, current: null })).toBeNull();
+  });
+
+  it('cherry-pick: os escolhidos, do mais antigo ao mais novo', () => {
+    const list = [{ hash: 'c3' }, { hash: 'c2' }, { hash: 'c1' }];
+    expect(pickOrder(list, new Set(['c1', 'c3'])).map((c) => c.hash)).toEqual(['c1', 'c3']);
+    expect(pickOrder(list, new Set())).toEqual([]);
   });
 });

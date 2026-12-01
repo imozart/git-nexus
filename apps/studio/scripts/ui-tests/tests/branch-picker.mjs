@@ -82,7 +82,7 @@ await sleep(200);
 await t.ev(`document.querySelector('.bp__row').click()`);
 await t.until(`document.querySelector('.bp__fly')`, 5000);
 const items = await t.ev(`[...document.querySelectorAll('.bp__fitem')].map((b) => b.textContent.trim())`);
-t.check('menu da remota: checkout, nova branch a partir dela, merge, rebase e pull (rebase e merge)', items.length === 6 && items[0].startsWith('Trocar para esta branch') && /^Nova branch a partir de 'origin\/feat\/remote-b'/.test(items[1]) && /^Merge de 'origin\/feat\/remote-b' em 'main'/.test(items[2]) && /^Rebase de 'main' sobre 'origin\/feat\/remote-b'/.test(items[3]) && items[4] === "Pull em 'main' com rebase" && items[5] === "Pull em 'main' com merge", items);
+t.check('menu da remota: checkout, nova branch a partir dela, merge, rebase, pull (rebase e merge) e comparar com a atual', items.length === 7 && items[0].startsWith('Trocar para esta branch') && /^Nova branch a partir de 'origin\/feat\/remote-b'/.test(items[1]) && /^Merge de 'origin\/feat\/remote-b' em 'main'/.test(items[2]) && /^Rebase de 'main' sobre 'origin\/feat\/remote-b'/.test(items[3]) && items[4] === "Pull em 'main' com rebase" && items[5] === "Pull em 'main' com merge" && items[6] === "Comparar 'origin/feat/remote-b' com 'main'", items);
 t.check('a remota não tem "Excluir" (só branch local se exclui)', !items.some((i) => i === 'Excluir'));
 await t.shot('branch-menu');
 

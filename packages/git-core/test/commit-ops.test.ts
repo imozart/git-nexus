@@ -2,7 +2,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { abortOperation, cherryPickCommit, continueOperation, getInProgress, revertCommit, runGit } from '../src/index.js';
+import { abortOperation, cherryPickCommit, cherryPickCommits, continueOperation, getInProgress, revertCommit, runGit } from '../src/index.js';
 
 let root: string;
 let n = 0;
@@ -174,5 +174,77 @@ describe('sem operação em andamento', () => {
     expect(await getInProgress(dir)).toBeNull();
     expect((await continueOperation(dir)).ok).toBe(false);
     expect((await abortOperation(dir)).message).toMatch(/não há operação/i);
+  });
+});
+
+describe('cherry-pick de vários commits (#344)', () => {
+  /** Uma feature com três commits (cada um num arquivo) e a main andando à parte. */
+  async function feature(): Promise<{ dir: string; shas: string[] }> {
+    const dir = await repo();
+    await g(dir, 'checkout', '-q', '-b', 'feature');
+    const shas = [await commitFile(dir, 'f1.txt', '1\n', 'feat: um'), await commitFile(dir, 'f2.txt', '2\n', 'feat: dois'), await commitFile(dir, 'f3.txt', '3\n', 'feat: três')];
+    await g(dir, 'checkout', '-q', 'main');
+    await commitFile(dir, 'm.txt', 'm\n', 'feat: na main');
+    return { dir, shas };
+  }
+
+  it('aplica na ordem dada (mais antigo primeiro), numa sequência só', async () => {
+    const { dir, shas } = await feature();
+    const r = await cherryPickCommits(dir, [shas[0]!, shas[2]!]);
+    expect(r).toMatchObject({ ok: true });
+    expect(r.message).toMatch(/2 commits/);
+    expect((await out(dir, 'log', '-2', '--format=%s')).split('\n')).toEqual(['feat: três', 'feat: um']);
+    expect(existsSync(join(dir, 'f2.txt'))).toBe(false);
+    expect(await getInProgress(dir)).toBeNull();
+  });
+
+  it('commit cujas mudanças já estão na branch é pulado, sem parar a sequência', async () => {
+    const { dir, shas } = await feature();
+    await cherryPickCommit(dir, shas[0]!);
+    const r = await cherryPickCommits(dir, shas);
+    expect(r.ok).toBe(true);
+    expect(await out(dir, 'log', '--format=%s', 'main')).toMatch(/^feat: três\nfeat: dois\nfeat: um\nfeat: na main/);
+  });
+
+  it('conflito no meio: diz em qual (i/n), "continuar" aplica os que faltam', async () => {
+    const dir = await repo();
+    await g(dir, 'checkout', '-q', '-b', 'feature');
+    const s1 = await commitFile(dir, 'f1.txt', '1\n', 'feat: um');
+    const s2 = await commitFile(dir, 'a.txt', 'da feature\n', 'feat: muda a');
+    const s3 = await commitFile(dir, 'f3.txt', '3\n', 'feat: três');
+    await g(dir, 'checkout', '-q', 'main');
+    await commitFile(dir, 'a.txt', 'da main\n', 'feat: muda a na main');
+    const r = await cherryPickCommits(dir, [s1, s2, s3]);
+    expect(r).toMatchObject({ ok: false, conflicted: true });
+    expect(r.message).toContain(`${s2.slice(0, 7)} (2/3)`);
+    expect(await getInProgress(dir)).toBe('cherry-pick');
+    writeFileSync(join(dir, 'a.txt'), 'resolvido\n');
+    await g(dir, 'add', 'a.txt');
+    expect((await continueOperation(dir)).ok).toBe(true);
+    expect((await out(dir, 'log', '-3', '--format=%s')).split('\n')).toEqual(['feat: três', 'feat: muda a', 'feat: um']);
+    expect(await getInProgress(dir)).toBeNull();
+  });
+
+  it('abortar desfaz a sequência inteira (inclusive o que já tinha sido aplicado)', async () => {
+    const dir = await repo();
+    await g(dir, 'checkout', '-q', '-b', 'feature');
+    const s1 = await commitFile(dir, 'f1.txt', '1\n', 'feat: um');
+    const s2 = await commitFile(dir, 'a.txt', 'da feature\n', 'feat: muda a');
+    await g(dir, 'checkout', '-q', 'main');
+    const antes = await commitFile(dir, 'a.txt', 'da main\n', 'feat: muda a na main');
+    expect((await cherryPickCommits(dir, [s1, s2])).conflicted).toBe(true);
+    expect((await abortOperation(dir)).ok).toBe(true);
+    expect(await out(dir, 'rev-parse', 'HEAD')).toBe(antes);
+    expect(existsSync(join(dir, 'f1.txt'))).toBe(false);
+  });
+
+  it('recusa merge, lista vazia, repetidos, hash inválido e operação em andamento', async () => {
+    const { dir, shas } = await feature();
+    await g(dir, 'merge', '--no-ff', '-qm', 'merge da feature', 'feature');
+    const merge = await out(dir, 'rev-parse', 'HEAD');
+    expect((await cherryPickCommits(dir, [shas[0]!, merge])).message).toMatch(/merge/);
+    expect((await cherryPickCommits(dir, [])).ok).toBe(false);
+    expect((await cherryPickCommits(dir, [shas[0]!, shas[0]!])).message).toMatch(/repetidos/);
+    await expect(cherryPickCommits(dir, ['x; rm -rf', shas[0]!])).rejects.toThrow(/inválido/);
   });
 });

@@ -14,6 +14,17 @@ const messages = {
   'search.failed': 'A busca falhou.',
   'compare.badHash': 'Hash de commit inválido: {hash}',
   'compare.diffCut': '… (diff cortado: arquivo muito grande)',
+  // cherry-pick de vários commits (commit-ops.ts)
+  'cherryPick.none': 'Nenhum commit escolhido.',
+  'cherryPick.tooMany': 'No máximo {max} commits de uma vez.',
+  'cherryPick.repeated': 'Há commits repetidos na lista.',
+  'cherryPick.busy': 'Há uma operação em andamento ({op}): conclua ou aborte antes.',
+  'cherryPick.merge': '{hash} é um commit de merge: aplique-o sozinho.',
+  'cherryPick.done': '{n} commits aplicados nesta branch (cherry-pick).',
+  'cherryPick.conflict': 'O cherry-pick parou por conflitos em {where}: resolva-os, e depois continue (aplica os que faltam) ou aborte (desfaz todos).',
+  'cherryPick.failed': 'Não foi possível aplicar os commits.',
+  // PR/MR a partir de outra branch (hosting-service.ts)
+  'hosting.noLocalBranch': 'A branch local "{branch}" não existe.',
   'search.badMask': 'Máscara de arquivo inválida: {mask}',
   'search.badRevision': 'Revisão inválida: {rev}',
   'search.noRevision': 'A revisão "{rev}" não existe neste repositório.',

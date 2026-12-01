@@ -85,7 +85,7 @@ const MAIN_STUBS: Record<string, (...a: any[]) => unknown> = {
   hostingRemoveToken: (p: string) => hosting.removeToken(p),
   listChangeRequests: (p: string, s: 'open' | 'merged' | 'closed') => hosting.listChangeRequests(p, s),
   getCiStatus: (p: string, sha: string) => hosting.getCiStatus(p, sha),
-  suggestChangeRequest: (p: string, b: string) => hosting.suggestChangeRequest(p, b),
+  suggestChangeRequest: (p: string, b: string, h?: string) => hosting.suggestChangeRequest(p, b, h),
   createChangeRequest: (p: string, i: Parameters<HostingService['createChangeRequest']>[1]) => hosting.createChangeRequest(p, i),
   hostingOpen: async (p: string, url: string) => {
     if (!(await hosting.isAllowedUrl(p, url))) throw new Error('Endereço não permitido.');

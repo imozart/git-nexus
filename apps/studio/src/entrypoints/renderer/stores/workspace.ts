@@ -61,6 +61,9 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   /** Pedido para o grafo abrir já com uma busca na história (da janela de pesquisa, do editor ou da paleta); `n` sobe a cada pedido. */
   const historyTarget = ref<{ repoId: string; query: HistoryQuery; n: number } | null>(null);
 
+  /** Pedido para o grafo abrir a comparação entre `base` e `target` (do seletor de branch ou da lista de tags); `n` sobe a cada pedido. */
+  const compareTarget = ref<{ repoId: string; base: string; target: string; n: number } | null>(null);
+
   const active = computed(() => tabs.value.find((t) => t.id === activeId.value));
   /** A visão do repositório da aba ativa (`undefined` na tela inicial). */
   const activeView = computed(() => active.value?.view);
@@ -102,6 +105,12 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     open('graph', repo);
   }
 
+  /** Abre o grafo do repositório já comparando `base` com `target` (#344). */
+  function openCompare(repo: RepositoryMeta, base: string, target: string): void {
+    compareTarget.value = { repoId: repo.id, base, target, n: (compareTarget.value?.n ?? 0) + 1 };
+    open('graph', repo);
+  }
+
   /** Troca a visão dentro da aba ativa (atalhos e seletor). */
   function setView(view: RepoViewKind): void {
     const repo = active.value?.repo;
@@ -126,5 +135,5 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     versions.value[repoId] = (versions.value[repoId] ?? 0) + 1;
   }
 
-  return { tabs, activeId, active, activeView, versions, ops, hasConflictView, toolsTarget, historyTarget, isViewActive, open, openRepo, openTools, openHistory, setView, close, closeRepo, bump };
+  return { tabs, activeId, active, activeView, versions, ops, hasConflictView, toolsTarget, historyTarget, compareTarget, isViewActive, open, openRepo, openTools, openHistory, openCompare, setView, close, closeRepo, bump };
 });

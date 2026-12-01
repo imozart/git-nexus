@@ -1350,6 +1350,8 @@ export interface GitNexusApi extends GitNexusIPC {
 
   /** Aplica UM commit na branch atual (cherry-pick). Para por conflitos sem lançar erro (`conflicted`). */
   cherryPickCommit(repoPath: string, hash: string): Promise<BranchActionResult>;
+  /** Aplica VÁRIOS commits na branch atual, na ordem dada, numa sequência só (continuar aplica os que faltam; abortar desfaz todos). */
+  cherryPickCommits(repoPath: string, hashes: string[]): Promise<BranchActionResult>;
   /** Cria um commit que desfaz o commit dado (revert), sem reescrever o histórico. */
   revertCommit(repoPath: string, hash: string): Promise<BranchActionResult>;
   /**
@@ -1508,7 +1510,8 @@ export interface GitNexusApi extends GitNexusIPC {
   hostingRemoveToken(repoPath: string): Promise<void>;
   listChangeRequests(repoPath: string, state: ChangeRequestState): Promise<ChangeRequest[]>;
   getCiStatus(repoPath: string, sha: string): Promise<CiStatus>;
-  suggestChangeRequest(repoPath: string, base: string): Promise<ChangeRequestSuggestion>;
+  /** `head`: a branch de origem (padrão: a atual), por exemplo o alvo de uma comparação. */
+  suggestChangeRequest(repoPath: string, base: string, head?: string): Promise<ChangeRequestSuggestion>;
   createChangeRequest(repoPath: string, input: CreateChangeRequestInput): Promise<CreatedChangeRequest>;
   /** Abre no navegador uma página do mesmo host do remoto (PR, MR, pipeline). */
   hostingOpen(repoPath: string, url: string): Promise<void>;

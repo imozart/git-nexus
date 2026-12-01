@@ -79,6 +79,39 @@ async function apply(repoPath: string, kind: 'cherry-pick' | 'revert', hash: str
 /** Aplica UM commit na branch atual (`git cherry-pick`). Commit de merge usa o primeiro pai (`-m 1`). */
 export const cherryPickCommit = (repoPath: string, hash: string): Promise<BranchActionResult> => apply(repoPath, 'cherry-pick', hash);
 
+/** No máximo isto de commits num cherry-pick de vários (a lista vem da tela; acima disso, é caso de merge ou rebase). */
+export const MAX_CHERRY_PICK = 200;
+
+/**
+ * Aplica VÁRIOS commits na branch atual, na ordem dada (do mais antigo ao mais novo), numa sequência só do git (`git cherry-pick a b c`): se parar por
+ * conflito, "continuar" aplica os que faltam e "abortar" desfaz a sequência inteira. Commit cujas mudanças já estão na branch é pulado (`--empty=drop`).
+ * Commit de merge não entra (o `-m 1` valeria para todos): a tela pede para aplicá-lo sozinho.
+ */
+export async function cherryPickCommits(repoPath: string, hashes: readonly string[]): Promise<BranchActionResult> {
+  if (!hashes.length) return { ok: false, message: tm('cherryPick.none') };
+  if (hashes.length > MAX_CHERRY_PICK) return { ok: false, message: tm('cherryPick.tooMany', { max: MAX_CHERRY_PICK }) };
+  hashes.forEach(assertHash);
+  if (new Set(hashes).size !== hashes.length) return { ok: false, message: tm('cherryPick.repeated') };
+  if (hashes.length === 1) return cherryPickCommit(repoPath, hashes[0]!);
+  const busy = await operationInProgress(repoPath);
+  if (busy) return { ok: false, message: tm('cherryPick.busy', { op: busy }) };
+  const merges = (await runGit(repoPath, ['rev-list', '--no-walk', '--min-parents=2', ...hashes], { check: false })).stdout.trim().split('\n').filter(Boolean);
+  if (merges.length) {
+    return { ok: false, message: tm('cherryPick.merge', { hash: merges[0]!.slice(0, 7) }) };
+  }
+  const r = await runGit(repoPath, ['cherry-pick', '--empty=drop', ...hashes], { check: false, env: NO_EDITOR });
+  const out = r.stderr + r.stdout;
+  const n = hashes.length;
+  if (r.code === 0) return { ok: true, message: tm('cherryPick.done', { n }) };
+  if (hadConflict(out)) {
+    const at = (await runGit(repoPath, ['rev-parse', '-q', '--verify', 'CHERRY_PICK_HEAD'], { check: false })).stdout.trim();
+    const i = hashes.findIndex((h) => at.toLowerCase().startsWith(h.toLowerCase()));
+    const where = i >= 0 ? `${at.slice(0, 7)} (${i + 1}/${n})` : at.slice(0, 7);
+    return { ok: false, conflicted: true, message: tm('cherryPick.conflict', { where }) };
+  }
+  return { ok: false, message: explain(out, tm('cherryPick.failed')) };
+}
+
 /** Cria um commit que desfaz o commit dado (`git revert --no-edit`), sem reescrever o histórico. */
 export const revertCommit = (repoPath: string, hash: string): Promise<BranchActionResult> => apply(repoPath, 'revert', hash);
 

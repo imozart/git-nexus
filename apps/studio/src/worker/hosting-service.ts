@@ -192,13 +192,17 @@ export class HostingService {
 
   // ---- criar PR/MR ------------------------------------------------------------------------------
   /** Título e descrição montados dos Conventional Commits que a branch tem a mais que a base. */
-  async suggestChangeRequest(repoPath: string, baseBranch: string): Promise<ChangeRequestSuggestion> {
-    if (!BRANCH.test(baseBranch)) throw new Error(tm('Nome de branch inválido.', 'Invalid branch name.'));
+  async suggestChangeRequest(repoPath: string, baseBranch: string, headBranch?: string): Promise<ChangeRequestSuggestion> {
+    if (!BRANCH.test(baseBranch) || (headBranch !== undefined && !BRANCH.test(headBranch))) throw new Error(tm('Nome de branch inválido.', 'Invalid branch name.'));
     const c = await this.ctx(repoPath);
-    const head = (await runGit(repoPath, ['branch', '--show-current'])).stdout.trim();
+    // a origem é a branch atual, ou a pedida (o alvo de uma comparação), que precisa ser uma branch LOCAL: é ela que vai para o servidor
+    const head = headBranch ?? (await runGit(repoPath, ['branch', '--show-current'])).stdout.trim();
     if (!head) throw new Error(tm('HEAD desanexado: troque para uma branch.', 'Detached HEAD: switch to a branch.'));
+    if (headBranch !== undefined && (await runGit(repoPath, ['rev-parse', '--verify', '-q', `refs/heads/${headBranch}`], { check: false })).code !== 0) {
+      throw new Error(tm('hosting.noLocalBranch', { branch: headBranch }));
+    }
     const hasRemoteBase = (await runGit(repoPath, ['rev-parse', '--verify', '-q', `refs/remotes/${c.remoteName}/${baseBranch}`], { check: false })).code === 0;
-    const range = `${hasRemoteBase ? `${c.remoteName}/${baseBranch}` : baseBranch}..HEAD`;
+    const range = `${hasRemoteBase ? `${c.remoteName}/${baseBranch}` : baseBranch}..refs/heads/${head}`;
     const log = await runGit(repoPath, ['log', '--no-merges', '--format=%H%x1f%an%x1f%s%x1f%b%x1e', range], { check: false });
     const parsed = log.stdout
       .split('\x1e')

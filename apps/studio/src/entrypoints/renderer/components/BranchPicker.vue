@@ -10,6 +10,7 @@ import { autoFetchEnabled } from '../auto-fetch';
 import { t } from '../i18n';
 import { baseChip, baseText, lastFetchText, syncText } from '../sync';
 import { runSyncOp } from '../sync-ops';
+import { useWorkspaceStore } from '../stores/workspace';
 import BranchDialog, { type NewBranchSubmit } from './BranchDialog.vue';
 import ConfirmDialog from './ConfirmDialog.vue';
 import SyncIndicator from './SyncIndicator.vue';
@@ -176,9 +177,19 @@ const flyActions = computed<FlyAction[]>(() => {
     out.push({ id: 'pull-rebase', label: t('bp.pullRebase', { cur: curLabel.value }), disabled: detached, sepBefore: true, run: () => void doPull(b, 'rebase') });
     out.push({ id: 'pull-merge', label: t('bp.pullMerge', { cur: curLabel.value }), disabled: detached, run: () => void doPull(b, 'merge') });
   }
+  // o que esta branch tem a mais (e a menos) que a atual, no grafo (#344)
+  out.push({ id: 'compare', label: t('bp.compare', { ref, cur: curLabel.value }), disabled: here || detached, sepBefore: true, run: () => compareWith(b) });
   if (b.kind === 'local') out.push({ id: 'delete', label: t('bp.delete'), disabled: here, danger: true, sepBefore: true, run: () => askDelete(b) });
   return out;
 });
+
+// ---------------------------------------------------------------- comparar com a atual
+const ws = useWorkspaceStore();
+function compareWith(b: { name: string }): void {
+  fly.value = null;
+  open.value = false;
+  ws.openCompare(props.repo, cur.value, b.name);
+}
 
 // ---------------------------------------------------------------- operações
 function finish(r: BranchActionResult): void {

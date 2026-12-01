@@ -244,6 +244,20 @@ describe('HostingService (GitHub)', () => {
     await expect(svc.suggestChangeRequest(d, 'x; rm')).rejects.toThrow('inválido');
   });
 
+  it('a origem pode ser outra branch local (a da comparação), sem trocar de branch (#344)', async () => {
+    const svc = new HostingService(new MemStore());
+    const d = await repo('dono/repo');
+    await runGit(d, ['checkout', '-b', 'feat/outra']);
+    await commit(d, 'o.txt', 'feat: só na outra');
+    await runGit(d, ['checkout', 'main']);
+    const s = await svc.suggestChangeRequest(d, 'main', 'feat/outra');
+    expect(s).toMatchObject({ head: 'feat/outra', base: 'main' });
+    expect(s.commits.map((c) => c.subject)).toEqual(['feat: só na outra']);
+    expect((await runGit(d, ['branch', '--show-current'])).stdout.trim()).toBe('main');
+    await expect(svc.suggestChangeRequest(d, 'main', 'nao-existe')).rejects.toThrow('não existe');
+    await expect(svc.suggestChangeRequest(d, 'main', 'a; rm')).rejects.toThrow('inválido');
+  });
+
   it('cria o PR (e envia a branch antes, quando pedido) e valida a entrada', async () => {
     const store = new MemStore();
     const svc = new HostingService(store);
