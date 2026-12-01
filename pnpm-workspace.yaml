@@ -11,5 +11,8 @@ allowBuilds:
 
 # minimatch >= 7 e < 11.0.1 tem negação de serviço (GHSA-g3hv-75wg-m249). Só chega pelo electron-builder (ferramenta de build, não entra no app);
 # a versão corrigida mantém a API que ele usa. Pode sair quando o electron-builder atualizar a própria dependência.
+# cross-spawn >= 7.0.0 e < 7.1.0 permite injeção de comando no Windows ao rodar arquivos .bat/.cmd (GHSA-ghv9-86vm-4v8m). Também só chega pelo
+# electron-builder; a 7.1.x é compatível (mesma API e dependências). O "^" segura na 7.x. Pode sair quando o electron-builder atualizar a dependência.
 overrides:
   "minimatch@>=7.0.0 <11.0.1": ">=11.0.1"
+  "cross-spawn@>=7.0.0 <7.1.0": "^7.1.0"
