@@ -31,6 +31,7 @@ export const WORKER_METHODS = [
   'getFileDiff',
   'getHistory',
   'getHistoryCount',
+  'ensureCommitGraph',
   'getAuthors',
   'getFileSides',
   'getFileEncoding',

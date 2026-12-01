@@ -1,5 +1,6 @@
 import type { AskpassRequest } from '../askpass-pure.js';
 import type { HistoryFilter } from '../history-filter.js';
+import type { CommitGraphResult } from '../commit-graph-rule.js';
 import type { EncodingChoice, FileEncoding, FileEncodingInfo } from '../file-encoding.js';
 
 /** Operação parada no meio que o app sabe continuar ou abortar (o rebase tem o painel próprio). */
@@ -1388,6 +1389,8 @@ export interface GitNexusApi extends GitNexusIPC {
   getHistory(repoPath: string, limit?: number, skip?: number, filter?: HistoryFilter): Promise<CommitInfo[]>;
   /** Quantos commits o filtro mostra e quantos o repositório tem ao todo (o "N de M" do Grafo). */
   getHistoryCount(repoPath: string, filter?: HistoryFilter): Promise<{ count: number; total: number }>;
+  /** Escreve o commit-graph do Git em repositório grande (`total` commits) que ainda não o tem, uma vez por sessão (#290): a 1ª página do Grafo fica rápida. */
+  ensureCommitGraph(repoPath: string, total: number): Promise<CommitGraphResult>;
   /** Os autores do repositório, mais ativos primeiro (no máximo 200), para o autocompletar do filtro de autor. */
   getAuthors(repoPath: string): Promise<Array<{ name: string; email: string; count: number }>>;
 
