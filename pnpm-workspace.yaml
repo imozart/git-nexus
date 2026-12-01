@@ -16,3 +16,7 @@ allowBuilds:
 overrides:
   "minimatch@>=7.0.0 <11.0.1": ">=11.0.1"
   "cross-spawn@>=7.0.0 <7.1.0": "^7.1.0"
+  # tar >= 7.5.22 e < 8 trava na extração síncrona depois de uma entrada com erro (GHSA-25mm-r35j-6hgm, alta). Chega por electron-builder >
+  # @electron/rebuild > node-gyp, que só roda para recompilar módulo nativo (o app não tem nenhum). Nem o node-gyp mais novo aceita a 8, que é a
+  # única corrigida; a 8 mantém a entrada CommonJS e a API que ele usa. Pode sair quando o node-gyp passar a pedir tar >= 8.
+  "tar@>=7.5.22 <8.0.0": "^8.0.0"
