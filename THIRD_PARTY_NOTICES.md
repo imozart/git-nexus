@@ -20,7 +20,7 @@ Um item por componente, com nome, versão, licença, copyright e endereço do pr
 
 ## Bibliotecas JavaScript embutidas nos pacotes
 
-O aplicativo empacota 60 bibliotecas (as dependências de execução do que entra nos bundles do Electron, direta e transitivamente). Cada uma segue a licença abaixo; os textos vêm do próprio pacote.
+O aplicativo empacota 61 bibliotecas (as dependências de execução do que entra nos bundles do Electron, direta e transitivamente). Cada uma segue a licença abaixo; os textos vêm do próprio pacote.
 
 | Biblioteca | Versão | Licença |
 |---|---|---|
@@ -59,17 +59,17 @@ O aplicativo empacota 60 bibliotecas (as dependências de execução do que entr
 | @lezer/python | 1.1.19 | MIT |
 | @lezer/xml | 1.0.6 | MIT |
 | @marijn/find-cluster-break | 1.0.4 | MIT |
-| @vue/compiler-core | 3.5.45 | MIT |
-| @vue/compiler-dom | 3.5.45 | MIT |
-| @vue/compiler-sfc | 3.5.45 | MIT |
-| @vue/compiler-ssr | 3.5.45 | MIT |
-| @vue/reactivity | 3.5.45 | MIT |
-| @vue/runtime-core | 3.5.45 | MIT |
-| @vue/runtime-dom | 3.5.45 | MIT |
-| @vue/server-renderer | 3.5.45 | MIT |
-| @vue/shared | 3.5.45 | MIT |
+| @vue/compiler-core | 3.5.46 | MIT |
+| @vue/compiler-dom | 3.5.46 | MIT |
+| @vue/compiler-sfc | 3.5.46 | MIT |
+| @vue/compiler-ssr | 3.5.46 | MIT |
+| @vue/reactivity | 3.5.46 | MIT |
+| @vue/runtime-core | 3.5.46 | MIT |
+| @vue/runtime-dom | 3.5.46 | MIT |
+| @vue/server-renderer | 3.5.46 | MIT |
+| @vue/shared | 3.5.46 | MIT |
 | crelt | 1.0.7 | MIT |
-| csstype | 3.2.3 | MIT |
+| csstype | 3.2.4 | MIT |
 | entities | 7.0.1 | BSD-2-Clause |
 | estree-walker | 2.0.2 | MIT |
 | iconv-lite | 0.7.3 | MIT |
@@ -81,8 +81,9 @@ O aplicativo empacota 60 bibliotecas (as dependências de execução do que entr
 | postcss | 8.5.32 | MIT |
 | safer-buffer | 2.1.2 | MIT |
 | source-map-js | 1.2.2 | BSD-3-Clause |
+| source-map-js | 1.2.4 | BSD-3-Clause |
 | style-mod | 4.1.4 | MIT |
-| vue | 3.5.45 | MIT |
+| vue | 3.5.46 | MIT |
 | w3c-keyname | 2.2.8 | MIT |
 
 ### @babel/helper-string-parser 7.29.14
@@ -1064,7 +1065,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### @vue/compiler-core 3.5.45
+### @vue/compiler-core 3.5.46
 
 Licença: MIT · https://github.com/vuejs/core/tree/main/packages/compiler-core#readme
 
@@ -1092,7 +1093,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### @vue/compiler-dom 3.5.45
+### @vue/compiler-dom 3.5.46
 
 Licença: MIT · https://github.com/vuejs/core/tree/main/packages/compiler-dom#readme
 
@@ -1120,7 +1121,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### @vue/compiler-sfc 3.5.45
+### @vue/compiler-sfc 3.5.46
 
 Licença: MIT · https://github.com/vuejs/core/tree/main/packages/compiler-sfc#readme
 
@@ -1148,7 +1149,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### @vue/compiler-ssr 3.5.45
+### @vue/compiler-ssr 3.5.46
 
 Licença: MIT · https://github.com/vuejs/core/tree/main/packages/compiler-ssr#readme
 
@@ -1176,7 +1177,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### @vue/reactivity 3.5.45
+### @vue/reactivity 3.5.46
 
 Licença: MIT · https://github.com/vuejs/core/tree/main/packages/reactivity#readme
 
@@ -1204,7 +1205,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### @vue/runtime-core 3.5.45
+### @vue/runtime-core 3.5.46
 
 Licença: MIT · https://github.com/vuejs/core/tree/main/packages/runtime-core#readme
 
@@ -1232,7 +1233,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### @vue/runtime-dom 3.5.45
+### @vue/runtime-dom 3.5.46
 
 Licença: MIT · https://github.com/vuejs/core/tree/main/packages/runtime-dom#readme
 
@@ -1260,7 +1261,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### @vue/server-renderer 3.5.45
+### @vue/server-renderer 3.5.46
 
 Licença: MIT · https://github.com/vuejs/core/tree/main/packages/server-renderer#readme
 
@@ -1288,7 +1289,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### @vue/shared 3.5.45
+### @vue/shared 3.5.46
 
 Licença: MIT · https://github.com/vuejs/core/tree/main/packages/shared#readme
 
@@ -1342,7 +1343,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### csstype 3.2.3
+### csstype 3.2.4
 
 Licença: MIT
 
@@ -1635,6 +1636,40 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
+### source-map-js 1.2.4
+
+Licença: BSD-3-Clause · https://github.com/7rulnik/source-map-js
+
+```text
+Copyright (c) 2009-2011, Mozilla Foundation and contributors
+All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are met:
+
+* Redistributions of source code must retain the above copyright notice, this
+  list of conditions and the following disclaimer.
+
+* Redistributions in binary form must reproduce the above copyright notice,
+  this list of conditions and the following disclaimer in the documentation
+  and/or other materials provided with the distribution.
+
+* Neither the names of the Mozilla Foundation nor the names of project
+  contributors may be used to endorse or promote products derived from this
+  software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND
+ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED
+WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE
+DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE
+FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL
+DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR
+SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER
+CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY,
+OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+```
+
 ### style-mod 4.1.4
 
 Licença: MIT · https://code.haverbeke.berlin/marijn/style-mod
@@ -1661,7 +1696,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### vue 3.5.45
+### vue 3.5.46
 
 Licença: MIT · https://vuejs.org/
 
