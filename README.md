@@ -5,8 +5,12 @@
 [![Downloads](https://img.shields.io/github/downloads/imozart/git-nexus/total?label=downloads)](https://github.com/imozart/git-nexus/releases)
 [![Licença: GPL-3.0](https://img.shields.io/github/license/imozart/git-nexus)](LICENSE)
 ![Plataformas: Windows, macOS e Linux](https://img.shields.io/badge/plataformas-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
+[![Escrito com IA: Claude](https://img.shields.io/badge/escrito%20com%20IA-Claude-d97757?logo=claude&logoColor=white)](#contribuidores)
 
 Gerenciador Git desktop portátil (Electron + Vue 3 + TypeScript) com linter de Conventional Commits em tempo real e resolução visual de conflitos 3-way. Arquitetura inspirada no [Beekeeper Studio](https://github.com/beekeeper-studio/beekeeper-studio/).
+
+> [!NOTE]
+> Boa parte do código do GitNexus é escrita pelo **Claude**, a IA da Anthropic. As decisões de produto e de arquitetura são humanas, e todo commit feito por IA é identificado e passa por revisão humana antes de entrar na `main` (veja [Contribuidores](#contribuidores)).
 
 ## Vitrine
 
@@ -67,6 +71,17 @@ pnpm typecheck && pnpm test
 ```
 
 Estrutura do monorepo, comandos e testes de interface: [docs/DESENVOLVIMENTO.md](docs/DESENVOLVIMENTO.md).
+
+## Contribuidores
+
+| | Papel |
+|---|---|
+| [**Iago Mozart**](https://github.com/imozart) | Mantenedor: define o produto e a arquitetura, revisa e testa cada mudança e faz o merge. |
+| [**Claude**](https://www.anthropic.com/claude) (IA da Anthropic) | Escreve boa parte do código, dos testes e da documentação, sob orientação e revisão do mantenedor. |
+
+Commits feitos por IA levam o trailer `Co-Authored-By: Claude (IA) <noreply@anthropic.com>`, aparecem como coautoria no GitHub e só entram na `main` depois da revisão de um humano. A regra completa está no [CONTRIBUTING](CONTRIBUTING.md#commits-feitos-por-ia).
+
+Quer contribuir também? Comece pelo [CONTRIBUTING](CONTRIBUTING.md).
 
 ## Licença
 

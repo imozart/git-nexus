@@ -50,6 +50,22 @@ A interface também pode ser exercitada sem o Electron (harness em `apps/studio/
 
 Não edite à mão a versão dos `package.json` nem o `CHANGELOG.md`: o pipeline os grava a cada release.
 
+## Commits feitos por IA
+
+Usar IA (Claude, Copilot, outro agente) é bem-vindo, desde que fique visível. Todo commit escrito por IA, no todo ou em boa parte,
+termina com um trailer de coautoria, separado do corpo por uma linha em branco:
+
+```text
+docs(readme): creditar o Claude como contribuidor
+
+Co-Authored-By: Claude (IA) <endereço noreply da ferramenta>
+```
+
+- Use o nome e o endereço *noreply* da ferramenta usada; a linha exata do Claude está em [Contribuidores](README.md#contribuidores), no README.
+  O GitHub mostra a coautoria no commit e no PR.
+- PR com commit de IA **não é mergeado sem a revisão de um humano**, que leu o diff e responde por ele. Marque o item correspondente no modelo do PR.
+- O trailer não muda a versão nem o `CHANGELOG.md` (o pipeline lê só o cabeçalho e o `BREAKING CHANGE:`).
+
 ## Padrões
 
 - **TypeScript estrito**; sem `any` solto. Código novo na mesma linguagem e no mesmo estilo do que está em volta.
