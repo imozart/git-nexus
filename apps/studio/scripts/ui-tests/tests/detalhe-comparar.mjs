@@ -1,4 +1,4 @@
-// Detalhe do commit fixo (#293) e comparar revisões (#295), com Git de verdade: o detalhe fica ao lado da lista (vazio com a dica, depois o commit), J/K e as setas trocam de commit
+// Detalhe do commit fixo (#293), comparar revisões (#295) e o diff lado a lado, palavra por palavra e de todos os arquivos (#344), com Git de verdade: o detalhe fica ao lado da lista (vazio com a dica, depois o commit), J/K e as setas trocam de commit
 // SEM tirar o foco da lista (200+ commits), os arquivos (renomeação, binário, contagem) e os pais conferem com o git, a divisória redimensiona e fica lembrada, Esc fecha o detalhe,
 // Alt+← volta, e a comparação (Ctrl+clique em dois commits) bate com `git log a..b` e `git diff`: commits, arquivos, trocar os lados, os dois modos, erro de revisão e copiar a lista.
 import { execFileSync } from 'node:child_process';
@@ -13,7 +13,7 @@ const t = await connect(OUT, report);
 await t.send('Page.bringToFront');
 await t.send('Emulation.setFocusEmulationEnabled', { enabled: true });
 const theme = process.env.GN_GRAPH_THEME ?? 'dark';
-await t.ev(`localStorage.setItem('gitnexus.locale', 'pt-BR'); localStorage.setItem('gitnexus.autoFetch', '0'); localStorage.setItem('gitnexus.theme', ${lit(theme)})`);
+await t.ev(`localStorage.setItem('gitnexus.locale', 'pt-BR'); localStorage.setItem('gitnexus.autoFetch', '0'); localStorage.setItem('gitnexus.theme', ${lit(theme)}); localStorage.setItem('gitnexus.diffMode', 'split'); localStorage.removeItem('gitnexus.diffWords')`);
 for (const k of Object.keys(await t.ev(`Object.fromEntries(Object.entries(localStorage).filter(([k]) => k.startsWith('gitnexus.graph') || k.startsWith('gitnexus.repoView.')))`))) await t.ev(`localStorage.removeItem(${lit(k)})`);
 
 const root = tmpRoot('gn-detalhe-');
@@ -141,6 +141,63 @@ await focusList();
 await t.key('ArrowLeft', 1);
 await sleep(800);
 t.check('Alt+← volta ao commit visitado antes', (await selSubject()) === 'f2: binário e docs');
+
+// 4b. #344: lado a lado (a preferência do Staging), palavra por palavra e todos os arquivos de uma vez
+await pick('f3: muda a lista');
+await t.until(`${q('[data-testid="gv-file"]')}`, 6000);
+await t.ev(`${q('[data-testid="gv-file"]')}.click()`);
+await t.until(`${q('[data-testid="gv-diff"]')}`, 6000);
+const words = () => t.ev(`${qa('[data-testid="gv-diff"] .dp__w')}.map((e) => e.textContent.trim())`);
+t.check('com o detalhe estreito, "Lado a lado" mostra o unificado e avisa que falta espaço', (await t.ev(`${q('[data-testid="gv-diff"]')}.dataset.mode`)) === 'unified' && (await t.count(`${P}[data-testid="dp-narrow"]`)) === 1);
+t.check('palavra por palavra (ligado por padrão) marca só o que mudou dentro da linha', JSON.stringify(await words()) === JSON.stringify(['mudou']), await words());
+await t.ev(`${q('[data-testid="dp-words"]')}.click()`);
+await sleep(200);
+t.check('desligar "Palavra por palavra" tira as marcas', (await words()).length === 0);
+await t.ev(`${q('[data-testid="dp-words"]')}.click()`);
+await sleep(200);
+await t.ev(`${q('[data-testid="gv-sep"]')}.focus()`);
+for (let i = 0; i < 15; i++) await t.key('ArrowLeft', 8); // Shift+← alarga o detalhe até o máximo (900 px)
+await t.until(`${q('[data-testid="gv-diff"]')}?.dataset.mode === 'split'`, 6000);
+const sides = await t.ev(`(() => { const d = ${q('[data-testid="gv-diff"]')}; const o = [...d.querySelectorAll('[data-side="old"]')].map((e) => e.textContent); const n = [...d.querySelectorAll('[data-side="new"]')].map((e) => e.textContent); return o.map((x, i) => [x, n[i]]); })()`);
+t.check('com espaço (detalhe alargado) o diff fica lado a lado: a linha removida à esquerda e a que entrou no lugar à direita, na mesma altura', sides.some(([o, n]) => o === '-linha 5' && n === '+linha 5 mudou') && sides.some(([o, n]) => o === ' linha 4' && n === ' linha 4'), sides.slice(0, 8));
+t.check('com espaço, o aviso de "pouco espaço" some', (await t.count(`${P}[data-testid="dp-narrow"]`)) === 0);
+await t.ev(`${q('[data-testid="gv-diff"]')}.scrollIntoView({ block: 'center' })`);
+await t.shot('detalhe-lado-a-lado');
+await t.ev(`[...${q('[data-testid="dp-tools"]')}.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Unificado').click()`);
+await sleep(300);
+t.check('"Unificado" troca a visão e é a mesma preferência do Staging (gitnexus.diffMode)', (await t.ev(`${q('[data-testid="gv-diff"]')}.dataset.mode`)) === 'unified' && (await t.ev(`localStorage.getItem('gitnexus.diffMode')`)) === 'unified');
+await t.ev(`[...${q('[data-testid="dp-tools"]')}.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Lado a lado').click()`);
+await sleep(300);
+
+await pick('f2: binário e docs');
+await t.until(`${q('[data-testid="cd-view"]')}`, 6000);
+const openCount = () => t.count(`${P}[data-testid="cdl-file"][data-open="true"]`);
+const cdlStats = () => t.text(`${P}[data-testid="cdl-stats"]`);
+await t.ev(`[...${q('[data-testid="cd-view"]')}.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Todos os arquivos').click()`);
+await t.until(`${qa('[data-testid="cdl-diff"]')}.length === 3`, 8000);
+const f2files = lines(git(R, 'show', '--format=', '--name-only', 'HEAD^2~1'));
+t.check('"Todos os arquivos" mostra o diff de cada arquivo do commit, um abaixo do outro, já abertos', (await t.count(`${P}[data-testid="cdl-file"]`)) === f2files.length && (await openCount()) === 3 && (await t.text(`${P}[data-testid="cdl-file"][data-path="docs/guia.md"]`)).includes('+guia'), f2files);
+t.check('a estatística no topo diz quantos arquivos, quantos abertos e o total de +/−', /3 arquivo\(s\), 3 aberto\(s\)/.test((await cdlStats()) ?? '') && ((await cdlStats()) ?? '').includes('+2'), await cdlStats());
+await t.ev(`${q('[data-testid="cdl"]')}.scrollIntoView({ block: 'start' })`);
+await t.shot('detalhe-todos-arquivos');
+await t.ev(`${q('[data-testid="cdl-collapse"]')}.click()`);
+await sleep(200);
+t.check('"Recolher todos" fecha todos (os cabeçalhos ficam, com aria-expanded=false)', (await openCount()) === 0 && (await t.ev(`${qa('[data-testid="cdl-toggle"]')}.every((b) => b.getAttribute('aria-expanded') === 'false')`)) && /0 aberto/.test((await cdlStats()) ?? ''));
+await t.ev(`${q('[data-testid="cdl-file"][data-path="docs/outro.md"] [data-testid="cdl-toggle"]')}.click()`);
+await t.until(`${q('[data-testid="cdl-file"][data-path="docs/outro.md"] [data-testid="cdl-diff"]')}`, 6000);
+t.check('o cabeçalho de um arquivo abre só ele', (await openCount()) === 1);
+await t.ev(`${q('[data-testid="gv-file"][data-path="docs/guia.md"]')}.click()`);
+await sleep(400);
+t.check('escolher o arquivo na lista, em "Todos", abre a seção dele (sem sair da visão)', (await t.count(`${P}[data-testid="cdl"]`)) === 1 && (await t.ev(`${q('[data-testid="cdl-file"][data-path="docs/guia.md"]')}.dataset.open`)) === 'true');
+await t.ev(`${q('[data-testid="cdl-expand"]')}.click()`);
+await t.until(`${qa('[data-testid="cdl-diff"]')}.length === 3`, 6000);
+t.check('"Expandir todos" abre todos de novo', (await openCount()) === 3);
+await t.ev(`[...${q('[data-testid="cd-view"]')}.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Um arquivo').click()`);
+await sleep(300);
+t.check('"Um arquivo" volta ao diff do arquivo escolhido', (await t.count(`${P}[data-testid="cdl"]`)) === 0);
+await t.ev(`${q('[data-testid="gv-sep"]')}.focus()`);
+await t.key('Enter'); // a divisória volta ao padrão
+await sleep(300);
 
 // 5. divisória: setas, limites, memória e a posição embaixo
 const w0 = Number(await t.ev(`${q('[data-testid="gv-sep"]')}.getAttribute('aria-valuenow')`));
