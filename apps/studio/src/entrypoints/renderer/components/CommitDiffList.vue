@@ -2,7 +2,7 @@
 // Todos os arquivos do commit de uma vez (#344): a estatística no topo (arquivos, abertos, −/+), "Expandir todos" e "Recolher todos" e, por arquivo, um cabeçalho que
 // abre e fecha o diff dele. Os primeiros já vêm abertos; cada diff só é pedido ao Git quando o arquivo abre, no máximo três ao mesmo tempo. `n` e `p` dentro de um diff
 // levam ao arquivo seguinte e ao anterior (abrindo-o).
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, useId } from 'vue';
 import { GnBadge, GnButton, GnIcon } from '@git-nexus/ui-kit';
 import type { CommitFile, Ranger } from '@git-nexus/git-core/pure';
 import { t, type MessageKey } from '../i18n';
@@ -64,8 +64,9 @@ const stats = computed(() => t('cdl.stats', { n: props.files.length, open: open.
 const STATUS: Record<string, MessageKey> = { A: 'gv.st.A', M: 'gv.st.M', D: 'gv.st.D', T: 'gv.st.T', R: 'cd.st.R', C: 'cd.st.C' };
 const statusText = (s: string): string => (STATUS[s] ? t(STATUS[s]!) : s);
 const tone = (s: string) => (s === 'D' ? 'danger' : s === 'A' ? 'success' : 'accent');
-/** Prefixo único por instância: o detalhe do grafo e o da comparação podem estar em "Todos" ao mesmo tempo, e os `id` (aria-controls) não podem se repetir. */
-const uid = Math.random().toString(36).slice(2, 8);
+/** Prefixo único por instância: o detalhe do grafo e o da comparação podem estar em "Todos" ao mesmo tempo, e os `id` (aria-controls) não podem se repetir.
+ *  `useId()` do Vue (como nos diálogos), não `Math.random()`: o id é estável e o CodeQL não o confunde com valor de segurança. */
+const uid = useId();
 const idOf = (i: number): string => `cdl-${uid}-${i}`;
 
 // --- largura (o aviso de "pouco espaço" vale para a lista toda) --------------------------------------------------------------------------------------------------------------
