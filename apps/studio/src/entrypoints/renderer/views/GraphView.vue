@@ -355,6 +355,18 @@ function jump(h: string): void {
 
 // --- comparar duas revisões (#295) -----------------------------------------------------------------------------------------------------------------------------------------
 const compare = ref<{ base: string; target: string } | null>(null);
+// pedido de fora (seletor de branch, lista de tags): abre a comparação e consome o pedido; `n` no :key do painel refaz a consulta se a comparação já estava aberta
+const compareKey = ref(0);
+watch(
+  () => ws.compareTarget,
+  (r) => {
+    if (!r || r.repoId !== props.repo.id) return;
+    compare.value = { base: r.base, target: r.target };
+    compareKey.value = r.n;
+    ws.compareTarget = null;
+  },
+  { immediate: true },
+);
 /** O primeiro commit marcado com Ctrl+clique: o segundo Ctrl+clique abre a comparação entre os dois. */
 const marked = ref('');
 function onRowClick(e: MouseEvent, c: CommitInfo): void {
@@ -560,6 +572,7 @@ async function createBranchHere(): Promise<void> {
 
     <ComparePanel
       v-if="compare"
+      :key="compareKey"
       :repo="repo"
       :base="compare.base"
       :target="compare.target"
@@ -569,6 +582,8 @@ async function createBranchHere(): Promise<void> {
       @file-at="(h: string, p: string) => openFileAt(p, h)"
       @file-history="(p: string) => ws.openTools(repo, 'file', p, 'history')"
       @blame="(p: string) => ws.openTools(repo, 'file', p, 'blame')"
+      @changed="ws.bump(repo.id)"
+      @conflict="ws.open('merge', repo)"
     />
     <div v-show="!compare" class="gv__body" :class="`gv__body--${split.orient}`">
       <div class="gv__main">

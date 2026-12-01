@@ -156,3 +156,30 @@ export function commitsMarkdown(commits: ReadonlyArray<{ shortHash: string; subj
 
 /** A mesma comparação com os lados trocados (a tela refaz a consulta). */
 export const swapped = (base: string, target: string): { base: string; target: string } => ({ base: target, target: base });
+
+// --- ações da comparação (#344) -------------------------------------------------------------------------------------------------------------------------------------------
+export interface BranchNames {
+  locals: readonly string[];
+  /** Com o remoto na frente: `origin/main`. */
+  remotes: readonly string[];
+  /** A branch atual (`null` com HEAD desanexado). */
+  current: string | null;
+}
+
+/**
+ * De uma comparação para um PR/MR: a ORIGEM é o alvo e tem de ser uma branch local (é ela que vai para o servidor); o DESTINO é a base, uma branch local
+ * ou remota (`origin/main` vira `main`). `HEAD` vale como a branch atual. `null` quando a comparação não é entre duas branches diferentes.
+ */
+export function changeRequestRefs(base: string, target: string, b: BranchNames): { base: string; head: string } | null {
+  const asLocal = (r: string): string | null => (r === 'HEAD' ? b.current : b.locals.includes(r) ? r : null);
+  const head = asLocal(target.trim());
+  const bt = base.trim();
+  const dest = asLocal(bt) ?? (b.remotes.includes(bt) && bt.includes('/') ? bt.slice(bt.indexOf('/') + 1) : null);
+  if (!head || !dest || head === dest) return null;
+  return { base: dest, head };
+}
+
+/** Os commits escolhidos para o cherry-pick, na ordem em que o git deve aplicá-los: do mais antigo ao mais novo (a lista da comparação vem do mais novo). */
+export function pickOrder<C extends { hash: string }>(listNewestFirst: readonly C[], chosen: ReadonlySet<string>): C[] {
+  return listNewestFirst.filter((c) => chosen.has(c.hash)).reverse();
+}

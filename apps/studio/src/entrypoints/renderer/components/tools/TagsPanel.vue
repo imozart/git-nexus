@@ -151,6 +151,7 @@ watch(() => ws.versions[props.repo.id], load);
         </div>
         <div class="tag__btns">
           <GnButton size="sm" tone="accent" data-testid="tag-go" @click="confirm = { kind: 'go', tag: x }">{{ t('tags.go') }}<GnTooltip :text="t('tags.goTip')" /></GnButton>
+          <GnButton size="sm" data-testid="tag-compare" @click="ws.openCompare(repo, x.name, 'HEAD')">{{ t('tags.compare') }}<GnTooltip :text="t('tags.compareTip', { tag: x.name })" /></GnButton>
           <GnButton v-if="remote?.ok && !onRemote(x.name)" size="sm" data-testid="tag-push" @click="push(x.name)">{{ t('tags.push') }}</GnButton>
           <GnButton size="sm" variant="ghost" tone="danger" data-testid="tag-delete" @click="confirm = { kind: 'delete-local', tag: x }">{{ t('tags.delete') }}</GnButton>
           <GnButton v-if="onRemote(x.name)" size="sm" variant="ghost" tone="danger" data-testid="tag-delete-remote" @click="confirm = { kind: 'delete-remote', tag: x }">{{ t('tags.deleteRemote') }}</GnButton>

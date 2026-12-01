@@ -52,6 +52,7 @@ export const WORKER_METHODS = [
   'deleteTag',
   'pushTag',
   'cherryPickCommit',
+  'cherryPickCommits',
   'pushWithLease',
   'revertCommit',
   'getInProgress',
