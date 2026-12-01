@@ -4,6 +4,50 @@ Tudo o que mudou no GitNexus, por versão. As versões seguem o [SemVer](https:/
 
 Este arquivo é **gerado a partir dos commits (Conventional Commits)** a cada release estável, no mesmo commit `chore(release)` que grava a versão: não é preciso editá-lo à mão. Cada versão lista **todos** os commits entre a estável anterior e ela, agrupados por tipo (novidades, correções, testes, CI…); só o commit de registro da própria release fica de fora. Os pacotes para baixar estão em cada [release](https://github.com/imozart/git-nexus/releases).
 
+## [1.27.0] - 2026-11-30
+
+### ✨ Novidades
+
+- **grafo:** detalhe do commit fixo e comparar revisões ([`1f74e77`](https://github.com/imozart/git-nexus/commit/1f74e77e63952bce4b8dadfdbdaf51c2479109db))
+- **grafo:** barra de busca compacta e filtros do grafo ([`1f75da9`](https://github.com/imozart/git-nexus/commit/1f75da900337155e65e2ef0ae0c6d95536e3f346))
+- **studio:** grafo com lista densa: colunas, chips de branch e tag e estado do commit ([`86f57d5`](https://github.com/imozart/git-nexus/commit/86f57d527fb8edcdaf022219c77ebe18b2af4ed3))
+- **studio:** primeiro uso guiado, dicas contextuais e folha de atalhos ([`671591b`](https://github.com/imozart/git-nexus/commit/671591bb38d71a0066b17950d2cd69807e2954f0))
+- **studio:** Log do Git separado entre o que a pessoa fez e o que roda em segundo plano ([`d94bf7f`](https://github.com/imozart/git-nexus/commit/d94bf7f2bbac786b0c2dba80ee96efed8329f76a))
+- **studio:** Ferramentas agrupadas, com o que o repositório não usa recolhido ([`8730769`](https://github.com/imozart/git-nexus/commit/87307698d6551088dbc8c913243166d018edcbd1))
+- **studio:** tela inicial com cartões ricos, ordenação, filtros e três densidades ([`9c7f214`](https://github.com/imozart/git-nexus/commit/9c7f214e1a17330c0ae2167d86f42379cf5ada78))
+- **studio:** central de Configurações com seções, busca, Git, atalhos remapeáveis e exportação ([`5a65977`](https://github.com/imozart/git-nexus/commit/5a659771624f65b0d085e5219137dd3b02abc068))
+- **studio:** conflitos sob demanda: faixa de operação em todas as visões e visão só quando há conflito ([`3d93e7d`](https://github.com/imozart/git-nexus/commit/3d93e7d2a21bd53d48aa7218306108d83f418e51))
+- **studio:** cabeçalho do repositório separando ações da identidade, com caminho completo ([`f059fbc`](https://github.com/imozart/git-nexus/commit/f059fbc88a2887185b26d44fab8f6643ffca7ffd))
+- **studio:** uma aba por repositório com seletor de visão (Staging, Grafo, Ferramentas, Conflitos) ([`d08ca65`](https://github.com/imozart/git-nexus/commit/d08ca65fe06e60eb3e38530a219ec89fbad95ac8))
+
+### 🐛 Correções
+
+- **git-core:** mensagens da comparação por chave (sem tm(pt, en) novo) ([`bca9ec8`](https://github.com/imozart/git-nexus/commit/bca9ec8763d2861ded034314872097c0b4ef96a9))
+- **git-core:** formato único do git log para parseLog (a busca e o rebase liam o e-mail como assunto) ([`180d2f6`](https://github.com/imozart/git-nexus/commit/180d2f66acd69f4f0b51bb3fc929c00608d9fb1d))
+- **git-core:** validação do e-mail das Configurações em tempo linear (ReDoS) ([`b07a8b8`](https://github.com/imozart/git-nexus/commit/b07a8b817aee9b55482e03932abdc623e93df060))
+- **git-core:** consulta do índice também descarta o resultado se o manifesto mudou no meio ([`2c7d563`](https://github.com/imozart/git-nexus/commit/2c7d563a79f74d437937943a3fa2c82a8c7c5e25))
+- **git-core:** consulta do índice descarta o resultado se o índice foi apagado no meio dela ([`0429871`](https://github.com/imozart/git-nexus/commit/0429871afaad08e51fce77eeb9994a65da34c5d8))
+- **studio:** atalho das visões vira Ctrl+Alt+1..4 e o período da história cobre o dia inteiro ([`c708b06`](https://github.com/imozart/git-nexus/commit/c708b06707f252932900dec92a6f16e20befb75d))
+
+### 📚 Documentação
+
+- creditar o Claude como contribuidor e assinar commits feitos por IA ([`ddfbcec`](https://github.com/imozart/git-nexus/commit/ddfbcec40de3ed58c952e9ebc7ad9e764df7f358))
+
+### 🧪 Testes
+
+- **ui:** cherry-pick.mjs liga Todos os branches no Grafo (padrão agora é o branch atual) ([`c1adece`](https://github.com/imozart/git-nexus/commit/c1adece80a7153733ca5737faa7aefe034d5e920))
+- **grafo:** identidade do Git no repositório do teste de filtros (CI sem config global) ([`ecae27c`](https://github.com/imozart/git-nexus/commit/ecae27ccf1872657b2256e08d1e965203e89093a))
+- **studio:** home-cartoes aceita caminho POSIX (a CI roda em Linux) ([`f00f005`](https://github.com/imozart/git-nexus/commit/f00f00506cc3cc978762e525a8d0c39e5bc9dc0b))
+
+### 🤖 CI/CD
+
+- **deps:** bump actions/dependency-review-action ([`2365432`](https://github.com/imozart/git-nexus/commit/2365432ff03c236751d934c0f3625c18f6892302))
+
+### 🧹 Manutenção
+
+- **deps-dev:** bump the ferramentas group with 2 updates ([`0cf8b90`](https://github.com/imozart/git-nexus/commit/0cf8b90a3c55937473b9bf93f01ec27fac6bb6b4))
+- **deps-dev:** bump electron ([`eaa44f8`](https://github.com/imozart/git-nexus/commit/eaa44f8f99a28e2986b0a8d76b0fece41d3b9a26))
+
 ## [1.26.0] - 2026-11-25
 
 ### ✨ Novidades
@@ -560,6 +604,7 @@ Este arquivo é **gerado a partir dos commits (Conventional Commits)** a cada re
 
 - Initial commit ([`3836781`](https://github.com/imozart/git-nexus/commit/3836781649b234584ffc6d07731856ed0a7d186a))
 
+[1.27.0]: https://github.com/imozart/git-nexus/compare/v1.26.0...v1.27.0
 [1.26.0]: https://github.com/imozart/git-nexus/compare/v1.25.0...v1.26.0
 [1.25.0]: https://github.com/imozart/git-nexus/compare/v1.24.0...v1.25.0
 [1.24.0]: https://github.com/imozart/git-nexus/compare/v1.23.0...v1.24.0
