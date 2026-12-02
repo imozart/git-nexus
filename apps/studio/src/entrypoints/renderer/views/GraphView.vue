@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, triggerRef, watch } from 'vue';
-import { GnBadge, GnButton, GnDialog, GnIcon, GnIconButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnDialog, GnIcon, GnIconButton, GnSegmented, GnSkeleton, GnTooltip, rowsThatFit } from '@git-nexus/ui-kit';
 import { createGraphBuilder, filterBreaksGraph, wantsCommitGraph, type HistoryFilter, type CommitInfo, type FileAtRevision, type GraphRow, type HistoryHit, type HistoryQuery, type RepoSummary, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { useWorkspaceStore } from '../stores/workspace';
@@ -38,7 +38,7 @@ const rows = shallowRef<GraphRow[]>([]);
 const lanes = ref(1);
 const hasMore = ref(false);
 const error = ref('');
-const loading = ref(false);
+const loading = ref(true); // a carga começa ao montar: sem um quadro de "sem commits" antes dela
 const selectedHash = ref('');
 /** O filtro do Grafo (branches, autor, período, pasta, merges...), lembrado por repositório. Vale no Git, não aqui: a lista é recarregada com ele. */
 const FILTER_KEY = `gitnexus.graphFilter.${props.repo.id}`;
@@ -188,6 +188,8 @@ const viewportH = ref(600);
 const range = computed(() => visibleRange(scrollTop.value, viewportH.value, rowH.value, shown.value.length));
 const windowItems = computed(() => shown.value.slice(range.value.start, range.value.end));
 const offsetY = computed(() => range.value.start * rowH.value);
+/** Nada para mostrar ainda (primeira carga, ou busca na história sem resultado até agora): a lista mostra o formato do que vem. */
+const waiting = computed(() => !shown.value.length && !error.value && (hits.value ? searching.value : loading.value));
 let ro: ResizeObserver | undefined;
 function onScroll(): void {
   // sem requestAnimationFrame: o evento de rolagem já vem no ritmo dos quadros, e a janela precisa acompanhar mesmo com a página em segundo plano
@@ -565,7 +567,7 @@ async function createBranchHere(): Promise<void> {
   <div class="gv">
     <header class="gv__head">
       <strong>{{ repo.name }}</strong>
-      <span class="muted" data-testid="gv-count">{{ hits ? t('gv.results', { n: hits.length }) : counts ? t('gv.commitsOf', { n: counts.count, total: counts.total }) : t('gv.commitsAll', { n: commits.length }) }}{{ !hits && !counts && hasMore ? '+' : '' }}</span>
+      <span class="muted" :style="waiting && !hits ? { visibility: 'hidden' } : undefined" data-testid="gv-count">{{ hits ? t('gv.results', { n: hits.length }) : counts ? t('gv.commitsOf', { n: counts.count, total: counts.total }) : t('gv.commitsAll', { n: commits.length }) }}{{ !hits && !counts && hasMore ? '+' : '' }}</span>
       <GraphFilters v-model="filter" :repo-path="repo.path" :repo-id="repo.id" />
       <Transition name="gn-list"><span v-if="note" class="gv__note" role="status">{{ note }}</span></Transition>
       <span class="spacer" />
@@ -596,6 +598,7 @@ async function createBranchHere(): Promise<void> {
       @changed="ws.bump(repo.id)"
       @conflict="ws.open('merge', repo)"
     />
+    <span class="gn-sr" role="status">{{ waiting ? t('gv.loading') : '' }}</span>
     <div v-show="!compare" class="gv__body" :class="`gv__body--${split.orient}`">
       <div class="gv__main">
         <!-- cabeçalho das colunas: as divisórias redimensionam (arrastar, setas, duplo clique) e o menu liga e desliga colunas -->
@@ -632,10 +635,12 @@ async function createBranchHere(): Promise<void> {
           tabindex="0"
           :aria-label="t('gv.list')"
           :aria-activedescendant="selected && windowItems.includes(selected) ? `gv-opt-${selected.hash}` : undefined"
+          :aria-busy="waiting"
           data-testid="gv-list"
           @scroll.passive="onScroll"
           @keydown="onListKey"
         >
+          <GnSkeleton v-if="waiting" variant="row" :rows="rowsThatFit(viewportH, rowH)" :row-height="rowH" :columns="grid" :cells="2 + visible.length" data-testid="gv-skeleton" />
           <div class="gv__spacer" :style="{ height: shown.length * rowH + 'px' }">
             <div class="gv__win" :style="{ transform: `translateY(${offsetY}px)` }">
               <div

@@ -6,6 +6,8 @@ import { t } from '../i18n';
 import { filterRepos, needsAttention as summaryNeedsAttention, nextSort, parseHomePrefs, sortRepos, type HomeDensity, type HomeFilter, type HomeSort } from '../home-core';
 
 const HOME_PREFS_KEY = 'gitnexus.home';
+/** Quantos repositórios havia da última vez: é quanto espaço a lista reserva enquanto o catálogo carrega. */
+const HOME_COUNT_KEY = 'gitnexus.homeCount';
 /** Quantos repositórios resumem ao mesmo tempo (cada resumo roda dois processos curtos do git): com 200 repositórios, 6 por vez mantém a tela fluida. */
 const SUMMARY_CONCURRENCY = 6;
 
@@ -14,6 +16,9 @@ export const useRepositoriesStore = defineStore('repositories', () => {
   const query = ref('');
   /** A primeira leitura do catálogo terminou (antes disso, "catálogo vazio" seria um falso aviso). */
   const loaded = ref(false);
+  /** Não deu para ler o catálogo: para de mostrar a lista carregando. */
+  const loadFailed = ref(false);
+  const expected = Math.min(50, Math.max(0, Math.floor(Number((typeof localStorage === 'undefined' ? null : localStorage.getItem(HOME_COUNT_KEY)) ?? 0)) || 0));
   const busy = ref(false);
   const message = ref<{ kind: 'info' | 'error'; text: string } | null>(null);
   /** Diálogo de clonar / criar repositório aberto na tela inicial (a paleta de comandos também o abre). */
@@ -27,6 +32,9 @@ export const useRepositoriesStore = defineStore('repositories', () => {
   const filters = ref<HomeFilter[]>(saved.filters);
   watch([sort, dir, density, filters], () => {
     if (typeof localStorage !== 'undefined') localStorage.setItem(HOME_PREFS_KEY, JSON.stringify({ sort: sort.value, dir: dir.value, density: density.value, filters: filters.value }));
+  });
+  watch(() => [loaded.value, repos.value.length] as const, ([ok, n]) => {
+    if (ok && typeof localStorage !== 'undefined') localStorage.setItem(HOME_COUNT_KEY, String(n));
   });
   /** Escolhe a ordenação (a mesma de novo inverte a direção). */
   function setSort(s: HomeSort): void {
@@ -42,7 +50,12 @@ export const useRepositoriesStore = defineStore('repositories', () => {
   const filtered = computed(() => sortRepos(filterRepos(repos.value, summaries.value, filters.value, query.value), summaries.value, sort.value, dir.value));
 
   async function load(): Promise<void> {
-    repos.value = await api.getKnownRepositories();
+    try {
+      repos.value = await api.getKnownRepositories();
+    } catch (e) {
+      loadFailed.value = true;
+      throw e;
+    }
     loaded.value = true;
     void refreshSummaries();
   }
@@ -172,5 +185,5 @@ export const useRepositoriesStore = defineStore('repositories', () => {
     await load();
   }
 
-  return { loaded, createDialog, summaries, working, progress, report, sort, dir, density, filters, setSort, toggleFilter, needsAttention, refreshSummaries, fetchAll, pullSafe, syncOne, repos, query, busy, message, filtered, load, scanRoots, scanPaths, addRepository, addPath, remove, touch };
+  return { loaded, loadFailed, expected, createDialog, summaries, working, progress, report, sort, dir, density, filters, setSort, toggleFilter, needsAttention, refreshSummaries, fetchAll, pullSafe, syncOne, repos, query, busy, message, filtered, load, scanRoots, scanPaths, addRepository, addPath, remove, touch };
 });

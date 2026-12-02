@@ -114,6 +114,30 @@ As classes ficam no `tokens.scss`. Todas usam os mesmos keyframes (`gn-move-in` 
 
 A volta ao Staging ficou mais pesada porque, por 140 ms, o navegador desenha as duas visões.
 
+## Listas que carregam (GnSkeleton)
+
+Enquanto uma lista carrega, ela mostra o formato do que vem, no lugar de "Carregando…". O espaço já fica reservado, então nada pula quando os dados chegam.
+
+| `variant` | Para quê | Altura |
+|---|---|---|
+| `line` | uma linha de texto | a da linha de quem o contém |
+| `row` | linhas de lista, com as mesmas colunas (`columns`, `cells`) | `rowHeight` |
+| `block` | um retângulo | `rowHeight` |
+
+Quanto espaço cada lista reserva:
+
+| Lista | De onde vem a quantidade |
+|---|---|
+| Tela inicial | quantos repositórios havia da última vez (`gitnexus.homeCount`) |
+| Arquivos do Staging | o estado que a tela inicial já leu; sem ele, uma linha por grupo |
+| Grafo e pesquisa | quantas linhas cabem na área à vista (`rowsThatFit`) |
+
+- **Limite:** se os números do Staging mudarem entre uma leitura e outra, a lista se ajusta e pode mudar de lugar.
+- **Leitor de tela:** o desenho é `aria-hidden`. Quem o usa põe `aria-busy` na lista e um texto com a classe `gn-sr`.
+- **Movimento:** um reflexo só, feito com `transform` e `--gn-motion-loop`. Com movimento reduzido ele some e as barras ficam esmaecidas.
+- **Carga rápida:** as barras só aparecem depois de 120 ms, para não piscar.
+- **Teste:** `skeleton.mjs` segura as respostas e compara a posição de tudo antes e depois. O GIF sai da cena `carregando` do `media.mjs` (`GN_MEDIA_THEME=light` grava o tema claro).
+
 ## Barra de título
 
 A janela não usa a barra de título do sistema: os botões de minimizar, maximizar e fechar ficam na mesma faixa das abas (`core__top`), uma só faixa no topo. O processo principal escolhe a moldura (`apps/studio/src/shared/title-bar.ts`, `titleBarMode`) e a passa ao preload; a interface a lê em `api.titleBar` e marca o `<html>` com `data-titlebar`:

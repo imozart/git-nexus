@@ -591,6 +591,7 @@ const ptBR = {
   'home.noUpstreamBadge': 'sem upstream',
   'home.upToDate': 'em dia',
   'home.noStatus': 'sem acesso ao status',
+  'home.loading': 'Carregando os repositórios…',
   'home.loadingStatus': 'carregando status…',
   'home.fetching': 'buscando…',
   'home.updating': 'atualizando…',
@@ -1007,6 +1008,7 @@ const ptBR = {
   'tree.showAll': 'Mostrar todos ({n} restantes)',
   'tree.emptyFilter': 'Nenhum arquivo corresponde ao filtro.',
   'tree.emptyChanges': 'Nenhuma alteração.',
+  'tree.loading': 'Carregando os arquivos…',
   'tree.emptyNew': 'Nenhum arquivo novo.',
   'tree.hint': 'Arraste arquivos para “Alterações” para incluí-los. Botão do meio ou direito: mais ações.',
   // --- tela do repositório (staging) --------------------
@@ -1426,6 +1428,7 @@ const ptBR = {
   'bd.revHint': 'O HEAD fica desanexado: commits novos não pertencem a nenhuma branch até você criar uma.',
   'bd.go': 'Ir',
   'gv.noMatch': 'Nenhum commit corresponde à busca.',
+  'gv.loading': 'Carregando os commits…',
   'gv.noCommits': 'Este repositório ainda não tem commits.',
   'gv.commitsOf': '{n} de {total} commits',
   'gf.title': 'Filtrar o grafo',

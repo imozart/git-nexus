@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnIconButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnIconButton, GnSegmented, GnSkeleton, GnTooltip } from '@git-nexus/ui-kit';
 import { syncState, type RepoSummary, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { HOME_DENSITIES, HOME_FILTERS, HOME_SORTS, changesOf, defaultDir, type HomeDensity, type HomeFilter, type HomeSort } from '../home-core';
@@ -112,6 +112,9 @@ const ariaSort = (c: { sort?: HomeSort }): string => (c.sort && c.sort === store
 const CHUNK = 40;
 const shown = ref(CHUNK);
 const rows = computed(() => store.filtered.slice(0, shown.value));
+/** O catálogo ainda não chegou: a lista mostra o formato dos cartões, na quantidade da última vez. */
+const catalogLoading = computed(() => !store.loaded && !store.loadFailed);
+const listBusy = computed(() => catalogLoading.value || rows.value.some((r) => !store.summaries[r.id]));
 let timer: ReturnType<typeof setTimeout> | undefined;
 function grow(): void {
   clearTimeout(timer);
@@ -177,7 +180,7 @@ async function onMenu(id: string): Promise<void> {
       <GnButton type="submit" :disabled="store.busy || !manualPath.trim()">{{ t('home.addPath') }}</GnButton>
     </form>
 
-    <div v-if="store.repos.length" class="conn__bar">
+    <div v-if="store.repos.length || (catalogLoading && store.expected)" class="conn__bar">
       <input v-model="store.query" class="conn__search" :placeholder="t('home.search')" :aria-label="t('home.search')" />
       <div class="conn__sort" data-testid="home-sort">
         <span class="muted conn__lbl">{{ t('home.sortBy') }}</span>
@@ -186,11 +189,11 @@ async function onMenu(id: string): Promise<void> {
       </div>
       <GnSegmented :model-value="store.density" :options="densityOptions" :aria-label="t('home.density')" :title="t('home.density')" data-testid="home-density" @update:model-value="store.density = $event as HomeDensity" />
     </div>
-    <div v-if="store.repos.length" class="conn__bar conn__bar--filters">
+    <div v-if="store.repos.length || (catalogLoading && store.expected)" class="conn__bar conn__bar--filters">
       <div class="conn__chips" role="group" :aria-label="t('home.filter')">
         <GnButton v-for="f in HOME_FILTERS" :key="f" size="sm" :tone="store.filters.includes(f) ? 'accent' : 'neutral'" :aria-pressed="store.filters.includes(f)" :data-filter="f" @click="store.toggleFilter(f)">{{ t(FILTER_KEYS[f]) }}</GnButton>
       </div>
-      <span class="muted conn__count" role="status" data-testid="home-count">{{ countText }}</span>
+      <span class="muted conn__count" :style="catalogLoading ? { visibility: 'hidden' } : undefined" role="status" data-testid="home-count">{{ countText }}</span>
       <span class="conn__grow" />
       <GnButton size="sm" :disabled="!!store.progress" @click="store.refreshSummaries()">{{ t('home.refreshStatus') }}</GnButton>
       <GnButton size="sm" tone="accent" :disabled="!!store.progress" @click="store.fetchAll()">{{ t('home.fetchAll') }}<GnTooltip :text="t('home.fetchAllTitle')" /></GnButton>
@@ -237,9 +240,10 @@ async function onMenu(id: string): Promise<void> {
         </div>
       </div>
     </section>
-    <p v-else-if="!store.filtered.length && !store.busy" class="muted empty">{{ t('home.noMatch') }}</p>
+    <p v-else-if="store.loaded && !store.filtered.length && !store.busy" class="muted empty">{{ t('home.noMatch') }}</p>
 
-    <div v-if="store.filtered.length" class="conn__wrap">
+    <span class="gn-sr" role="status">{{ catalogLoading ? t('home.loading') : '' }}</span>
+    <div v-if="store.filtered.length || (catalogLoading && store.expected)" class="conn__wrap">
       <!-- cabeçalho do modo Tabela: cada coluna ordenável é um botão (a ordem também está no seletor acima, para quem não usa a tabela) -->
       <div v-if="store.density === 'table'" class="conn__thead" data-testid="home-thead">
         <template v-for="c in COLUMNS" :key="c.key">
@@ -251,7 +255,22 @@ async function onMenu(id: string): Promise<void> {
         <span class="th th--btns" />
       </div>
 
-      <ul class="conn__list" :class="`conn__list--${store.density}`" :aria-label="t('home.title')" data-testid="home-list">
+      <!-- os mesmos cartões, sem dados: o CSS de cada densidade dá a altura -->
+      <div v-if="catalogLoading" class="conn__list" :class="`conn__list--${store.density}`" aria-hidden="true" data-testid="home-skeleton">
+        <div v-for="i in store.expected" :key="i" class="repo">
+          <div class="repo__main">
+            <div class="repo__c repo__c--name"><strong class="repo__skname"><GnSkeleton width="100%" /></strong></div>
+            <div class="repo__c repo__c--branch"><GnBadge class="repo__skbadge" aria-hidden="true">&nbsp;</GnBadge></div>
+            <div class="repo__c repo__c--sync" />
+            <div class="repo__c repo__c--state repo__state"><GnBadge class="repo__skbadge" aria-hidden="true">&nbsp;</GnBadge></div>
+            <div class="repo__c repo__c--commit"><GnSkeleton width="45%" /></div>
+            <div class="repo__c repo__c--age"><GnSkeleton v-if="store.density !== 'comfortable'" width="70%" /></div>
+            <div class="repo__foot"><span class="repo__path"><GnSkeleton width="30%" /></span></div>
+          </div>
+          <div class="repo__btns repo__btns--skel"><GnButton size="sm" tabindex="-1" disabled>{{ t('home.open') }}</GnButton><GnButton size="sm" tabindex="-1" disabled>{{ t('home.fetch') }}</GnButton></div>
+        </div>
+      </div>
+      <ul v-else class="conn__list" :class="`conn__list--${store.density}`" :aria-label="t('home.title')" :aria-busy="listBusy" data-testid="home-list">
         <li v-for="r in rows" :key="r.id" class="repo" :data-repo="r.name" @dblclick="open(r)">
           <div class="repo__main" @click="open(r)">
             <div class="repo__c repo__c--name">
@@ -259,7 +278,8 @@ async function onMenu(id: string): Promise<void> {
               <GnBadge v-if="r.isWsl" tone="accent">WSL2</GnBadge>
             </div>
             <div class="repo__c repo__c--branch">
-              <GnBadge v-if="sum(r)" tone="accent">⎇ {{ sum(r)!.branch }}<GnTooltip :text="sum(r)!.upstream ? t('home.upstream', { name: sum(r)!.upstream ?? '' }) : t('home.noUpstream')" /></GnBadge>
+              <GnBadge v-if="!sum(r) && !sumError(r)" class="repo__skbadge" aria-hidden="true">&nbsp;</GnBadge>
+              <GnBadge v-else-if="sum(r)" tone="accent">⎇ {{ sum(r)!.branch }}<GnTooltip :text="sum(r)!.upstream ? t('home.upstream', { name: sum(r)!.upstream ?? '' }) : t('home.noUpstream')" /></GnBadge>
             </div>
             <div class="repo__c repo__c--sync"><SyncIndicator v-if="sum(r)" :sync="sum(r)!" hide-no-upstream /></div>
             <div class="repo__c repo__c--state repo__state">
@@ -271,7 +291,7 @@ async function onMenu(id: string): Promise<void> {
                 <GnBadge v-if="syncState(sum(r)!) === 'in-sync' && !changesOf(sum(r)!) && !sum(r)!.conflicted" tone="success">{{ t('home.upToDate') }}</GnBadge>
               </template>
               <span v-else-if="sumError(r)" class="state-err">{{ t('home.noStatus') }}<GnTooltip :text="sumError(r)" /></span>
-              <span v-else class="muted">{{ t('home.loadingStatus') }}</span>
+              <template v-else><span class="gn-sr">{{ t('home.loadingStatus') }}</span><GnBadge class="repo__skbadge" aria-hidden="true">&nbsp;</GnBadge></template>
               <span v-if="store.working[r.id]" class="muted">{{ store.working[r.id] === 'fetch' ? t('home.fetching') : t('home.updating') }}</span>
             </div>
             <div class="repo__c repo__c--commit" data-testid="home-commit">
@@ -283,6 +303,7 @@ async function onMenu(id: string): Promise<void> {
                 </template>
                 <span v-else class="muted">{{ t('home.noCommits') }}</span>
               </template>
+              <GnSkeleton v-else-if="!sumError(r)" width="45%" />
             </div>
             <div class="repo__c repo__c--age muted" data-testid="home-age">{{ sum(r)?.lastCommit ? agoText(sum(r)!.lastCommit!.date) : '' }}</div>
             <div class="repo__foot">
@@ -374,6 +395,11 @@ async function onMenu(id: string): Promise<void> {
   &:hover { border-color: var(--gn-accent); }
   &__main { flex: 1; min-width: 0; cursor: pointer; }
   &__btns { display: flex; flex-shrink: 0; gap: 6px; }
+  &__btns--skel { visibility: hidden; }
+  &__path .gn-skel { direction: ltr; }
+  &__skname { display: inline-block; width: 120px; }
+  // o selo com um espaço no lugar do texto: a linha de base (e a altura da linha) é a do selo de verdade
+  &__skbadge { width: 84px; border-color: transparent !important; background: color-mix(in srgb, var(--gn-muted) 26%, transparent); opacity: var(--gn-ind-opacity, 1); }
   &__c { min-width: 0; }
   &__state { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
   &__msg { color: var(--gn-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }

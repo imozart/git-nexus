@@ -107,6 +107,7 @@ html[data-ligatures='on'] { --gn-ligatures: normal; }
 /* movimento: entrada de diálogos e da paleta (pop) e de menus, popovers e tooltip (fade); uso: animation: gn-pop-in var(--gn-enter) ease-out */
 @keyframes gn-pop-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes gn-fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes gn-shimmer { to { transform: translateX(100%); } } /* o reflexo do GnSkeleton */
 /* transições do Vue (<Transition name="gn-view|gn-slide"> e <TransitionGroup name="gn-list">): um só par de keyframes; cada classe diz de onde o elemento vem e
    para onde vai (--gn-move-x/y). Só opacity e transform, com --gn-motion-base. Quem sai não recebe clique. */
 @keyframes gn-move-in { from { opacity: 0; transform: translate(var(--gn-move-x, 0), var(--gn-move-y, 0)); } }
@@ -120,6 +121,9 @@ html[data-ligatures='on'] { --gn-ligatures: normal; }
 :root[data-reduced-motion='true'] { --gn-motion-fast: 0.01ms; --gn-motion-base: 0.01ms; --gn-motion-slow: 0.01ms; --gn-motion-loop: 0s; --gn-ind-width: 100%; --gn-ind-opacity: 0.6; }
 
 *, *::before, *::after { box-sizing: border-box; }
+
+/* texto só para o leitor de tela */
+.gn-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
 
 .gn-view-enter-active, .gn-slide-enter-active, .gn-list-enter-active { animation: gn-move-in var(--gn-motion-base) ease-out; }
 .gn-view-leave-active, .gn-slide-leave-active, .gn-list-leave-active { animation: gn-move-out var(--gn-motion-base) ease-out forwards; pointer-events: none; }

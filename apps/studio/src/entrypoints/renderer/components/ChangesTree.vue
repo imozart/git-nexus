@@ -1,13 +1,21 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
-import { GnButton, GnIcon, GnTooltip } from '@git-nexus/ui-kit';
+import { GnButton, GnIcon, GnSkeleton, GnTooltip } from '@git-nexus/ui-kit';
 import type { FileEntry } from '@git-nexus/git-core/pure';
 import { checkState, groupEntries, hasStaged, splitPath, statusLabel, statusLetter, type CheckState } from '../changes';
 import { t } from '../i18n';
 
 type GroupId = 'changes' | 'unversioned';
 
-const props = defineProps<{ entries: FileEntry[]; conflicted: string[]; activePath: string | null }>();
+const props = defineProps<{
+  entries: FileEntry[];
+  conflicted: string[];
+  activePath: string | null;
+  /** A primeira carga: cada grupo mostra o formato das linhas, na quantidade esperada. */
+  loading?: boolean;
+  /** Quantos arquivos se espera em cada grupo (o estado que a tela inicial já leu); sem isso, uma linha. */
+  expected?: Record<GroupId, number>;
+}>();
 const emit = defineEmits<{
   (e: 'open', path: string): void;
   /** Incluir (true) ou remover (false) do commit. */
@@ -210,14 +218,15 @@ watch(
 
 <template>
   <div ref="root" class="tree" tabindex="0" @mousedown="onBandStart" @keydown="onKey">
-    <div class="summary">
+    <span class="gn-sr" role="status">{{ loading ? t('tree.loading') : '' }}</span>
+    <div class="summary" :class="{ 'summary--loading': loading }">
       <span><b>{{ included }}</b> {{ t('tree.inCommit') }}<GnTooltip :text="t('tree.stagedTitle')" /></span>
       <span class="sep">·</span>
       <span><b>{{ pending }}</b> {{ t('tree.pending', { n: pending }) }}<GnTooltip :text="t('tree.pendingTitle')" /></span>
       <span v-if="selection.size > 1" class="sel">{{ t('tree.selected', { n: selection.size }) }}</span>
     </div>
     <input
-      v-if="entries.length > 30 || filter"
+      v-if="(loading && expected ? expected.changes + expected.unversioned : entries.length) > 30 || filter"
       v-model="filter"
       class="filter"
       :placeholder="t('tree.filter')"
@@ -265,10 +274,13 @@ watch(
           @change="toggleGroup(g)"
         />
         <span class="grp__title" @click="selectGroup(g)">{{ g === 'changes' ? t('tree.changes') : t('tree.unversioned') }}</span>
-        <span class="grp__count">{{ t('tree.files', { n: groups[g].length }) }}</span>
+        <span class="grp__count">{{ t('tree.files', { n: loading && expected ? expected[g] : groups[g].length }) }}</span>
       </div>
 
-      <div v-show="!collapsed[g]">
+      <div v-show="!collapsed[g]" :aria-busy="!!loading">
+        <template v-if="loading">
+          <div v-for="i in Math.min(expected?.[g] ?? 0, PAGE)" :key="i" class="fileskel"><span class="st" aria-hidden="true" /><GnSkeleton /></div>
+        </template>
         <div
           v-for="r in rows(g)"
           :key="r.e.path"
@@ -300,7 +312,8 @@ watch(
           <GnButton size="sm" @click="showMore(g)">{{ t('tree.showMore', { n: Math.min(PAGE, hidden(g)) }) }}</GnButton>
           <GnButton v-if="hidden(g) > PAGE" size="sm" @click="showMore(g, true)">{{ t('tree.showAll', { n: hidden(g) }) }}</GnButton>
         </div>
-        <p v-if="!groups[g].length" class="empty">{{ filter ? t('tree.emptyFilter') : g === 'changes' ? t('tree.emptyChanges') : t('tree.emptyNew') }}</p>
+        <p v-if="loading && !expected?.[g]" class="empty"><GnSkeleton width="45%" /></p>
+        <p v-else-if="!loading && !groups[g].length" class="empty">{{ filter ? t('tree.emptyFilter') : g === 'changes' ? t('tree.emptyChanges') : t('tree.emptyNew') }}</p>
       </div>
     </section>
 
@@ -328,6 +341,7 @@ watch(
   b { color: var(--gn-text); }
   .sep { opacity: 0.5; }
   .sel { margin-left: auto; color: var(--gn-accent); }
+  &--loading > * { visibility: hidden; } // "0 pendente" antes de ler seria falso; o espaço fica
 }
 .grp {
   border-bottom: 1px solid var(--gn-border);
@@ -354,13 +368,17 @@ watch(
   &--closed { transform: rotate(-90deg); }
 }
 .cb { margin: 0; accent-color: var(--gn-accent); cursor: pointer; flex-shrink: 0; }
-.file {
+// a linha do arquivo e a linha que ocupa o lugar dela na primeira carga: a mesma caixa, a mesma altura
+.file, .fileskel {
   display: flex;
   align-items: center;
   gap: 6px;
   padding: 2px 8px 2px 28px;
   cursor: default;
   white-space: nowrap;
+}
+.fileskel .st { border-color: transparent; background: color-mix(in srgb, var(--gn-muted) 26%, transparent); opacity: var(--gn-ind-opacity, 1); }
+.file {
   &:hover { background: var(--gn-surface-2); }
   &--sel { background: rgba(79, 134, 247, 0.16); }
   &--active { background: rgba(79, 134, 247, 0.34); }
