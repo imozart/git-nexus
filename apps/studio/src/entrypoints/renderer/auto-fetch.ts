@@ -4,6 +4,7 @@
 import { ref, watch } from 'vue';
 import { api } from './api';
 import { AUTO_FETCH_MIN_MS, dueForFetch } from './auto-fetch-core';
+import { DEFAULT_FETCH_MINUTES, parseFetchMinutes } from './prefs-core';
 import { runSyncOp } from './sync-ops';
 
 const KEY = 'gitnexus.autoFetch';
@@ -11,6 +12,11 @@ const KEY = 'gitnexus.autoFetch';
 /** Preferência "Buscar automaticamente" (ligada por padrão; fica no localStorage, ou seja, no diretório portátil). */
 export const autoFetchEnabled = ref(localStorage.getItem(KEY) !== '0');
 watch(autoFetchEnabled, (v) => localStorage.setItem(KEY, v ? '1' : '0'));
+
+/** De quantos em quantos minutos (Configurações > Geral). */
+const MINUTES_KEY = 'gitnexus.autoFetchMinutes';
+export const autoFetchMinutes = ref(parseFetchMinutes(localStorage.getItem(MINUTES_KEY)));
+watch(autoFetchMinutes, (v) => (v === DEFAULT_FETCH_MINUTES ? localStorage.removeItem(MINUTES_KEY) : localStorage.setItem(MINUTES_KEY, String(v))));
 
 /** Última tentativa de cada repositório (vale entre telas: reabrir o repositório não busca de novo antes de passar o intervalo). */
 const attempts = new Map<string, number>();
@@ -23,7 +29,7 @@ export const AUTO_FETCH_TICK_MS = Math.min(60_000, AUTO_FETCH_MIN_MS);
  * Devolve `true` só quando a busca terminou com sucesso (aí vale reler o resumo); em qualquer outro caso, `false` e sem erro.
  */
 export async function autoFetch(repoPath: string, lastFetch: number | null | undefined, now = Date.now()): Promise<boolean> {
-  if (!autoFetchEnabled.value || !dueForFetch(now, attempts.get(repoPath), lastFetch)) return false;
+  if (!autoFetchEnabled.value || !dueForFetch(now, attempts.get(repoPath), lastFetch, autoFetchMinutes.value * 60_000)) return false;
   try {
     const r = await runSyncOp(
       repoPath,

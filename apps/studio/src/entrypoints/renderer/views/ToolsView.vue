@@ -200,7 +200,7 @@ async function onNavKey(e: KeyboardEvent): Promise<void> {
     width: 100%;
     font: inherit;
     font-size: 12.5px;
-    padding: 5px 10px;
+    padding: var(--gn-gap-row) 10px;
     color: var(--gn-muted);
     border: 1px solid transparent;
     border-radius: 6px;

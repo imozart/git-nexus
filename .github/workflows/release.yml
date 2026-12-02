@@ -7,7 +7,7 @@ name: Release
 # padrão). Merge só de docs/test/ci/style/chore não gera versão nem instaladores; esses commits entram no changelog da próxima release.
 # Execução manual (Run workflow) publica sempre.
 # Canais: stable (padrão, a cada merge) e beta (toda segunda-feira, se houver novidade, ou à mão: Actions > Release > Run workflow > channel = beta). O beta sai como
-# pré-lançamento (vX.Y.Z-beta.N): não vira "última versão", não gera manifestos de pacote e não aparece como atualização no app.
+# pré-lançamento (vX.Y.Z-beta.N): não vira "última versão", não gera manifestos de pacote e só aparece como atualização no app para quem escolheu o canal beta.
 # Depois de uma release ESTÁVEL, o job "Registrar a versão e o CHANGELOG" (release-sync.yml) grava a versão nos package.json e a entrada
 # do CHANGELOG.md na main, num commit chore(release).
 

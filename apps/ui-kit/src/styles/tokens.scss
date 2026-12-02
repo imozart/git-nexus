@@ -17,6 +17,10 @@
   --gn-success: #4fb56a;
   --gn-warn: #e0a93b;
   --gn-radius: 6px;
+  /* densidade (Configurações > Aparência): o espaço de cima e de baixo das linhas. 1 = compacta (padrão), 2 = confortável (data-density no <html>) */
+  --gn-density: 1;
+  --gn-gap-file: calc(var(--gn-density) * 2px); /* linha de arquivo: 2px ou 4px */
+  --gn-gap-row: calc(2px + var(--gn-density) * 3px); /* linha de menu e de lista: 5px ou 8px */
   /* texto sobre o preenchimento sólido de cada tom (escuro nos tons claros do tema escuro) */
   --gn-on-success: #0d1a11;
   --gn-on-warn: #1c1503;
@@ -104,6 +108,7 @@
 html[data-font-ui='system'] { --gn-font-ui: var(--gn-font-sans); --gn-font-size: 13px; --gn-line: 1.45; } /* os valores de antes */
 html[data-font-code='system'] { --gn-font-code: var(--gn-font-mono-system); }
 html[data-ligatures='on'] { --gn-ligatures: normal; }
+html[data-density='comfortable'] { --gn-density: 2; }
 /* movimento: entrada de diálogos e da paleta (pop) e de menus, popovers e tooltip (fade); uso: animation: gn-pop-in var(--gn-enter) ease-out */
 @keyframes gn-pop-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes gn-fade-in { from { opacity: 0; } to { opacity: 1; } }

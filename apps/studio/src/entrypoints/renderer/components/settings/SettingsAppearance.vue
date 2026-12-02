@@ -1,9 +1,14 @@
 <script setup lang="ts">
-// Configurações > Aparência: tema, movimento, fonte da interface, fonte do código e ligaduras, com pré-visualização. Vale na hora e fica guardado.
-import { computed } from 'vue';
+// Configurações > Aparência: tema, movimento, densidade, zoom, fonte da interface, fonte do código e ligaduras, com pré-visualização. Vale na hora e fica guardado.
+import { computed, ref } from 'vue';
 import { GnSegmented } from '@git-nexus/ui-kit';
 import { FONT_PREFS, fontCode, fontUi, ligatures, setFontCode, setFontUi, setLigatures } from '../../font';
-import { t } from '../../i18n';
+import { errMsg } from '../../api';
+import { t, type MessageKey } from '../../i18n';
+import { uiDensity } from '../../prefs';
+import { UI_DENSITIES, type UiDensity } from '../../prefs-core';
+import { setZoom, zoom } from '../../zoom';
+import { ZOOM_STEPS } from '../../../zoom';
 import { MOTION_PREFS, motionPref, setMotionPref } from '../../motion';
 import { THEME_PREFS, setThemePref, themePref, type ThemePref } from '../../theme';
 import ComboBox from '../ComboBox.vue';
@@ -11,6 +16,18 @@ import ComboBox from '../ComboBox.vue';
 const themeOptions = computed(() => THEME_PREFS.map((p) => ({ value: p, label: t(`theme.${p}`) })));
 const motionOptions = computed(() => MOTION_PREFS.map((p) => ({ value: p, label: t(`motion.${p}`) })));
 const fontOptions = computed(() => FONT_PREFS.map((p) => ({ value: p, label: t(`font.${p}`) })));
+const DENSITY_LABEL: Record<UiDensity, MessageKey> = { compact: 'settings.density.compact', comfortable: 'settings.density.comfortable' };
+const densityOptions = computed(() => UI_DENSITIES.map((d) => ({ value: d, label: t(DENSITY_LABEL[d]) })));
+const zoomOptions = computed(() => ZOOM_STEPS.map((z) => ({ value: String(z), label: `${Math.round(z * 100)}%` })));
+const zoomError = ref('');
+async function pickZoom(v: string): Promise<void> {
+  zoomError.value = '';
+  try {
+    await setZoom(Number(v));
+  } catch (e) {
+    zoomError.value = errMsg(e);
+  }
+}
 /** Texto da pré-visualização do código: as sequências que as ligaduras transformam em um símbolo. */
 const SAMPLE = 'const ok = a !== b && c >= d;  // -> => != <=';
 </script>
@@ -25,6 +42,16 @@ const SAMPLE = 'const ok = a !== b && c >= d;  // -> => != <=';
       <span>{{ t('settings.motion') }}</span>
       <GnSegmented class="sd__seg" :model-value="motionPref" :options="motionOptions" :aria-label="t('settings.motion')" @update:model-value="setMotionPref" />
       <small class="sd__hint sd__hint--field">{{ t('settings.motionHint') }}</small>
+    </div>
+    <div class="sd__field" data-setting="density">
+      <span>{{ t('settings.density') }}</span>
+      <GnSegmented class="sd__seg" :model-value="uiDensity" :options="densityOptions" :aria-label="t('settings.density')" data-testid="settings-density" @update:model-value="uiDensity = $event as UiDensity" />
+      <small class="sd__hint sd__hint--field">{{ t('settings.densityHint') }}</small>
+    </div>
+    <div class="sd__field" data-setting="zoom">
+      <span>{{ t('settings.zoom') }}</span>
+      <ComboBox class="sd__combo" block :options="zoomOptions" :model-value="String(zoom)" :aria-label="t('settings.zoom')" @update:model-value="pickZoom($event as string)" />
+      <p v-if="zoomError" class="sd__status sd__status--err" role="alert">{{ zoomError }}</p>
     </div>
     <div class="sd__field" data-setting="font-ui">
       <span>{{ t('settings.fontUi') }}</span>

@@ -3,6 +3,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, trigge
 import { GnBadge, GnButton, GnDialog, GnIcon, GnIconButton, GnSegmented, GnSkeleton, GnTooltip, rowsThatFit } from '@git-nexus/ui-kit';
 import { createGraphBuilder, filterBreaksGraph, wantsCommitGraph, type HistoryFilter, type CommitInfo, type FileAtRevision, type GraphRow, type HistoryHit, type HistoryQuery, type RepoSummary, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
+import { asksBefore } from '../prefs';
 import { useWorkspaceStore } from '../stores/workspace';
 import { dateLocale, t, type MessageKey } from '../i18n';
 import { KIND_KEY, KIND_TONE, kindNumbers, rangerFor } from '../history-search-core';
@@ -465,6 +466,11 @@ const ask = ref<{ kind: 'cherry-pick' | 'revert'; hash: string; subject: string 
 const opBusy = ref(false);
 const opNotice = ref<{ ok: boolean; text: string } | null>(null);
 
+/** Pergunta antes, ou faz direto se a pessoa desligou esta confirmação. */
+function askCommitOp(kind: 'cherry-pick' | 'revert', hash: string, subject: string): void {
+  ask.value = { kind, hash, subject };
+  if (!asksBefore('commitOps')) void runCommitOp();
+}
 async function runCommitOp(): Promise<void> {
   const a = ask.value;
   ask.value = null;
@@ -526,8 +532,8 @@ async function onMenu(id: string): Promise<void> {
   else if (id === 'rebase') ws.openTools(props.repo, 'rebase', c.hash);
   else if (id === 'cmpHead') compare.value = { base: 'HEAD', target: c.hash };
   else if (id === 'cmpWith') compare.value = { base: c.hash, target: '' };
-  else if (id === 'cherry') ask.value = { kind: 'cherry-pick', hash: c.hash, subject: c.subject };
-  else if (id === 'revert') ask.value = { kind: 'revert', hash: c.hash, subject: c.subject };
+  else if (id === 'cherry') askCommitOp('cherry-pick', c.hash, c.subject);
+  else if (id === 'revert') askCommitOp('revert', c.hash, c.subject);
 }
 function onColMenu(id: string): void {
   colMenu.value = null;
@@ -590,8 +596,8 @@ async function createBranchHere(): Promise<void> {
       :base="compare.base"
       :target="compare.target"
       @close="compare = null"
-      @cherry-pick="(h: string, sub: string) => (ask = { kind: 'cherry-pick', hash: h, subject: sub })"
-      @revert="(h: string, sub: string) => (ask = { kind: 'revert', hash: h, subject: sub })"
+      @cherry-pick="(h: string, sub: string) => askCommitOp('cherry-pick', h, sub)"
+      @revert="(h: string, sub: string) => askCommitOp('revert', h, sub)"
       @file-at="(h: string, p: string) => openFileAt(p, h)"
       @file-history="(p: string) => ws.openTools(repo, 'file', p, 'history')"
       @blame="(p: string) => ws.openTools(repo, 'file', p, 'blame')"
@@ -739,8 +745,8 @@ async function createBranchHere(): Promise<void> {
         :notice="opNotice"
         @jump="jump"
         @copy-hash="copyHash"
-        @cherry-pick="selected && (ask = { kind: 'cherry-pick', hash: selected.hash, subject: selected.subject })"
-        @revert="selected && (ask = { kind: 'revert', hash: selected.hash, subject: selected.subject })"
+        @cherry-pick="selected && askCommitOp('cherry-pick', selected.hash, selected.subject)"
+        @revert="selected && askCommitOp('revert', selected.hash, selected.subject)"
         @rebase="selected && ws.openTools(repo, 'rebase', selected.hash)"
         @tag="selected && ws.openTools(repo, 'tags', selected.hash)"
         @file-at="(p: string) => openFileAt(p)"

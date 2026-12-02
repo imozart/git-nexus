@@ -131,7 +131,7 @@ watch(() => props.repo.id, load);
   &__patterns { display: flex; flex-wrap: wrap; gap: 4px; }
   &__filter { width: 100%; }
   &__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
-  &__row { display: flex; align-items: center; gap: 10px; padding: 5px 10px; background: var(--gn-surface-2); border: 1px solid var(--gn-border); border-radius: var(--gn-radius); }
+  &__row { display: flex; align-items: center; gap: 10px; padding: var(--gn-gap-row) 10px; background: var(--gn-surface-2); border: 1px solid var(--gn-border); border-radius: var(--gn-radius); }
   &__path { flex: 1; min-width: 0; font: 12px var(--gn-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   &__size { font-size: 12px; color: var(--gn-muted); min-width: 64px; text-align: right; }
 }

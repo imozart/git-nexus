@@ -144,6 +144,123 @@ await sleep(300);
 t.check('Restaurar todos os atalhos apaga os remapeamentos', (await t.ev(`localStorage.getItem('gitnexus.shortcuts')`)) === null);
 await closeDialog();
 
+// ---- Geral e Aparência: canal, intervalo, iniciar em, confirmações, densidade e zoom (#333) ---------------------------------------------------------------------------
+const ls = (k) => t.ev(`localStorage.getItem('gitnexus.${k}')`);
+const openSection = async (sec) => {
+  await t.key(',', 2);
+  await t.until(`document.querySelector('[data-section="${sec}"]')`, 8000);
+  await t.ev(`document.querySelector('[data-section="${sec}"]').click()`);
+  await sleep(300);
+};
+const seg = (field, label) => t.ev(`[...document.querySelectorAll('[data-setting="${field}"] .gn-seg__opt')].find((o) => o.textContent.trim() === ${lit(label)}).click()`);
+const combo = async (field, label) => {
+  await t.ev(`document.querySelector('[data-setting="${field}"] .cbx__btn').click()`);
+  await t.until(`document.querySelector('.cbx__list')`, 4000);
+  await t.ev(`[...document.querySelectorAll('.cbx__list [role="option"]')].find((o) => o.textContent.trim() === ${lit(label)}).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))`);
+  await sleep(300);
+};
+const closeSettings = async () => {
+  await t.key('Escape');
+  await t.until(`!document.querySelector('.sd')`, 5000);
+};
+const Pane = '.core__pane:not([style*="display: none"]) ';
+const ensureRepo = async () => {
+  if (!(await t.count(`${Pane}[data-testid="repo-views"]`))) {
+    await t.until(`document.querySelector('li.repo')`, 20000);
+    await t.ev(`document.querySelector('li.repo .repo__btns button').click()`);
+  }
+  await t.until(`document.querySelector(${lit(`${Pane}[data-testid="repo-views"]`)})`, 20000);
+  await t.ev(`document.querySelector(${lit(`${Pane}[data-view="repo"]`)}).click()`);
+  await sleep(1200);
+};
+const reloadApp = async () => {
+  await t.ev('window.__old = 1; location.reload()');
+  await t.until(`window.__old === undefined && document.querySelector('.core')`, 25000);
+  await sleep(1500);
+};
+
+await openSection('general');
+for (const [q, id] of [['beta', 'update-channel'], ['interval', 'fetch-interval'], ['reabrir', 'start-in'], ['startup', 'start-in'], ['confirmação', 'confirms'], ['espaço', 'density'], ['lupa', 'zoom']]) {
+  await t.ev(`(() => { const i = document.querySelector('[data-testid="settings-search"]'); i.value = ${lit(q)}; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await sleep(200);
+  t.check(`a busca por "${q}" acha ${id}`, (await t.count(`[data-result="${id}"]`)) === 1);
+}
+await t.ev(`(() => { const i = document.querySelector('[data-testid="settings-search"]'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+await t.ev(`document.querySelector('[data-section="general"]').click()`);
+await sleep(300);
+await seg('update-channel', 'Beta');
+t.check('com a busca automática desligada, o intervalo fica travado', await t.ev(`document.querySelector('[data-setting="fetch-interval"] .cbx__btn').disabled`));
+await t.ev(`document.querySelector('[data-testid="settings-auto-fetch"]').click()`);
+await sleep(250);
+await combo('fetch-interval', 'A cada 15 minutos');
+await seg('start-in', 'Últimos repositórios');
+await sleep(300);
+t.check('Geral: canal, intervalo e iniciar em ficam guardados na hora', (await ls('updateChannel')) === 'beta' && (await ls('autoFetchMinutes')) === '15' && (await ls('startIn')) === 'last', [await ls('updateChannel'), await ls('autoFetchMinutes'), await ls('startIn')]);
+await t.shot('configuracoes-geral');
+await seg('update-channel', 'Estável');
+await combo('fetch-interval', 'A cada 5 minutos');
+await t.ev(`document.querySelector('[data-testid="settings-auto-fetch"]').click()`);
+await sleep(200);
+t.check('voltar ao padrão não deixa chave guardada', (await ls('updateChannel')) === null && (await ls('autoFetchMinutes')) === null);
+await closeSettings();
+
+// confirmações: com a opção ligada pergunta; desligada, descarta direto, com Desfazer
+writeFileSync(join(repo, 'a.txt'), 'mexido\n');
+await ensureRepo();
+const rowA = `${Pane}.file[data-path="a.txt"]`;
+const discardA = async () => {
+  await t.ev(`window.dispatchEvent(new Event('focus'))`);
+  await t.until(`document.querySelector(${lit(rowA)})`, 15000);
+  await t.ev(`document.querySelector(${lit(rowA)}).dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 250 }))`);
+  await sleep(400);
+  await t.ev(`[...document.querySelectorAll('[role="menuitem"]')].find((e) => /Descartar/.test(e.textContent)).click()`);
+  await sleep(700);
+};
+await discardA();
+t.check('descartar pergunta antes (padrão)', (await t.count('[role="alertdialog"]')) === 1 && readFileSync(join(repo, 'a.txt'), 'utf8') === 'mexido\n');
+await t.key('Escape');
+await sleep(300);
+await openSection('general');
+await t.ev(`document.querySelector('[data-testid="settings-confirm-discard"]').click()`);
+await sleep(200);
+t.check('a confirmação desligada fica guardada', (await ls('confirmOff')) === 'discard');
+await closeSettings();
+await discardA();
+await t.until(`document.querySelector('.rv__notice')`, 8000);
+t.check('desligada: descarta direto, sem perguntar', (await t.count('[role="alertdialog"]')) === 0 && readFileSync(join(repo, 'a.txt'), 'utf8') !== 'mexido\n');
+await t.ev(`[...document.querySelectorAll('.rv__notice button')].find((b) => b.textContent.trim() === 'Desfazer').click()`);
+for (let i = 0; i < 30 && readFileSync(join(repo, 'a.txt'), 'utf8') !== 'mexido\n'; i++) await sleep(200);
+t.check('e o Desfazer devolve o arquivo', readFileSync(join(repo, 'a.txt'), 'utf8') === 'mexido\n');
+
+// densidade: a linha de arquivo cresce na hora
+await t.until(`document.querySelector(${lit(rowA)})`, 15000);
+const rowH = () => t.ev(`document.querySelector(${lit(rowA)}).getBoundingClientRect().height`);
+const h1 = await rowH();
+await openSection('appearance');
+await seg('density', 'Confortável');
+await sleep(300);
+t.check('densidade confortável: a linha de arquivo ganha 4 px na hora', Math.round((await rowH()) - h1) === 4 && (await ls('density')) === 'comfortable', { antes: h1, depois: await rowH() });
+await combo('zoom', '125%');
+t.check('zoom: o valor escolhido vai ao processo principal e fica guardado', (await t.ev('window.gitNexus.getZoom()')) === 1.25 && (await ls('zoom')) === '1.25');
+await t.shot('configuracoes-aparencia');
+await combo('zoom', '100%');
+await seg('density', 'Compacta');
+await closeSettings();
+t.check('compacta e 100% são o padrão (sem chave)', (await ls('density')) === null && (await ls('zoom')) === null && Math.round((await rowH()) - h1) === 0);
+
+// iniciar em: reabre a aba da última vez
+await reloadApp();
+await t.until(`document.querySelector(${lit(`${Pane}[data-testid="repo-views"]`)})`, 20000);
+t.check('Últimos repositórios: a aba volta aberta e na tela', (await t.count(`${Pane}[data-testid="repo-views"]`)) === 1);
+await openSection('general');
+await seg('start-in', 'Tela inicial');
+await closeSettings();
+await reloadApp();
+t.check('Tela inicial: abre na lista de repositórios', (await t.count(`${Pane}[data-testid="repo-views"]`)) === 0 && (await t.count(`${Pane}[data-testid="home-list"]`)) === 1);
+await t.ev(`localStorage.removeItem('gitnexus.confirmOff')`);
+await reloadApp();
+git(repo, 'checkout', '--', 'a.txt');
+
 // ---- Ferramentas externas: editor e terminal (#333) -----------------------------------------------------------------------------------------------------------------
 // o comando próprio roda de verdade: o próprio Node grava num arquivo o caminho que recebeu
 const toolOut = join(root, 'abriu.txt');
