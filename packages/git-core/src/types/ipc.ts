@@ -521,6 +521,12 @@ export interface BlameLine {
 }
 
 /** Resumo de um repositório para o painel: branch, sincronização com o upstream e pendências. */
+/** Qual editor ou terminal usar: `auto`, o id de um programa detectado ou `custom` com o comando escrito pela pessoa. */
+export interface ExternalToolChoice {
+  id: string;
+  command?: string;
+}
+
 export interface RepoSummary {
   branch: string;
   detached: boolean;
@@ -1564,9 +1570,13 @@ export interface GitNexusApi extends GitNexusIPC {
   // Integração com o sistema (processo principal)
   copyText(text: string): Promise<void>;
   /** Abre um terminal na pasta do repositório (Windows Terminal/PowerShell, Terminal do macOS, emulador do Linux). Devolve o programa usado. */
-  openInTerminal(repoPath: string): Promise<{ app: string }>;
+  openInTerminal(repoPath: string, choice?: ExternalToolChoice): Promise<{ app: string }>;
   /** Abre a pasta do repositório no editor (VS Code ou VSCodium, se instalado). Devolve o programa usado. */
-  openInEditor(repoPath: string): Promise<{ app: string }>;
+  openInEditor(repoPath: string, choice?: ExternalToolChoice): Promise<{ app: string }>;
+  /** Editores e terminais encontrados neste computador (Configurações > Ferramentas externas). */
+  listExternalTools(): Promise<{ editors: { id: string; name: string }[]; terminals: { id: string; name: string }[] }>;
+  /** Abre a ferramenta escolhida na pasta de dados do app, para conferir se funciona. Um comando próprio pede a permissão da pessoa na primeira vez. */
+  testExternalTool(kind: 'editor' | 'terminal', choice: ExternalToolChoice): Promise<{ app: string }>;
   /** Mostra uma notificação do sistema (clicar nela traz a janela do app para a frente). Devolve se o sistema a mostrou. */
   notify(input: { title: string; body: string }): Promise<boolean>;
   /** Zoom da interface: aumenta, diminui ou volta a 100 %. Devolve o fator novo (1 = 100 %). Também por Ctrl/⌘ + = / - / 0. */

@@ -14,7 +14,9 @@ import { installGit, realRun } from './git-install';
 import { GitManager } from './git-manager';
 import { checkForUpdate } from './update';
 import { WINDOWS_INSTALLER_ARGS, cleanupUpdateFiles, downloadVerified, isReadyFile, prepareStage, replaceAppImage, startPortableSwap } from './installer';
-import { editorLaunches, launchFirst, terminalLaunches, type SpawnFn } from './external-tools';
+import { editorLaunches, launchFirst, launchesFor, listInstalled, terminalLaunches, type SpawnFn } from './external-tools';
+import { ToolApprovals } from './tool-approvals';
+import { parseChoice, type ToolKind } from '../shared/tool-command';
 import { fitWindowState, readWindowState, writeWindowState } from './window-state';
 import { clampZoom, isZoomAction, stepZoom, zoomActionForKey } from './zoom';
 import { TITLE_BAR_ARG, TITLE_BAR_COLORS, overlayHeight, parseTitleBarColors, titleBarMode, titleBarWindowOptions } from '../shared/title-bar';
@@ -434,7 +436,36 @@ function applyZoom(wc: Electron.WebContents, factor: number): number {
   return currentZoom;
 }
 
-// --- Abrir o repositório no terminal / no editor: sem shell, só programas conhecidos (veja external-tools.ts) ---
+// --- Abrir o repositório no terminal / no editor: sem shell (veja external-tools.ts). Um comando escrito pela pessoa só roda com a permissão dela (tool-approvals.ts) ---
+const approvals = new ToolApprovals(join(dataDir, 'external-tools.json'), async (kind, command) => {
+  const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
+  const options = {
+    type: 'warning' as const,
+    title: 'GitNexus',
+    message: kind === 'editor' ? tm('Permitir este comando como editor?', 'Allow this command as your editor?') : tm('Permitir este comando como terminal?', 'Allow this command as your terminal?'),
+    detail: `${command}\n\n${tm('O GitNexus vai executar este programa quando você abrir um repositório. Só permita se foi você que o escreveu.', 'GitNexus will run this program when you open a repository. Only allow it if you wrote it yourself.')}`,
+    buttons: [tm('Cancelar', 'Cancel'), tm('Permitir', 'Allow')],
+    defaultId: 0,
+    cancelId: 0,
+    noLink: true,
+  };
+  const r = await (win ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options));
+  return r.response === 1;
+});
+const toolLaunches = (kind: ToolKind, dir: string) => (kind === 'editor' ? editorLaunches(process.platform, dir, process.env, existsSync) : terminalLaunches(process.platform, dir));
+/** Abre a ferramenta na pasta. A escolha vem da interface: é lida e conferida de novo aqui. */
+async function openTool(kind: ToolKind, dir: string, input: unknown): Promise<{ app: string }> {
+  const choice = parseChoice(JSON.stringify(input ?? null));
+  const options = launchesFor(kind, choice, toolLaunches(kind, dir), dir);
+  if (choice.id === 'custom') {
+    if (!options.length) throw new Error(tm('O comando da ferramenta externa é inválido. Veja Configurações > Ferramentas externas.', 'The external tool command is invalid. See Settings > External tools.'));
+    if (!(await approvals.allowed(kind, choice.command ?? ''))) throw new Error(tm('Comando não permitido: nada foi executado.', 'Command not allowed: nothing was run.'));
+  }
+  const app = await launchFirst(options, spawn as unknown as SpawnFn);
+  if (app) return { app };
+  if (choice.id !== 'auto') throw new Error(tm('Não consegui abrir a ferramenta escolhida. Veja Configurações > Ferramentas externas.', 'Could not open the chosen tool. See Settings > External tools.'));
+  throw new Error(kind === 'editor' ? tm('Não encontrei um editor conhecido instalado.', 'Could not find a known editor installed.') : tm('Não encontrei um terminal para abrir.', 'Could not find a terminal to open.'));
+}
 async function repoFolder(repoPath: unknown): Promise<string> {
   const dir = resolve(String(repoPath ?? ''));
   const info = await stat(dir).catch(() => null);
@@ -442,24 +473,13 @@ async function repoFolder(repoPath: unknown): Promise<string> {
   if (!info?.isDirectory() || !existsSync(join(dir, '.git'))) throw new Error(tm('Pasta de repositório inválida.', 'Invalid repository folder.'));
   return dir;
 }
-ipcMain.handle(
-  channel('openInTerminal'),
-  needsGit(async (_e: unknown, repoPath: string) => {
-    const dir = await repoFolder(repoPath);
-    const app = await launchFirst(terminalLaunches(process.platform, dir), spawn as unknown as SpawnFn);
-    if (!app) throw new Error(tm('Não encontrei um terminal para abrir.', 'Could not find a terminal to open.'));
-    return { app };
-  }),
-);
-ipcMain.handle(
-  channel('openInEditor'),
-  needsGit(async (_e: unknown, repoPath: string) => {
-    const dir = await repoFolder(repoPath);
-    const app = await launchFirst(editorLaunches(process.platform, dir, process.env, existsSync), spawn as unknown as SpawnFn);
-    if (!app) throw new Error(tm('Não encontrei o VS Code (ou o VSCodium) instalado.', 'Could not find VS Code (or VSCodium) installed.'));
-    return { app };
-  }),
-);
+ipcMain.handle(channel('openInTerminal'), needsGit(async (_e: unknown, repoPath: string, choice: unknown) => openTool('terminal', await repoFolder(repoPath), choice)));
+ipcMain.handle(channel('openInEditor'), needsGit(async (_e: unknown, repoPath: string, choice: unknown) => openTool('editor', await repoFolder(repoPath), choice)));
+ipcMain.handle(channel('listExternalTools'), () => ({
+  editors: listInstalled(toolLaunches('editor', dataDir), process.platform, process.env, existsSync),
+  terminals: listInstalled(toolLaunches('terminal', dataDir), process.platform, process.env, existsSync),
+}));
+ipcMain.handle(channel('testExternalTool'), (_e, kind: unknown, choice: unknown) => openTool(kind === 'terminal' ? 'terminal' : 'editor', dataDir, choice));
 
 // --- Notificações do sistema (a interface decide QUANDO avisar; aqui só se mostra) ---
 // Guarda as notificações abertas: sem uma referência o coletor de lixo pode apagá-las antes do clique.

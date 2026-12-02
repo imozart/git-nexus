@@ -2,9 +2,12 @@
 // NUNCA passa pelo shell: o caminho do repositório vai como argumento (ou como diretório de trabalho), então nome de pasta com `&`, `;` ou aspas
 // não executa nada. Programas que só existem como script (`code.cmd`, no Windows) ficam de fora de propósito: precisariam do shell.
 // Os caminhos do Windows são montados com `win32.join` (e não com o `join` do sistema): assim o resultado é o mesmo em qualquer plataforma, inclusive no teste.
-import { win32 } from 'node:path';
+import { posix, win32 } from 'node:path';
+import { buildCommand, type ToolChoice, type ToolInfo, type ToolKind } from '../shared/tool-command';
 
 export interface Launch {
+  /** Identifica o programa na escolha guardada (Configurações > Ferramentas externas). */
+  id: string;
   /** Nome para a mensagem ("Windows Terminal", "VS Code"). */
   name: string;
   command: string;
@@ -18,19 +21,19 @@ export function terminalLaunches(platform: NodeJS.Platform | string, dir: string
   switch (platform) {
     case 'win32':
       return [
-        { name: 'Windows Terminal', command: 'wt.exe', args: ['-d', dir] },
-        { name: 'PowerShell', command: 'powershell.exe', args: ['-NoExit'], cwd: dir },
-        { name: 'Prompt de Comando', command: 'cmd.exe', args: [], cwd: dir },
+        { id: 'wt', name: 'Windows Terminal', command: 'wt.exe', args: ['-d', dir] },
+        { id: 'powershell', name: 'PowerShell', command: 'powershell.exe', args: ['-NoExit'], cwd: dir },
+        { id: 'cmd', name: 'Prompt de Comando', command: 'cmd.exe', args: [], cwd: dir },
       ];
     case 'darwin':
-      return [{ name: 'Terminal', command: 'open', args: ['-a', 'Terminal', dir] }];
+      return [{ id: 'terminal', name: 'Terminal', command: 'open', args: ['-a', 'Terminal', dir] }];
     default:
       return [
-        { name: 'x-terminal-emulator', command: 'x-terminal-emulator', args: [], cwd: dir },
-        { name: 'GNOME Terminal', command: 'gnome-terminal', args: [`--working-directory=${dir}`] },
-        { name: 'Konsole', command: 'konsole', args: ['--workdir', dir] },
-        { name: 'xfce4-terminal', command: 'xfce4-terminal', args: [`--working-directory=${dir}`] },
-        { name: 'xterm', command: 'xterm', args: [], cwd: dir },
+        { id: 'x-terminal', name: 'x-terminal-emulator', command: 'x-terminal-emulator', args: [], cwd: dir },
+        { id: 'gnome-terminal', name: 'GNOME Terminal', command: 'gnome-terminal', args: [`--working-directory=${dir}`] },
+        { id: 'konsole', name: 'Konsole', command: 'konsole', args: ['--workdir', dir] },
+        { id: 'xfce4-terminal', name: 'xfce4-terminal', command: 'xfce4-terminal', args: [`--working-directory=${dir}`] },
+        { id: 'xterm', name: 'xterm', command: 'xterm', args: [], cwd: dir },
       ];
   }
 }
@@ -43,27 +46,60 @@ export function editorLaunches(platform: NodeJS.Platform | string, dir: string, 
   if (platform === 'win32') {
     const roots = [env.LOCALAPPDATA && win32.join(env.LOCALAPPDATA, 'Programs'), env.ProgramFiles, env['ProgramFiles(x86)']].filter((r): r is string => !!r);
     const out: Launch[] = [];
-    for (const [name, folder, exe] of [
-      ['VS Code', 'Microsoft VS Code', 'Code.exe'],
-      ['VSCodium', 'VSCodium', 'VSCodium.exe'],
+    for (const [id, name, folder, exe] of [
+      ['vscode', 'VS Code', 'Microsoft VS Code', 'Code.exe'],
+      ['vscodium', 'VSCodium', 'VSCodium', 'VSCodium.exe'],
+      ['intellij', 'IntelliJ IDEA', 'IntelliJ IDEA\\bin', 'idea64.exe'],
+      ['sublime', 'Sublime Text', 'Sublime Text', 'sublime_text.exe'],
+      ['notepadpp', 'Notepad++', 'Notepad++', 'notepad++.exe'],
     ] as const) {
       for (const r of roots) {
         const full = win32.join(r, folder, exe);
-        if (exists(full)) out.push({ name, command: full, args: [dir] });
+        if (exists(full)) out.push({ id, name, command: full, args: id === 'notepadpp' ? ['-openFoldersAsWorkspace', dir] : [dir] });
       }
     }
     return out;
   }
   if (platform === 'darwin') {
     return [
-      { name: 'VS Code', command: 'open', args: ['-a', 'Visual Studio Code', dir] },
-      { name: 'VSCodium', command: 'open', args: ['-a', 'VSCodium', dir] },
+      { id: 'vscode', name: 'VS Code', command: 'open', args: ['-a', 'Visual Studio Code', dir] },
+      { id: 'vscodium', name: 'VSCodium', command: 'open', args: ['-a', 'VSCodium', dir] },
+      { id: 'intellij', name: 'IntelliJ IDEA', command: 'open', args: ['-a', 'IntelliJ IDEA', dir] },
+      { id: 'sublime', name: 'Sublime Text', command: 'open', args: ['-a', 'Sublime Text', dir] },
     ];
   }
   return [
-    { name: 'VS Code', command: 'code', args: [dir] },
-    { name: 'VSCodium', command: 'codium', args: [dir] },
+    { id: 'vscode', name: 'VS Code', command: 'code', args: [dir] },
+    { id: 'vscodium', name: 'VSCodium', command: 'codium', args: [dir] },
+    { id: 'intellij', name: 'IntelliJ IDEA', command: 'idea', args: [dir] },
+    { id: 'sublime', name: 'Sublime Text', command: 'subl', args: [dir] },
   ];
+}
+
+/** Se o programa existe: caminho inteiro, nome no PATH ou, no macOS, o aplicativo do `open -a`. */
+export function isInstalled(l: Launch, platform: NodeJS.Platform | string, env: Record<string, string | undefined>, exists: (p: string) => boolean): boolean {
+  if (platform === 'darwin' && l.command === 'open') {
+    const app = `${l.args[1]}.app`;
+    return ['/Applications', '/System/Applications', '/System/Applications/Utilities', `${env.HOME ?? ''}/Applications`].some((d) => exists(posix.join(d, app)));
+  }
+  const p = platform === 'win32' ? win32 : posix;
+  if (p.isAbsolute(l.command)) return exists(l.command);
+  return (env.PATH ?? env.Path ?? '').split(platform === 'win32' ? ';' : ':').some((d) => !!d && exists(p.join(d, l.command)));
+}
+
+/** Os programas para a lista da tela, um por id. */
+export function listInstalled(launches: Launch[], platform: NodeJS.Platform | string, env: Record<string, string | undefined>, exists: (p: string) => boolean): ToolInfo[] {
+  const out = new Map<string, ToolInfo>();
+  for (const l of launches) if (!out.has(l.id) && isInstalled(l, platform, env, exists)) out.set(l.id, { id: l.id, name: l.name });
+  return [...out.values()];
+}
+
+/** O que tentar para a escolha: automático = todos, na ordem; um programa = só ele; comando próprio = só o comando (`[]` se ele for inválido). */
+export function launchesFor(kind: ToolKind, choice: ToolChoice, launches: Launch[], dir: string): Launch[] {
+  if (choice.id === 'auto') return launches;
+  if (choice.id !== 'custom') return launches.filter((l) => l.id === choice.id);
+  const c = buildCommand(kind, choice.command ?? '', dir);
+  return c ? [{ id: 'custom', name: c.command, ...c, cwd: dir }] : [];
 }
 
 /** O que `launchFirst` precisa de um processo filho (o `ChildProcess` do Node serve). */

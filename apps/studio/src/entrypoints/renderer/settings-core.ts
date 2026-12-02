@@ -4,7 +4,7 @@ import type { MessageKey } from './i18n';
 
 // ---- seções e busca ---------------------------------------------------------------------------------------------------------------------------------------------
 
-export const SETTINGS_SECTIONS = ['general', 'appearance', 'git', 'conflicts', 'shortcuts', 'advanced'] as const;
+export const SETTINGS_SECTIONS = ['general', 'appearance', 'git', 'conflicts', 'tools', 'shortcuts', 'advanced'] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 export interface SettingMeta {
@@ -37,6 +37,8 @@ export const SETTINGS_INDEX: readonly SettingMeta[] = [
   { id: 'new-resolver', section: 'conflicts', label: 'settings.newResolver', keywords: 'resolvedor conflitos merge novo experimental resolver conflicts' },
   { id: 'rerere', section: 'conflicts', label: 'settings.conflicts.rerere', keywords: 'rerere lembrar resoluções reuse recorded resolution conflitos conflicts' },
   { id: 'conflict-style', section: 'conflicts', label: 'settings.conflicts.style', keywords: 'estilo marcadores conflito diff3 zdiff3 base merge.conflictstyle conflict style markers' },
+  { id: 'tool-editor', section: 'tools', label: 'settings.tools.editor', keywords: 'editor externo vscode code intellij sublime notepad comando programa abrir external ide command open' },
+  { id: 'tool-terminal', section: 'tools', label: 'settings.tools.terminal', keywords: 'terminal externo console prompt powershell bash comando programa abrir external shell command open' },
   { id: 'shortcuts', section: 'shortcuts', label: 'settings.sec.shortcuts', keywords: 'atalhos teclado teclas remapear comandos shortcuts keyboard keys remap hotkeys keybindings' },
   { id: 'data-folder', section: 'advanced', label: 'settings.adv.data', keywords: 'pasta dados armazenamento data folder storage userdata' },
   { id: 'gitlog-max', section: 'advanced', label: 'settings.adv.logMax', keywords: 'log git comandos histórico limite guardados commands history limit console' },
@@ -111,7 +113,7 @@ const PREFIX = 'gitnexus.';
 export const PREF_KEYS: readonly string[] = [
   'autoFetch', 'collapseUnchanged', 'commitPolicy', 'diffMode', 'diffSource', 'diffWords', 'fontCode', 'fontUi', 'gitLogFilter', 'gitLogMask', 'gitLogMax', 'ligatures', 'locale', 'mergeView.ignoreSpace',
   'mergeView.invisibles', 'mergeView.sideBySide', 'motion', 'newConflictResolver', 'notifications', 'shortcuts', 'showCommitPanel', 'showConflictList', 'showFilesPanel',
-  'showGitLog', 'theme', 'updateCheck',
+  'showGitLog', 'theme', 'toolEditor', 'toolTerminal', 'updateCheck',
 ].map((k) => PREFIX + k);
 
 export interface SettingsExport {

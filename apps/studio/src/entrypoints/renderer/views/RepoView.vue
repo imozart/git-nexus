@@ -4,6 +4,7 @@ import { GnBadge, GnButton, GnButtonGroup, GnIcon, GnIconButton, GnSegmented, Gn
 import type { BaseComparison, FileEntry, FileSides, RebaseState, RepoSummary, RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { AUTO_FETCH_TICK_MS, autoFetch } from '../auto-fetch';
+import { chosen } from '../external-tools';
 import { pushNotice, type Notice } from '../notices-core';
 import { newCommitsFromFetch } from '../notifications-core';
 import { notificationsEnabled, notifyUser } from '../notifications';
@@ -409,7 +410,7 @@ async function onCommitted(): Promise<void> {
 // --- abrir no terminal / no editor ------------------------------------------------------------
 async function openTool(which: 'terminal' | 'editor'): Promise<void> {
   try {
-    const r = await (which === 'terminal' ? api.openInTerminal : api.openInEditor)(props.repo.path);
+    const r = await (which === 'terminal' ? api.openInTerminal : api.openInEditor)(props.repo.path, chosen(which));
     showNotice(t(which === 'terminal' ? 'rv.terminalOpened' : 'rv.editorOpened', { app: r.app }));
   } catch (e) {
     error.value = errMsg(e);
