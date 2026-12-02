@@ -114,6 +114,13 @@ As classes ficam no `tokens.scss`. Todas usam os mesmos keyframes (`gn-move-in` 
 
 A volta ao Staging ficou mais pesada porque, por 140 ms, o navegador desenha as duas visões.
 
+## Ferramentas externas (editor e terminal)
+
+- **Regras do comando** (`shared/tool-command.ts`): a interface e o processo principal usam as mesmas. Nada passa pelo shell. Arquivos `.cmd` e `.bat` são recusados, e só `{file}` e `{line}` são aceitos.
+- **Permissão** (`tool-approvals.ts`): um comando próprio só roda depois que a pessoa aceita numa janela do sistema. A resposta fica em `external-tools.json`, na pasta de dados. Se o texto mudar, o app pergunta de novo.
+- **Exportação:** a escolha vai no arquivo exportado, mas a permissão não vai.
+- **Programa novo na lista:** acrescente-o em `editorLaunches` ou `terminalLaunches`, com um `id` só dele.
+
 ## Listas que carregam (GnSkeleton)
 
 Enquanto uma lista carrega, ela mostra o formato do que vem, no lugar de "Carregando…". O espaço já fica reservado, então nada pula quando os dados chegam.

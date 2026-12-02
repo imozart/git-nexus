@@ -1,6 +1,8 @@
 // Harness de UI: serve o renderer compilado num navegador comum e liga `window.gitNexus` aos MESMOS
 // handlers do processo utilitário (git real). Serve para testar a interface com CDP/Playwright
 // sem precisar do Electron. Uso: node harness.mjs <dist/renderer> <dataDir> [porta]
+import { launchFirst, launchesFor, type SpawnFn } from '../../src/entrypoints/external-tools';
+import { parseChoice, type ToolKind } from '../../src/shared/tool-command';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
@@ -40,6 +42,19 @@ class PlainTokenStore implements TokenStore {
   secure = () => true;
 }
 const hosting = new HostingService(new PlainTokenStore());
+
+/** Comando próprio (Ferramentas externas): roda DE VERDADE, pelo mesmo código do app. A pergunta de permissão é simulada: um comando com "NEGAR" é recusado. */
+async function customTool(kind: ToolKind, dir: string, input: unknown): Promise<{ app: string } | null> {
+  const choice = parseChoice(JSON.stringify(input ?? null));
+  if (choice.id !== 'custom') return null;
+  const options = launchesFor(kind, choice, [], dir);
+  if (!options.length) throw new Error('O comando da ferramenta externa é inválido.');
+  if (choice.command?.includes('NEGAR')) throw new Error('Comando não permitido: nada foi executado.');
+  const { spawn } = await import('node:child_process');
+  const app = await launchFirst(options, spawn as unknown as SpawnFn);
+  if (!app) throw new Error('Não consegui abrir a ferramenta escolhida.');
+  return { app };
+}
 
 // Git simulado: o teste liga o estado pela página (`fetch('/fakegit?mode=missing')`). Sem isso o harness diz que o Git está ok (o git real da máquina é o dos handlers).
 // Com `missing`, as chamadas que dependem do Git são recusadas como no app (GIT_UNAVAILABLE); `install` percorre as etapas e vira `ok`; `fail=1` faz a instalação falhar.
@@ -128,19 +143,25 @@ const MAIN_STUBS: Record<string, (...a: any[]) => unknown> = {
     await writeFile(join(dataDir, 'installed.txt'), 'restart', 'utf8');
   },
   // Terminal e editor simulados: gravam o que abririam (o teste lê o arquivo).
-  openInTerminal: async (repoPath: string) => {
+  openInTerminal: async (repoPath: string, choice?: unknown) => {
+    const custom = await customTool('terminal', repoPath, choice);
+    if (custom) return custom;
     const { mkdir, writeFile } = await import('node:fs/promises');
     await mkdir(dataDir, { recursive: true });
     await writeFile(join(dataDir, 'opened-terminal.txt'), String(repoPath), 'utf8');
     return { app: 'Terminal (simulado)' };
   },
-  openInEditor: async (repoPath: string) => {
+  openInEditor: async (repoPath: string, choice?: unknown) => {
+    const custom = await customTool('editor', repoPath, choice);
+    if (custom) return custom;
     if (process.env.GN_FAKE_NO_EDITOR) throw new Error('Não encontrei o VS Code (ou o VSCodium) instalado.');
     const { mkdir, writeFile } = await import('node:fs/promises');
     await mkdir(dataDir, { recursive: true });
     await writeFile(join(dataDir, 'opened-editor.txt'), String(repoPath), 'utf8');
     return { app: 'VS Code (simulado)' };
   },
+  listExternalTools: async () => ({ editors: [{ id: 'vscode', name: 'VS Code' }], terminals: [{ id: 'wt', name: 'Windows Terminal' }] }),
+  testExternalTool: async (kind: 'editor' | 'terminal', choice: unknown) => (await customTool(kind, dataDir, choice)) ?? { app: kind === 'editor' ? 'VS Code (simulado)' : 'Terminal (simulado)' },
   // Notificação simulada: só diz que mostrou (o teste observa a chamada na própria página).
   notify: async () => true,
   // Zoom simulado: guarda o fator em disco (o teste lê zoom.txt) e devolve o novo, com os mesmos degraus do app.

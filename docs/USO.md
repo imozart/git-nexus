@@ -557,6 +557,15 @@ O diálogo tem um **menu lateral** com seis seções (setas para cima e para bai
 ![A busca nas configurações: "assinar" leva às três opções de assinatura](media/interface/config-busca.png)
 
 - **Geral:** **Idioma** (lista com a bandeira), **Verificar atualizações automaticamente** e **Buscar automaticamente** (a busca em segundo plano, a cada 5 minutos, sem alterar seus arquivos).
+- **Ferramentas externas:** escolha o **editor** e o **terminal** que abrem o repositório.
+  - *Automático* usa o primeiro programa encontrado.
+  - *Outro comando…* aceita um comando seu, como `meu-editor -g {file}:{line}`. O `{file}` vira o caminho do repositório, e o `{line}` vira 1.
+  - **Testar** abre a ferramenta na hora e mostra o erro, se houver.
+  - Antes da primeira execução de um comando seu, o sistema pede permissão. Isso vale também para um comando que veio de um arquivo importado.
+
+  ![Escolher o editor, corrigir um comando errado e testar](media/interface/ferramentas-externas-escuro.gif)
+
+  Tema claro: [a mesma sequência](media/interface/ferramentas-externas-claro.gif).
 - **Aparência:** **Tema** (lista: Sistema, Escuro ou Claro), **Movimento**, **Fonte da interface** e **Fonte do código** (JetBrains Mono ou Sistema) e **Ligaduras de código** (por exemplo `!==` ou `=>` viram um símbolo só). Uma **pré-visualização** mostra um trecho de código e uma linha de texto com a escolha feita.
 - **Git:** **identidade** (nome e e-mail), **assinatura de commits** (assinar todos, formato OpenPGP, SSH ou X.509, chave), **ao puxar** (merge ou rebase), **nome do ramo inicial** e **quebras de linha** (`core.autocrlf`, com a explicação). Tudo é gravado com o próprio `git config`, no escopo que você escolhe em **Onde gravar**: **Global** ou **Só este repositório** (o da aba ativa); o que o Git mostra no terminal é o que está aqui, e o valor herdado do global aparece como dica. Texto vazio ou **Remover** tira o valor daquele escopo. O e-mail inválido e os demais erros aparecem em um aviso, sem gravar.
 - **Conflitos:** o **novo resolvedor** (experimental), **lembrar resoluções** (`rerere`) e o **estilo dos marcadores** (`merge`, `diff3` ou `zdiff3`).

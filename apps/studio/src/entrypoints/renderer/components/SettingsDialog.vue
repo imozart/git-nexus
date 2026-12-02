@@ -16,6 +16,7 @@ import SettingsConflicts from './settings/SettingsConflicts.vue';
 import SettingsGeneral from './settings/SettingsGeneral.vue';
 import SettingsGit from './settings/SettingsGit.vue';
 import SettingsShortcuts from './settings/SettingsShortcuts.vue';
+import SettingsTools from './settings/SettingsTools.vue';
 
 defineEmits<{ (e: 'close'): void }>();
 
@@ -110,6 +111,7 @@ const open = (m: SettingMeta): Promise<void> => go(m.section, m.id);
           <SettingsAppearance v-else-if="section === 'appearance'" />
           <SettingsGit v-else-if="section === 'git'" />
           <SettingsConflicts v-else-if="section === 'conflicts'" />
+          <SettingsTools v-else-if="section === 'tools'" />
           <SettingsShortcuts v-else-if="section === 'shortcuts'" />
           <SettingsAdvanced v-else />
         </div>
@@ -138,6 +140,7 @@ const open = (m: SettingMeta): Promise<void> => go(m.section, m.id);
   // .gn-btn junto: ganha do estilo do botão sem !important
   .sd__tab.gn-btn {
     justify-content: flex-start;
+    text-align: left;
     font: inherit;
     font-size: 12.5px;
     padding: 6px 10px;

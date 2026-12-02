@@ -6,6 +6,7 @@ import { api, errMsg } from '../api';
 import { HOME_DENSITIES, HOME_FILTERS, HOME_SORTS, changesOf, defaultDir, type HomeDensity, type HomeFilter, type HomeSort } from '../home-core';
 import { dateLocale, t, type MessageKey } from '../i18n';
 import { agoText, lastFetchText } from '../sync';
+import { chosen } from '../external-tools';
 import { useRepositoriesStore } from '../stores/repositories';
 import { useWorkspaceStore } from '../stores/workspace';
 import ChangelogDialog from '../components/ChangelogDialog.vue';
@@ -148,7 +149,7 @@ async function onMenu(id: string): Promise<void> {
   if (!r) return;
   try {
     if (id === 'folder') await api.showItemInFolder(r.path, '');
-    else if (id === 'terminal') await api.openInTerminal(r.path);
+    else if (id === 'terminal') await api.openInTerminal(r.path, chosen('terminal'));
     else if (id === 'copy') {
       await api.copyText(r.path);
       store.message = { kind: 'info', text: t('home.pathCopied') };

@@ -303,6 +303,37 @@ scenes.carregando = async () => {
   await t.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: result.identifier });
 };
 
+// ---------- Configurações > Ferramentas externas (#333): busca, escolha, comando errado, comando certo e o teste ----------
+scenes.ferramentas = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  await openDemo('loja', mk('loja', { 'README.md': '# loja\n' }));
+  const set = (testid, v) => t.ev(`(() => { const i = document.querySelector('[data-testid="${testid}"]'); i.value = ${lit(v)}; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  const pick = async (kind, label) => {
+    await t.ev(`document.querySelector('[data-setting="tool-${kind}"] .cbx__btn').click()`);
+    await t.until(`document.querySelector('.cbx__list')`, 4000);
+    return () => t.ev(`[...document.querySelectorAll('.cbx__list [role="option"]')].find((o) => o.textContent.trim().startsWith(${lit(label)})).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))`);
+  };
+  await t.key(',', 2);
+  await t.until(`document.querySelector('[data-section="tools"]')`, 8000);
+  await set('settings-search', 'editor');
+  await frame('ferramentas', 1);
+  await set('settings-search', '');
+  await t.ev(`document.querySelector('[data-section="tools"]').click()`);
+  await t.until(`document.querySelector('[data-testid="settings-tool-editor"]')`, 5000);
+  const choose = await pick('editor', 'Outro comando');
+  await frame('ferramentas', 2);
+  await choose();
+  await sleep(300);
+  await set('settings-tool-editor-command', 'meu-editor {pasta}');
+  await frame('ferramentas', 3);
+  await set('settings-tool-editor-command', 'node --version {file}');
+  await frame('ferramentas', 4);
+  await t.ev(`document.querySelector('[data-testid="settings-tool-editor-test"]').click()`);
+  await t.until(`/Abriu/.test(document.querySelector('[data-testid="settings-tool-editor-status"]')?.textContent ?? '')`, 8000);
+  await frame('ferramentas', 5);
+  await t.ev(`localStorage.removeItem('gitnexus.toolEditor')`);
+};
+
 for (const [name, run] of Object.entries(scenes)) {
   if (ONLY && ONLY !== name) continue;
   await setWindow();

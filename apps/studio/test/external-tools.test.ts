@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it } from 'vitest';
-import { editorLaunches, launchFirst, terminalLaunches, type Spawned } from '../src/entrypoints/external-tools';
+import { editorLaunches, launchFirst, launchesFor, listInstalled, terminalLaunches, type Spawned } from '../src/entrypoints/external-tools';
 
 describe('terminalLaunches', () => {
   it('Windows: Windows Terminal primeiro, depois PowerShell e cmd, sempre na pasta do repositório', () => {
@@ -31,14 +31,34 @@ describe('editorLaunches', () => {
 
   it('Windows: acha o Code.exe (por usuário ou por máquina) e só ele; nada de code.cmd', () => {
     const porUsuario = 'C:\\Users\\u\\AppData\\Local\\Programs\\Microsoft VS Code\\Code.exe';
-    expect(editorLaunches('win32', 'C:\\r', env, (p) => p === porUsuario)).toEqual([{ name: 'VS Code', command: porUsuario, args: ['C:\\r'] }]);
+    expect(editorLaunches('win32', 'C:\\r', env, (p) => p === porUsuario)).toEqual([{ id: 'vscode', name: 'VS Code', command: porUsuario, args: ['C:\\r'] }]);
     expect(editorLaunches('win32', 'C:\\r', env, () => false)).toEqual([]);
     expect(editorLaunches('win32', 'C:\\r', env, () => true).every((x) => x.command.endsWith('.exe'))).toBe(true);
   });
 
   it('macOS usa open -a; Linux tenta code e codium', () => {
     expect(editorLaunches('darwin', '/r', {}, () => false)[0]).toMatchObject({ command: 'open', args: ['-a', 'Visual Studio Code', '/r'] });
-    expect(editorLaunches('linux', '/r', {}, () => false).map((x) => x.command)).toEqual(['code', 'codium']);
+    expect(editorLaunches('linux', '/r', {}, () => false).map((x) => x.command)).toEqual(['code', 'codium', 'idea', 'subl']);
+  });
+});
+
+describe('escolha da pessoa', () => {
+  const all = terminalLaunches('win32', 'C:\\r');
+  it('automático tenta todos; um programa, só ele; um id desconhecido, nenhum', () => {
+    expect(launchesFor('terminal', { id: 'auto' }, all, 'C:\\r')).toEqual(all);
+    expect(launchesFor('terminal', { id: 'cmd' }, all, 'C:\\r').map((l) => l.id)).toEqual(['cmd']);
+    expect(launchesFor('terminal', { id: 'nada' }, all, 'C:\\r')).toEqual([]);
+  });
+  it('comando próprio roda só ele, na pasta; inválido não roda nada', () => {
+    expect(launchesFor('editor', { id: 'custom', command: 'ed -g {file}' }, all, '/r')).toEqual([{ id: 'custom', name: 'ed', command: 'ed', args: ['-g', '/r'], cwd: '/r' }]);
+    expect(launchesFor('editor', { id: 'custom', command: 'ed.cmd' }, all, '/r')).toEqual([]);
+    expect(launchesFor('editor', { id: 'custom' }, all, '/r')).toEqual([]);
+  });
+  it('a lista da tela só traz o que existe, um por programa', () => {
+    expect(listInstalled(all, 'win32', { Path: 'C:\\a;C:\\w' }, (p) => p === 'C:\\w\\cmd.exe')).toEqual([{ id: 'cmd', name: 'Prompt de Comando' }]);
+    expect(listInstalled(terminalLaunches('linux', '/r'), 'linux', { PATH: '/usr/bin' }, (p) => p === '/usr/bin/konsole')).toEqual([{ id: 'konsole', name: 'Konsole' }]);
+    expect(listInstalled(editorLaunches('darwin', '/r', {}, () => false), 'darwin', { HOME: '/Users/a' }, (p) => p === '/Applications/Sublime Text.app')).toEqual([{ id: 'sublime', name: 'Sublime Text' }]);
+    expect(listInstalled(editorLaunches('win32', 'C:\\r', { LOCALAPPDATA: 'C:\\l', ProgramFiles: 'C:\\p' }, () => true), 'win32', {}, () => true).map((x) => x.id)).toEqual(['vscode', 'vscodium', 'intellij', 'sublime', 'notepadpp']);
   });
 });
 

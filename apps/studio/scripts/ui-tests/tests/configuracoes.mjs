@@ -1,7 +1,7 @@
 // Central de Configurações (#287), as seções novas: busca (pt-BR e en), abertura direta pela paleta, Git (identidade, assinatura e comportamento gravados com o
 // `git config` do repositório), Atalhos (remapear, conflito, restaurar, valer na hora) e Avançado (exportar, importar, redefinir). Git de verdade; o escopo GLOBAL do
 // git nunca é tocado aqui (só o do repositório de teste).
-import { writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { connect, git, lit, mkRepo, sleep, tmpRoot } from '../lib.mjs';
 
@@ -143,6 +143,85 @@ await t.ev(`document.querySelector('[data-testid="settings-sc-reset-all"]').clic
 await sleep(300);
 t.check('Restaurar todos os atalhos apaga os remapeamentos', (await t.ev(`localStorage.getItem('gitnexus.shortcuts')`)) === null);
 await closeDialog();
+
+// ---- Ferramentas externas: editor e terminal (#333) -----------------------------------------------------------------------------------------------------------------
+// o comando próprio roda de verdade: o próprio Node grava num arquivo o caminho que recebeu
+const toolOut = join(root, 'abriu.txt');
+const script = join(root, 'ferramenta.mjs');
+writeFileSync(script, 'import { writeFileSync } from "node:fs"; writeFileSync(' + JSON.stringify(toolOut) + ', process.argv.slice(2).join("|"));');
+const readOut = async () => {
+  for (let i = 0; i < 40; i++) {
+    if (existsSync(toolOut)) {
+      await sleep(150);
+      const v = readFileSync(toolOut, 'utf8');
+      rmSync(toolOut);
+      return v;
+    }
+    await sleep(150);
+  }
+  return null;
+};
+const setCmd = (kind, v) => t.ev(`(() => { const i = document.querySelector('[data-testid="settings-tool-${kind}-command"]'); i.value = ${lit(v)}; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+const choose = async (kind, id) => {
+  await t.ev(`document.querySelector('[data-setting="tool-${kind}"]').querySelector('.cbx__btn').click()`);
+  await sleep(300);
+  await t.ev(`[...document.querySelectorAll('[role="option"]')].find((o) => o.textContent.trim().startsWith(${lit(id)}))?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))`);
+  await sleep(300);
+};
+await t.key(',', 2);
+await t.until(`document.querySelector('[data-section="tools"]')`, 8000);
+await t.ev(`document.querySelector('[data-testid="settings-search"]').focus()`);
+for (const [q, id] of [['intellij', 'tool-editor'], ['console', 'tool-terminal']]) {
+  await t.ev(`(() => { const i = document.querySelector('[data-testid="settings-search"]'); i.value = ${lit(q)}; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await sleep(250);
+  t.check(`a busca por "${q}" acha a ferramenta externa`, (await t.count(`[data-result="${id}"]`)) === 1);
+}
+await t.ev(`(() => { const i = document.querySelector('[data-testid="settings-search"]'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+await t.ev(`document.querySelector('[data-section="tools"]').click()`);
+await t.until(`document.querySelector('[data-testid="settings-tool-editor"]')`, 5000);
+await choose('editor', 'Outro comando');
+t.check('"Outro comando" vazio: o erro vem em role="alert" e Testar fica desligado', /Escreva o comando/.test((await text('[data-testid="settings-tool-editor-error"][role="alert"]')) ?? '') && (await t.ev(`document.querySelector('[data-testid="settings-tool-editor-test"]').disabled`)));
+for (const [cmd, msg] of [['ed {pasta}', /Só \{file\} e \{line\}/], ['"ed', /aspa/], ['code.cmd {file}', /\.cmd e \.bat/]]) {
+  await setCmd('editor', cmd);
+  await sleep(200);
+  t.check(`comando inválido (${cmd}) explica o motivo`, msg.test((await text('[data-testid="settings-tool-editor-error"]')) ?? ''), await text('[data-testid="settings-tool-editor-error"]'));
+}
+await setCmd('editor', 'programa-que-nao-existe-gn {file}');
+await sleep(200);
+await t.ev(`document.querySelector('[data-testid="settings-tool-editor-test"]').click()`);
+await t.until(`document.querySelector('[data-testid="settings-tool-editor-error"]')`, 8000);
+t.check('um programa que não existe mostra o erro em role="alert"', /Não consegui abrir/.test((await text('[data-testid="settings-tool-editor-error"][role="alert"]')) ?? ''));
+await setCmd('editor', 'NEGAR {file}');
+await sleep(200);
+await t.ev(`document.querySelector('[data-testid="settings-tool-editor-test"]').click()`);
+await t.until(`/não permitido/.test(document.querySelector('[data-testid="settings-tool-editor-error"]')?.textContent ?? '')`, 8000);
+t.check('sem a permissão da pessoa, nada é executado', /nada foi executado/.test((await text('[data-testid="settings-tool-editor-error"]')) ?? ''));
+const nodeCmd = `"${process.execPath}" "${script}" {file} {line}`;
+await setCmd('editor', nodeCmd);
+await sleep(200);
+await t.ev(`document.querySelector('[data-testid="settings-tool-editor-test"]').click()`);
+t.check('Testar roda o comando de verdade, com {file} e {line} trocados', /\|1$/.test((await readOut()) ?? ''));
+await t.until(`/Abriu/.test(document.querySelector('[data-testid="settings-tool-editor-status"]')?.textContent ?? '')`, 8000);
+t.check('e anuncia o resultado', /Abriu: .*node/i.test((await text('[data-testid="settings-tool-editor-status"][role="status"]')) ?? ''));
+await choose('terminal', 'Outro comando');
+await setCmd('terminal', `"${process.execPath}" "${script}" terminal {file}`);
+await sleep(200);
+t.check('a escolha vale na hora e fica guardada, sem Salvar', (await t.ev(`JSON.parse(localStorage.getItem('gitnexus.toolEditor')).id`)) === 'custom' && (await t.ev(`JSON.parse(localStorage.getItem('gitnexus.toolTerminal')).id`)) === 'custom');
+await t.shot('configuracoes-ferramentas');
+await t.key('Escape');
+await sleep(400);
+if (!(await t.count('.core__pane:not([style*="display: none"]) [data-testid="open-editor"]'))) {
+  await t.ev(`document.querySelector('li.repo .repo__btns button').click()`);
+  await t.until(`document.querySelector('[data-testid="open-editor"]')`, 15000);
+  await sleep(800);
+}
+await t.ev(`document.querySelector('.core__pane:not([style*="display: none"]) [data-testid="open-editor"]').click()`);
+const opened = await readOut();
+t.check('o botão Editor do repositório usa o comando escolhido', /[\\/]configrepo\|1$/.test(opened ?? ''), opened); // só o fim: o Windows pode dar o nome curto da pasta temporária
+await t.ev(`document.querySelector('.core__pane:not([style*="display: none"]) [data-testid="open-terminal"]').click()`);
+const openedT = await readOut();
+t.check('o botão Terminal também', /^terminal\|.*[\\/]configrepo$/.test(openedT ?? ''), openedT);
+await t.ev(`localStorage.removeItem('gitnexus.toolEditor'); localStorage.removeItem('gitnexus.toolTerminal')`);
 
 // ---- Avançado: exportar, importar, redefinir -----------------------------------------------------------------------------------------------------------------------
 await t.ev(`localStorage.setItem('gitnexus.mergeDraft', 'rascunho'); localStorage.setItem('gitnexus.theme', 'dark')`);

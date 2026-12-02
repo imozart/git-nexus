@@ -99,7 +99,7 @@ describe('migração de tm(pt, en) para chave (a lista só encolhe)', () => {
     'packages/git-core/src/submodules.ts': 12,
     'packages/git-core/src/tags.ts': 23,
     'packages/governance-policy/src/index.ts': 25,
-    'apps/studio/src/entrypoints/main.ts': 14,
+    'apps/studio/src/entrypoints/main.ts': 12,
     'apps/studio/src/worker/hosting-service.ts': 21,
     'apps/studio/src/worker/release.ts': 4,
   };
