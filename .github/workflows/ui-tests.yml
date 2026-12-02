@@ -3,6 +3,7 @@ name: Testes de interface
 # Roda as telas de verdade: o harness (apps/studio/scripts/ui-harness) serve o renderer compilado, ligado ao mesmo código de Git do app,
 # e um Chrome headless o dirige por CDP (apps/studio/scripts/ui-tests). Cobre o que o vitest não alcança: telas, atalhos e fluxos.
 # Sem Electron. As capturas de tela ficam como artefato quando algo falha.
+# A suíte é dividida em partes que rodam ao mesmo tempo, cada uma numa máquina (scripts/ui-tests/shard.mjs). Para mudar a quantidade, mude só a lista `part`.
 
 on:
   pull_request:
@@ -17,12 +18,18 @@ permissions:
 
 jobs:
   ui:
-    name: Testes de interface (Chrome headless)
+    name: Interface, parte ${{ matrix.part }}
     runs-on: ubuntu-latest
-    # A suíte (76 arquivos, um de cada vez) leva cerca de 25 min; a folga é para a suíte crescer e para repetir um arquivo que falhe.
-    timeout-minutes: 40
+    # Cada parte leva cerca de 7 min; a folga é para a suíte crescer e para repetir um arquivo que falhe.
+    timeout-minutes: 20
+    strategy:
+      # uma parte que falha não cancela as outras: o PR mostra todas as falhas de uma vez
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     env:
       GN_UI_OUT: ${{ github.workspace }}/ui-test-output
+      GN_UI_SHARD: ${{ matrix.part }}/${{ strategy.job-total }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -36,7 +43,23 @@ jobs:
         if: ${{ failure() }}
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: ui-test-output
+          name: ui-test-output-${{ matrix.part }}
           path: ui-test-output
           retention-days: 7
           if-no-files-found: ignore
+
+  # A verificação obrigatória da main é este nome; ele junta o resultado das partes.
+  result:
+    name: Testes de interface (Chrome headless)
+    needs: ui
+    # Sem o always() este job seria PULADO quando uma parte falha, e o GitHub aceita um job pulado como verificação aprovada.
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Todas as partes passaram?
+        env:
+          RESULT: ${{ needs.ui.result }}
+        run: |
+          echo "Resultado das partes: $RESULT"
+          [ "$RESULT" = "success" ]
