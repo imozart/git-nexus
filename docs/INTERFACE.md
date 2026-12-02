@@ -128,6 +128,23 @@ A volta ao Staging ficou mais pesada porque, por 140 ms, o navegador desenha as 
 - **Exportação:** a escolha vai no arquivo exportado, mas a permissão não vai.
 - **Programa novo na lista:** acrescente-o em `editorLaunches` ou `terminalLaunches`, com um `id` só dele.
 
+## Largura de cada parte, não da janela
+
+Uma parte da tela se ajusta pelo espaço que **ela** tem. A janela pode ser larga e o espaço ser pequeno, por causa dos painéis abertos ou do zoom.
+
+- **Como usar:** `useBand(elemento, limites)` (`use-element-width.ts`) devolve `wide`, `compact` ou `narrow`. Ponha o valor em `data-band` e decida o resto no CSS.
+- **Limites:** ficam todos em `width-core.ts`. Não use `@media (max-width)` em cabeçalho ou painel.
+- **Sem laço:** meça um elemento cuja largura não mude por causa da faixa. O cabeçalho e o corpo servem; um botão que some, não.
+- **Barato:** arrastar um divisor muda a largura a cada quadro, mas a tela só se refaz quando a faixa muda.
+- **Elemento escondido** (largura 0): guarda a última largura.
+
+| Parte | Compacta abaixo de | Estreita abaixo de | O que muda |
+|---|---|---|---|
+| Cabeçalho do repositório | 1100 px | 800 px | só ícones; depois, o menu "mais" |
+| Painéis do Staging | 1200 px | 860 px | encolhem antes de esmagar o diff |
+| Barra do diff | 760 px | 520 px | some o texto da opção; depois, os contadores |
+| Barra do Grafo | 1250 px | 900 px | ícones e nome cortado; depois, menos espaço |
+
 ## Listas que carregam (GnSkeleton)
 
 Enquanto uma lista carrega, ela mostra o formato do que vem, no lugar de "Carregando…". O espaço já fica reservado, então nada pula quando os dados chegam.
