@@ -133,6 +133,16 @@ Cada commit é uma linha com **traçado**, **mensagem** (com os chips), **autor*
 - **Colunas:** arraste a divisória à esquerda de *Autor*, *Data* ou *Hash* (ou use as **setas** com o foco nela, **Shift** de 32 em 32, **Enter** ou duplo clique para voltar ao padrão); o botão **⋯** do cabeçalho (ou o botão direito nele) liga e desliga colunas e restaura o padrão. Larguras e colunas ocultas ficam **lembradas por repositório**. Em janela estreita, ou com o detalhe aberto, as colunas que não cabem saem da direita para a esquerda (hash, data, autor): a mensagem nunca fica menor que 220 px, e nada se sobrepõe nem ganha rolagem lateral.
 - **Densidade:** *Compacta* (linhas de 24 px, padrão) ou *Confortável* (32 px).
 - **Listas grandes:** a lista é **virtual** (só as linhas à vista existem) e o histórico vem em **páginas**: 200 commits primeiro, o resto ao rolar (sem botão). O traçado é calculado página a página.
+- **Repositório grande (5 mil commits ou mais):** na primeira abertura do Grafo, o app escreve o **commit-graph** do Git (`git commit-graph write --reachable`, em segundo plano, uma vez). É o mesmo arquivo que o `git gc` e o `git maintenance` escrevem; um clone novo ainda não o tem. Sem ele, o Git precisa percorrer todos os commits antes de mostrar o primeiro. O comando aparece no **Log do Git**. O app não o escreve se você desligou o commit-graph (`core.commitGraph=false` ou `gc.writeCommitGraph=false`), nem em clone raso.
+- **Desempenho medido** (1º/12/2026, Windows 11, Edge sem janela; `grafo-100-mil.mjs`, com 100 mil commits e 2499 merges):
+
+  | O que se mede | Meta | Medido |
+  |---|---|---|
+  | Primeiro commit na tela, com o commit-graph | até 300 ms | **220 a 260 ms** |
+  | Primeiro commit na tela, na primeira abertura (sem o commit-graph) | — | **0,8 a 1,5 s** |
+  | Rolar com a roda, no meio dos 100 mil | 60 quadros por segundo | **59 quadros por segundo** (95% dos quadros em 17 ms) |
+  | Pular 400 linhas por quadro (arrastar a barra) | — | **24 a 30 quadros por segundo** (todas as linhas da janela são trocadas a cada quadro) |
+  | Carregar os 100 mil, rolando até o fim | — | **17 a 18 s** (50 páginas de 2000) |
 - **Teclado e leitor de tela:** a lista é um `listbox` (uma tabulação) com opções; **↑ ↓ Home End PgUp PgDn** movem a seleção, **Enter** leva o foco ao detalhe, **Ctrl+C** copia o hash, **Menu** ou **Shift+F10** abre o menu da linha. O nome de cada linha diz tudo em texto: assunto, autor, quando, referências e estado ("só local, ainda não enviado", "merge de a1b2c3d, e4f5a6b").
 - **Menu da linha** (botão direito, Menu ou Shift+F10): copiar hash, copiar a mensagem, **criar branch aqui…** (nasce no commit, sem trocar a atual), criar tag aqui, rebase interativo a partir daqui, cherry-pick e reverter.
 

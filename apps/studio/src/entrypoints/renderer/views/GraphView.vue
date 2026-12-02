@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, triggerRef, watch } from 'vue';
 import { GnBadge, GnButton, GnDialog, GnIcon, GnIconButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
-import { createGraphBuilder, filterBreaksGraph, type HistoryFilter, type CommitInfo, type FileAtRevision, type GraphRow, type HistoryHit, type HistoryQuery, type RepoSummary, type RepositoryMeta } from '@git-nexus/git-core/pure';
+import { createGraphBuilder, filterBreaksGraph, wantsCommitGraph, type HistoryFilter, type CommitInfo, type FileAtRevision, type GraphRow, type HistoryHit, type HistoryQuery, type RepoSummary, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { useWorkspaceStore } from '../stores/workspace';
 import { dateLocale, t, type MessageKey } from '../i18n';
@@ -73,7 +73,14 @@ async function load(reset = false): Promise<void> {
     lanes.value = builder.lanes;
     hasMore.value = page.length >= want;
     triggerRef(rows);
-    void api.getHistoryCount(props.repo.path, plainFilter()).then((c) => mine === generation && (counts.value = c)).catch(() => (counts.value = null));
+    void api
+      .getHistoryCount(props.repo.path, plainFilter())
+      .then((c) => {
+        if (mine === generation) counts.value = c;
+        // repositório grande sem o commit-graph do Git: o worker o escreve uma vez, e a próxima abertura (e as próximas páginas) já vêm rápidas (#290)
+        if (wantsCommitGraph(c.total)) void api.ensureCommitGraph(props.repo.path, c.total).catch(() => undefined);
+      })
+      .catch(() => (counts.value = null));
     void api.listBranches(props.repo.path).then((b) => b.remoteNames.length && (remotes.value = b.remoteNames)).catch(() => undefined);
     void api.getRepoSummary(props.repo.path).then((s) => (summary.value = s)).catch(() => (summary.value = null));
   } catch (e) {
@@ -279,12 +286,16 @@ function onListKey(e: KeyboardEvent): void {
 const chipsOf = (c: CommitInfo) => abbreviateChips(parseRefs(c.refs, remotes.value));
 const hiddenText = (hidden: RefChip[]): string => hidden.map((x) => x.full).join('\n');
 const isHeadRow = (c: CommitInfo): boolean => c.refs.some((r) => r === 'HEAD' || r.startsWith('HEAD -> '));
+// Os formatadores de data, um por idioma: `toLocaleString` com opções cria um `Intl.DateTimeFormat` a cada chamada, e a lista formata duas datas por
+// linha a cada quadro de rolagem (medido no #290: era o maior custo da rolagem).
+const shortFmt = computed(() => new Intl.DateTimeFormat(dateLocale.value, { day: '2-digit', month: '2-digit', year: '2-digit' }));
+const fullFmt = computed(() => new Intl.DateTimeFormat(dateLocale.value, { dateStyle: 'full', timeStyle: 'long' }));
 /** Data curta: relativa até uma semana ("há 3 h"), depois o dia; o tooltip leva a data inteira com o fuso. */
 function whenText(sec: number): string {
   const ms = sec * 1000;
-  return Date.now() - ms < 7 * 86_400_000 ? agoText(ms) : new Date(ms).toLocaleDateString(dateLocale.value, { day: '2-digit', month: '2-digit', year: '2-digit' }); // curta (19/11/26): cabe na coluna
+  return Date.now() - ms < 7 * 86_400_000 ? agoText(ms) : shortFmt.value.format(ms); // curta (19/11/26): cabe na coluna
 }
-const fullDate = (sec: number): string => new Date(sec * 1000).toLocaleString(dateLocale.value, { dateStyle: 'full', timeStyle: 'long' });
+const fullDate = (sec: number): string => fullFmt.value.format(sec * 1000);
 const stateText = (c: CommitInfo): string => {
   const st = commitState(c);
   return [st.merge ? t('gv.state.merge', { parents: c.parents.map((p) => p.slice(0, 7)).join(', ') }) : '', st.published === null ? '' : st.published ? t('gv.state.published') : t('gv.state.local')].filter(Boolean).join(' · ');

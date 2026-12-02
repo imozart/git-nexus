@@ -108,12 +108,20 @@ export function pluralForms(locale: string): string[] {
  * (aparece na tela, o que denuncia uma chave esquecida). `{nome}` é substituído por `vars.nome`.
  * Formas de plural: "um item|{n} itens" — com `vars.n`, escolhe pela regra do idioma (Intl.PluralRules), na ordem de `pluralForms`.
  */
+/** Uma `Intl.PluralRules` por idioma: criar uma a cada tradução custa caro (a lista do Grafo traduz "há 3 h" em toda linha, a cada quadro de rolagem). */
+const rulesCache = new Map<string, Intl.PluralRules>();
+function pluralRules(locale: string): Intl.PluralRules {
+  let r = rulesCache.get(locale);
+  if (!r) rulesCache.set(locale, (r = new Intl.PluralRules(locale)));
+  return r;
+}
+
 export function translate(dicts: Record<Locale, Dict>, locale: Locale, key: string, vars?: Vars): string {
   const raw = dicts[locale][key] ?? dicts['pt-BR'][key] ?? key;
   let text = raw;
   if (raw.includes('|') && vars && typeof vars.n === 'number') {
     const forms = raw.split('|');
-    const i = pluralForms(locale).indexOf(new Intl.PluralRules(locale).select(vars.n));
+    const i = pluralForms(locale).indexOf(pluralRules(locale).select(vars.n));
     text = forms[Math.max(0, Math.min(i < 0 ? forms.length - 1 : i, forms.length - 1))]!;
   }
   return vars ? text.replace(/\{(\w+)\}/g, (m, k: string) => (k in vars ? String(vars[k]) : m)) : text;

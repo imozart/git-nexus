@@ -20,6 +20,7 @@ export * from './history-filter.js';
 export * from './rebase.js';
 export * from './branches.js';
 export * from './commit-ops.js';
+export { ensureCommitGraph, resetCommitGraphMemo } from './commit-graph.js';
 export * from './tags.js';
 export * from './clone.js';
 export * from './search-parse.js';
