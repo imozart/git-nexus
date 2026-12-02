@@ -2,6 +2,7 @@ import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { CorruptIndexError } from '../src/trigram-index-pure';
 import { SearchIndexes, indexKey, runGit, searchRepository, type SearchDone, type SearchHit, type SearchIndexInfo, type SearchQuery } from '../src/index.js';
 
 // Oráculo da fase 10 da #233: com o índice o resultado tem de ser IDÊNTICO ao da busca sem ele (e, por consequência, ao do `git grep`): mesmos acertos, mesma ordem,
@@ -336,6 +337,41 @@ describe('estado, controle e robustez', () => {
     expect(await same({ pattern: 'ALVO' })).toBe(true);
     expect((await idx.info(dir)).state).toBe('ready');
     expect(invalidations()).toBe(before + 1); // uma reconstrução só, nenhuma a mais depois
+  }, 60_000);
+
+  it('a atualização e a busca acham o mesmo defeito ao mesmo tempo: uma reconstrução só', async () => {
+    await ready();
+    // o índice por dentro: a ordem dos dois é forçada, em vez de depender da sorte
+    interface Inside {
+      start(): void;
+      rebuildAfterCorruption(): Promise<void>;
+      runSync(signal: AbortSignal): Promise<void>;
+      task: Promise<void> | null;
+    }
+    const inside = (idx as unknown as { repo(p: string): Inside }).repo(dir);
+    const real = inside.runSync.bind(inside);
+    let breakNow = (): void => undefined;
+    const gate = new Promise<void>((r) => (breakNow = r));
+    let runs = 0;
+    inside.runSync = async (signal) => {
+      runs++;
+      if (runs > 1) return real(signal);
+      await gate;
+      throw new CorruptIndexError('teste');
+    };
+    try {
+      const before = invalidations();
+      inside.start(); // a atualização em segundo plano, que vai achar o defeito
+      const rebuild = inside.rebuildAfterCorruption(); // a busca, que já achou
+      breakNow();
+      await rebuild;
+      await ready();
+      expect(invalidations()).toBe(before + 1);
+      expect(runs).toBe(2); // a que quebrou e a que refez
+      expect(await same({ pattern: 'ALVO' })).toBe(true);
+    } finally {
+      inside.runSync = real;
+    }
   }, 60_000);
 
   it('arquivo de segmento truncado ou apagado também é reconstruído', async () => {
