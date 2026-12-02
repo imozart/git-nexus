@@ -6,7 +6,8 @@
 //   pnpm --filter @git-nexus/studio ui-test      # todos os testes
 //   pnpm --filter @git-nexus/studio ui-test git-log   # só os que têm "git-log" no nome
 //
-// Variáveis: CHROME_PATH (navegador), GN_UI_OUT (pasta das capturas de tela), GN_UI_APP_PORT / GN_UI_CDP_PORT.
+// Variáveis: CHROME_PATH (navegador), GN_UI_OUT (pasta das capturas de tela), GN_UI_APP_PORT / GN_UI_CDP_PORT,
+// GN_UI_SHARD=2/4 (só a parte 2 de 4; é como o CI divide a suíte entre máquinas, ver shard.mjs).
 // Um arquivo que falha é repetido UMA vez (partida a frio de navegador em máquina lenta dá falso negativo); falhou duas vezes, falhou.
 
 import { spawn } from 'node:child_process';
@@ -16,6 +17,7 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
 import { createWorkDir, killByProfile, killTree, rmDir, sleep, waitFor } from './proc.mjs';
+import { parseShard, splitByTime } from './shard.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const studio = resolve(here, '..', '..');
@@ -122,8 +124,11 @@ async function main() {
   const dist = join(studio, 'dist', 'renderer');
   if (!existsSync(join(dist, 'index.html'))) throw new Error('dist/renderer não existe: rode `pnpm --filter @git-nexus/studio build` antes.');
   const filter = process.argv[2];
-  const tests = readdirSync(join(here, 'tests')).filter((f) => f.endsWith('.mjs') && (!filter || f.includes(filter))).sort();
-  if (!tests.length) throw new Error(`Nenhum teste combina com "${filter}".`);
+  const all = readdirSync(join(here, 'tests')).filter((f) => f.endsWith('.mjs') && (!filter || f.includes(filter))).sort();
+  if (!all.length) throw new Error(`Nenhum teste combina com "${filter}".`);
+  const shard = parseShard(process.env.GN_UI_SHARD);
+  const tests = shard ? splitByTime(all, shard.total)[shard.index - 1].files : all;
+  if (!tests.length) throw new Error(`A parte ${shard.index}/${shard.total} ficou sem testes: há só ${all.length} arquivo(s).`);
 
   const work = createWorkDir('gn-ui-'); // o TEMP desta execução fica dentro dela e some no fim (ver proc.mjs)
   const harness = join(work, 'harness.mjs');
@@ -141,16 +146,18 @@ async function main() {
   const browser = findBrowser();
   mkdirSync(OUT, { recursive: true });
   console.log(`Navegador: ${browser}\nCapturas em: ${OUT}\n`);
+  if (shard) console.log(`Parte ${shard.index} de ${shard.total}: ${tests.length} de ${all.length} arquivos.\n`);
 
   let failed = 0;
   for (const file of tests) {
+    const t0 = Date.now();
     let r = await runOne({ file, work, harness, dist, browser });
     if (!r.ok) {
       console.log(`↻ ${file} falhou; repetindo uma vez (partida a frio dá falso negativo)`);
       for (const l of r.lines) console.log(l); // o motivo da 1ª tentativa também importa: uma falha que só a repetição esconde é instabilidade
       r = await runOne({ file, work, harness, dist, browser });
     }
-    console.log(`${r.ok ? '✔' : '✘'} ${file} (${r.checks} verificações)`);
+    console.log(`${r.ok ? '✔' : '✘'} ${file} (${r.checks} verificações, ${Math.round((Date.now() - t0) / 1000)} s)`);
     for (const l of r.lines) console.log(l);
     if (!r.ok) failed++;
   }
