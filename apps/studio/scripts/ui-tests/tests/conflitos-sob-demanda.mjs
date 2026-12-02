@@ -58,6 +58,8 @@ t.check('e não há faixa de operação', (await bar()) === null);
 sh('merge', 'outro');
 await goView('graph'); // a faixa tem de aparecer em QUALQUER visão, não só na de conflitos
 await focusWindow();
+// numa máquina lenta a atualização passa de 1,2 s: espera a faixa, sem refazer o foco (um foco só tem de bastar)
+await t.until(`document.querySelector(${lit(P + '[data-testid="op-open"]')})`, 15000);
 t.check('um merge com conflito criado no terminal faz "Conflitos" aparecer, com a contagem', JSON.stringify(await views()) === JSON.stringify(['repo', 'graph', 'tools', 'merge']) && /Conflitos \(1\)/.test((await t.text(P + '[data-view="merge"]')) ?? ''), await views());
 t.check('a faixa de operação aparece também no Grafo, com o tipo e "Abrir conflitos"', /Merge em andamento/.test((await bar()) ?? '') && (await t.count(P + '[data-testid="op-open"]')) === 1, await bar());
 t.check('a faixa é uma região nomeada', (await t.ev(`document.querySelector(${lit(P + '[data-testid="op-bar"]')})?.getAttribute('aria-label')`)) === 'Operação em andamento');

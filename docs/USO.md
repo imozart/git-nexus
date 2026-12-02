@@ -34,6 +34,19 @@ Cada repositório aberto ocupa **uma aba** (o nome do repositório e, ao lado, a
 
 ![Três repositórios abertos, uma aba cada, e o seletor de visão](media/interface/repo-abas.png)
 
+### Movimento na troca de telas
+
+Trocar de visão, a faixa de operação e os avisos têm uma animação curta (140 ms).
+
+- **Avisos:** até três ficam empilhados, com o mais novo em cima. Cada um some sozinho em 20 segundos. **Desfazer** só aparece no mais novo.
+- **Sem movimento:** escolha *Reduzido* em **Configurações > Aparência > Movimento**. O app também obedece ao pedido do sistema.
+
+![Dois avisos empilhados](media/interface/transicoes-avisos-escuro.png)
+
+![A troca de Staging para Grafo, no meio do caminho](media/interface/transicoes-visao-escuro.png)
+
+Tema claro: [avisos](media/interface/transicoes-avisos-claro.png) e [troca de visão](media/interface/transicoes-visao-claro.png).
+
 ### Conflitos só quando existem
 
 A visão **Conflitos** só aparece no seletor (e na paleta) **enquanto há um merge, rebase, cherry-pick ou revert parado**, ou arquivo em conflito, e leva a contagem ("Conflitos (2)"; o título da aba também ganha "Conflitos 2"). Sem pendência ela não existe, e o atalho `Ctrl+Alt+4` não faz nada. Enquanto a operação durar, uma **faixa** no topo da aba, em **todas as visões**, mostra o tipo ("Merge em andamento", "Rebase em andamento: passo 1 de 3"), quantos arquivos faltam e as ações: **Abrir conflitos**, **Continuar** (só sem pendência), **Abortar** (pede confirmação) e, no rebase, **Pular**. Quando a operação termina, a visão some e o app volta para a visão em que você estava.

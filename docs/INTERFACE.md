@@ -88,7 +88,31 @@ Toda duração de `transition`/`animation` vem de um token de `apps/ui-kit/src/s
 - **Movimento reduzido** vale quando o sistema pede (`prefers-reduced-motion: reduce`) ou quando a opção *Movimento* das Configurações (Aparência) está em *Reduzido* (`data-reduced-motion="true"` no `<html>`). *Normal* mantém o movimento mesmo com o sistema pedindo menos. *Sistema* (padrão) acompanha o sistema. As durações caem para 0,01 ms (não 0: o evento de fim da animação ainda dispara) e os indicadores sem fim leem `--gn-ind-width` e `--gn-ind-opacity` para ficarem cheios e esmaecidos, ainda legíveis.
 - **Em componente:** `transition: opacity var(--gn-motion-fast) ease;`. Não escreva `@media (prefers-reduced-motion)` nem `scroll-behavior: smooth` no componente: só o `tokens.scss` fala com a media query.
 - **Em TypeScript** (o que não é CSS, como a chuva de confete): `isReducedMotion(motionPref.value, systemReduces)` de `renderer/motion-core`.
-- `apps/studio/test/ui-conventions.test.ts` (bloco `movimento`) reprova duração fixa e `prefers-reduced-motion` fora do `tokens.scss`.
+- `apps/studio/test/ui-conventions.test.ts` (bloco `movimento`) reprova duração fixa, `prefers-reduced-motion` fora do `tokens.scss` e `backdrop-filter`.
+
+### Transições do Vue (#328)
+
+As classes ficam no `tokens.scss`. Todas usam os mesmos keyframes (`gn-move-in` e `gn-move-out`), duram `--gn-motion-base` e só mexem em `opacity` e `transform`.
+
+| Nome | Onde | O que faz | O pai precisa de |
+|---|---|---|---|
+| `gn-view` | troca de visão (`CoreInterface.vue`) | uma visão some enquanto a outra aparece, com 4 px de deslize | `position: relative` e `overflow: hidden` |
+| `gn-slide` | faixa de operação (`RepoOperationBar.vue`) | desce de cima e sobe ao sair | `overflow: clip` |
+| `gn-list` | avisos (`RepoView.vue`, com `<TransitionGroup>`) e avisos curtos | entra e sai; os outros deslizam até o lugar novo | classe `gn-list`, só na pilha |
+
+- **As visões continuam com `v-show`**: rolagem e estado ficam. O `v-if` da primeira visita fica no `<Transition>`, e o `v-show` fica na `<div>` de dentro. Os dois juntos na mesma `<div>` fariam a animação rodar duas vezes.
+- **Sem `mode="out-in"`**: o Grafo não espera a outra visão sair.
+- **A altura da faixa não anima**: mudar a altura obriga o navegador a recalcular a tela a cada quadro. O conteúdo abaixo muda de lugar de uma vez.
+- **Avisos** (`notices-core.ts`): até 3 na pilha, o mais novo em cima. Só o mais novo tem "Desfazer", porque desfazer uma ação antiga apagaria o que veio depois.
+- **Testes:** o `run.mjs` abre o navegador com movimento reduzido, então os outros testes não pegam uma animação no meio. O `transicoes.mjs` liga o movimento para testá-lo.
+- **Medido com 100 mil commits** (navegador sem janela e sem placa de vídeo; quadro mais lento da troca, mediana de duas execuções):
+
+| Troca | Antes | Com as transições |
+|---|---|---|
+| abrir o Grafo | 33 e 50 ms | 33 e 50 ms |
+| voltar ao Staging | 17 e 17 ms | 33 e 50 ms |
+
+A volta ao Staging ficou mais pesada porque, por 140 ms, o navegador desenha as duas visões.
 
 ## Barra de título
 

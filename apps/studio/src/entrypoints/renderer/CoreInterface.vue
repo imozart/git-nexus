@@ -139,11 +139,20 @@ const tabs = computed<GnTab[]>(() =>
           <RepoViewSwitch :repo="t.repo" :view="t.view ?? 'repo'" :conflicts="ws.ops[t.repo.id]?.conflicts ?? 0" :with-conflicts="ws.hasConflictView(t.repo.id)" @select="ws.open($event, t.repo)" />
           <RepoOperationBar :repo="t.repo" :view="t.view ?? 'repo'" />
           <TipNote :repo="t.repo" />
+          <!-- sem mode="out-in": as duas visões se cruzam, o grafo não espera a outra sair. v-show: rolagem e estado continuam; a primeira visão da aba não anima -->
           <div class="core__views">
-            <div v-if="t.visited?.includes('repo')" v-show="t.view === 'repo'" :id="`rvp-${t.repo.id}-repo`" class="core__view" role="tabpanel" :aria-labelledby="`rvt-${t.repo.id}-repo`"><RepoView :repo="t.repo" /></div>
-            <div v-if="t.visited?.includes('graph')" v-show="t.view === 'graph'" :id="`rvp-${t.repo.id}-graph`" class="core__view" role="tabpanel" :aria-labelledby="`rvt-${t.repo.id}-graph`"><GraphView :repo="t.repo" /></div>
-            <div v-if="t.visited?.includes('tools')" v-show="t.view === 'tools'" :id="`rvp-${t.repo.id}-tools`" class="core__view" role="tabpanel" :aria-labelledby="`rvt-${t.repo.id}-tools`"><ToolsView :repo="t.repo" /></div>
-            <div v-if="t.visited?.includes('merge')" v-show="t.view === 'merge'" :id="`rvp-${t.repo.id}-merge`" class="core__view" role="tabpanel" :aria-labelledby="`rvt-${t.repo.id}-merge`"><MergeView :repo="t.repo" /></div>
+            <Transition v-if="t.visited?.includes('repo')" name="gn-view" :appear="(t.visited?.length ?? 0) > 1">
+              <div v-show="t.view === 'repo'" :id="`rvp-${t.repo.id}-repo`" class="core__view" role="tabpanel" :aria-labelledby="`rvt-${t.repo.id}-repo`"><RepoView :repo="t.repo" /></div>
+            </Transition>
+            <Transition v-if="t.visited?.includes('graph')" name="gn-view" :appear="(t.visited?.length ?? 0) > 1">
+              <div v-show="t.view === 'graph'" :id="`rvp-${t.repo.id}-graph`" class="core__view" role="tabpanel" :aria-labelledby="`rvt-${t.repo.id}-graph`"><GraphView :repo="t.repo" /></div>
+            </Transition>
+            <Transition v-if="t.visited?.includes('tools')" name="gn-view" :appear="(t.visited?.length ?? 0) > 1">
+              <div v-show="t.view === 'tools'" :id="`rvp-${t.repo.id}-tools`" class="core__view" role="tabpanel" :aria-labelledby="`rvt-${t.repo.id}-tools`"><ToolsView :repo="t.repo" /></div>
+            </Transition>
+            <Transition v-if="t.visited?.includes('merge')" name="gn-view" :appear="(t.visited?.length ?? 0) > 1">
+              <div v-show="t.view === 'merge'" :id="`rvp-${t.repo.id}-merge`" class="core__view" role="tabpanel" :aria-labelledby="`rvt-${t.repo.id}-merge`"><MergeView :repo="t.repo" /></div>
+            </Transition>
           </div>
         </div>
       </section>
@@ -171,7 +180,7 @@ const tabs = computed<GnTab[]>(() =>
   &__panes { flex: 1; min-height: 0; background: var(--gn-surface); }
   &__pane { height: 100%; overflow: auto; }
   &__repo { display: flex; flex-direction: column; height: 100%; }
-  &__views { flex: 1; min-height: 0; }
+  &__views { position: relative; flex: 1; min-height: 0; overflow: hidden; }
   &__view { height: 100%; overflow: auto; }
   &__foot { display: flex; align-items: center; gap: 10px; padding: 3px 10px; background: var(--gn-bg); border-top: 1px solid var(--gn-border); font-size: 12px; color: var(--gn-muted); }
   &__file { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

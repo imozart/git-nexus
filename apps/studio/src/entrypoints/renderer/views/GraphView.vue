@@ -567,7 +567,7 @@ async function createBranchHere(): Promise<void> {
       <strong>{{ repo.name }}</strong>
       <span class="muted" data-testid="gv-count">{{ hits ? t('gv.results', { n: hits.length }) : counts ? t('gv.commitsOf', { n: counts.count, total: counts.total }) : t('gv.commitsAll', { n: commits.length }) }}{{ !hits && !counts && hasMore ? '+' : '' }}</span>
       <GraphFilters v-model="filter" :repo-path="repo.path" :repo-id="repo.id" />
-      <span v-if="note" class="gv__note" role="status">{{ note }}</span>
+      <Transition name="gn-list"><span v-if="note" class="gv__note" role="status">{{ note }}</span></Transition>
       <span class="spacer" />
       <GnButton size="sm" data-testid="gv-compare" @click="compare = { base: 'HEAD', target: selected?.shortHash ?? '' }">{{ t('cmp.open') }}<GnTooltip :text="t('cmp.openTip')" /></GnButton>
       <GnSegmented :model-value="split.orient" :options="splitOptions" :aria-label="t('gv.split')" data-testid="gv-split" @update:model-value="split = withOrient(split, $event as 'side' | 'bottom')" />

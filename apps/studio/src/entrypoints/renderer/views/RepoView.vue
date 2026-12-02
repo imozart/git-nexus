@@ -1,9 +1,10 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { GnBadge, GnButton, GnButtonGroup, GnIcon, GnIconButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
 import type { BaseComparison, FileEntry, FileSides, RebaseState, RepoSummary, RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { AUTO_FETCH_TICK_MS, autoFetch } from '../auto-fetch';
+import { pushNotice, type Notice } from '../notices-core';
 import { newCommitsFromFetch } from '../notifications-core';
 import { notificationsEnabled, notifyUser } from '../notifications';
 import { checkState, groupEntries, hasStaged, isUntracked, statusLabel, statusLetter } from '../changes';
@@ -459,17 +460,25 @@ async function onBranchConflict(): Promise<void> {
   if (!rebase.value?.inProgress) ws.open('merge', props.repo);
 }
 
-const notice = ref<{ text: string; undo?: () => Promise<void> } | null>(null);
-let noticeTimer: ReturnType<typeof setTimeout> | undefined;
-function showNotice(text: string, undo?: () => Promise<void>): void {
-  clearTimeout(noticeTimer);
-  notice.value = { text, undo };
-  noticeTimer = setTimeout(() => (notice.value = null), 20_000);
+/** Os avisos na tela, do mais novo ao mais antigo; cada um some sozinho em 20 s. */
+const notices = shallowRef<Notice[]>([]);
+const noticeTimers = new Set<ReturnType<typeof setTimeout>>();
+let noticeId = 0;
+function closeNotice(id: number): void {
+  notices.value = notices.value.filter((n) => n.id !== id);
 }
-async function runUndo(): Promise<void> {
-  const n = notice.value;
-  notice.value = null;
-  if (n?.undo) await act(n.undo);
+function showNotice(text: string, undo?: () => Promise<void>): void {
+  const id = ++noticeId;
+  notices.value = pushNotice(notices.value, { id, text, undo });
+  const timer = setTimeout(() => {
+    noticeTimers.delete(timer);
+    closeNotice(id);
+  }, 20_000);
+  noticeTimers.add(timer);
+}
+async function runUndo(n: Notice): Promise<void> {
+  closeNotice(n.id);
+  if (n.undo) await act(n.undo);
 }
 
 // --- descarte por linha / bloco ---------------------------------------------------------------
@@ -669,7 +678,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('focus', onFocus);
   clearInterval(autoFetchTimer);
   offCommands?.();
-  clearTimeout(noticeTimer);
+  noticeTimers.forEach((timer) => clearTimeout(timer));
 });
 watch(() => ws.versions[props.repo.id], () => void refresh());
 </script>
@@ -700,16 +709,19 @@ watch(() => ws.versions[props.repo.id], () => void refresh());
         <GnButton variant="ghost" size="sm" class="rv__path" data-testid="repo-path" :aria-label="t('rv.pathCopyAria', { path: repo.path })" @click="copyRepoPath">
           <span class="rv__pathtxt"><bdi>{{ repo.path }}</bdi></span><GnTooltip :text="repo.path" />
         </GnButton>
-        <span class="rv__copied" role="status" data-testid="path-copied">{{ pathCopied ? t('rv.pathCopied') : '' }}</span>
+        <span class="rv__copied" role="status" data-testid="path-copied"><Transition name="gn-list"><span v-if="pathCopied" class="rv__copiedtxt">{{ t('rv.pathCopied') }}</span></Transition></span>
       </div>
     </header>
 
     <p v-if="error" class="rv__error">{{ error }}</p>
-    <div v-if="notice" class="rv__notice">
-      <span>{{ notice.text }}</span>
-      <GnButton v-if="notice.undo" size="sm" tone="warn" @click="runUndo">{{ t('rv.undo') }}</GnButton>
-      <GnIconButton icon="x" :label="t('home.close')" @click="notice = null" />
-    </div>
+    <!-- região viva sempre presente: o leitor de tela anuncia só o aviso que entrou -->
+    <TransitionGroup name="gn-list" tag="div" class="rv__notices gn-list" role="status" aria-atomic="false" data-testid="notices">
+      <div v-for="n in notices" :key="n.id" class="rv__notice">
+        <span>{{ n.text }}</span>
+        <GnButton v-if="n.undo" size="sm" tone="warn" @click="runUndo(n)">{{ t('rv.undo') }}</GnButton>
+        <GnIconButton icon="x" :label="t('home.close')" @click="closeNotice(n.id)" />
+      </div>
+    </TransitionGroup>
 
     <div class="rv__main">
       <ToolStripe side="left" :items="leftStripe" @toggle="onStripe" />
@@ -831,6 +843,8 @@ watch(() => ws.versions[props.repo.id], () => void refresh());
   @media (max-width: 1100px) { &__lbl { display: none; } }
   @media (max-width: 800px) { &__btns { display: none; } &__more { display: inline-flex; } }
   &__error { margin: 0; padding: 6px 14px; color: var(--gn-danger); background: rgba(239, 106, 98, 0.1); white-space: pre-wrap; }
+  &__copiedtxt { display: inline-block; white-space: nowrap; }
+  &__notices { flex: none; }
   &__notice {
     display: flex; align-items: center; gap: 8px; padding: 5px 14px;
     background: rgba(79, 134, 247, 0.14); border-bottom: 1px solid var(--gn-border);
