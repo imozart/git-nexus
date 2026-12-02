@@ -899,7 +899,10 @@ class RepoIndex {
   }
 
   private async doRebuildAfterCorruption(): Promise<void> {
+    const epoch = this.epoch;
     if (this.task) await this.stopAndWait('cancel');
+    // a atualização que estava rodando achou o mesmo defeito e já apagou e recomeçou: apagar de novo jogaria fora a reconstrução em andamento
+    if (epoch !== this.epoch) return;
     await this.reset('corrupt');
     if (this.meta.mode !== 'never') {
       this.start();
