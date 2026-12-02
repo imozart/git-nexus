@@ -19,7 +19,8 @@ jobs:
   ui:
     name: Testes de interface (Chrome headless)
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    # A suíte (76 arquivos, um de cada vez) leva cerca de 25 min; a folga é para a suíte crescer e para repetir um arquivo que falhe.
+    timeout-minutes: 40
     env:
       GN_UI_OUT: ${{ github.workspace }}/ui-test-output
     steps:
