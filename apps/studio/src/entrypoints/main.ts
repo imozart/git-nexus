@@ -442,9 +442,9 @@ const approvals = new ToolApprovals(join(dataDir, 'external-tools.json'), async 
   const options = {
     type: 'warning' as const,
     title: 'GitNexus',
-    message: kind === 'editor' ? tm('Permitir este comando como editor?', 'Allow this command as your editor?') : tm('Permitir este comando como terminal?', 'Allow this command as your terminal?'),
-    detail: `${command}\n\n${tm('O GitNexus vai executar este programa quando você abrir um repositório. Só permita se foi você que o escreveu.', 'GitNexus will run this program when you open a repository. Only allow it if you wrote it yourself.')}`,
-    buttons: [tm('Cancelar', 'Cancel'), tm('Permitir', 'Allow')],
+    message: kind === 'editor' ? tm('tools.askEditor') : tm('tools.askTerminal'),
+    detail: `${command}\n\n${tm('tools.askDetail')}`,
+    buttons: [tm('tools.cancel'), tm('tools.allow')],
     defaultId: 0,
     cancelId: 0,
     noLink: true,
@@ -458,13 +458,13 @@ async function openTool(kind: ToolKind, dir: string, input: unknown): Promise<{ 
   const choice = parseChoice(JSON.stringify(input ?? null));
   const options = launchesFor(kind, choice, toolLaunches(kind, dir), dir);
   if (choice.id === 'custom') {
-    if (!options.length) throw new Error(tm('O comando da ferramenta externa é inválido. Veja Configurações > Ferramentas externas.', 'The external tool command is invalid. See Settings > External tools.'));
-    if (!(await approvals.allowed(kind, choice.command ?? ''))) throw new Error(tm('Comando não permitido: nada foi executado.', 'Command not allowed: nothing was run.'));
+    if (!options.length) throw new Error(tm('tools.err.invalid'));
+    if (!(await approvals.allowed(kind, choice.command ?? ''))) throw new Error(tm('tools.err.denied'));
   }
   const app = await launchFirst(options, spawn as unknown as SpawnFn);
   if (app) return { app };
-  if (choice.id !== 'auto') throw new Error(tm('Não consegui abrir a ferramenta escolhida. Veja Configurações > Ferramentas externas.', 'Could not open the chosen tool. See Settings > External tools.'));
-  throw new Error(kind === 'editor' ? tm('Não encontrei um editor conhecido instalado.', 'Could not find a known editor installed.') : tm('Não encontrei um terminal para abrir.', 'Could not find a terminal to open.'));
+  if (choice.id !== 'auto') throw new Error(tm('tools.err.launch'));
+  throw new Error(kind === 'editor' ? tm('tools.err.noEditor') : tm('tools.err.noTerminal'));
 }
 async function repoFolder(repoPath: unknown): Promise<string> {
   const dir = resolve(String(repoPath ?? ''));

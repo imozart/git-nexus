@@ -72,6 +72,17 @@ const messages = {
   'git.err.noAuto': 'Este sistema não tem instalação automática do Git.',
   'git.err.notResponding': 'A instalação terminou, mas o Git não respondeu. Tente "Verificar de novo" ou instale manualmente.',
   'git.err.outdatedAfter': 'O Git foi instalado, mas a versão ({version}) ainda é menor que a mínima do app. Use "Instalar manualmente" para obter a mais recente.',
+  // ferramentas externas (main.ts)
+  'tools.askEditor': 'Permitir este comando como editor?',
+  'tools.askTerminal': 'Permitir este comando como terminal?',
+  'tools.askDetail': 'O GitNexus vai executar este programa quando você abrir um repositório. Só permita se foi você que o escreveu.',
+  'tools.cancel': 'Cancelar',
+  'tools.allow': 'Permitir',
+  'tools.err.invalid': 'O comando da ferramenta externa é inválido. Veja Configurações > Ferramentas externas.',
+  'tools.err.denied': 'Comando não permitido: nada foi executado.',
+  'tools.err.launch': 'Não consegui abrir a ferramenta escolhida. Veja Configurações > Ferramentas externas.',
+  'tools.err.noEditor': 'Não encontrei um editor conhecido instalado.',
+  'tools.err.noTerminal': 'Não encontrei um terminal para abrir.',
   'git.err.unavailable': 'O Git não está instalado neste computador.',
   'git.err.logHint': 'Detalhes no log: ',
 } as const;

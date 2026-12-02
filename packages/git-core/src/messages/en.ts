@@ -68,6 +68,17 @@ const messages: Partial<Record<MessageKey, string>> = {
   'git.err.noAuto': 'This system has no automatic Git installation.',
   'git.err.notResponding': 'The installation finished, but Git did not respond. Try "Check again" or install manually.',
   'git.err.outdatedAfter': 'Git was installed, but its version ({version}) is still below the app minimum. Use "Install manually" to get the latest.',
+  // ferramentas externas (main.ts)
+  'tools.askEditor': 'Allow this command as your editor?',
+  'tools.askTerminal': 'Allow this command as your terminal?',
+  'tools.askDetail': 'GitNexus will run this program when you open a repository. Only allow it if you wrote it yourself.',
+  'tools.cancel': 'Cancel',
+  'tools.allow': 'Allow',
+  'tools.err.invalid': 'The external tool command is invalid. See Settings > External tools.',
+  'tools.err.denied': 'Command not allowed: nothing was run.',
+  'tools.err.launch': 'Could not open the chosen tool. See Settings > External tools.',
+  'tools.err.noEditor': 'Could not find a known editor installed.',
+  'tools.err.noTerminal': 'Could not find a terminal to open.',
   'git.err.unavailable': 'Git is not installed on this computer.',
   'git.err.logHint': 'Details in the log: ',
 };
