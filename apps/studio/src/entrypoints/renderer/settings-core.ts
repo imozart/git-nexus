@@ -21,8 +21,14 @@ export const SETTINGS_INDEX: readonly SettingMeta[] = [
   { id: 'tour', section: 'general', label: 'settings.tour', keywords: 'passeio guia primeiro uso tutorial boas-vindas ajuda tour guide welcome onboarding help' },
   { id: 'auto-update', section: 'general', label: 'settings.autoUpdate', keywords: 'atualização atualizar versão update upgrade release' },
   { id: 'auto-fetch', section: 'general', label: 'settings.autoFetch', keywords: 'buscar fetch automático remoto origin sincronizar sync' },
+  { id: 'update-channel', section: 'general', label: 'settings.updateChannel', keywords: 'canal atualização beta estável versão de teste update channel stable prerelease' },
+  { id: 'fetch-interval', section: 'general', label: 'settings.fetchInterval', keywords: 'intervalo minutos buscar fetch automático tempo interval minutes every' },
+  { id: 'start-in', section: 'general', label: 'settings.startIn', keywords: 'iniciar abrir começar reabrir tela inicial últimos repositórios abas start open reopen home last tabs startup' },
+  { id: 'confirms', section: 'general', label: 'settings.confirms', keywords: 'confirmar confirmação perguntar descartar cherry-pick revert pergunta confirm ask discard prompt' },
   { id: 'theme', section: 'appearance', label: 'settings.theme', keywords: 'tema escuro claro dark light sistema cores aparência theme color' },
   { id: 'motion', section: 'appearance', label: 'settings.motion', keywords: 'movimento animação animações reduzido motion animation reduced' },
+  { id: 'density', section: 'appearance', label: 'settings.density', keywords: 'densidade espaço compacta confortável linhas density spacing compact comfortable rows' },
+  { id: 'zoom', section: 'appearance', label: 'settings.zoom', keywords: 'zoom tamanho aumentar diminuir lupa porcentagem size bigger smaller scale percent' },
   { id: 'font-ui', section: 'appearance', label: 'settings.fontUi', keywords: 'fonte letra tipografia interface font typeface' },
   { id: 'font-code', section: 'appearance', label: 'settings.fontCode', keywords: 'fonte letra código monoespaçada font code mono' },
   { id: 'ligatures', section: 'appearance', label: 'settings.ligatures', keywords: 'ligaduras código ligatures' },
@@ -111,9 +117,9 @@ const PREFIX = 'gitnexus.';
  * de propósito: não são configuração e não devem viajar para outra máquina.
  */
 export const PREF_KEYS: readonly string[] = [
-  'autoFetch', 'collapseUnchanged', 'commitPolicy', 'diffMode', 'diffSource', 'diffWords', 'fontCode', 'fontUi', 'gitLogFilter', 'gitLogMask', 'gitLogMax', 'ligatures', 'locale', 'mergeView.ignoreSpace',
+  'autoFetch', 'autoFetchMinutes', 'collapseUnchanged', 'commitPolicy', 'confirmOff', 'density', 'diffMode', 'diffSource', 'diffWords', 'fontCode', 'fontUi', 'gitLogFilter', 'gitLogMask', 'gitLogMax', 'ligatures', 'locale', 'mergeView.ignoreSpace',
   'mergeView.invisibles', 'mergeView.sideBySide', 'motion', 'newConflictResolver', 'notifications', 'shortcuts', 'showCommitPanel', 'showConflictList', 'showFilesPanel',
-  'showGitLog', 'theme', 'toolEditor', 'toolTerminal', 'updateCheck',
+  'showGitLog', 'startIn', 'theme', 'toolEditor', 'toolTerminal', 'updateChannel', 'updateCheck', 'zoom',
 ].map((k) => PREFIX + k);
 
 export interface SettingsExport {

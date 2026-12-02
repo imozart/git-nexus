@@ -143,6 +143,20 @@ describe('checkForUpdate (fetch simulado)', () => {
     expect((await checkForUpdate({ ...ctx, current: '2.0.0', fetchImpl: reply(200, release()) })).status).toBe('up-to-date');
   });
 
+  it('canal beta: oferece a versão mais alta, sem rascunho nem nome estranho; a estável ganha do beta da mesma versão', async () => {
+    const list = (...tags: string[]) => tags.map((x) => release({ tag_name: x, prerelease: x.includes('beta'), draft: x.startsWith('v9') }));
+    const beta = (current: string, ...tags: string[]) => checkForUpdate({ ...ctx, current, channel: 'beta', fetchImpl: reply(200, list(...tags)) });
+    expect((await beta('1.2.0', 'v1.2.0', 'v1.3.0-beta.2', 'v1.3.0-beta.10', 'v9.0.0', 'nightly')).latest).toBe('1.3.0-beta.10');
+    expect((await beta('1.3.0-beta.10', 'v1.3.0-beta.10', 'v1.3.0')).latest).toBe('1.3.0');
+    expect((await beta('1.3.0', 'v1.3.0', 'v1.3.0-beta.10')).status).toBe('up-to-date');
+    expect((await beta('1.3.0')).status).toBe('up-to-date');
+  });
+
+  it('canal estável: quem está num beta recebe a estável dele, e nunca um pré-lançamento', async () => {
+    expect((await checkForUpdate({ ...ctx, current: '1.3.0-beta.1', fetchImpl: reply(200, release()) })).status).toBe('available');
+    expect((await checkForUpdate({ ...ctx, fetchImpl: reply(200, release({ prerelease: true })) })).status).toBe('up-to-date');
+  });
+
   it('ignora rascunho e pré-lançamento', async () => {
     expect((await checkForUpdate({ ...ctx, fetchImpl: reply(200, release({ draft: true })) })).status).toBe('up-to-date');
     expect((await checkForUpdate({ ...ctx, fetchImpl: reply(200, release({ prerelease: true })) })).status).toBe('up-to-date');

@@ -334,6 +334,35 @@ scenes.ferramentas = async () => {
   await t.ev(`localStorage.removeItem('gitnexus.toolEditor')`);
 };
 
+// ---------- Configurações > Geral e Aparência (#333): as opções novas, e a densidade e o zoom valendo na hora ----------
+scenes['geral-aparencia'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  await openDemo('loja', (dir) => {
+    const repo = mk('loja', { 'a.txt': 'um\n', 'b.txt': 'dois\n', 'c.txt': 'tres\n', 'd.txt': 'quatro\n' })(dir);
+    for (const f of ['a', 'b', 'c', 'd']) writeFileSync(join(repo, `${f}.txt`), 'mudou\n');
+    return repo;
+  });
+  const seg = (field, label) => t.ev(`[...document.querySelectorAll('[data-setting="${field}"] .gn-seg__opt')].find((o) => o.textContent.trim() === ${lit(label)}).click()`);
+  await t.until(`document.querySelectorAll('.file[data-path]').length === 4`, 10000);
+  await frame('geral-aparencia', 1);
+  await t.key(',', 2);
+  await t.until(`document.querySelector('[data-section="general"]')`, 8000);
+  await seg('start-in', 'Últimos repositórios');
+  await t.ev(`document.querySelector('.sd__body').scrollTop = 120`);
+  await frame('geral-aparencia', 2);
+  await t.ev(`document.querySelector('.sd__body').scrollTop = 9999`);
+  await t.ev(`document.querySelector('[data-testid="settings-confirm-discard"]').click()`);
+  await frame('geral-aparencia', 3);
+  await t.ev(`document.querySelector('[data-section="appearance"]').click()`);
+  await sleep(300);
+  await seg('density', 'Confortável');
+  await frame('geral-aparencia', 4);
+  await t.key('Escape');
+  await sleep(400);
+  await frame('geral-aparencia', 5);
+  await t.ev(`['startIn', 'confirmOff', 'density'].forEach((k) => localStorage.removeItem('gitnexus.' + k))`);
+};
+
 for (const [name, run] of Object.entries(scenes)) {
   if (ONLY && ONLY !== name) continue;
   await setWindow();

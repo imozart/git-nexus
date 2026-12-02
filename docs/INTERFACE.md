@@ -114,6 +114,13 @@ As classes ficam no `tokens.scss`. Todas usam os mesmos keyframes (`gn-move-in` 
 
 A volta ao Staging ficou mais pesada porque, por 140 ms, o navegador desenha as duas visões.
 
+## Densidade e confirmações
+
+- **Densidade:** o `data-density` do `<html>` muda o `--gn-density`. Numa linha nova, use `--gn-gap-row` (menus e listas) ou `--gn-gap-file` (arquivos) no espaço de cima e de baixo. A tela inicial e o Grafo têm a própria densidade.
+- **Confirmações:** só entra em `OPTIONAL_CONFIRMS` (`prefs-core.ts`) uma ação que tem volta. Apagar, forçar envio, abortar e reescrever a história perguntam sempre.
+- **Zoom:** quem manda é o processo principal. O `zoom.ts` guarda uma cópia, para mostrar e exportar.
+- **Canal beta:** o processo principal guarda o canal da última verificação, para baixar a mesma versão que ofereceu.
+
 ## Ferramentas externas (editor e terminal)
 
 - **Regras do comando** (`shared/tool-command.ts`): a interface e o processo principal usam as mesmas. Nada passa pelo shell. Arquivos `.cmd` e `.bat` são recusados, e só `{file}` e `{line}` são aceitos.

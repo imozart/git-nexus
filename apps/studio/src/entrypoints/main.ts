@@ -6,7 +6,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { BrowserWindow, Menu, Notification, app, clipboard, dialog, ipcMain, screen, shell, utilityProcess, type UtilityProcess } from 'electron';
 import { setMessageLocale, tm } from '@git-nexus/git-core';
 import { WORKER_METHODS, channel, type UtilityEvent, type UtilityRequest, type UtilityResponse } from '../shared/channels';
-import { isAllowedUpdateUrl } from '../shared/update';
+import { isAllowedUpdateUrl, parseUpdateChannel, type UpdateChannel } from '../shared/update';
 import { GIT_UNAVAILABLE } from '@git-nexus/git-core/pure';
 import { BREW_PATHS, GIT_DOWNLOAD_URL, GIT_FREE_WORKER_METHODS, effectiveMinGitVersion, installMethod } from '../shared/git-install';
 import { detectGit, gitEnvFor, realDetectDeps, realExec } from './git-detect';
@@ -18,7 +18,7 @@ import { editorLaunches, launchFirst, launchesFor, listInstalled, terminalLaunch
 import { ToolApprovals } from './tool-approvals';
 import { parseChoice, type ToolKind } from '../shared/tool-command';
 import { fitWindowState, readWindowState, writeWindowState } from './window-state';
-import { clampZoom, isZoomAction, stepZoom, zoomActionForKey } from './zoom';
+import { ZOOM_STEPS, clampZoom, isZoomAction, stepZoom, zoomActionForKey } from './zoom';
 import { TITLE_BAR_ARG, TITLE_BAR_COLORS, overlayHeight, parseTitleBarColors, titleBarMode, titleBarWindowOptions } from '../shared/title-bar';
 import { APP_LOG_NAME, UPDATE_LOG_NAME, createUpdateLog, describeError } from './update-log';
 import { HostingService } from '../worker/hosting-service';
@@ -272,12 +272,15 @@ if (app.isPackaged && !cycleArgs()) {
   });
 }
 
-ipcMain.handle(channel('checkForUpdate'), () => {
+/** O canal escolhido na interface, para o download conferir a MESMA release que foi oferecida. */
+let updateChannel: UpdateChannel = 'stable';
+ipcMain.handle(channel('checkForUpdate'), (_e, wanted: unknown) => {
+  updateChannel = parseUpdateChannel(wanted);
   // Em desenvolvimento a versão do app não é a de uma release: não faz sentido comparar (a menos que se force por variável).
   if (!app.isPackaged && !process.env.GITNEXUS_UPDATE_REPO) {
     return { status: 'unavailable', current: app.getVersion(), message: tm('Verificação desativada em desenvolvimento.', 'Update check is disabled in development.') };
   }
-  return checkForUpdate(updateContext()).then(
+  return checkForUpdate({ ...updateContext(), channel: updateChannel }).then(
     (r) => {
       updateLog(`verificação: ${r.status}${r.latest ? `, última ${r.latest}` : ''}${r.assetName ? `, pacote ${r.assetName}` : ''}${r.install ? `, instalação ${r.install}` : ''}${r.message ? `, ${r.message}` : ''}`);
       return r;
@@ -295,7 +298,7 @@ let downloadedUpdate: { file: string; kind: 'installer' | 'appimage' | 'portable
 ipcMain.handle(channel('downloadUpdate'), async (e) => {
   updateLog(`==== atualização: baixar ==== ${describeContext()}`);
   try {
-    const info = await checkForUpdate(updateContext());
+    const info = await checkForUpdate({ ...updateContext(), channel: updateChannel });
     updateLog(`release: status ${info.status}, última ${info.latest ?? '?'}, pacote ${info.assetName ?? '?'}, instalação ${info.install ?? '?'}`);
     if (info.status !== 'available' || !info.downloadUrl || !info.assetName || !info.sumsUrl || !info.latest) throw new Error(tm('Não há atualização para baixar.', 'There is no update to download.'));
     if (info.install !== 'installer' && info.install !== 'appimage' && info.install !== 'portable') throw new Error(tm('Este pacote precisa ser instalado manualmente.', 'This package must be installed manually.'));
@@ -502,7 +505,10 @@ ipcMain.handle(channel('notify'), (e, input: { title?: unknown; body?: unknown }
 });
 
 // Zoom pelos comandos da paleta: a interface só pede a ação; quem sabe o fator atual é este processo.
-ipcMain.handle(channel('setZoom'), (e, action: string) => {
+ipcMain.handle(channel('getZoom'), () => currentZoom);
+ipcMain.handle(channel('setZoom'), (e, action: unknown) => {
+  // um valor da lista (Configurações > Aparência)
+  if (typeof action === 'number' && (ZOOM_STEPS as readonly number[]).includes(action)) return applyZoom(e.sender, action);
   if (!isZoomAction(action)) throw new Error(tm('Ação de zoom inválida.', 'Invalid zoom action.'));
   return applyZoom(e.sender, stepZoom(currentZoom, action));
 });

@@ -373,7 +373,7 @@ watch(
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 2px 8px 2px 28px;
+  padding: var(--gn-gap-file) 8px var(--gn-gap-file) 28px;
   cursor: default;
   white-space: nowrap;
 }

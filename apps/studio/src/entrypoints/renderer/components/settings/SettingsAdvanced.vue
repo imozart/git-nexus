@@ -8,6 +8,8 @@ import { dateLocale, t } from '../../i18n';
 import { PREF_KEYS, buildExport, collectPrefs, parseImport } from '../../settings-core';
 import { MAX_ENTRIES_CHOICES, parseMax } from '../../gitlog-core';
 import { MAX_KEY } from '../../stores/gitlog';
+import { ZOOM_STEPS } from '../../../zoom';
+import { setZoom } from '../../zoom';
 import ComboBox from '../ComboBox.vue';
 import ConfirmDialog from '../ConfirmDialog.vue';
 
@@ -44,11 +46,14 @@ function exportPrefs(): void {
 }
 
 /** Troca TODAS as preferências pelas do arquivo (as que ele não traz voltam ao padrão) e recarrega para o app inteiro as ler de novo. */
-function applyPrefs(prefs: Record<string, string>): void {
+async function applyPrefs(prefs: Record<string, string>): Promise<void> {
   for (const k of PREF_KEYS) {
     if (k in prefs) localStorage.setItem(k, prefs[k]!);
     else localStorage.removeItem(k);
   }
+  // o zoom é do processo principal: sem isto, o valor importado seria trocado pelo atual na recarga (valor fora da lista volta a 100 %)
+  const z = Number(prefs['gitnexus.zoom']);
+  await setZoom((ZOOM_STEPS as readonly number[]).includes(z) ? z : 'reset').catch(() => undefined);
   setTimeout(() => location.reload(), 700);
 }
 
@@ -64,12 +69,12 @@ async function onFile(ev: Event): Promise<void> {
     return;
   }
   info.value = t('settings.adv.importOk');
-  applyPrefs(r.prefs);
+  await applyPrefs(r.prefs);
 }
 
 function reset(): void {
   askReset.value = false;
-  applyPrefs({});
+  void applyPrefs({});
 }
 </script>
 

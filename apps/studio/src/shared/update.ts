@@ -16,6 +16,22 @@ export function compareVersions(a: string, b: string): number | null {
   return 0;
 }
 
+export type UpdateChannel = 'stable' | 'beta';
+export const parseUpdateChannel = (raw: unknown): UpdateChannel => (raw === 'beta' ? 'beta' : 'stable');
+
+const RELEASE = /^v?(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?$/;
+/** Como `compareVersions`, mas aceita o beta: "1.2.0-beta.1" < "1.2.0-beta.2" < "1.2.0". `null` para outros formatos. */
+export function compareReleases(a: string, b: string): number | null {
+  const ma = RELEASE.exec(a.trim());
+  const mb = RELEASE.exec(b.trim());
+  if (!ma || !mb) return null;
+  for (let i = 1; i <= 3; i++) {
+    const d = Number(ma[i]) - Number(mb[i]);
+    if (d !== 0) return d;
+  }
+  return (ma[4] === undefined ? Infinity : Number(ma[4])) === (mb[4] === undefined ? Infinity : Number(mb[4])) ? 0 : ma[4] === undefined ? 1 : mb[4] === undefined ? -1 : Number(ma[4]) - Number(mb[4]);
+}
+
 export interface ReleaseAsset {
   name: string;
   browser_download_url: string;

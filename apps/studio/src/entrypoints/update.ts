@@ -1,7 +1,7 @@
 // Verificação de atualização (processo principal). Uma única consulta GET à API pública do GitHub, sem enviar
 // nenhum dado do usuário nem identificador: só o User-Agent genérico exigido pela API.
 import type { UpdateInfo } from '@git-nexus/git-core/pure';
-import { SUMS_ASSET, UPDATE_REPO, compareVersions, installPlan, pickAsset, type ReleaseAsset } from '../shared/update';
+import { SUMS_ASSET, UPDATE_REPO, compareReleases, installPlan, pickAsset, type ReleaseAsset, type UpdateChannel } from '../shared/update';
 
 interface GithubRelease {
   tag_name: string;
@@ -22,6 +22,8 @@ export interface CheckContext {
   appImage?: boolean;
   /** A pasta do app é gravável (define se o ZIP portátil pode se atualizar sozinho). */
   writable?: boolean;
+  /** Canal: `stable` (padrão) só oferece versões estáveis; `beta` oferece a mais nova, estável ou pré-lançamento. */
+  channel?: UpdateChannel;
   /** Para testes. */
   fetchImpl?: typeof fetch;
   repo?: string;
@@ -32,7 +34,7 @@ export async function checkForUpdate(ctx: CheckContext): Promise<UpdateInfo> {
   const f = ctx.fetchImpl ?? fetch;
   let res: Response;
   try {
-    res = await f(`https://api.github.com/repos/${repo}/releases/latest`, {
+    res = await f(`https://api.github.com/repos/${repo}/releases${ctx.channel === 'beta' ? '?per_page=30' : '/latest'}`, {
       headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'GitNexus-update-check', 'X-GitHub-Api-Version': '2022-11-28' },
       signal: AbortSignal.timeout(8000),
     });
@@ -42,9 +44,13 @@ export async function checkForUpdate(ctx: CheckContext): Promise<UpdateInfo> {
   if (res.status === 404) return { status: 'unavailable', current: ctx.current, message: 'Nenhuma release pública encontrada (o repositório pode ser privado).' };
   if (!res.ok) return { status: 'unavailable', current: ctx.current, message: `O GitHub respondeu ${res.status}.` };
 
-  const rel = (await res.json()) as GithubRelease;
-  if (rel.draft || rel.prerelease) return { status: 'up-to-date', current: ctx.current };
-  const cmp = compareVersions(rel.tag_name, ctx.current);
+  const body = (await res.json()) as GithubRelease | GithubRelease[];
+  // no beta vem a lista: vale a versão mais alta que não é rascunho (a estável ganha do beta da mesma versão)
+  const rel = Array.isArray(body)
+    ? body.filter((r) => !r.draft && compareReleases(r.tag_name, r.tag_name) === 0).reduce<GithubRelease | null>((best, r) => (best && (compareReleases(best.tag_name, r.tag_name) ?? 0) >= 0 ? best : r), null)
+    : body;
+  if (!rel || rel.draft || (rel.prerelease && ctx.channel !== 'beta')) return { status: 'up-to-date', current: ctx.current };
+  const cmp = compareReleases(rel.tag_name, ctx.current);
   if (cmp === null) return { status: 'unavailable', current: ctx.current, message: `Versão fora do padrão: ${rel.tag_name}` };
   if (cmp <= 0) return { status: 'up-to-date', current: ctx.current, latest: rel.tag_name.replace(/^v/, '') };
 

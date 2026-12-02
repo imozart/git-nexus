@@ -6,6 +6,7 @@ import { api, errMsg } from '../api';
 import { AUTO_FETCH_TICK_MS, autoFetch } from '../auto-fetch';
 import { chosen } from '../external-tools';
 import { pushNotice, type Notice } from '../notices-core';
+import { asksBefore } from '../prefs';
 import { newCommitsFromFetch } from '../notifications-core';
 import { notificationsEnabled, notifyUser } from '../notifications';
 import { checkState, groupEntries, hasStaged, isUntracked, statusLabel, statusLetter } from '../changes';
@@ -517,6 +518,7 @@ async function onStageLines(p: { content: string; what: 'linha' | 'bloco'; direc
 // --- descarte de arquivos inteiros -----------------------------------------------------------
 const confirm = ref<{ title: string; lines: string[]; label: string; run: () => Promise<void> } | null>(null);
 
+/** Pergunta antes, ou faz direto se a pessoa desligou esta confirmação (a cópia e o Desfazer continuam). */
 function askDiscard(paths: string[]): void {
   const files = paths.map((p) => byPath.value.get(p)).filter((e): e is FileEntry => !!e);
   const n = files.length;
@@ -557,6 +559,7 @@ function askDiscard(paths: string[]): void {
       await refresh(true);
     },
   };
+  if (!asksBefore('discard')) void runConfirm();
 }
 
 async function runConfirm(): Promise<void> {

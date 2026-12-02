@@ -17,6 +17,9 @@ import { LOCALES, locale, setLocale, t } from './i18n';
 import { notificationsEnabled, notifyUser } from './notifications';
 import { FONT_PREFS, fontCode, fontUi, ligatures, setFontCode, setFontUi, setLigatures } from './font';
 import { THEME_PREFS, setThemePref, themePref } from './theme';
+import { startIn } from './prefs';
+import { parseOpenTabs } from './prefs-core';
+import { setZoom, watchZoom } from './zoom';
 import { useAskpassStore } from './stores/askpass';
 import { useCommandsStore, type Command } from './stores/commands';
 import { useRepositoriesStore } from './stores/repositories';
@@ -30,7 +33,7 @@ import { enteredQuery, linesQuery } from './history-search-core';
 import { useGitLogStore } from './stores/gitlog';
 import { useGitInstallStore } from './stores/git-install';
 import { useUpdateStore } from './stores/update';
-import { HOME_TAB, useWorkspaceStore } from './stores/workspace';
+import { HOME_TAB, tabIdOf, useWorkspaceStore } from './stores/workspace';
 
 const cmds = useCommandsStore();
 const ws = useWorkspaceStore();
@@ -66,9 +69,9 @@ function globalCommands(): Command[] {
     { id: 'tab.next', title: t('cmd.nextTab'), group: nav, shortcut: 'Mod+PageDown', run: () => step(1) },
     { id: 'tab.prev', title: t('cmd.prevTab'), group: nav, shortcut: 'Mod+PageUp', run: () => step(-1) },
     { id: 'tab.close', title: t('cmd.closeTab'), group: nav, shortcut: 'Alt+W', when: () => ws.activeId !== HOME_TAB, run: () => ws.close(ws.activeId) },
-    { id: 'app.zoomIn', title: t('cmd.zoomIn'), group: app, keywords: 'zoom aumentar ampliar maior lupa zoom in bigger', run: () => void api.setZoom('in') },
-    { id: 'app.zoomOut', title: t('cmd.zoomOut'), group: app, keywords: 'zoom diminuir reduzir menor zoom out smaller', run: () => void api.setZoom('out') },
-    { id: 'app.zoomReset', title: t('cmd.zoomReset'), group: app, keywords: 'zoom restaurar padrão 100 reset normal', run: () => void api.setZoom('reset') },
+    { id: 'app.zoomIn', title: t('cmd.zoomIn'), group: app, keywords: 'zoom aumentar ampliar maior lupa zoom in bigger', run: () => void setZoom('in') },
+    { id: 'app.zoomOut', title: t('cmd.zoomOut'), group: app, keywords: 'zoom diminuir reduzir menor zoom out smaller', run: () => void setZoom('out') },
+    { id: 'app.zoomReset', title: t('cmd.zoomReset'), group: app, keywords: 'zoom restaurar padrão 100 reset normal', run: () => void setZoom('reset') },
     {
       id: 'app.settings',
       title: t('cmd.settings'),
@@ -312,7 +315,26 @@ function onKeydown(ev: KeyboardEvent): void {
   }
 }
 
+// --- iniciar nos repositórios da última vez (Configurações > Geral). As abas abertas são guardadas sempre: ligar a opção já vale na próxima abertura ---
+const TABS_KEY = 'gitnexus.openTabs';
+const lastTabs = parseOpenTabs(localStorage.getItem(TABS_KEY)); // lido antes de a primeira gravação trocar o que havia
+watch(
+  () => repos.loaded,
+  (loaded) => {
+    if (!loaded || startIn.value !== 'last' || ws.tabs.length > 1) return; // já abriu algo (passeio, paleta): não atropela
+    const known = lastTabs.ids.map((id) => repos.repos.find((r) => r.id === id)).filter((r) => !!r);
+    for (const r of known) ws.openRepo(r);
+    ws.activeId = lastTabs.active && known.some((r) => r.id === lastTabs.active) ? tabIdOf(lastTabs.active) : HOME_TAB;
+  },
+  { once: true },
+);
+watch(
+  () => JSON.stringify({ ids: ws.tabs.flatMap((x) => x.repo?.id ?? []), active: ws.active?.repo?.id ?? null }),
+  (v) => localStorage.setItem(TABS_KEY, v),
+);
+
 let off: (() => void) | undefined;
+let stopZoom: (() => void) | undefined;
 let stopGit: (() => void) | undefined;
 let updTimers: ReturnType<typeof setTimeout>[] = [];
 /** Primeiro uso: só para quem chega (sem repositórios e que ainda não terminou nem pulou o passeio), depois da escolha do idioma e de o catálogo ser lido. */
@@ -333,6 +355,7 @@ onMounted(() => {
   off = cmds.register(globalCommands);
   gitLog.start();
   askpass.listen();
+  stopZoom = watchZoom();
   stopGit = gitInstall.start(); // Git ausente (ou antigo): aviso, bloqueio e instalação automática
   // atualização: 8 s depois de abrir (não atrasa a abertura) e a cada 12 h
   updTimers = [setTimeout(() => void upd.check(), 8000)];
@@ -344,6 +367,7 @@ onBeforeUnmount(() => {
   clearTimeout(tourTimer);
   off?.();
   stopGit?.();
+  stopZoom?.();
   updTimers.forEach((t) => clearTimeout(t));
   window.removeEventListener('keydown', onKeydown);
 });

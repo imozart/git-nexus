@@ -245,7 +245,7 @@ O GitNexus mostra, sem você pedir, se a branch está desatualizada e deixa reso
 - **Enviar nunca força.** Se o remoto tem commits que a branch não tem, o envio é recusado com a orientação de atualizar antes. A única exceção é o **envio seguro**, abaixo.
 - **Enviar com segurança (depois de um rebase ou de um amend):** reescrever o histórico de uma branch já publicada a deixa *divergida* do remoto. No painel de sincronização aparece **Enviar com segurança**, que usa `git push --force-with-lease`: antes de confirmar o app diz quantos commits do remoto serão substituídos, e o git **recusa** se o remoto recebeu commits que você ainda não viu desde a última busca (então ninguém tem o trabalho apagado sem saber). Nunca é oferecido na branch principal (`main`, `master`, `develop`…) nem em `release/*`, nem em branch ainda não publicada, e o núcleo também recusa nesses casos.
 - **Andamento visível:** enquanto busca, atualiza ou envia, o botão fica ocupado (*Atualizando… 45%*) e uma barra mostra o progresso: a porcentagem que o git informa (receber objetos, resolver diferenças…) ou uma barra indeterminada quando ele não informa número. Não dá para clicar duas vezes. A busca automática mostra só uma barra discreta.
-- **Busca automática:** o app busca do remoto sozinho (`git fetch --all --prune`) ao abrir o repositório, ao voltar o foco para a janela e a cada 5 minutos, com intervalo mínimo de 5 minutos por repositório, para o adiante/atrás não ficar velho. É silenciosa: nunca abre diálogo de credencial e não mostra erro quando falha (sem rede, sem credencial). O tooltip do botão do seletor mostra *Última busca no remoto: há 4 min*. Desligue em *Buscar automaticamente*, no painel do seletor de branch.
+- **Busca automática:** o app busca do remoto sozinho (`git fetch --all --prune`) ao abrir o repositório, ao voltar o foco para a janela e a cada 5 minutos (dá para mudar nas Configurações), com o mesmo intervalo mínimo por repositório, para o adiante/atrás não ficar velho. É silenciosa: nunca abre diálogo de credencial e não mostra erro quando falha (sem rede, sem credencial). O tooltip do botão do seletor mostra *Última busca no remoto: há 4 min*. Desligue em *Buscar automaticamente*, no painel do seletor de branch.
 - **Em relação à branch principal:** numa feature branch, o painel do seletor mostra *Em relação a origin/main: ↑A ↓B* com *Merge de origin/main* e *Rebase sobre origin/main* (o rebase pede confirmação). Não aparece na própria main, com HEAD desanexado nem sem remoto.
 
 ## Política do time (`.gitnexus.json`)
@@ -556,7 +556,16 @@ O diálogo tem um **menu lateral** com seis seções (setas para cima e para bai
 
 ![A busca nas configurações: "assinar" leva às três opções de assinatura](media/interface/config-busca.png)
 
-- **Geral:** **Idioma** (lista com a bandeira), **Verificar atualizações automaticamente** e **Buscar automaticamente** (a busca em segundo plano, a cada 5 minutos, sem alterar seus arquivos).
+- **Geral:** **Idioma** (lista com a bandeira), **Verificar atualizações automaticamente** e **Buscar automaticamente** (a busca em segundo plano, sem alterar seus arquivos).
+  - **Canal de atualização:** *Estável* (padrão) ou *Beta*, que recebe versões de teste.
+  - **Intervalo da busca automática:** 1, 5 (padrão), 15, 30 ou 60 minutos.
+  - **Iniciar em:** na *Tela inicial* ou nos *Últimos repositórios*, que reabre as abas da última vez (até 8).
+  - **Perguntar antes de:** desligue a pergunta ao descartar arquivos ou ao fazer cherry-pick e revert no Grafo. O que não tem volta sempre pergunta.
+  - Na seção **Aparência** ficam também a **Densidade** (compacta ou confortável) e o **Zoom**.
+
+  ![As opções novas de Geral e Aparência](media/interface/geral-aparencia-escuro.gif)
+
+  Tema claro: [a mesma sequência](media/interface/geral-aparencia-claro.gif).
 - **Ferramentas externas:** escolha o **editor** e o **terminal** que abrem o repositório.
   - *Automático* usa o primeiro programa encontrado.
   - *Outro comando…* aceita um comando seu, como `meu-editor -g {file}:{line}`. O `{file}` vira o caminho do repositório, e o `{line}` vira 1.

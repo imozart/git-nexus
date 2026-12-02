@@ -120,8 +120,9 @@ const MAIN_STUBS: Record<string, (...a: any[]) => unknown> = {
   openPath: () => '',
   openAppFolder: () => '',
   // Atualização: usa o código real de verificação com uma "release" simulada pela variável GN_FAKE_RELEASE (JSON).
-  checkForUpdate: () =>
+  checkForUpdate: (wanted?: 'stable' | 'beta') =>
     checkForUpdate({
+      channel: wanted,
       current: process.env.GN_CURRENT_VERSION ?? '1.2.0',
       platform: 'win32',
       arch: 'x64',
@@ -167,13 +168,17 @@ const MAIN_STUBS: Record<string, (...a: any[]) => unknown> = {
   // Zoom simulado: guarda o fator em disco (o teste lê zoom.txt) e devolve o novo, com os mesmos degraus do app.
   // Barra de título: o harness não tem janela; só aceita (o teste lê as chamadas registradas pela página, veja api.setTitleBar abaixo).
   setTitleBar: async () => false,
-  setZoom: async (action: string) => {
+  getZoom: async () => {
+    const { readFile } = await import('node:fs/promises');
+    return Number(await readFile(join(dataDir, 'zoom.txt'), 'utf8').catch(() => '1')) || 1;
+  },
+  setZoom: async (action: string | number) => {
     const steps = [0.5, 0.67, 0.75, 0.8, 0.9, 1, 1.1, 1.25, 1.5, 1.75, 2, 2.5, 3];
     const { mkdir, readFile, writeFile } = await import('node:fs/promises');
     await mkdir(dataDir, { recursive: true });
     const cur = Number(await readFile(join(dataDir, 'zoom.txt'), 'utf8').catch(() => '1')) || 1;
     const i = steps.reduce((b, s, k) => (Math.abs(s - cur) < Math.abs(steps[b]! - cur) ? k : b), 0);
-    const next = action === 'reset' ? 1 : steps[Math.min(steps.length - 1, Math.max(0, i + (action === 'in' ? 1 : -1)))]!;
+    const next = typeof action === 'number' ? action : action === 'reset' ? 1 : steps[Math.min(steps.length - 1, Math.max(0, i + (action === 'in' ? 1 : -1)))]!;
     await writeFile(join(dataDir, 'zoom.txt'), String(next), 'utf8');
     return next;
   },

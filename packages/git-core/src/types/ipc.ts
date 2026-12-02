@@ -1540,7 +1540,7 @@ export interface GitNexusApi extends GitNexusIPC {
   onGitInstallProgress(cb: (p: GitInstallProgress) => void): () => void;
 
   // Atualização: consulta a última release e abre o download no navegador
-  checkForUpdate(): Promise<UpdateInfo>;
+  checkForUpdate(channel?: 'stable' | 'beta'): Promise<UpdateInfo>;
   /** Abre uma página/arquivo da release no navegador (só endereços do GitHub do projeto). */
   openExternal(url: string): Promise<void>;
   /** Baixa o pacote da última release e confere o SHA-256 contra o `SHA256SUMS.txt` da mesma release. Só vale se `install` != manual. */
@@ -1580,7 +1580,9 @@ export interface GitNexusApi extends GitNexusIPC {
   /** Mostra uma notificação do sistema (clicar nela traz a janela do app para a frente). Devolve se o sistema a mostrou. */
   notify(input: { title: string; body: string }): Promise<boolean>;
   /** Zoom da interface: aumenta, diminui ou volta a 100 %. Devolve o fator novo (1 = 100 %). Também por Ctrl/⌘ + = / - / 0. */
-  setZoom(action: 'in' | 'out' | 'reset'): Promise<number>;
+  setZoom(action: 'in' | 'out' | 'reset' | number): Promise<number>;
+  /** O zoom de agora (1 = 100 %). */
+  getZoom(): Promise<number>;
   /** Cores da faixa de abas para o overlay dos botões da janela (Windows e Linux); a interface as informa a cada troca de tema. Devolve false onde não há overlay. */
   setTitleBar(colors: { color: string; symbolColor: string }): Promise<boolean>;
   /** Moldura da janela: `overlay` (Windows/Linux, botões nativos sobre as abas), `inset` (macOS, semáforo à esquerda) ou `native` (moldura do sistema). */
