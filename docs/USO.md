@@ -169,6 +169,27 @@ Cada commit é uma linha com **traçado**, **mensagem** (com os chips), **autor*
 
 ![O menu da linha, no tema claro](media/interface/grafo-lista-menu-claro.png)
 
+<details>
+<summary>As mesmas telas no tema claro: filtros, detalhe e comparação</summary>
+
+![Os filtros do grafo, no tema claro](media/interface/grafo-filtros-popover-claro.png)
+
+![O chip do filtro "7 dias", no tema claro](media/interface/grafo-filtros-chips-claro.png)
+
+![O detalhe fixo ao lado da lista, no tema claro](media/interface/grafo-detalhe-fixo-claro.png)
+
+![O diff lado a lado no detalhe, no tema claro](media/interface/grafo-detalhe-lado-a-lado-claro.png)
+
+![Todos os arquivos do commit, no tema claro](media/interface/grafo-detalhe-todos-arquivos-claro.png)
+
+![Comparar duas revisões, no tema claro](media/interface/grafo-comparar-commits-claro.png)
+
+![O diff entre os dois estados na comparação, no tema claro](media/interface/grafo-comparar-diff-claro.png)
+
+![Cherry-pick de vários commits, no tema claro](media/interface/grafo-comparar-cherry-pick-varios-claro.png)
+
+</details>
+
 Tema claro: [lista](media/interface/grafo-lista-1500-claro.png). Escuro: [800 px](media/interface/grafo-lista-800-escuro.png) e [o menu](media/interface/grafo-lista-menu-escuro.png).
 
 ## Seletor de branch
