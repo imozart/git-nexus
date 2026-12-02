@@ -592,6 +592,7 @@ const en: Partial<Record<MessageKey, string>> = {
   'home.noUpstreamBadge': 'no upstream',
   'home.upToDate': 'up to date',
   'home.noStatus': 'status unavailable',
+  'home.loading': 'Loading repositories…',
   'home.loadingStatus': 'loading status…',
   'home.fetching': 'fetching…',
   'home.updating': 'updating…',
@@ -1007,6 +1008,7 @@ const en: Partial<Record<MessageKey, string>> = {
   'tree.showAll': 'Show all ({n} remaining)',
   'tree.emptyFilter': 'No file matches the filter.',
   'tree.emptyChanges': 'No changes.',
+  'tree.loading': 'Loading files…',
   'tree.emptyNew': 'No new files.',
   'tree.hint': 'Drag files onto “Changes” to include them. Middle or right click: more actions.',
   // --- tela do repositório (staging) --------------------
@@ -1426,6 +1428,7 @@ const en: Partial<Record<MessageKey, string>> = {
   'bd.revHint': 'HEAD becomes detached: new commits belong to no branch until you create one.',
   'bd.go': 'Go',
   'gv.noMatch': 'No commit matches the search.',
+  'gv.loading': 'Loading commits…',
   'gv.noCommits': 'This repository has no commits yet.',
   'gv.commitsOf': '{n} of {total} commits',
   'gf.title': 'Filter the graph',

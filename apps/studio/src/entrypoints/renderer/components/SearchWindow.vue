@@ -88,7 +88,7 @@ function saveSets(list: RepoSet[]): void {
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import { GnBadge, GnButton, GnDialog, GnIcon, GnIconButton, GnSearchField, GnTooltip, regexProblem } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnDialog, GnIcon, GnIconButton, GnSearchField, GnSkeleton, GnTooltip, regexProblem, rowsThatFit } from '@git-nexus/ui-kit';
 import { encodingLabel, type RepositoryMeta, type SearchDone, type SearchHit, type WorkingFileInfo } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { locale, t, type MessageKey } from '../i18n';
@@ -1602,9 +1602,11 @@ const splitPct = computed(() => Math.round(prefs.split * 100));
             tabindex="0"
             :aria-label="t('sw.results')"
             :aria-activedescendant="selectedIndex >= 0 ? 'sw-r' + selectedIndex : undefined"
+            :aria-busy="running"
             data-testid="sw-list"
             @scroll="onScroll"
           >
+            <GnSkeleton v-if="running && !rows.length && !emptyHint" class="sw__skel" variant="row" :rows="rowsThatFit(viewport, ROW_H)" :row-height="ROW_H" columns="54px 1fr" :cells="2" data-testid="sw-skeleton" />
             <div class="sw__spacer" :style="{ height: rows.length * ROW_H + 'px' }">
               <div class="sw__rows" :style="{ transform: `translateY(${range.start * ROW_H}px)` }">
                 <div
@@ -1801,6 +1803,7 @@ const splitPct = computed(() => Math.round(prefs.split * 100));
 .sw__hint { margin: 0; padding: 10px 14px; color: var(--gn-muted); font-size: 12.5px; }
 .sw__list { flex: 1; min-height: 0; overflow: auto; outline: none; &:focus-visible { box-shadow: inset 0 0 0 2px var(--gn-accent); } }
 .sw__spacer { position: relative; width: 100%; }
+.sw__skel { padding: 0 12px; }
 .sw__rows { position: absolute; top: 0; left: 0; right: 0; }
 .sw__row {
   display: flex; align-items: center; gap: 8px; height: 24px; box-sizing: border-box; padding: 0 12px; cursor: pointer; font: 12px var(--gn-mono); white-space: nowrap;

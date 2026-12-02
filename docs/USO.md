@@ -47,6 +47,14 @@ Trocar de visão, a faixa de operação e os avisos têm uma animação curta (1
 
 Tema claro: [avisos](media/interface/transicoes-avisos-claro.png) e [troca de visão](media/interface/transicoes-visao-claro.png).
 
+### Enquanto as listas carregam
+
+A tela inicial, os arquivos do Staging, o Grafo e a pesquisa mostram o formato do que está vindo. Quando os dados chegam, nada muda de lugar.
+
+![As quatro listas carregando e prontas](media/interface/carregando-escuro.gif)
+
+Tema claro: [animação](media/interface/carregando-claro.gif), [início](media/interface/carregando-inicio-claro.png), [Staging](media/interface/carregando-staging-claro.png), [Grafo](media/interface/carregando-grafo-claro.png) e [pesquisa](media/interface/carregando-pesquisa-claro.png).
+
 ### Conflitos só quando existem
 
 A visão **Conflitos** só aparece no seletor (e na paleta) **enquanto há um merge, rebase, cherry-pick ou revert parado**, ou arquivo em conflito, e leva a contagem ("Conflitos (2)"; o título da aba também ganha "Conflitos 2"). Sem pendência ela não existe, e o atalho `Ctrl+Alt+4` não faz nada. Enquanto a operação durar, uma **faixa** no topo da aba, em **todas as visões**, mostra o tipo ("Merge em andamento", "Rebase em andamento: passo 1 de 3"), quantos arquivos faltam e as ações: **Abrir conflitos**, **Continuar** (só sem pendência), **Abortar** (pede confirmação) e, no rebase, **Pular**. Quando a operação termina, a visão some e o app volta para a visão em que você estava.

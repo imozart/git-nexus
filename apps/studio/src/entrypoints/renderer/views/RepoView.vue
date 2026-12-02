@@ -13,6 +13,7 @@ import { useCommandsStore, type Command } from '../stores/commands';
 import { useFileEncodingStore } from '../stores/file-encoding';
 import { useSearchStore } from '../stores/search';
 import { maskForPath } from '../search-filters-core';
+import { useRepositoriesStore } from '../stores/repositories';
 import { useWorkspaceStore } from '../stores/workspace';
 import { diffMode } from '../diff-view-prefs';
 import BranchPicker from '../components/BranchPicker.vue';
@@ -43,6 +44,11 @@ const entries = ref<FileEntry[]>([]);
 const conflicted = ref<string[]>([]);
 const error = ref('');
 const loading = ref(false);
+/** A primeira leitura terminou (bem ou com erro): até lá a lista de arquivos mostra o formato do que vem. */
+const ready = ref(false);
+/** Quantos arquivos a tela inicial já viu em cada grupo: o espaço que a lista reserva até a primeira leitura. Um arquivo com parte no stage conta uma vez. */
+const seen = useRepositoriesStore().summaries[props.repo.id];
+const expected = seen && !('error' in seen) ? { changes: Math.max(seen.staged, seen.unstaged), unversioned: seen.untracked } : undefined;
 const rootEl = ref<HTMLElement>();
 
 // --- preferências de layout (persistem no localStorage do diretório portátil) -------------
@@ -168,6 +174,7 @@ async function refresh(keepError = false): Promise<void> {
     error.value = errMsg(e);
   } finally {
     loading.value = false;
+    ready.value = true;
   }
 }
 
@@ -731,6 +738,8 @@ watch(() => ws.versions[props.repo.id], () => void refresh());
             :entries="entries"
             :conflicted="conflicted"
             :active-path="active"
+            :loading="!ready"
+            :expected="expected"
             @open="open"
             @toggle="onToggle"
             @move="onMove"
@@ -824,7 +833,7 @@ watch(() => ws.versions[props.repo.id], () => void refresh());
   flex-direction: column;
   height: 100%;
   &__head { display: flex; flex-direction: column; gap: 2px; padding: 8px 14px 4px; border-bottom: 1px solid var(--gn-border); }
-  &__top { display: flex; align-items: center; gap: 6px 12px; min-width: 0; }
+  &__top { display: flex; align-items: center; gap: 6px 12px; min-width: 0; min-height: 26px; } // a altura com o botão de sincronizar, que só chega depois da leitura
   &__id {
     display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 380px;
     // na janela mínima o que não cabe é a branch (reticências) e o caminho; o nome do repositório, o botão de sincronização e a marca WSL2 ficam inteiros

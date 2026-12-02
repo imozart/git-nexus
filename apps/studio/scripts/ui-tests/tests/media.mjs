@@ -250,6 +250,59 @@ scenes.conflito = async () => {
   await frame('conflito', 4);
 };
 
+// ---------- listas que carregam (#329): tela inicial, Staging e Grafo com as respostas atrasadas; vários quadros seguidos para o reflexo aparecer ----------
+scenes.carregando = async () => {
+  await t.send('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] });
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  await openDemo('loja', (dir) => {
+    const repo = mk('loja', { 'a.txt': 'um\n', 'b.txt': 'dois\n', 'c.txt': 'tres\n' })(dir);
+    for (const m of ['feat: carrinho de compras', 'fix: total com desconto', 'docs: como instalar', 'feat: busca por nome', 'test: cobre o carrinho']) git(repo, 'commit', '-q', '--allow-empty', '-m', m);
+    writeFileSync(join(repo, 'a.txt'), 'mudou\n');
+    writeFileSync(join(repo, 'b.txt'), 'mudou\n');
+    writeFileSync(join(repo, 'novo.txt'), 'novo\n');
+    return repo;
+  });
+  // segura as respostas dos métodos em __hold até __free()
+  const { result } = await t.send('Page.addScriptToEvaluateOnNewDocument', {
+    source: `(() => { const real = window.fetch.bind(window); window.__held = []; window.__hold = new Set(['getKnownRepositories']);
+      window.__free = () => { window.__hold.clear(); window.__held.splice(0).forEach((f) => f()); };
+      window.fetch = (u, o) => { let m = ''; try { m = JSON.parse(o.body).m; } catch { /* não é /rpc */ }
+        return window.__hold.has(m) ? new Promise((res, rej) => window.__held.push(() => real(u, o).then(res, rej))) : real(u, o); }; })()`,
+  });
+  let n = 0;
+  const shoot = async () => t.send('Page.captureScreenshot', { format: 'png' }).then((x) => writeFileSync(join(OUT, `carregando-${++n}.png`), Buffer.from(x.result.data, 'base64')));
+  /** Seis quadros do reflexo (animação parada em cada ponto, para o GIF não depender da velocidade da máquina) e um da tela pronta. */
+  const loadingThenReady = async (ready) => {
+    await sleep(500);
+    for (let k = 0; k < 6; k++) {
+      await t.ev(`for (const a of document.getAnimations()) if (/gn-shimmer/.test(a.animationName)) { a.pause(); a.currentTime = ${100 + k * 160}; }`);
+      await shoot();
+    }
+    await t.ev('window.__free()');
+    await t.until(ready, 15000);
+    await sleep(700);
+    await shoot();
+  };
+  await t.ev(`location.reload()`);
+  await t.until(`document.querySelector('[data-testid="home-skeleton"]')`, 15000);
+  await loadingThenReady(`document.querySelector('li.repo') && [...document.querySelectorAll('li.repo')].every((r) => !/carregando/.test(r.textContent))`);
+  await t.ev(`window.__hold.add('getGitStatus'); [...document.querySelectorAll('li.repo')].find((x) => x.querySelector('strong')?.textContent.trim() === 'loja').querySelector('.repo__btns button').click()`);
+  await t.until(`document.querySelector('.fileskel')`, 15000);
+  await loadingThenReady(`document.querySelectorAll('.file[data-path]').length === 3`);
+  await t.ev(`window.__hold.add('getHistory'); document.querySelector('[data-view="graph"]').click()`);
+  await t.until(`document.querySelector('[data-testid="gv-skeleton"]')`, 15000);
+  await loadingThenReady(`document.querySelectorAll('[data-testid="gv-row"]').length === 6`);
+  await t.ev(`document.querySelector('[data-view="repo"]').click()`);
+  await sleep(500);
+  await t.key('F', 10); // Ctrl+Shift+F
+  await t.until(`document.querySelector('[data-testid="search-window"]')`, 8000);
+  await sleep(500);
+  await t.ev(`window.__hold.add('startSearch'); (() => { const i = document.querySelector('[data-testid="search-window"] [data-testid="sf-input"]'); i.value = 'mudou'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await t.until(`document.querySelector('[data-testid="sw-skeleton"]')`, 8000);
+  await loadingThenReady(`document.querySelectorAll('.sw__row').length >= 2 && document.querySelector('[data-testid="sw-list"]').getAttribute('aria-busy') === 'false'`);
+  await t.send('Page.removeScriptToEvaluateOnNewDocument', { identifier: result.identifier });
+};
+
 for (const [name, run] of Object.entries(scenes)) {
   if (ONLY && ONLY !== name) continue;
   await setWindow();

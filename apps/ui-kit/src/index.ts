@@ -8,6 +8,8 @@ export { default as GnSegmented } from './components/GnSegmented.vue';
 export { default as GnDialog } from './components/GnDialog.vue';
 export { default as GnTooltip } from './components/GnTooltip.vue';
 export { default as GnSearchField } from './components/GnSearchField.vue';
+export { default as GnSkeleton } from './components/GnSkeleton.vue';
+export { rowsThatFit } from './skeleton-core';
 export { isDialogOpen } from './dialog-core';
 export { HISTORY_MAX, ariaShortcut, fieldRows, isMultiline, pushHistory, regexProblem, shortcutLabel, stepHistory, toggleForKey, toggleTip } from './search-field-core';
 export type { HistoryCursor, KeyLike, SearchToggle } from './search-field-core';
