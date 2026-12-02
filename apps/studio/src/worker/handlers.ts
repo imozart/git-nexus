@@ -8,6 +8,7 @@ import {
   cloneRepository,
   getActiveAskpass,
   getSigningInfo,
+  testSigning,
   getGitConfig,
   setGitConfig,
   getLfsInfo,
@@ -305,7 +306,12 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
       return { repos: repos.map((r) => ({ repoId: r.id, id: subId(key, r.id) })), rejected: ids.filter((i) => !catalog.has(i)) };
     },
     getSearchIndex: (repoPath: string) => indexes.info(String(repoPath)),
-    configureSearchIndex: (repoPath: string, patch: { mode?: SearchIndexMode; limitMB?: number }) => indexes.configure(String(repoPath), { ...(patch?.mode ? { mode: patch.mode } : {}), ...(typeof patch?.limitMB === 'number' ? { limitMB: patch.limitMB } : {}) }),
+    getSearchIndexDefaults: async () => indexes.defaults,
+    setSearchIndexDefaults: (defaults: unknown) => indexes.setDefaults(defaults),
+    listSearchIndexes: () => indexes.list(),
+    deleteAllSearchIndexes: () => indexes.deleteAll(),
+    testSigning: (repoPath: string | null) => testSigning(repoPath === null ? null : String(repoPath)),
+    configureSearchIndex: (repoPath: string, patch: { mode?: SearchIndexMode | null; limitMB?: number | null }) => indexes.configure(String(repoPath), { ...(patch?.mode || patch?.mode === null ? { mode: patch.mode } : {}), ...(patch?.limitMB === null || typeof patch?.limitMB === 'number' ? { limitMB: patch.limitMB } : {}) }),
     controlSearchIndex: async (repoPath: string, action: SearchIndexAction) => {
       if (!['build', 'pause', 'resume', 'cancel', 'rebuild', 'delete', 'dismiss'].includes(action)) throw new Error('ação inválida');
       return indexes.control(String(repoPath), action);

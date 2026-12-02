@@ -4,7 +4,7 @@ import type { MessageKey } from './i18n';
 
 // ---- seções e busca ---------------------------------------------------------------------------------------------------------------------------------------------
 
-export const SETTINGS_SECTIONS = ['general', 'appearance', 'git', 'conflicts', 'tools', 'shortcuts', 'advanced'] as const;
+export const SETTINGS_SECTIONS = ['general', 'appearance', 'git', 'conflicts', 'search', 'tools', 'shortcuts', 'advanced'] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 export interface SettingMeta {
@@ -32,17 +32,24 @@ export const SETTINGS_INDEX: readonly SettingMeta[] = [
   { id: 'font-ui', section: 'appearance', label: 'settings.fontUi', keywords: 'fonte letra tipografia interface font typeface' },
   { id: 'font-code', section: 'appearance', label: 'settings.fontCode', keywords: 'fonte letra código monoespaçada font code mono' },
   { id: 'ligatures', section: 'appearance', label: 'settings.ligatures', keywords: 'ligaduras código ligatures' },
+  { id: 'git-exe', section: 'git', label: 'settings.git.exe', keywords: 'executável git caminho programa versão detectado executable path binary version' },
   { id: 'git-name', section: 'git', label: 'settings.git.name', keywords: 'nome identidade autor commitador name identity author user.name' },
   { id: 'git-email', section: 'git', label: 'settings.git.email', keywords: 'e-mail email correio identidade autor mail identity author user.email' },
   { id: 'git-sign', section: 'git', label: 'settings.git.sign', keywords: 'assinar assinatura commit gpg ssh chave sign signing signed commit.gpgsign' },
   { id: 'git-format', section: 'git', label: 'settings.git.format', keywords: 'assinar formato assinatura openpgp gpg ssh x509 format signing gpg.format' },
   { id: 'git-key', section: 'git', label: 'settings.git.key', keywords: 'assinar chave assinatura gpg ssh key signing user.signingkey' },
+  { id: 'git-sign-test', section: 'git', label: 'settings.git.signTest', keywords: 'assinar testar assinatura prova commit chave gpg ssh sign test signing proof' },
+  { id: 'git-editor', section: 'git', label: 'settings.git.editor', keywords: 'editor mensagem commit vim nano notepad message core.editor' },
   { id: 'git-pull', section: 'git', label: 'settings.git.pull', keywords: 'pull puxar rebase merge mesclar ao puxar pull.rebase' },
   { id: 'git-branch', section: 'git', label: 'settings.git.defaultBranch', keywords: 'ramo inicial branch padrão main master init default init.defaultbranch' },
   { id: 'git-crlf', section: 'git', label: 'settings.git.crlf', keywords: 'quebra de linha crlf lf autocrlf windows fim de linha line endings core.autocrlf' },
   { id: 'new-resolver', section: 'conflicts', label: 'settings.newResolver', keywords: 'resolvedor conflitos merge novo experimental resolver conflicts' },
   { id: 'rerere', section: 'conflicts', label: 'settings.conflicts.rerere', keywords: 'rerere lembrar resoluções reuse recorded resolution conflitos conflicts' },
   { id: 'conflict-style', section: 'conflicts', label: 'settings.conflicts.style', keywords: 'estilo marcadores conflito diff3 zdiff3 base merge.conflictstyle conflict style markers' },
+  { id: 'index-mode', section: 'search', label: 'settings.search.mode', keywords: 'índice busca pesquisa automático sempre nunca acelerar index search always never speed' },
+  { id: 'index-limit', section: 'search', label: 'settings.search.limit', keywords: 'índice limite disco espaço tamanho index disk limit space size' },
+  { id: 'index-rule', section: 'search', label: 'settings.search.rule', keywords: 'índice regra ativação propor arquivos lenta index rule activation suggest files slow' },
+  { id: 'index-delete', section: 'search', label: 'settings.search.delete', keywords: 'apagar índices espaço liberar disco remover delete indexes free space clear' },
   { id: 'tool-editor', section: 'tools', label: 'settings.tools.editor', keywords: 'editor externo vscode code intellij sublime notepad comando programa abrir external ide command open' },
   { id: 'tool-terminal', section: 'tools', label: 'settings.tools.terminal', keywords: 'terminal externo console prompt powershell bash comando programa abrir external shell command open' },
   { id: 'shortcuts', section: 'shortcuts', label: 'settings.sec.shortcuts', keywords: 'atalhos teclado teclas remapear comandos shortcuts keyboard keys remap hotkeys keybindings' },
@@ -118,7 +125,7 @@ const PREFIX = 'gitnexus.';
  */
 export const PREF_KEYS: readonly string[] = [
   'autoFetch', 'autoFetchMinutes', 'collapseUnchanged', 'commitPolicy', 'confirmOff', 'density', 'diffMode', 'diffSource', 'diffWords', 'fontCode', 'fontUi', 'gitLogFilter', 'gitLogMask', 'gitLogMax', 'ligatures', 'locale', 'mergeView.ignoreSpace',
-  'mergeView.invisibles', 'mergeView.sideBySide', 'motion', 'newConflictResolver', 'notifications', 'shortcuts', 'showCommitPanel', 'showConflictList', 'showFilesPanel',
+  'mergeView.invisibles', 'mergeView.sideBySide', 'motion', 'newConflictResolver', 'notifications', 'searchIndexDefaults', 'shortcuts', 'showCommitPanel', 'showConflictList', 'showFilesPanel',
   'showGitLog', 'startIn', 'theme', 'toolEditor', 'toolTerminal', 'updateChannel', 'updateCheck', 'zoom',
 ].map((k) => PREFIX + k);
 

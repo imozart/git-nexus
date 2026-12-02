@@ -14,6 +14,7 @@ from PIL import Image
 # cena -> duração (ms) de cada quadro
 CENAS = {
     'commit-linter': [2200, 2200, 3000, 3000, 3000],
+    'busca-git': [2600, 2400, 2800, 2600, 2800],
     'carregando': ([160] * 6 + [1800]) * 4,
     'conflito': [2600, 3200, 2600, 3200],
     'desfazer': [3000, 3000, 3000],

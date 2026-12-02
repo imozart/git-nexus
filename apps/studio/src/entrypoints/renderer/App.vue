@@ -18,6 +18,7 @@ import { notificationsEnabled, notifyUser } from './notifications';
 import { FONT_PREFS, fontCode, fontUi, ligatures, setFontCode, setFontUi, setLigatures } from './font';
 import { THEME_PREFS, setThemePref, themePref } from './theme';
 import { startIn } from './prefs';
+import { pushIndexDefaults } from './search-index-prefs';
 import { parseOpenTabs } from './prefs-core';
 import { setZoom, watchZoom } from './zoom';
 import { useAskpassStore } from './stores/askpass';
@@ -356,6 +357,7 @@ onMounted(() => {
   gitLog.start();
   askpass.listen();
   stopZoom = watchZoom();
+  void pushIndexDefaults().catch(() => undefined); // o worker guarda o último: se falhar agora, vale o de antes
   stopGit = gitInstall.start(); // Git ausente (ou antigo): aviso, bloqueio e instalação automática
   // atualização: 8 s depois de abrir (não atrasa a abertura) e a cada 12 h
   updTimers = [setTimeout(() => void upd.check(), 8000)];

@@ -15,6 +15,7 @@ import SettingsAppearance from './settings/SettingsAppearance.vue';
 import SettingsConflicts from './settings/SettingsConflicts.vue';
 import SettingsGeneral from './settings/SettingsGeneral.vue';
 import SettingsGit from './settings/SettingsGit.vue';
+import SettingsSearch from './settings/SettingsSearch.vue';
 import SettingsShortcuts from './settings/SettingsShortcuts.vue';
 import SettingsTools from './settings/SettingsTools.vue';
 
@@ -111,6 +112,7 @@ const open = (m: SettingMeta): Promise<void> => go(m.section, m.id);
           <SettingsAppearance v-else-if="section === 'appearance'" />
           <SettingsGit v-else-if="section === 'git'" />
           <SettingsConflicts v-else-if="section === 'conflicts'" />
+          <SettingsSearch v-else-if="section === 'search'" />
           <SettingsTools v-else-if="section === 'tools'" />
           <SettingsShortcuts v-else-if="section === 'shortcuts'" />
           <SettingsAdvanced v-else />

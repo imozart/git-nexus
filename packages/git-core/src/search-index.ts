@@ -6,7 +6,7 @@
 //   - qualquer dúvida (índice corrompido, arquivo fora do UTF-8, máscara estranha, expressão que a análise não entende) devolve `null` e a busca roda como sempre.
 import { createHash, randomInt } from 'node:crypto';
 import { lstat, mkdir, open, readFile, readdir, rename, rm, stat, writeFile } from 'node:fs/promises';
-import { realpathSync } from 'node:fs';
+import { readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, resolve } from 'node:path';
 import { tm } from './messages.js';
 import { resolveInsideRepo } from './paths.js';
@@ -28,7 +28,8 @@ import {
   sortGitPaths,
 } from './trigram-index-pure.js';
 import { parseWslPath } from './wsl.js';
-import type { SearchDone, SearchIndexAction, SearchIndexInfo, SearchIndexMode, SearchIndexState } from './types/ipc.js';
+import { clampLimitMB, parseIndexDefaults } from './search-index-defaults.js';
+import type { SearchDone, SearchIndexAction, SearchIndexDefaults, SearchIndexInfo, SearchIndexMode, SearchIndexState } from './types/ipc.js';
 
 /** Arquivos maiores que isto não entram no índice: o Git os confere sempre (poucos, e ler um deles custa mais que guardar o índice dele). */
 export const INDEX_MAX_FILE_BYTES = 2 * 1024 * 1024;
@@ -62,6 +63,9 @@ interface Meta {
   v: 1;
   repo: string;
   mode: SearchIndexMode;
+  /** A pessoa escolheu o modo / o limite NESTE repositório (senão vale o padrão geral). Ausente = gravado por uma versão antiga. */
+  ownMode?: boolean;
+  ownLimit?: boolean;
   state: SearchIndexState;
   paused: boolean;
   limitMB: number;
@@ -226,6 +230,23 @@ class RepoIndex {
     return join(this.dir, 'meta.json');
   }
 
+  /** O modo e o limite que valem: os deste repositório ou o padrão geral. */
+  get mode(): SearchIndexMode {
+    return this.meta.ownMode ? this.meta.mode : this.owner.defaults.mode;
+  }
+  get limitMB(): number {
+    return this.meta.ownLimit ? this.meta.limitMB : this.owner.defaults.limitMB;
+  }
+
+  /** O padrão geral mudou: quem o segue obedece na hora. */
+  defaultsChanged(): void {
+    if (!this.meta.ownMode) {
+      if (this.mode === 'never') this.stop('pause');
+      else if (this.mode === 'always' && this.meta.state === 'none') this.start();
+    }
+    this.emit(true);
+  }
+
   // ------------------------------------------------------------ carregar e gravar
 
   load(): Promise<void> {
@@ -242,6 +263,9 @@ class RepoIndex {
       /* sem meta (ou ilegível): começa do zero */
     }
     this.meta = meta ?? blankMeta(this.repoPath);
+    // gravado antes de existir o padrão geral: o que era diferente do padrão de fábrica foi escolha da pessoa
+    this.meta.ownMode ??= this.meta.mode !== 'auto';
+    this.meta.ownLimit ??= this.meta.limitMB !== DEFAULT_LIMIT_MB;
     if (this.meta.state !== 'none') {
       try {
         await this.openSegments();
@@ -355,7 +379,7 @@ class RepoIndex {
   private async reset(why?: 'corrupt' | 'delete'): Promise<void> {
     this.epoch++;
     // `nextSeg` NÃO volta ao começo: um segmento novo com o nome de um velho seria apagado pelo `retire` (minuto de atraso) do velho, ou lido com o dicionário velho do cache
-    const keep = { nextSeg: this.meta.nextSeg, mode: this.meta.mode, limitMB: this.meta.limitMB, recent: this.meta.recent, treeFiles: this.meta.treeFiles, treeBytes: this.meta.treeBytes, treeAt: this.meta.treeAt, dismissedAt: this.meta.dismissedAt, invalidations: this.meta.invalidations + (why === 'corrupt' ? 1 : 0) };
+    const keep = { nextSeg: this.meta.nextSeg, mode: this.meta.mode, ownMode: this.meta.ownMode, ownLimit: this.meta.ownLimit, limitMB: this.meta.limitMB, recent: this.meta.recent, treeFiles: this.meta.treeFiles, treeBytes: this.meta.treeBytes, treeAt: this.meta.treeAt, dismissedAt: this.meta.dismissedAt, invalidations: this.meta.invalidations + (why === 'corrupt' ? 1 : 0) };
     for (const s of this.segs) await s.remove();
     this.segs = [];
     this.manifest = null;
@@ -377,15 +401,17 @@ class RepoIndex {
     const m = this.meta;
     const measured = { ...(m.treeFiles !== undefined ? { files: m.treeFiles } : {}), ...(m.treeBytes !== undefined ? { textBytes: m.treeBytes } : {}), ...(medianOf(m.recent) !== undefined ? { medianMs: medianOf(m.recent)! } : {}), samples: m.recent.length };
     const dismissed = m.dismissedAt !== undefined && Date.now() - m.dismissedAt < DISMISS_TTL;
-    const suggest = m.mode === 'auto' && m.state === 'none' && !dismissed ? suggestIndex(measured, this.owner.rule) : null;
+    const suggest = this.mode === 'auto' && m.state === 'none' && !dismissed ? suggestIndex(measured, this.owner.rule) : null;
     return {
       repoPath: this.repoPath,
-      mode: m.mode,
+      mode: this.mode,
+      ownMode: !!m.ownMode,
+      ownLimit: !!m.ownLimit,
       state: m.state,
       files: m.files,
       alwaysChecked: m.alwaysChecked,
       bytes: m.bytes,
-      limitBytes: m.limitMB * 1024 * 1024,
+      limitBytes: this.limitMB * 1024 * 1024,
       ...(m.builtAt !== undefined ? { builtAt: m.builtAt } : {}),
       ...(m.updatedAt !== undefined ? { updatedAt: m.updatedAt } : {}),
       ...(this.progress && (m.state === 'building' || m.state === 'paused') ? { progress: this.progress } : {}),
@@ -406,13 +432,13 @@ class RepoIndex {
   async wake(): Promise<void> {
     await this.load();
     this.resumeRebuild();
-    if (this.meta.state !== 'none' && this.meta.mode !== 'never') void untrackedOrder(); // medida uma vez; a primeira busca com índice não espera por ela
+    if (this.meta.state !== 'none' && this.mode !== 'never') void untrackedOrder(); // medida uma vez; a primeira busca com índice não espera por ela
     if (!this.resumeChecked) {
       this.resumeChecked = true;
-      if (this.meta.mode !== 'never' && ((this.meta.state === 'building' && !this.meta.paused) || (this.meta.mode === 'always' && this.meta.state === 'none'))) this.start();
+      if (this.mode !== 'never' && ((this.meta.state === 'building' && !this.meta.paused) || (this.mode === 'always' && this.meta.state === 'none'))) this.start();
     }
     // a medida do repositório espera um pouco: a primeira busca (que costuma abrir junto com a janela) não disputa o Git com ela
-    if (this.meta.mode === 'auto' && this.meta.state === 'none' && !this.measureTimer) {
+    if (this.mode === 'auto' && this.meta.state === 'none' && !this.measureTimer) {
       this.measureTimer = setTimeout(() => {
         this.measureTimer = null;
         this.track(this.measureTree());
@@ -425,7 +451,7 @@ class RepoIndex {
   private resumeRebuild(): void {
     if (!this.rebuildPending) return;
     this.rebuildPending = false;
-    if (this.meta.mode !== 'never') this.start();
+    if (this.mode !== 'never') this.start();
   }
 
   /** Arquivos e tamanho do texto do repositório (`git ls-tree -r -l`), no máximo uma vez por dia: alimenta a regra "mais de 50 mil arquivos / 2 GB". */
@@ -473,15 +499,24 @@ class RepoIndex {
 
   // ------------------------------------------------------------ controle
 
-  async configure(patch: { mode?: SearchIndexMode; limitMB?: number }): Promise<void> {
+  async configure(patch: { mode?: SearchIndexMode | null; limitMB?: number | null }): Promise<void> {
     await this.load();
     if (patch.mode && ['auto', 'always', 'never'].includes(patch.mode)) {
       this.meta.mode = patch.mode;
+      this.meta.ownMode = true;
       if (patch.mode === 'never') this.stop('pause');
       if (patch.mode === 'always' && this.meta.state === 'none') this.start();
       if (patch.mode === 'always' || patch.mode === 'auto') delete this.meta.dismissedAt;
     }
-    if (patch.limitMB !== undefined && Number.isFinite(patch.limitMB)) this.meta.limitMB = Math.min(1024 * 1024, Math.max(16, Math.floor(patch.limitMB)));
+    if (patch.mode === null) {
+      this.meta.ownMode = false;
+      this.defaultsChanged();
+    }
+    if (patch.limitMB === null) this.meta.ownLimit = false;
+    else if (patch.limitMB !== undefined && Number.isFinite(patch.limitMB)) {
+      this.meta.limitMB = clampLimitMB(patch.limitMB);
+      this.meta.ownLimit = true;
+    }
     await this.writeMeta();
     this.emit(true);
   }
@@ -491,7 +526,10 @@ class RepoIndex {
     switch (action) {
       case 'build':
       case 'resume':
-        if (this.meta.mode === 'never') this.meta.mode = 'auto';
+        if (this.mode === 'never') {
+          this.meta.mode = 'auto';
+          this.meta.ownMode = true;
+        }
         delete this.meta.message;
         this.start();
         break;
@@ -502,7 +540,10 @@ class RepoIndex {
       case 'delete':
         await this.stopAndWait('cancel');
         await this.reset('delete');
-        if (action === 'delete' && this.meta.mode === 'always') this.meta.mode = 'auto';
+        if (action === 'delete' && this.mode === 'always') {
+          this.meta.mode = 'auto';
+          this.meta.ownMode = true;
+        }
         await this.writeMeta();
         break;
       case 'rebuild':
@@ -520,7 +561,7 @@ class RepoIndex {
   }
 
   private start(): void {
-    if (this.task || this.meta.mode === 'never') return;
+    if (this.task || this.mode === 'never') return;
     let restart = false;
     const ctl = new AbortController();
     this.ctl = ctl;
@@ -627,7 +668,7 @@ class RepoIndex {
     this.emit(true);
 
     const collector = new TrigramCollector();
-    const limit = this.meta.limitMB * 1024 * 1024;
+    const limit = this.limitMB * 1024 * 1024;
     let item = 0;
     const fresh: string[] = [];
     while (item < todo.length) {
@@ -659,7 +700,7 @@ class RepoIndex {
         const used = this.segs.reduce((n, g) => n + g.bytes, 0);
         if (used + bytes * 1.2 > limit) {
           this.meta.state = 'error';
-          this.meta.message = tm('searchIndex.limit', { mb: this.meta.limitMB });
+          this.meta.message = tm('searchIndex.limit', { mb: this.limitMB });
           await this.checkpoint();
           return;
         }
@@ -806,8 +847,8 @@ class RepoIndex {
       if (this.rebuilding) return null;
       epoch = this.epoch;
       const mv = this.mver;
-      if (this.meta.mode === 'never' || this.meta.state === 'none' || this.meta.state === 'error' || !this.manifest || !this.segs.length) {
-        if (this.meta.mode === 'always' && this.meta.state === 'none') this.start();
+      if (this.mode === 'never' || this.meta.state === 'none' || this.meta.state === 'error' || !this.manifest || !this.segs.length) {
+        if (this.mode === 'always' && this.meta.state === 'none') this.start();
         return null;
       }
       if (q.scope !== 'worktree' || q.includeIgnored || q.includeSubmodules) return null;
@@ -901,7 +942,7 @@ class RepoIndex {
   private async doRebuildAfterCorruption(): Promise<void> {
     if (this.task) await this.stopAndWait('cancel');
     await this.reset('corrupt');
-    if (this.meta.mode !== 'never') {
+    if (this.mode !== 'never') {
       this.start();
       this.meta.message = tm('searchIndex.corrupt');
     }
@@ -946,7 +987,7 @@ class RepoIndex {
   /** Depois de uma busca com índice: atualiza o que ficou para trás e confere, por amostragem, se o índice ainda reflete o disco. */
   private afterQuery(stale: Set<string>, dirty: Dirty): void {
     const now = Date.now();
-    if (this.meta.mode !== 'never' && !this.task) {
+    if (this.mode !== 'never' && !this.task) {
       let clean = 0;
       for (const p of stale) if (!dirty.tracked.has(p)) clean++;
       if (clean > 0) {
@@ -956,7 +997,7 @@ class RepoIndex {
           // muito cedo depois da última atualização: marca uma para já, em vez de depender de outra busca
           this.syncTimer = setTimeout(() => {
             this.syncTimer = null;
-            if (!this.task && this.meta.mode !== 'never') this.start();
+            if (!this.task && this.mode !== 'never') this.start();
           }, wait);
           this.syncTimer.unref?.();
         }
@@ -1014,17 +1055,80 @@ function medianOf(list: number[]): number | undefined {
  */
 export class SearchIndexes implements SearchAccelerator {
   private readonly repos = new Map<string, RepoIndex>();
-  /** Os limites da regra de ativação (os testes baixam os números para não precisar de 50 mil arquivos). */
-  readonly rule: IndexRule;
+  /** O padrão geral, gravado ao lado dos índices (um worker que reinicia já abre com ele). */
+  defaults: SearchIndexDefaults;
 
   constructor(
     private readonly root: string,
     private readonly onChange: (info: SearchIndexInfo) => void = () => undefined,
-    rule: Partial<IndexRule> = {},
+    /** Limites da regra de ativação que vencem o padrão (os testes baixam os números para não precisar de 50 mil arquivos). */
+    private readonly forcedRule: Partial<IndexRule> = {},
     /** Intervalo mínimo entre atualizações (os testes baixam para não esperar 5 s a cada commit). */
     readonly syncGapMs: number = SYNC_MIN_GAP_MS,
   ) {
-    this.rule = { ...INDEX_RULE, ...rule };
+    let saved: unknown = null;
+    try {
+      saved = JSON.parse(readFileSync(this.defaultsFile, 'utf8'));
+    } catch {
+      /* nunca gravado (ou ilegível): o de fábrica */
+    }
+    this.defaults = parseIndexDefaults(saved);
+  }
+
+  private get defaultsFile(): string {
+    return join(this.root, 'defaults.json');
+  }
+
+  get rule(): IndexRule {
+    return { ...INDEX_RULE, ...this.defaults.rule, ...this.forcedRule };
+  }
+
+  /** Troca o padrão geral e aplica aos repositórios abertos que o seguem. */
+  async setDefaults(v: unknown): Promise<SearchIndexDefaults> {
+    const next = parseIndexDefaults(v);
+    if (JSON.stringify(next) === JSON.stringify(this.defaults)) return this.defaults;
+    this.defaults = next;
+    await mkdir(this.root, { recursive: true });
+    await writeFile(this.defaultsFile, JSON.stringify(next, null, 2) + '\n', 'utf8');
+    for (const r of this.repos.values()) {
+      await r.load();
+      if (this.usable(r.repoPath)) r.defaultsChanged();
+    }
+    return this.defaults;
+  }
+
+  /** As pastas de índice no disco (o nome é a chave do repositório). */
+  private async onDisk(): Promise<{ key: string; repoPath: string; bytes: number; state: string }[]> {
+    const names = await readdir(this.root).catch(() => [] as string[]);
+    const out: { key: string; repoPath: string; bytes: number; state: string }[] = [];
+    for (const key of names.filter((n) => /^[0-9a-f]{20}$/.test(n))) {
+      const live = this.repos.get(key);
+      let m: Partial<Meta> | null = live ? live.meta : null;
+      if (!m) {
+        try {
+          m = JSON.parse(await readFile(join(this.root, key, 'meta.json'), 'utf8')) as Partial<Meta>;
+        } catch {
+          continue; // sem meta legível: não dá para dizer de quem é
+        }
+      }
+      out.push({ key, repoPath: String(m.repo ?? ''), bytes: Number(m.bytes) || 0, state: String(m.state ?? 'none') });
+    }
+    return out;
+  }
+
+  async list(): Promise<{ repoPath: string; bytes: number }[]> {
+    return (await this.onDisk()).filter((x) => x.state !== 'none').map(({ repoPath, bytes }) => ({ repoPath, bytes })).sort((a, b) => b.bytes - a.bytes || (a.repoPath < b.repoPath ? -1 : 1));
+  }
+
+  /** Apaga todos os índices (as escolhas de modo e limite ficam). Um repositório no modo "sempre" volta a criar o dele quando for usado. */
+  async deleteAll(): Promise<number> {
+    const all = (await this.onDisk()).filter((x) => x.state !== 'none');
+    for (const x of all) {
+      // a pasta do repositório pode ter sumido: aí a chave não se refaz pelo caminho, e o índice é só uma pasta para apagar
+      if (this.repos.has(x.key) || indexKey(x.repoPath) === x.key) await this.repo(x.repoPath).control('cancel');
+      else await rm(join(this.root, x.key), { recursive: true, force: true });
+    }
+    return all.length;
   }
 
   emit(info: SearchIndexInfo): void {
@@ -1062,7 +1166,7 @@ export class SearchIndexes implements SearchAccelerator {
     return { ...r.info(), state: 'none', mode: 'never' };
   }
 
-  async configure(repoPath: string, patch: { mode?: SearchIndexMode; limitMB?: number }): Promise<SearchIndexInfo> {
+  async configure(repoPath: string, patch: { mode?: SearchIndexMode | null; limitMB?: number | null }): Promise<SearchIndexInfo> {
     const r = this.repo(repoPath);
     if (this.usable(repoPath)) await r.configure(patch);
     return this.info(repoPath);

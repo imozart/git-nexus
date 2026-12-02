@@ -14,6 +14,8 @@ export interface ManagerDeps {
   /** Achou (ou instalou) o Git: aplicar o caminho ao ambiente e reiniciar o worker. */
   onFound: (found: Detected) => void;
   log: (line: string) => void;
+  /** O caminho escolhido pela pessoa, se houver. */
+  custom?: () => string | undefined;
 }
 
 export class GitManager {
@@ -33,6 +35,7 @@ export class GitManager {
       ...(this.state.path ? { path: this.state.path } : {}),
       ...(this.state.version ? { version: this.state.version } : {}),
       ...(this.deps.min ? { minVersion: this.deps.min } : {}),
+      ...(this.state.path && this.state.path === this.deps.custom?.() ? { custom: true } : {}),
       method,
       canInstall: method !== 'manual',
     };
