@@ -72,6 +72,8 @@ async function runOne({ file, work, harness, dist, browser }) {
         '--window-size=1500,900',
         '--no-first-run',
         '--disable-gpu',
+        // movimento reduzido: um teste que age logo depois de uma troca não pega a animação no meio. Quem testa movimento liga com Emulation.setEmulatedMedia
+        '--force-prefers-reduced-motion',
         ...(process.env.CI ? ['--no-sandbox'] : []),
         `http://127.0.0.1:${APP_PORT}/`,
       ],

@@ -107,6 +107,10 @@ html[data-ligatures='on'] { --gn-ligatures: normal; }
 /* movimento: entrada de diálogos e da paleta (pop) e de menus, popovers e tooltip (fade); uso: animation: gn-pop-in var(--gn-enter) ease-out */
 @keyframes gn-pop-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 @keyframes gn-fade-in { from { opacity: 0; } to { opacity: 1; } }
+/* transições do Vue (<Transition name="gn-view|gn-slide"> e <TransitionGroup name="gn-list">): um só par de keyframes; cada classe diz de onde o elemento vem e
+   para onde vai (--gn-move-x/y). Só opacity e transform, com --gn-motion-base. Quem sai não recebe clique. */
+@keyframes gn-move-in { from { opacity: 0; transform: translate(var(--gn-move-x, 0), var(--gn-move-y, 0)); } }
+@keyframes gn-move-out { to { opacity: 0; transform: translate(var(--gn-move-x, 0), var(--gn-move-y, 0)); } }
 /* Movimento reduzido: tudo que usa os tokens de duração deixa de animar (0,01ms e não 0: o evento de fim da animação ainda dispara). Vale quando o SISTEMA pede
    (a menos que a opção do app esteja em "Normal") e quando a opção do app está em "Reduzido" (data-reduced-motion="true", veja renderer/motion.ts).
    Os indicadores de progresso sem fim param de correr e ficam cheios e esmaecidos (legíveis): eles leem --gn-ind-width e --gn-ind-opacity. */
@@ -116,6 +120,19 @@ html[data-ligatures='on'] { --gn-ligatures: normal; }
 :root[data-reduced-motion='true'] { --gn-motion-fast: 0.01ms; --gn-motion-base: 0.01ms; --gn-motion-slow: 0.01ms; --gn-motion-loop: 0s; --gn-ind-width: 100%; --gn-ind-opacity: 0.6; }
 
 *, *::before, *::after { box-sizing: border-box; }
+
+.gn-view-enter-active, .gn-slide-enter-active, .gn-list-enter-active { animation: gn-move-in var(--gn-motion-base) ease-out; }
+.gn-view-leave-active, .gn-slide-leave-active, .gn-list-leave-active { animation: gn-move-out var(--gn-motion-base) ease-out forwards; pointer-events: none; }
+/* troca de visão: as duas ao mesmo tempo, a que sai por cima (o pai precisa de position: relative e overflow: hidden) */
+.gn-view-enter-active { --gn-move-x: 4px; }
+.gn-view-leave-active { --gn-move-x: -4px; position: absolute; inset: 0; }
+/* faixa: desce de cima (o pai precisa de overflow: clip) */
+.gn-slide-enter-active, .gn-slide-leave-active { --gn-move-y: -100%; }
+/* pilha de avisos: quem sai deixa o fluxo na hora e os outros deslizam até o lugar novo (o pai tem a classe gn-list) */
+.gn-list { position: relative; }
+.gn-list-enter-active, .gn-list-leave-active { --gn-move-y: -6px; }
+.gn-list > .gn-list-leave-active { position: absolute; left: 0; right: 0; }
+.gn-list-move { transition: transform var(--gn-motion-base) ease-out; }
 
 html, body, #app { height: 100%; margin: 0; }
 

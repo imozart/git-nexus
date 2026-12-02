@@ -249,6 +249,16 @@ describe('movimento', () => {
     }
   });
 
+  it('as transições do Vue (gn-view, gn-slide, gn-list) só animam opacity e transform, e não há backdrop-filter', () => {
+    const tokens = all.find((f) => f.rel.endsWith('styles/tokens.scss'))!.text;
+    for (const name of ['gn-move-in', 'gn-move-out']) {
+      const body = new RegExp(`@keyframes ${name} \\{ (?:from|to) \\{([^}]*)\\} \\}`).exec(tokens)?.[1] ?? '';
+      const props = [...body.matchAll(/(?:^|;)\s*([\w-]+)\s*:/g)].map((m) => m[1]);
+      expect(props, name).toEqual(['opacity', 'transform']);
+    }
+    for (const f of all) expect(noComments(f.text), `${f.rel}: backdrop-filter custa caro na rolagem e no redimensionamento`).not.toMatch(/backdrop-filter\s*:/);
+  });
+
   it('a regra funciona: uma transição de 0.2s seria pega', () => {
     expect(FIXED.test('transform 0.2s')).toBe(true);
     expect(FIXED.test('transform var(--gn-motion-base) ease-out')).toBe(false);

@@ -51,19 +51,21 @@ watch(
 
 <template>
   <div class="opbar">
-    <section v-if="shown && kind" :aria-label="t('ops.label')" data-testid="op-bar">
-      <OperationBanner
-        :repo-path="repo.path"
-        :kind="kind"
-        :conflicts="conflicts"
-        :step="op?.step"
-        :total="op?.total"
-        :open-conflicts="view !== 'merge'"
-        @open="ws.open('merge', repo)"
-        @done="onDone"
-        @failed="failure = $event"
-      />
-    </section>
+    <Transition name="gn-slide">
+      <section v-if="shown && kind" :aria-label="t('ops.label')" data-testid="op-bar">
+        <OperationBanner
+          :repo-path="repo.path"
+          :kind="kind"
+          :conflicts="conflicts"
+          :step="op?.step"
+          :total="op?.total"
+          :open-conflicts="view !== 'merge'"
+          @open="ws.open('merge', repo)"
+          @done="onDone"
+          @failed="failure = $event"
+        />
+      </section>
+    </Transition>
     <div v-if="failure" class="opbar__err" role="alert">{{ failure }}</div>
     <div class="opbar__note" role="status" data-testid="op-note">{{ note }}</div>
   </div>
@@ -71,6 +73,7 @@ watch(
 
 <style scoped lang="scss">
 .opbar {
+  overflow: clip; // a faixa entra e sai deslizando por cima (gn-slide)
   &__err { padding: 6px 14px; color: var(--gn-danger); background: rgba(224, 85, 85, 0.1); border-bottom: 1px solid var(--gn-danger); }
   &__note { padding: 0 14px; font-size: 12px; color: var(--gn-muted); &:empty { display: none; } }
 }
