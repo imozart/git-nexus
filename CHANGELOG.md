@@ -4,6 +4,33 @@ Tudo o que mudou no GitNexus, por versão. As versões seguem o [SemVer](https:/
 
 Este arquivo é **gerado a partir dos commits (Conventional Commits)** a cada release estável, no mesmo commit `chore(release)` que grava a versão: não é preciso editá-lo à mão. Cada versão lista **todos** os commits entre a estável anterior e ela, agrupados por tipo (novidades, correções, testes, CI…); só o commit de registro da própria release fica de fora. Os pacotes para baixar estão em cada [release](https://github.com/imozart/git-nexus/releases).
 
+## [1.28.0] - 2026-12-02
+
+### ✨ Novidades
+
+- **studio:** cherry-pick de vários commits, Criar PR/MR e novas entradas na comparação ([`bb985dc`](https://github.com/imozart/git-nexus/commit/bb985dc0bfe5beb092c614251785d269c0653627))
+- **studio:** diff lado a lado, palavra por palavra e todos os arquivos no detalhe do commit ([`63270d1`](https://github.com/imozart/git-nexus/commit/63270d1539e49084be9d07d304461e8f1fb49221))
+
+### 🐛 Correções
+
+- **studio:** id das seções de "Todos os arquivos" pelo useId do Vue ([`87803d0`](https://github.com/imozart/git-nexus/commit/87803d06b88b2c0d71b784256001eb0900f764dd))
+
+### ⚡ Performance
+
+- **studio:** grafo com 100 mil commits a 60 quadros por segundo e primeiro commit em 220 ms ([`ed94924`](https://github.com/imozart/git-nexus/commit/ed9492474b922f3f37cc146d7dfef1b4991c216f))
+
+### 🤖 CI/CD
+
+- **ui-tests:** divide os testes de interface em 4 jobs paralelos ([`224b44b`](https://github.com/imozart/git-nexus/commit/224b44b3fc094005efea82a9c3d8dbcb9bd9320d))
+- **ui-tests:** aumenta o limite do job de 25 para 40 minutos ([`7965458`](https://github.com/imozart/git-nexus/commit/7965458e1708d5033c9d58160a13ab24f75ccd49))
+
+### 🧹 Manutenção
+
+- **deps-dev:** corrige o alerta do tar (override para ^8.0.0) ([`ae190a3`](https://github.com/imozart/git-nexus/commit/ae190a3a1dd7313357e88df577dc8fb915682922))
+- **deps-dev:** corrige o alerta do cross-spawn (override para ^7.1.0) ([`dd6b5cf`](https://github.com/imozart/git-nexus/commit/dd6b5cf4cc6bb3154c7ed767cf5e153579af19ef))
+- **deps-dev:** atualizar THIRD_PARTY_NOTICES para o vue 3.5.46 ([`16ee9df`](https://github.com/imozart/git-nexus/commit/16ee9df5b8503aaa401e6be89f6a815414cd546e))
+- **deps-dev:** bump vue ([`d58632c`](https://github.com/imozart/git-nexus/commit/d58632ccab398b920dd423c35112b88f38d38176))
+
 ## [1.27.0] - 2026-11-30
 
 ### ✨ Novidades
@@ -604,6 +631,7 @@ Este arquivo é **gerado a partir dos commits (Conventional Commits)** a cada re
 
 - Initial commit ([`3836781`](https://github.com/imozart/git-nexus/commit/3836781649b234584ffc6d07731856ed0a7d186a))
 
+[1.28.0]: https://github.com/imozart/git-nexus/compare/v1.27.0...v1.28.0
 [1.27.0]: https://github.com/imozart/git-nexus/compare/v1.26.0...v1.27.0
 [1.26.0]: https://github.com/imozart/git-nexus/compare/v1.25.0...v1.26.0
 [1.25.0]: https://github.com/imozart/git-nexus/compare/v1.24.0...v1.25.0
