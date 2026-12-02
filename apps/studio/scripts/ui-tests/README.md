@@ -30,7 +30,11 @@ Cada teste do modo real abre uma instância **nova** do app, com uma pasta de da
 
 ## No CI
 
-- `ui-tests.yml` roda o modo do navegador headless.
+- `ui-tests.yml` roda o modo do navegador headless, dividido em 4 partes ao mesmo tempo, cada uma numa máquina. O job
+  "Testes de interface (Chrome headless)" junta o resultado das partes e é a verificação obrigatória da main.
+  - `GN_UI_SHARD=2/4` roda só a parte 2: serve para repetir no seu computador o que falhou lá.
+  - A divisão usa o tempo dos arquivos mais lentos, em `shard.mjs`. Um arquivo novo entra sozinho. Se uma parte ficar bem mais lenta que as
+    outras, atualize os tempos (o log mostra os segundos de cada arquivo).
 - `smoke.yml` empacota o app, confere que abre (smoke) e em seguida roda o modo da janela real **sobre o mesmo pacote**, sem build extra. No Linux usa `xvfb-run` e
   `GN_APP_ARGS="--no-sandbox --disable-gpu"` (o `chrome-sandbox` do build descompactado não tem o bit SUID).
 
