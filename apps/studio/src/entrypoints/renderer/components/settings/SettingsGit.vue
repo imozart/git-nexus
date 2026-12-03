@@ -7,6 +7,7 @@ import { GnButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
 import { GitConfigError, validateGitConfigValue, type GitConfigEntry, type GitConfigKey, type GitConfigScope } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { t } from '../../i18n';
+import { useGitInstallStore } from '../../stores/git-install';
 import { useWorkspaceStore } from '../../stores/workspace';
 import ComboBox from '../ComboBox.vue';
 
@@ -76,6 +77,50 @@ const onText = (k: GitConfigKey, ev: Event): void => {
 /** Lista: o valor `''` é "padrão do Git" (remove a chave deste escopo). */
 const onPick = (k: GitConfigKey, v: string): void => void save(k, v === '' ? null : v);
 
+// --- executável do Git e commit de prova
+const git = useGitInstallStore();
+const gitBusy = ref(false);
+const gitError = ref('');
+onMounted(() => void git.refresh?.());
+async function changeGit(pick: boolean): Promise<void> {
+  gitBusy.value = true;
+  gitError.value = '';
+  try {
+    const r = pick ? await api.pickGitExecutable() : await api.clearGitExecutable();
+    if (r) git.info = r;
+  } catch (e) {
+    gitError.value = errMsg(e);
+  } finally {
+    gitBusy.value = false;
+  }
+}
+const signing = ref(false);
+const signResult = ref<{ ok: boolean; message: string } | null>(null);
+async function testSign(): Promise<void> {
+  signing.value = true;
+  signResult.value = null;
+  try {
+    signResult.value = await api.testSigning(repoPath.value);
+  } catch (e) {
+    signResult.value = { ok: false, message: errMsg(e) };
+  } finally {
+    signing.value = false;
+  }
+}
+const EDITORS = ['code --wait', 'codium --wait', 'subl --wait', 'notepad', 'vim', 'nano', 'emacs'];
+const editorOptions = computed(() => {
+  const now = shown('core.editor');
+  return [
+    { value: '', label: t('settings.git.default') },
+    ...EDITORS.map((e) => ({ value: e, label: e })),
+    // definido fora do app (git config): aparece, mas só os da lista podem ser gravados por aqui
+    ...(now && !EDITORS.includes(now) ? [{ value: now, label: now }] : []),
+  ];
+});
+const pickEditor = (v: string): void => {
+  if (v === '' || EDITORS.includes(v)) onPick('core.editor', v);
+};
+
 const identityFields = [
   { id: 'git-name', key: 'user.name', label: 'settings.git.name' },
   { id: 'git-email', key: 'user.email', label: 'settings.git.email' },
@@ -103,6 +148,16 @@ const crlfOptions = computed(() => [
 
 <template>
   <div class="sg">
+    <div class="sd__field" data-setting="git-exe">
+      <span>{{ t('settings.git.exe') }}</span>
+      <p class="sg__exe" data-testid="settings-git-exe">{{ git.info?.version ? `Git ${git.info.version}` : '—' }} · {{ t(git.info?.custom ? 'settings.git.exeCustom' : 'settings.git.exeDetected') }}<br /><code>{{ git.info?.path ?? '' }}</code></p>
+      <div class="sg__row">
+        <GnButton size="sm" :disabled="gitBusy" data-testid="settings-git-pick" @click="changeGit(true)">{{ t('settings.git.exePick') }}</GnButton>
+        <GnButton v-if="git.info?.custom" size="sm" variant="ghost" :disabled="gitBusy" data-testid="settings-git-clear" @click="changeGit(false)">{{ t('settings.git.exeClear') }}</GnButton>
+      </div>
+      <small class="sd__hint sd__hint--field">{{ t('settings.git.exeHint') }}</small>
+      <p v-if="gitError" class="sd__status sd__status--err" role="alert" data-testid="settings-git-exe-error">{{ gitError }}</p>
+    </div>
     <div class="sd__field" data-setting="git-scope">
       <span>{{ t('settings.git.scope') }}</span>
       <GnSegmented v-model="scope" class="sd__seg" :options="scopeOptions" :aria-label="t('settings.git.scope')" />
@@ -134,7 +189,19 @@ const crlfOptions = computed(() => [
       <small class="sd__hint sd__hint--field">{{ t('settings.git.keyHint') }}</small>
     </div>
 
+    <div class="sd__field" data-setting="git-sign-test">
+      <div><GnButton size="sm" :disabled="signing" data-testid="settings-git-sign-test" @click="testSign">{{ t(signing ? 'settings.git.signTesting' : 'settings.git.signTest') }}</GnButton></div>
+      <small class="sd__hint sd__hint--field">{{ t('settings.git.signTestHint') }}</small>
+      <p class="sd__status sd__status--ok" role="status" data-testid="settings-git-sign-ok">{{ signResult?.ok ? signResult.message : '' }}</p>
+      <p v-if="signResult && !signResult.ok" class="sd__status sd__status--err sg__msg" role="alert" data-testid="settings-git-sign-error">{{ signResult.message }}</p>
+    </div>
+
     <h4 class="sd__h">{{ t('settings.git.behavior') }}</h4>
+    <div class="sd__field" data-setting="git-editor">
+      <span>{{ t('settings.git.editor') }}</span>
+      <ComboBox class="sd__combo" block :options="editorOptions" :model-value="shown('core.editor') ?? ''" :aria-label="t('settings.git.editor')" @update:model-value="pickEditor($event as string)" />
+      <small class="sd__hint sd__hint--field">{{ t('settings.git.editorHint') }}</small>
+    </div>
     <div class="sd__field" data-setting="git-pull">
       <span>{{ t('settings.git.pull') }}</span>
       <ComboBox class="sd__combo" block :options="pullOptions" :model-value="shown('pull.rebase') ?? ''" :aria-label="t('settings.git.pull')" @update:model-value="onPick('pull.rebase', $event as string)" />
@@ -157,4 +224,6 @@ const crlfOptions = computed(() => [
 
 <style scoped lang="scss">
 .sg__row { display: flex; align-items: center; gap: 8px; }
+.sg__exe { margin: 0; font-size: 12px; color: var(--gn-muted); code { word-break: break-all; } }
+.sg__msg { white-space: pre-wrap; }
 </style>

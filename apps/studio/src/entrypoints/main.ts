@@ -7,11 +7,12 @@ import { BrowserWindow, Menu, Notification, app, clipboard, dialog, ipcMain, scr
 import { setMessageLocale, tm } from '@git-nexus/git-core';
 import { WORKER_METHODS, channel, type UtilityEvent, type UtilityRequest, type UtilityResponse } from '../shared/channels';
 import { isAllowedUpdateUrl, parseUpdateChannel, type UpdateChannel } from '../shared/update';
-import { GIT_UNAVAILABLE } from '@git-nexus/git-core/pure';
+import { GIT_UNAVAILABLE, type GitAvailability } from '@git-nexus/git-core/pure';
 import { BREW_PATHS, GIT_DOWNLOAD_URL, GIT_FREE_WORKER_METHODS, effectiveMinGitVersion, installMethod } from '../shared/git-install';
 import { detectGit, gitEnvFor, realDetectDeps, realExec } from './git-detect';
 import { installGit, realRun } from './git-install';
 import { GitManager } from './git-manager';
+import { checkGitPath, readGitPath, writeGitPath } from './git-path';
 import { checkForUpdate } from './update';
 import { WINDOWS_INSTALLER_ARGS, cleanupUpdateFiles, downloadVerified, isReadyFile, prepareStage, replaceAppImage, startPortableSwap } from './installer';
 import { editorLaunches, launchFirst, launchesFor, listInstalled, terminalLaunches, type SpawnFn } from './external-tools';
@@ -116,8 +117,14 @@ function callWorker(method: UtilityRequest['method'], args: unknown[]): Promise<
 }
 
 // --- Git do computador: sem ele o app inteiro fica bloqueado (a interface mostra o aviso e a instalação; veja git-manager.ts) ---
+const gitPathFile = join(dataDir, 'git-path.json');
+let customGit = readGitPath(gitPathFile);
+/** O ambiente de antes de o app apontar para algum Git: trocar (ou tirar) o escolhido recomeça daqui. */
+const pathKey = Object.keys(process.env).find((k) => k.toLowerCase() === 'path') ?? 'PATH';
+const cleanGitEnv = { path: process.env[pathKey], git: process.env.GITNEXUS_GIT_PATH };
 const gitManager = new GitManager({
-  detect: () => detectGit(realDetectDeps(dataDir)),
+  custom: () => customGit,
+  detect: () => detectGit({ ...realDetectDeps(dataDir), custom: customGit }),
   method: () => installMethod(process.platform, process.arch, { brew: BREW_PATHS.find((p) => existsSync(p)) ?? null, flatpak: Boolean(process.env.FLATPAK_ID) }),
   min: effectiveMinGitVersion(process.env),
   log: appLog,
@@ -138,7 +145,7 @@ const gitManager = new GitManager({
       exec: realExec,
       run: realRun,
       exists: existsSync,
-      detect: () => detectGit(realDetectDeps(dataDir)),
+      detect: () => detectGit({ ...realDetectDeps(dataDir), custom: customGit }),
       emit,
       log: appLog,
       signal,
@@ -162,6 +169,27 @@ ipcMain.handle(channel('getGitAvailability'), async () => {
   return gitManager.availability();
 });
 ipcMain.handle(channel('recheckGit'), () => gitManager.refresh());
+async function useGit(path: string | undefined): Promise<GitAvailability> {
+  customGit = path;
+  writeGitPath(gitPathFile, path);
+  if (cleanGitEnv.path !== undefined) process.env[pathKey] = cleanGitEnv.path;
+  if (cleanGitEnv.git === undefined) delete process.env.GITNEXUS_GIT_PATH;
+  else process.env.GITNEXUS_GIT_PATH = cleanGitEnv.git;
+  worker?.kill(); // a próxima chamada abre um worker com o Git novo
+  return gitManager.refresh();
+}
+ipcMain.handle(channel('pickGitExecutable'), async (e) => {
+  const win = BrowserWindow.fromWebContents(e.sender);
+  const opts = { title: tm('git.pickTitle'), properties: ['openFile'] as 'openFile'[], ...(process.platform === 'win32' ? { filters: [{ name: 'git.exe', extensions: ['exe'] }] } : {}) };
+  const r = win ? await dialog.showOpenDialog(win, opts) : await dialog.showOpenDialog(opts);
+  const path = r.canceled ? undefined : r.filePaths[0];
+  if (!path) return null;
+  const min = effectiveMinGitVersion(process.env);
+  const c = await checkGitPath(path, realExec, min);
+  if (!c.ok) throw new Error(c.reason === 'tooOld' ? tm('git.err.tooOld', { version: c.version, min: min ?? '' }) : tm('git.err.notGit'));
+  return useGit(path);
+});
+ipcMain.handle(channel('clearGitExecutable'), () => useGit(undefined));
 ipcMain.handle(channel('installGit'), async (e) => {
   try {
     return await gitManager.install((p) => {

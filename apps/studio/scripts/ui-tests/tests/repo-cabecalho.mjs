@@ -73,6 +73,48 @@ await t.ev(`[...document.querySelectorAll('[role="menu"] [role="menuitem"], [rol
 await sleep(300);
 t.check('"Copiar caminho" do menu copia e avisa', (await t.text(P + '[data-testid="path-copied"]')) === 'Caminho copiado');
 
+// ---- pela largura da parte, não da janela (#330): a janela fica igual, e só o painel muda --------------------------------------------------------------------------------
+await width(1200);
+await t.ev(`document.querySelector(${lit(P + '.file[data-path]')}).click()`);
+await t.until(q('.rv__optlbl'), 10000);
+await sleep(600);
+const band = (sel) => t.ev(`${q(sel)}.dataset.band`);
+const panel = async () => {
+  await t.key('B', 10); // Ctrl+Shift+B: painel de commit
+  await sleep(500);
+};
+const open = { band: await band('.rv__diff'), label: await box('.rv__optlbl'), win: await t.ev('innerWidth') };
+await panel();
+const closed = { band: await band('.rv__diff'), label: await box('.rv__optlbl'), win: await t.ev('innerWidth') };
+t.check('com o painel aberto a barra do diff fica compacta; fechando, o texto volta, na mesma janela', open.band === 'compact' && open.label.shown === false && closed.band === 'wide' && closed.label.shown === true && open.win === closed.win, { open, closed });
+t.check('sem o texto, a opção continua com nome para o leitor de tela', (await t.ev(`${q('.rv__toolbar input[type="checkbox"]')}.getAttribute('aria-label')`))?.length > 3);
+await panel();
+const tall = () => t.ev(`Math.round(${q('.rv__toolbar')}.getBoundingClientRect().height)`);
+for (const w of [1000, 760]) {
+  await width(w);
+  const d = await t.ev(`(() => { const e = ${q('.rv__diff')}, b = ${q('.rv__toolbar')}; return { diff: e.clientWidth, sobra: b.scrollWidth - b.clientWidth }; })()`);
+  t.check(`a ${w} px, com os dois painéis abertos, sobra espaço para o diff e a barra não transborda`, d.diff >= 240 && d.sobra <= 0 && (await tall()) <= 100, { ...d, altura: await tall() });
+}
+await t.shot('cabecalho-paineis-760');
+// arrastar: muitas larguras seguidas, sem laço do ResizeObserver e com poucas trocas de faixa
+await t.ev(`window.__loop = 0; window.addEventListener('error', (e) => { if (/ResizeObserver loop/.test(e.message)) window.__loop++; }); window.__bands = 0; new MutationObserver((l) => (window.__bands += l.length)).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['data-band'] })`);
+for (let w = 1400; w >= 700; w -= 20) await t.send('Emulation.setDeviceMetricsOverride', { width: w, height: 900, deviceScaleFactor: 1, mobile: false });
+await sleep(600);
+const drag = await t.ev('({ loop: window.__loop, bands: window.__bands })');
+t.check('36 larguras seguidas: nenhum laço de redimensionamento e só as trocas de faixa mexem na tela', drag.loop === 0 && drag.bands > 0 && drag.bands <= 12, drag);
+// barra do Grafo
+await width(1500);
+await t.ev(`${q('[data-view="graph"]')}.click()`);
+await t.until(q('[data-testid="gv-row"]'), 15000);
+await sleep(500);
+const g1 = await t.ev(`({ band: ${q('.gv__head')}.dataset.band, h: Math.round(${q('.gv__head')}.getBoundingClientRect().height) })`);
+await width(1200);
+const g2 = await t.ev(`({ band: ${q('.gv__head')}.dataset.band, h: Math.round(${q('.gv__head')}.getBoundingClientRect().height), names: [...${q('.gv__head')}.querySelectorAll('button')].every((b) => (b.getAttribute('aria-label') || b.textContent).trim()) })`);
+t.check('Grafo: a 1200 px os últimos botões viram ícones com nome, numa linha só', g1.band === 'wide' && g2.band === 'compact' && g2.h === g1.h && g2.names, { g1, g2 });
+await width(760);
+t.check('Grafo: a 760 px nada transborda', (await t.ev(`(() => { const e = ${q('.gv__head')}; return e.scrollWidth <= e.clientWidth + 1; })()`)) === true);
+await t.shot('cabecalho-grafo-760');
+
 // ---- tema claro, em inglês ------------------------------------------------------------------------------------------------------------------------------------------
 await width(1500);
 await t.ev(`localStorage.setItem('gitnexus.locale', 'en'); localStorage.setItem('gitnexus.theme', 'light')`);

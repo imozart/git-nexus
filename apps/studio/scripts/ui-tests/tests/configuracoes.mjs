@@ -208,6 +208,18 @@ await closeSettings();
 writeFileSync(join(repo, 'a.txt'), 'mexido\n');
 await ensureRepo();
 const rowA = `${Pane}.file[data-path="a.txt"]`;
+// o app regrava o arquivo: por um instante ele pode não existir
+const readA = () => {
+  try {
+    return readFileSync(join(repo, 'a.txt'), 'utf8');
+  } catch {
+    return null;
+  }
+};
+const untilA = async (want) => {
+  for (let i = 0; i < 40 && readA() !== want; i++) await sleep(200);
+  return readA() === want;
+};
 const discardA = async () => {
   await t.ev(`window.dispatchEvent(new Event('focus'))`);
   await t.until(`document.querySelector(${lit(rowA)})`, 15000);
@@ -217,7 +229,7 @@ const discardA = async () => {
   await sleep(700);
 };
 await discardA();
-t.check('descartar pergunta antes (padrão)', (await t.count('[role="alertdialog"]')) === 1 && readFileSync(join(repo, 'a.txt'), 'utf8') === 'mexido\n');
+t.check('descartar pergunta antes (padrão)', (await t.count('[role="alertdialog"]')) === 1 && readA() === 'mexido\n');
 await t.key('Escape');
 await sleep(300);
 await openSection('general');
@@ -227,14 +239,14 @@ t.check('a confirmação desligada fica guardada', (await ls('confirmOff')) === 
 await closeSettings();
 await discardA();
 await t.until(`document.querySelector('.rv__notice')`, 8000);
-t.check('desligada: descarta direto, sem perguntar', (await t.count('[role="alertdialog"]')) === 0 && readFileSync(join(repo, 'a.txt'), 'utf8') !== 'mexido\n');
+t.check('desligada: descarta direto, sem perguntar', (await t.count('[role="alertdialog"]')) === 0 && await untilA('um\n'));
 await t.ev(`[...document.querySelectorAll('.rv__notice button')].find((b) => b.textContent.trim() === 'Desfazer').click()`);
-for (let i = 0; i < 30 && readFileSync(join(repo, 'a.txt'), 'utf8') !== 'mexido\n'; i++) await sleep(200);
-t.check('e o Desfazer devolve o arquivo', readFileSync(join(repo, 'a.txt'), 'utf8') === 'mexido\n');
+for (let i = 0; i < 30 && readA() !== 'mexido\n'; i++) await sleep(200);
+t.check('e o Desfazer devolve o arquivo', readA() === 'mexido\n');
 
 // densidade: a linha de arquivo cresce na hora
 await t.until(`document.querySelector(${lit(rowA)})`, 15000);
-const rowH = () => t.ev(`document.querySelector(${lit(rowA)}).getBoundingClientRect().height`);
+const rowH = async () => (await t.until(`document.querySelector(${lit(rowA)})`, 10000), t.ev(`document.querySelector(${lit(rowA)}).getBoundingClientRect().height`));
 const h1 = await rowH();
 await openSection('appearance');
 await seg('density', 'Confortável');
@@ -260,6 +272,70 @@ t.check('Tela inicial: abre na lista de repositórios', (await t.count(`${Pane}[
 await t.ev(`localStorage.removeItem('gitnexus.confirmOff')`);
 await reloadApp();
 git(repo, 'checkout', '--', 'a.txt');
+
+// ---- Busca e Git: padrão do índice, apagar índices, executável, editor e commit de prova (#333) -------------------------------------------------------------------------
+await ensureRepo(); // o escopo "só este repositório" precisa de um repositório aberto
+await openSection('search');
+for (const [q, id] of [['acelerar', 'index-mode'], ['disk limit', 'index-limit'], ['liberar disco', 'index-delete'], ['executable', 'git-exe'], ['prova', 'git-sign-test'], ['nano', 'git-editor']]) {
+  await t.ev(`(() => { const i = document.querySelector('[data-testid="settings-search"]'); i.value = ${lit(q)}; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await sleep(200);
+  t.check(`a busca por "${q}" acha ${id}`, (await t.count(`[data-result="${id}"]`)) === 1);
+}
+await t.ev(`(() => { const i = document.querySelector('[data-testid="settings-search"]'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+await t.ev(`document.querySelector('[data-section="search"]').click()`);
+await sleep(400);
+const defaults = () => t.ev('window.gitNexus.getSearchIndexDefaults()');
+await seg('index-mode', 'Nunca');
+await sleep(400);
+t.check('o modo padrão vai ao worker e fica guardado na hora', (await defaults()).mode === 'never' && /never/.test((await ls('searchIndexDefaults')) ?? ''), await defaults());
+t.check('um repositório sem escolha própria passa a seguir o padrão', (await t.ev(`window.gitNexus.getSearchIndex(${lit(repo)}).then((i) => i.mode + '|' + i.ownMode)`)) === 'never|false');
+await t.ev(`window.gitNexus.configureSearchIndex(${lit(repo)}, { mode: 'auto' })`);
+t.check('com escolha própria, ele não segue mais', (await t.ev(`window.gitNexus.getSearchIndex(${lit(repo)}).then((i) => i.mode + '|' + i.ownMode)`)) === 'auto|true');
+await t.ev(`window.gitNexus.configureSearchIndex(${lit(repo)}, { mode: null, limitMB: null })`);
+await t.ev(`(() => { const i = document.querySelector('[data-testid="settings-index-limit"]'); i.value = '512'; i.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+await sleep(300);
+t.check('o limite de disco também', (await defaults()).limitMB === 512);
+await seg('index-mode', 'Sempre');
+await t.until(`window.gitNexus.getSearchIndex(${lit(repo)}).then((i) => i.state === 'ready')`, 30000);
+await t.ev(`document.querySelector('[data-section="general"]').click()`);
+await sleep(200);
+await t.ev(`document.querySelector('[data-section="search"]').click()`);
+await t.until(`document.querySelector('[data-testid="settings-index-list"]')`, 8000);
+t.check('"Sempre" cria o índice, e a tela mostra o espaço dele', /configrepo/.test((await text('[data-testid="settings-index-list"]')) ?? ''), await text('[data-testid="settings-index-list"]'));
+await t.shot('configuracoes-busca');
+await seg('index-mode', 'Automático');
+await t.ev(`document.querySelector('[data-testid="settings-index-delete"]').click()`);
+await t.until(`document.querySelector('[role="alertdialog"]')`, 5000);
+t.check('apagar todos pede confirmação, com o foco em Cancelar', (await t.ev(`document.activeElement?.hasAttribute('data-cancel')`)) === true && (await t.ev('window.gitNexus.listSearchIndexes().then((l) => l.length)')) === 1);
+await t.ev(`[...document.querySelectorAll('[role="alertdialog"] button')].find((b) => /Apagar/.test(b.textContent)).click()`);
+await t.until(`/apagado/.test(document.querySelector('[data-testid="settings-search-status"]')?.textContent ?? '')`, 10000);
+t.check('confirmado: apaga e anuncia', (await t.ev('window.gitNexus.listSearchIndexes().then((l) => l.length)')) === 0 && (await t.count('[data-testid="settings-index-list"]')) === 0);
+await t.ev(`(() => { const i = document.querySelector('[data-testid="settings-index-limit"]'); i.value = '2048'; i.dispatchEvent(new Event('change', { bubbles: true })); })()`);
+await sleep(300);
+t.check('voltar ao padrão não deixa chave guardada', (await ls('searchIndexDefaults')) === null);
+
+await t.ev(`document.querySelector('[data-section="git"]').click()`);
+await t.until(`document.querySelector('[data-testid="settings-git-exe"]')`, 5000);
+await sleep(400);
+t.check('mostra a versão e que o Git foi detectado', /Git 2\.\d+.*detectado/.test((await text('[data-testid="settings-git-exe"]')) ?? ''), await text('[data-testid="settings-git-exe"]'));
+await t.ev(`document.querySelector('[data-testid="settings-git-pick"]').click()`);
+await t.until(`document.querySelector('[data-testid="settings-git-clear"]')`, 5000);
+t.check('depois de escolher, diz que foi a pessoa e oferece voltar', /escolhido por você/.test((await text('[data-testid="settings-git-exe"]')) ?? ''));
+await t.ev(`document.querySelector('[data-testid="settings-git-clear"]').click()`);
+await t.until(`!document.querySelector('[data-testid="settings-git-clear"]')`, 5000);
+t.check('"Usar o detectado" volta', /detectado/.test((await text('[data-testid="settings-git-exe"]')) ?? ''));
+t.check('o editor de mensagem só aceita os da lista (um comando qualquer é recusado pelo worker)', (await t.ev(`window.gitNexus.setGitConfig(${lit(repo)}, 'local', 'core.editor', 'calc.exe').then(() => 'gravou', () => 'recusou')`)) === 'recusou' && localCfg('core.editor') === null);
+await seg('git-scope', `Só este repositório: configrepo`);
+await combo('git-editor', 'nano');
+t.check('escolher um editor da lista grava core.editor no escopo', localCfg('core.editor') === 'nano');
+// chave SSH que não existe: o motivo do Git aparece em role="alert"
+git(repo, 'config', 'gpg.format', 'ssh');
+git(repo, 'config', 'user.signingkey', join(root, 'nao-existe.pub'));
+await t.ev(`document.querySelector('[data-testid="settings-git-sign-test"]').click()`);
+await t.until(`document.querySelector('[data-testid="settings-git-sign-error"], [data-testid="settings-git-sign-ok"]:not(:empty)')`, 30000);
+t.check('commit de prova com chave errada: o erro vem em role="alert"', ((await text('[data-testid="settings-git-sign-error"][role="alert"]')) ?? '').length > 5, await text('[data-testid="settings-git-sign-error"]'));
+for (const k of ['gpg.format', 'user.signingkey', 'core.editor']) git(repo, 'config', '--unset', k);
+await closeSettings();
 
 // ---- Ferramentas externas: editor e terminal (#333) -----------------------------------------------------------------------------------------------------------------
 // o comando próprio roda de verdade: o próprio Node grava num arquivo o caminho que recebeu

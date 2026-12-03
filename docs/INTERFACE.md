@@ -114,6 +114,13 @@ As classes ficam no `tokens.scss`. Todas usam os mesmos keyframes (`gn-move-in` 
 
 A volta ao Staging ficou mais pesada porque, por 140 ms, o navegador desenha as duas visões.
 
+## Padrão do índice e executável do Git
+
+- **Índice:** um repositório sem escolha própria segue `SearchIndexes.defaults`. A preferência fica no `localStorage` (para exportar), e o worker guarda uma cópia em `search-index/defaults.json`. Leia sempre `r.mode` e `r.limitMB`, nunca `meta.mode` direto.
+- **Executável do Git:** só entra por uma janela do sistema e fica em `git-path.json`. De propósito, não é uma preferência: um arquivo importado não pode trocar o programa que o app executa.
+- **`core.editor`:** tem lista fechada, porque o Git executa esse valor pelo shell.
+- **Commit de prova** (`testSigning`): roda numa pasta temporária e não chama hooks.
+
 ## Densidade e confirmações
 
 - **Densidade:** o `data-density` do `<html>` muda o `--gn-density`. Numa linha nova, use `--gn-gap-row` (menus e listas) ou `--gn-gap-file` (arquivos) no espaço de cima e de baixo. A tela inicial e o Grafo têm a própria densidade.
@@ -127,6 +134,23 @@ A volta ao Staging ficou mais pesada porque, por 140 ms, o navegador desenha as 
 - **Permissão** (`tool-approvals.ts`): um comando próprio só roda depois que a pessoa aceita numa janela do sistema. A resposta fica em `external-tools.json`, na pasta de dados. Se o texto mudar, o app pergunta de novo.
 - **Exportação:** a escolha vai no arquivo exportado, mas a permissão não vai.
 - **Programa novo na lista:** acrescente-o em `editorLaunches` ou `terminalLaunches`, com um `id` só dele.
+
+## Largura de cada parte, não da janela
+
+Uma parte da tela se ajusta pelo espaço que **ela** tem. A janela pode ser larga e o espaço ser pequeno, por causa dos painéis abertos ou do zoom.
+
+- **Como usar:** `useBand(elemento, limites)` (`use-element-width.ts`) devolve `wide`, `compact` ou `narrow`. Ponha o valor em `data-band` e decida o resto no CSS.
+- **Limites:** ficam todos em `width-core.ts`. Não use `@media (max-width)` em cabeçalho ou painel.
+- **Sem laço:** meça um elemento cuja largura não mude por causa da faixa. O cabeçalho e o corpo servem; um botão que some, não.
+- **Barato:** arrastar um divisor muda a largura a cada quadro, mas a tela só se refaz quando a faixa muda.
+- **Elemento escondido** (largura 0): guarda a última largura.
+
+| Parte | Compacta abaixo de | Estreita abaixo de | O que muda |
+|---|---|---|---|
+| Cabeçalho do repositório | 1100 px | 800 px | só ícones; depois, o menu "mais" |
+| Painéis do Staging | 1200 px | 860 px | encolhem antes de esmagar o diff |
+| Barra do diff | 760 px | 520 px | some o texto da opção; depois, os contadores |
+| Barra do Grafo | 1250 px | 900 px | ícones e nome cortado; depois, menos espaço |
 
 ## Listas que carregam (GnSkeleton)
 

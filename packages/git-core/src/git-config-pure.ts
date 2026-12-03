@@ -17,6 +17,8 @@ export const GIT_CONFIG_RULES: Record<GitConfigKey, Rule> = {
   'core.autocrlf': { values: ['true', 'input', 'false'] },
   'rerere.enabled': { values: BOOL },
   'merge.conflictStyle': { values: ['merge', 'diff3', 'zdiff3'] },
+  // lista fechada de propósito: o Git executa este valor pelo shell, então a interface não pode gravar um comando qualquer
+  'core.editor': { values: ['code --wait', 'codium --wait', 'subl --wait', 'notepad', 'vim', 'nano', 'emacs'] },
 };
 
 export const GIT_CONFIG_KEYS = Object.keys(GIT_CONFIG_RULES) as GitConfigKey[];

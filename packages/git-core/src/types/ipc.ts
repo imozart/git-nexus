@@ -164,7 +164,16 @@ export interface GitNexusIPC {
   /** O estado do índice de busca do repositório (fase 10). Se uma construção ficou pela metade quando o app fechou, retoma. */
   getSearchIndex(repoPath: string): Promise<SearchIndexInfo>;
   /** Muda o modo (`auto`, `always`, `never`) e/ou o limite de disco (MB) do índice do repositório. */
-  configureSearchIndex(repoPath: string, patch: { mode?: SearchIndexMode; limitMB?: number }): Promise<SearchIndexInfo>;
+  configureSearchIndex(repoPath: string, patch: { mode?: SearchIndexMode | null; limitMB?: number | null }): Promise<SearchIndexInfo>;
+  /** O padrão geral do índice (Configurações > Busca): vale nos repositórios sem escolha própria. */
+  getSearchIndexDefaults(): Promise<SearchIndexDefaults>;
+  setSearchIndexDefaults(defaults: SearchIndexDefaults): Promise<SearchIndexDefaults>;
+  /** Os índices que existem no disco e quanto cada um ocupa. */
+  listSearchIndexes(): Promise<{ repoPath: string; bytes: number }[]>;
+  /** Apaga todos os índices; devolve quantos. Não toca nos repositórios. */
+  deleteAllSearchIndexes(): Promise<number>;
+  /** Assina um commit de prova numa pasta temporária, com a configuração do repositório (ou a global). */
+  testSigning(repoPath: string | null): Promise<{ ok: boolean; message: string }>;
   /** Constrói, pausa, retoma, cancela, reconstrói ou apaga o índice (`dismiss`: "agora não" na proposta). O andamento chega por `onSearchIndex`. */
   controlSearchIndex(repoPath: string, action: SearchIndexAction): Promise<SearchIndexInfo>;
   /**
@@ -844,7 +853,7 @@ export interface SigningInfo {
 }
 
 /** As chaves do `git config` que as Configurações do app editam (lista fixa; veja `git-config.ts`). */
-export type GitConfigKey = 'user.name' | 'user.email' | 'user.signingkey' | 'gpg.format' | 'commit.gpgsign' | 'pull.rebase' | 'init.defaultBranch' | 'core.autocrlf' | 'rerere.enabled' | 'merge.conflictStyle';
+export type GitConfigKey = 'user.name' | 'user.email' | 'user.signingkey' | 'gpg.format' | 'commit.gpgsign' | 'pull.rebase' | 'init.defaultBranch' | 'core.autocrlf' | 'rerere.enabled' | 'merge.conflictStyle' | 'core.editor';
 export type GitConfigScope = 'global' | 'local';
 /** Uma chave nos dois escopos e o valor efetivo (o que o Git usa naquele repositório); `null` = não definida. */
 export interface GitConfigEntry {
@@ -998,6 +1007,9 @@ export type SearchIndexReason = 'files' | 'size' | 'slow';
 export interface SearchIndexInfo {
   repoPath: string;
   mode: SearchIndexMode;
+  /** O repositório tem escolha própria de modo ou de limite (senão segue o padrão geral). */
+  ownMode: boolean;
+  ownLimit: boolean;
   state: SearchIndexState;
   /** Arquivos que o índice conhece / arquivos que ele sempre manda conferir (binário, grande demais, atalho). */
   files: number;
@@ -1016,6 +1028,13 @@ export interface SearchIndexInfo {
   suggest?: SearchIndexReason;
   /** O que a regra mediu: arquivos do repositório, texto dele (bytes), mediana das últimas buscas (ms) e quantas entram nela. */
   measured: { files?: number; textBytes?: number; medianMs?: number; samples: number };
+}
+
+/** O padrão geral do índice de busca e a regra que propõe criá-lo. */
+export interface SearchIndexDefaults {
+  mode: SearchIndexMode;
+  limitMB: number;
+  rule: { files: number; textBytes: number; slowMs: number };
 }
 
 export type SearchIndexAction = 'build' | 'pause' | 'resume' | 'cancel' | 'rebuild' | 'delete' | 'dismiss';
@@ -1134,6 +1153,8 @@ export interface GitAvailability {
   version?: string;
   /** Versão mínima exigida, quando há. */
   minVersion?: string;
+  /** O executável em uso foi escolhido pela pessoa (Configurações > Git). */
+  custom?: boolean;
   /** Como o app instalaria o Git aqui. */
   method: GitInstallMethod;
   /** Dá para instalar sem sair do app (`method` != `manual`). */
@@ -1530,6 +1551,10 @@ export interface GitNexusApi extends GitNexusIPC {
   getGitAvailability(): Promise<GitAvailability>;
   /** Procura o Git de novo (por exemplo depois de a pessoa instalá-lo por fora). */
   recheckGit(): Promise<GitAvailability>;
+  /** Escolhe o executável do Git numa janela do sistema (`null` = a pessoa cancelou). */
+  pickGitExecutable(): Promise<GitAvailability | null>;
+  /** Volta a usar o Git detectado. */
+  clearGitExecutable(): Promise<GitAvailability>;
   /** Baixa a última versão do site oficial, confere a integridade e instala por usuário; acompanhe por `onGitInstallProgress`. */
   installGit(): Promise<GitAvailability>;
   /** Cancela a instalação, se ainda for seguro (antes de a instalação propriamente dita começar). */

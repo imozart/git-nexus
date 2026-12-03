@@ -363,6 +363,42 @@ scenes['geral-aparencia'] = async () => {
   await t.ev(`['startIn', 'confirmOff', 'density'].forEach((k) => localStorage.removeItem('gitnexus.' + k))`);
 };
 
+// ---------- Configurações > Busca e Git (#333): padrão do índice, espaço, apagar com confirmação, executável e commit de prova ----------
+scenes['busca-git'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  const repo = await openDemo('loja', mk('loja', { 'README.md': '# loja\n', 'a.txt': 'um\n' }));
+  // assinatura só deste repositório, com uma chave que não existe: a cena mostra como o motivo aparece
+  git(repo, 'config', 'gpg.format', 'ssh');
+  git(repo, 'config', 'user.signingkey', 'C:/chaves/minha-chave.pub');
+  const seg = (field, label) => t.ev(`[...document.querySelectorAll('[data-setting="${field}"] .gn-seg__opt')].find((o) => o.textContent.trim().startsWith(${lit(label)})).click()`);
+  const go = async (s) => {
+    await t.ev(`document.querySelector('[data-section="${s}"]').click()`);
+    await sleep(500);
+  };
+  await t.key(',', 2);
+  await t.until(`document.querySelector('[data-section="search"]')`, 8000);
+  await go('search');
+  await frame('busca-git', 1);
+  await seg('index-mode', 'Sempre');
+  await t.until(`window.gitNexus.getSearchIndex(${lit(repo)}).then((i) => i.state === 'ready')`, 30000);
+  await go('general');
+  await go('search');
+  await frame('busca-git', 2);
+  await t.ev(`document.querySelector('[data-testid="settings-index-delete"]').click()`);
+  await t.until(`document.querySelector('[role="alertdialog"]')`, 5000);
+  await frame('busca-git', 3);
+  await t.key('Escape');
+  await sleep(300);
+  await seg('index-mode', 'Automático');
+  await go('git');
+  await frame('busca-git', 4);
+  await seg('git-scope', 'Só este repositório');
+  await t.ev(`document.querySelector('[data-testid="settings-git-sign-test"]').click()`);
+  await t.until(`document.querySelector('[data-testid="settings-git-sign-error"]')`, 20000);
+  await t.ev(`document.querySelector('[data-testid="settings-git-sign-error"]').scrollIntoView({ block: 'center' })`);
+  await frame('busca-git', 5);
+};
+
 for (const [name, run] of Object.entries(scenes)) {
   if (ONLY && ONLY !== name) continue;
   await setWindow();

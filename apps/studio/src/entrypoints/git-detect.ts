@@ -25,6 +25,8 @@ export const realExec: Exec = (file, args, opts) =>
 export interface DetectDeps extends DetectEnv {
   exec: Exec;
   exists: (path: string) => boolean;
+  /** Escolhido pela pessoa (Configurações > Git): tentado antes de todos. */
+  custom?: string;
   /** Versão mínima (padrão: a do app). */
   min?: string | null;
 }
@@ -46,7 +48,7 @@ export async function detectGit(d: DetectDeps): Promise<Detected> {
   if (d.env[FORCE_MISSING_ENV] === '1') return { status: 'missing' };
   const min = d.min === undefined ? MIN_GIT_VERSION : d.min;
   const cltInstalled = d.platform === 'darwin' ? (await d.exec('xcode-select', ['-p'])).code === 0 : undefined;
-  const list = [...(d.env.GITNEXUS_GIT_PATH ? [d.env.GITNEXUS_GIT_PATH] : []), ...gitCandidates(d, { cltInstalled })];
+  const list = [...(d.custom ? [d.custom] : []), ...(d.env.GITNEXUS_GIT_PATH ? [d.env.GITNEXUS_GIT_PATH] : []), ...gitCandidates(d, { cltInstalled })];
   let old: Detected | null = null;
   for (const path of [...new Set(list)]) {
     if (path !== 'git' && !d.exists(path)) continue;

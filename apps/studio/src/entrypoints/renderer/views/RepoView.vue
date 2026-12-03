@@ -7,6 +7,8 @@ import { AUTO_FETCH_TICK_MS, autoFetch } from '../auto-fetch';
 import { chosen } from '../external-tools';
 import { pushNotice, type Notice } from '../notices-core';
 import { asksBefore } from '../prefs';
+import { useBand } from '../use-element-width';
+import { BODY_LIMITS, DIFF_LIMITS, HEAD_LIMITS, PANELS } from '../width-core';
 import { newCommitsFromFetch } from '../notifications-core';
 import { notificationsEnabled, notifyUser } from '../notifications';
 import { checkState, groupEntries, hasStaged, isUntracked, statusLabel, statusLetter } from '../changes';
@@ -86,7 +88,14 @@ watch(showCommit, (v) => localStorage.setItem(COMMIT_KEY, v ? '1' : '0'));
 /** Lista de arquivos (esquerda): as duas faixas laterais mostram o NOME de cada painel e recolhem/abrem ao clicar. */
 const showFiles = ref(localStorage.getItem(FILES_KEY) !== '0');
 watch(showFiles, (v) => localStorage.setItem(FILES_KEY, v ? '1' : '0'));
-const columns = computed(() => [showFiles.value && '300px', 'minmax(0, 1fr)', showCommit.value && '360px'].filter(Boolean).join(' '));
+// faixas pela largura de cada parte, não da janela: os painéis abertos e o zoom também contam
+const headEl = ref<HTMLElement>();
+const bodyEl = ref<HTMLElement>();
+const diffEl = ref<HTMLElement>();
+const headBand = useBand(headEl, HEAD_LIMITS);
+const bodyBand = useBand(bodyEl, BODY_LIMITS);
+const diffBand = useBand(diffEl, DIFF_LIMITS);
+const columns = computed(() => [showFiles.value && `${PANELS[bodyBand.value].files}px`, 'minmax(0, 1fr)', showCommit.value && `${PANELS[bodyBand.value].commit}px`].filter(Boolean).join(' '));
 const leftStripe = computed<StripeItem[]>(() => [
   {
     id: 'files',
@@ -696,7 +705,7 @@ watch(() => ws.versions[props.repo.id], () => void refresh());
 
 <template>
   <div ref="rootEl" class="rv">
-    <header class="rv__head">
+    <header ref="headEl" class="rv__head" :data-band="headBand">
       <div class="rv__top">
         <div class="rv__id">
           <strong>{{ repo.name }}</strong>
@@ -736,7 +745,7 @@ watch(() => ws.versions[props.repo.id], () => void refresh());
 
     <div class="rv__main">
       <ToolStripe side="left" :items="leftStripe" @toggle="onStripe" />
-      <div class="rv__body" :style="{ gridTemplateColumns: columns }">
+      <div ref="bodyEl" class="rv__body" :data-band="bodyBand" :style="{ gridTemplateColumns: columns }">
         <aside v-show="showFiles" class="rv__files">
           <ChangesTree
             :entries="entries"
@@ -752,28 +761,28 @@ watch(() => ws.versions[props.repo.id], () => void refresh());
           />
         </aside>
 
-        <main class="rv__diff">
+        <main ref="diffEl" class="rv__diff" :data-band="diffBand">
           <div class="rv__toolbar">
             <!-- cada contador junto do par que ele descreve: arquivo (← →) e, depois, diferença (↑ ↓) -->
             <GnButtonGroup :label="t('rv.navFiles')">
               <GnIconButton icon="left" :disabled="!nav.prevFile" :title="t('rv.prevFileTip')" :label="t('rv.cmd.prevFile')" @click="goFile(-1)" />
               <GnIconButton icon="right" :disabled="!nav.nextFile" :title="t('rv.nextFileTip')" :label="t('rv.cmd.nextFile')" @click="goFile(1)" />
             </GnButtonGroup>
-            <span v-if="active" class="muted">{{ t('rv.fileOf', { i: activeIndex + 1, n: ordered.length }) }}</span>
+            <span v-if="active" class="muted rv__cnt">{{ t('rv.fileOf', { i: activeIndex + 1, n: ordered.length }) }}</span>
             <span class="sepv" />
             <GnButtonGroup :label="t('rv.navDiffs')">
               <GnIconButton icon="up" :disabled="!nav.prevDiff" :title="t('rv.prevDiffTip')" :label="t('rv.cmd.prevDiff')" @click="goDiff(-1)" />
               <GnIconButton icon="down" :disabled="!nav.nextDiff" :title="t('rv.nextDiffTip')" :label="t('rv.cmd.nextDiff')" @click="goDiff(1)" />
             </GnButtonGroup>
             <template v-if="active">
-              <span class="muted">{{ curDiff >= 0 ? t('rv.diffOf', { i: curDiff + 1, n: diffCount }) : t('rv.diffCount', { n: diffCount }) }}</span>
+              <span class="muted rv__cnt">{{ curDiff >= 0 ? t('rv.diffOf', { i: curDiff + 1, n: diffCount }) : t('rv.diffCount', { n: diffCount }) }}</span>
               <template v-if="showSplit">
                 <span class="stat stat--add">+{{ stats.added }}</span>
                 <span class="stat stat--del">−{{ stats.removed }}</span>
               </template>
             </template>
             <span class="spacer" />
-            <label v-if="showSplit" class="muted opt"><input v-model="collapse" type="checkbox" /> {{ t('rv.collapseUnchanged') }}</label>
+            <label v-if="showSplit" class="muted opt"><input v-model="collapse" type="checkbox" :aria-label="t('rv.collapseUnchanged')" /> <span class="rv__optlbl">{{ t('rv.collapseUnchanged') }}</span><GnTooltip v-if="diffBand !== 'wide'" :text="t('rv.collapseUnchanged')" /></label>
             <GnSegmented v-model="source" :options="sourceOptions" :aria-label="t('rv.whatToCompare')" :title="t('rv.whatToCompare')" />
             <GnSegmented v-model="viewMode" :options="viewOptions" :aria-label="t('rv.viewMode')" />
           </div>
@@ -852,9 +861,14 @@ watch(() => ws.versions[props.repo.id], () => void refresh());
   &__path.gn-btn { min-width: 0; max-width: 100%; justify-content: flex-start; padding: 0 4px; height: 20px; font-family: var(--gn-mono); font-size: 11px; font-weight: 400; color: var(--gn-muted); }
   &__pathtxt { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; bdi { unicode-bidi: plaintext; } }
   &__copied { font-size: 11px; color: var(--gn-success, #4fb477); min-height: 1em; }
-  // abaixo de 1100 px os botões ficam só com o ícone (o nome continua no `aria-label` e no tooltip); abaixo de 800 px viram o menu "mais"
-  @media (max-width: 1100px) { &__lbl { display: none; } }
-  @media (max-width: 800px) { &__btns { display: none; } &__more { display: inline-flex; } }
+  // pela largura do CABEÇALHO (width-core.ts): compacto = só o ícone (o nome continua no `aria-label` e no tooltip); estreito = menu "mais"
+  &__head:not([data-band='wide']) &__lbl { display: none; }
+  &__head[data-band='narrow'] &__btns { display: none; }
+  &__head[data-band='narrow'] &__more { display: inline-flex; }
+  // barra do diff: o texto da opção some antes; no estreito saem também os contadores (a lista de arquivos e o diff já os mostram)
+  &__diff:not([data-band='wide']) &__optlbl { display: none; }
+  &__diff[data-band='narrow'] &__toolbar :is(.rv__cnt, .stat, .sepv) { display: none; }
+  &__diff[data-band='narrow'] &__toolbar .spacer { display: none; }
   &__error { margin: 0; padding: 6px 14px; color: var(--gn-danger); background: rgba(239, 106, 98, 0.1); white-space: pre-wrap; }
   &__copiedtxt { display: inline-block; white-space: nowrap; }
   &__notices { flex: none; }

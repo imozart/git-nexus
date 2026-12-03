@@ -55,6 +55,14 @@ A tela inicial, os arquivos do Staging, o Grafo e a pesquisa mostram o formato d
 
 Tema claro: [animação](media/interface/carregando-claro.gif), [início](media/interface/carregando-inicio-claro.png), [Staging](media/interface/carregando-staging-claro.png), [Grafo](media/interface/carregando-grafo-claro.png) e [pesquisa](media/interface/carregando-pesquisa-claro.png).
 
+### Janela estreita
+
+Com pouco espaço, os botões viram ícones e os painéis do Staging encolhem, para sobrar lugar para o diff. O nome de cada botão aparece na dica. Para ganhar mais espaço, feche o painel de commit com **Ctrl+Shift+B**.
+
+![O Staging e o Grafo em três larguras](media/interface/larguras-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/larguras-claro.gif).
+
 ### Conflitos só quando existem
 
 A visão **Conflitos** só aparece no seletor (e na paleta) **enquanto há um merge, rebase, cherry-pick ou revert parado**, ou arquivo em conflito, e leva a contagem ("Conflitos (2)"; o título da aba também ganha "Conflitos 2"). Sem pendência ela não existe, e o atalho `Ctrl+Alt+4` não faz nada. Enquanto a operação durar, uma **faixa** no topo da aba, em **todas as visões**, mostra o tipo ("Merge em andamento", "Rebase em andamento: passo 1 de 3"), quantos arquivos faltam e as ações: **Abrir conflitos**, **Continuar** (só sem pendência), **Abortar** (pede confirmação) e, no rebase, **Pular**. Quando a operação termina, a visão some e o app volta para a visão em que você estava.
@@ -566,6 +574,18 @@ O diálogo tem um **menu lateral** com seis seções (setas para cima e para bai
   ![As opções novas de Geral e Aparência](media/interface/geral-aparencia-escuro.gif)
 
   Tema claro: [a mesma sequência](media/interface/geral-aparencia-claro.gif).
+- **Busca:** o padrão do índice de busca, para os repositórios sem escolha própria.
+  - **Modo:** *Automático*, *Sempre* ou *Nunca*, com um limite de disco por repositório.
+  - **Propor o índice quando:** por número de arquivos, tamanho do texto ou demora da busca.
+  - **Espaço ocupado:** quanto cada índice usa. **Apagar todos os índices** pede confirmação e não toca nos repositórios.
+- **Git**, além da identidade e da assinatura:
+  - **Executável:** qual Git o app usa. *Escolher…* abre uma janela do sistema. Vale só neste computador.
+  - **Assinar um commit de prova:** confere a chave numa pasta temporária, sem mudar seus repositórios.
+  - **Editor de mensagem:** o editor que o Git abre no terminal.
+
+  ![O padrão do índice, apagar com confirmação e o commit de prova](media/interface/busca-git-escuro.gif)
+
+  Tema claro: [a mesma sequência](media/interface/busca-git-claro.gif).
 - **Ferramentas externas:** escolha o **editor** e o **terminal** que abrem o repositório.
   - *Automático* usa o primeiro programa encontrado.
   - *Outro comando…* aceita um comando seu, como `meu-editor -g {file}:{line}`. O `{file}` vira o caminho do repositório, e o `{line}` vira 1.

@@ -72,6 +72,13 @@ const messages = {
   'git.err.noAuto': 'Este sistema não tem instalação automática do Git.',
   'git.err.notResponding': 'A instalação terminou, mas o Git não respondeu. Tente "Verificar de novo" ou instale manualmente.',
   'git.err.outdatedAfter': 'O Git foi instalado, mas a versão ({version}) ainda é menor que a mínima do app. Use "Instalar manualmente" para obter a mais recente.',
+  // Configurações > Git
+  'signing.test.ok': 'A assinatura funcionou.',
+  'signing.test.failed': 'O Git não assinou o commit de prova.',
+  'signing.test.timeout': 'A assinatura demorou demais. Confira se o gpg ou o ssh-agent está pedindo a frase-senha.',
+  'git.err.notGit': 'Este arquivo não é um Git que funcione.',
+  'git.err.tooOld': 'Este Git ({version}) é mais antigo que o mínimo do app ({min}).',
+  'git.pickTitle': 'Escolher o executável do Git',
   // ferramentas externas (main.ts)
   'tools.askEditor': 'Permitir este comando como editor?',
   'tools.askTerminal': 'Permitir este comando como terminal?',

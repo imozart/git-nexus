@@ -68,6 +68,13 @@ const messages: Partial<Record<MessageKey, string>> = {
   'git.err.noAuto': 'This system has no automatic Git installation.',
   'git.err.notResponding': 'The installation finished, but Git did not respond. Try "Check again" or install manually.',
   'git.err.outdatedAfter': 'Git was installed, but its version ({version}) is still below the app minimum. Use "Install manually" to get the latest.',
+  // Configurações > Git
+  'signing.test.ok': 'Signing worked.',
+  'signing.test.failed': 'Git did not sign the test commit.',
+  'signing.test.timeout': 'Signing took too long. Check whether gpg or ssh-agent is asking for the passphrase.',
+  'git.err.notGit': 'This file is not a working Git.',
+  'git.err.tooOld': 'This Git ({version}) is older than the minimum the app needs ({min}).',
+  'git.pickTitle': 'Choose the Git executable',
   // ferramentas externas (main.ts)
   'tools.askEditor': 'Allow this command as your editor?',
   'tools.askTerminal': 'Allow this command as your terminal?',
