@@ -2,8 +2,9 @@ import { spawn } from 'node:child_process';
 import { accessSync, constants, existsSync } from 'node:fs';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
+import { release as osRelease } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import { BrowserWindow, Menu, Notification, app, clipboard, dialog, ipcMain, screen, shell, utilityProcess, type UtilityProcess } from 'electron';
+import { BrowserWindow, Menu, Notification, app, clipboard, dialog, ipcMain, screen, nativeTheme, shell, utilityProcess, type UtilityProcess } from 'electron';
 import { setMessageLocale, tm } from '@git-nexus/git-core';
 import { WORKER_METHODS, channel, type UtilityEvent, type UtilityRequest, type UtilityResponse } from '../shared/channels';
 import { isAllowedUpdateUrl, parseUpdateChannel, type UpdateChannel } from '../shared/update';
@@ -26,6 +27,7 @@ import { HostingService } from '../worker/hosting-service';
 import { SecureTokenStore } from './hosting-store';
 import { attachSmoke, smokeEnabled } from './smoke';
 import { Taskbar } from './taskbar';
+import { parseMaterialInput, windowMaterial, type MaterialState, type MaterialTheme } from '../shared/window-material';
 import { parseTaskbarInput } from '../shared/taskbar';
 import { cycleArgs, runUpdateCycle } from './cycle';
 
@@ -455,10 +457,12 @@ const frameMode = titleBarMode(process.platform, process.env);
 
 /** Cores do overlay (as do tema da interface, que ela informa) e a altura que acompanha o zoom: os botões nativos têm de ficar na altura da faixa de abas. */
 let overlayColors: { color: string; symbolColor: string } = TITLE_BAR_COLORS.dark;
+let materialOn = false;
 function syncTitleBarOverlay(win: BrowserWindow | null): boolean {
   if (frameMode !== 'overlay' || !win || win.isDestroyed()) return false;
   try {
-    win.setTitleBarOverlay({ ...overlayColors, height: overlayHeight(currentZoom) });
+    // com o material, o fundo dos botões é transparente: aparece a nossa faixa, que já está por baixo
+    win.setTitleBarOverlay({ ...overlayColors, ...(materialOn ? { color: '#00000000' } : {}), height: overlayHeight(currentZoom) });
     return true;
   } catch (e) {
     appLog(`barra de título: o overlay não pôde ser ajustado: ${describeError(e)}`); // gerenciador de janelas sem suporte: a moldura padrão segue
@@ -596,6 +600,33 @@ ipcMain.handle(channel('setTitleBar'), (e, input: unknown) => {
   return syncTitleBarOverlay(BrowserWindow.fromWebContents(e.sender));
 });
 
+// --- Material da janela (Mica no Windows 11, vibrancy no macOS): só a faixa de abas da interface deixa ver o que está atrás ---
+function setMaterial(win: BrowserWindow, state: MaterialState, theme: MaterialTheme): void {
+  // o tom do Mica e da vibrancy segue o tema do app, e não o do sistema
+  nativeTheme.themeSource = state.active ? theme : 'system';
+  if (state.active === materialOn) return;
+  materialOn = state.active;
+  win.setBackgroundColor(state.active ? '#00000000' : '#17181b');
+  if (process.platform === 'win32') win.setBackgroundMaterial(state.active ? 'mica' : 'none');
+  else if (process.platform === 'darwin') win.setVibrancy(state.active ? 'sidebar' : null);
+  syncTitleBarOverlay(win);
+}
+ipcMain.handle(channel('setWindowMaterial'), (e, input: unknown): MaterialState => {
+  const req = parseMaterialInput(input);
+  if (!req) throw new Error(tm('window.err.material'));
+  const win = BrowserWindow.fromWebContents(e.sender);
+  const reduced = nativeTheme.prefersReducedTransparency || nativeTheme.shouldUseHighContrastColors || nativeTheme.inForcedColorsMode === true;
+  const state = windowMaterial({ platform: process.platform, release: osRelease(), nativeFrame: frameMode === 'native', reduced }, req.pref);
+  if (!win || win.isDestroyed()) return { ...state, active: false };
+  try {
+    setMaterial(win, state, req.theme);
+    return state;
+  } catch (err) {
+    appLog(`material da janela: ${describeError(err)}`);
+    return { ...state, active: false };
+  }
+});
+
 function createWindow(): void {
   // Sem o menu padrão (Windows/Linux, app empacotado): ele reservaria Ctrl+W, Ctrl+R e o DevTools, que colidem com os atalhos do app.
   // No macOS o menu é mantido (precisa dele para copiar/colar e sair).
@@ -603,6 +634,7 @@ function createWindow(): void {
   // tamanho, posição e maximizado da última vez, ajustados às telas de agora (o monitor pode não existir mais)
   const stateFile = join(dataDir, 'window-state.json');
   const saved = fitWindowState(readWindowState(stateFile), screen.getAllDisplays().map((d) => d.workArea));
+  materialOn = false; // janela nova nasce opaca; a interface pede o material ao carregar
   const win = new BrowserWindow({
     ...(saved.x !== undefined && saved.y !== undefined ? { x: saved.x, y: saved.y } : {}),
     width: saved.width,

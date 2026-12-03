@@ -42,6 +42,7 @@ const messages: Partial<Record<MessageKey, string>> = {
   'history.noGit': 'Git was not found on this computer.',
   // janela (main.ts)
   'window.err.titleBarColors': 'Invalid title bar colors.',
+  'window.err.material': 'Invalid window material request.',
   'window.err.taskbar': 'Invalid taskbar progress.',
   // instalação do Git (git-install.ts)
   'git.err.cancelled': 'Installation cancelled.',

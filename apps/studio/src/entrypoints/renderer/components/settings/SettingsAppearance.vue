@@ -11,6 +11,8 @@ import { setZoom, zoom } from '../../zoom';
 import { ZOOM_STEPS } from '../../../zoom';
 import { MOTION_PREFS, motionPref, setMotionPref } from '../../motion';
 import { THEME_PREFS, setThemePref, themePref, type ThemePref } from '../../theme';
+import { MATERIAL_PREFS, type MaterialBlock, type MaterialPref } from '../../../../shared/window-material';
+import { applyMaterial, materialPref, materialState } from '../../window-material';
 import ComboBox from '../ComboBox.vue';
 
 const themeOptions = computed(() => THEME_PREFS.map((p) => ({ value: p, label: t(`theme.${p}`) })));
@@ -19,6 +21,11 @@ const fontOptions = computed(() => FONT_PREFS.map((p) => ({ value: p, label: t(`
 const DENSITY_LABEL: Record<UiDensity, MessageKey> = { compact: 'settings.density.compact', comfortable: 'settings.density.comfortable' };
 const densityOptions = computed(() => UI_DENSITIES.map((d) => ({ value: d, label: t(DENSITY_LABEL[d]) })));
 const zoomOptions = computed(() => ZOOM_STEPS.map((z) => ({ value: String(z), label: `${Math.round(z * 100)}%` })));
+const MATERIAL_LABEL: Record<MaterialPref, MessageKey> = { auto: 'settings.material.auto', off: 'settings.material.off' };
+const BLOCK_LABEL: Record<MaterialBlock, MessageKey> = { platform: 'settings.material.platform', old: 'settings.material.old', frame: 'settings.material.frame', transparency: 'settings.material.transparency' };
+const materialBlocked = computed(() => materialState.value?.blocked ?? null);
+const materialOptions = computed(() => MATERIAL_PREFS.map((p) => ({ value: p, label: t(MATERIAL_LABEL[p]), disabled: materialBlocked.value !== null })));
+void applyMaterial(); // a pessoa pode ter mudado a transparência do sistema desde a abertura do app
 const zoomError = ref('');
 async function pickZoom(v: string): Promise<void> {
   zoomError.value = '';
@@ -37,6 +44,11 @@ const SAMPLE = 'const ok = a !== b && c >= d;  // -> => != <=';
     <div class="sd__field" data-setting="theme">
       <span>{{ t('settings.theme') }}</span>
       <ComboBox class="sd__combo" block :options="themeOptions" :model-value="themePref" :aria-label="t('settings.theme')" @update:model-value="setThemePref($event as ThemePref)" />
+    </div>
+    <div class="sd__field" data-setting="window-material">
+      <span>{{ t('settings.material') }}</span>
+      <GnSegmented class="sd__seg" :model-value="materialBlocked ? 'off' : materialPref" :options="materialOptions" :aria-label="t('settings.material')" data-testid="settings-material" @update:model-value="materialPref = $event as MaterialPref" />
+      <small class="sd__hint sd__hint--field" data-testid="settings-material-hint">{{ t(materialBlocked ? BLOCK_LABEL[materialBlocked] : 'settings.materialHint') }}</small>
     </div>
     <div class="sd__field" data-setting="motion">
       <span>{{ t('settings.motion') }}</span>

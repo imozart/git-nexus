@@ -211,6 +211,12 @@ const tabs = computed<GnTab[]>(() =>
 
 <!-- Barra de título integrada (docs/INTERFACE.md, "Barra de título"). Sem scoped de propósito: o :global() do Vue descarta o .core__top quando vem depois do <html>. -->
 <style lang="scss">
+// Material da janela (shared/window-material.ts): só a faixa de abas fica translúcida. O fundo da página some, e tudo abaixo da faixa tem de ter o próprio fundo opaco.
+// 55 % da cor do tema (MATERIAL_TINT): 4,5:1 no pior papel de parede do Mica.
+:root[data-material='on'] body { background: transparent; }
+:root[data-material='on'] .core__top { background: color-mix(in srgb, var(--gn-bg) 55%, transparent); }
+:root[data-material='on'] .core__top .gn-tabs { background: transparent; }
+:root[data-material='on'] .core > :not(.core__top, .core__panes, .core__foot) { background-color: var(--gn-bg); }
 // A faixa de abas é a região de arrasto da janela; o que é clicável fica fora dela.
 // overlay (Windows/Linux): os botões nativos ficam à direita; as env(titlebar-area-*) dão o espaço que sobra (sem overlay valem 100 % e 0: sem margem).
 // inset (macOS): o semáforo fica à esquerda e a faixa deixa 78px para ele.

@@ -590,6 +590,19 @@ Tema claro: [passo 1](media/interface/uso-passeio-1-claro.png), [passo 5](media/
 
   Tema claro: [a mesma sequência](media/interface/progresso-icone-claro.gif).
 - **Tema escuro, claro ou do sistema:** o seletor **Tema da interface**, ao lado do de idioma, escolhe **Sistema**, **Escuro** ou **Claro**; os mesmos comandos estão na paleta (Ctrl+K, "tema"). Também dá para ajustar tudo no **diálogo de configurações** (seções **Geral**: idioma, verificação automática de atualizações e busca automática; e **Aparência**: tema, fontes e ligaduras), que abre por **Ctrl+,**, pela engrenagem da barra superior ou pelo comando "Abrir as configurações" na paleta, e mostra uma pré-visualização do código e do texto. A troca vale na hora, sem reiniciar, e a escolha fica guardada; "Restaurar padrões" volta ao início. **Sistema** acompanha o tema do Windows, do macOS ou do Linux e muda sozinho quando ele muda. Sem escolha guardada, o app abre no escuro, como sempre foi. As cores do tema claro foram conferidas para o contraste mínimo de 4,5:1 (padrão WCAG AA) em botões, textos, links e linhas do diff; o editor de código também troca de tema.
+- **Efeito translúcido na faixa de abas:** a faixa de cima mostra um pouco do papel de parede; o resto da tela continua opaco. Vem desligado. Para ligar: **Configurações > Aparência > Efeito translúcido na faixa de abas > Automático**. Vale na hora.
+
+  | Sistema | O que acontece |
+  |---|---|
+  | Windows 11 22H2 ou mais novo | usa o Mica |
+  | macOS | usa a vibrancy |
+  | Windows mais antigo e Linux | a opção fica desativada e diz o motivo |
+  | sistema com menos transparência ou alto contraste | a opção fica desativada e diz o motivo |
+
+  ![A faixa de abas com o efeito desligado e ligado](media/interface/material-janela-escuro.gif)
+
+  Tema claro: [a mesma sequência](media/interface/material-janela-claro.gif).
+
 - **Fonte JetBrains Mono (e ligaduras):** o app usa a **JetBrains Mono** (v2.304, embutida: funciona sem internet e fica igual em Windows, macOS e Linux) na interface e no código. As **ligaduras** (por exemplo `!==` ou `=>` viram um símbolo só) vêm **desligadas**, para o diff mostrar exatamente o que foi digitado. Na paleta (Ctrl+K, "fonte" ou "ligaduras") dá para trocar a **fonte da interface** e a **fonte do código** entre **JetBrains Mono** e **Sistema** (a fonte de antes: Segoe UI e Cascadia Code/Consolas) e **ligar ou desligar as ligaduras**. A troca vale na hora, sem reiniciar, e a escolha fica guardada.
 
 ## Configurações
