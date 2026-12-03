@@ -432,6 +432,21 @@ Em **Ferramentas → Saúde do repositório**, veja quanto o repositório ocupa 
 - **Nada é apagado:** nem commits perdidos, nem stashes jogados fora, nem o histórico de desfazer. A história não muda.
 - **Limite de tempo:** a análise para depois de 1 minuto.
 
+**Dicas.** A análise também mostra o que dá para melhorar.
+
+| Dica | O que fazer |
+|---|---|
+| arquivos gerados estão versionados, ou falta um `.gitignore` | ajuste o `.gitignore` |
+| cópia rasa ou parcial (veio sem tudo) | copie o comando e rode no terminal |
+| **Vigia de arquivos** (Windows e macOS) e **Lembrar dos arquivos novos** | ligue para o Git ficar mais rápido em projetos grandes; vale só para este repositório |
+| **Manutenção automática** | o Git compacta sozinho, em segundo plano |
+
+A manutenção automática cria uma tarefa agendada no computador, por isso o app pergunta antes. **Desligar** vale só para aquele repositório.
+
+![Dicas](media/interface/saude-dicas-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/saude-dicas-claro.gif).
+
 **Arquivos grandes.** Depois de analisar, clique em **Procurar** para ver os 20 maiores arquivos de toda a história.
 
 | A tabela mostra | Para que serve |

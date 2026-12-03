@@ -113,6 +113,7 @@ const messages = {
   'health.err.stopped': 'Parado.',
   'health.err.busy': 'Há uma operação em andamento (merge, rebase…): termine antes de otimizar.',
   'health.err.running': 'Já há uma análise ou otimização rodando neste repositório.',
+  'health.err.option': 'Não deu para mudar esta opção.',
   'health.err.failed': 'O Git não conseguiu otimizar.',
   'groups.err.noName': 'Dê um nome ao grupo.',
   'groups.err.longName': 'O nome do grupo pode ter até {max} letras.',

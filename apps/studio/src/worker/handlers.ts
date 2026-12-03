@@ -154,6 +154,7 @@ import {
   runBatchOne,
   type AskpassSession,
   type BatchAction,
+  type HealthOption,
   type BatchDoneEvent,
   type BatchItemEvent,
   type BatchPlanItem,
@@ -352,6 +353,7 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
     getHealth: (repoPath: string) => health.get(String(repoPath)),
     analyzeHealth: (repoPath: string) => health.analyze(String(repoPath)),
     findBigFiles: (repoPath: string) => health.bigFiles(String(repoPath)),
+    setHealthOption: (repoPath: string, option: HealthOption, on: boolean) => health.option(String(repoPath), option, on === true),
     optimizeRepo: (repoPath: string) => health.optimize(String(repoPath)),
     stopHealth: async (repoPath: string) => health.stop(String(repoPath)),
     planBatch: async (repoIds: string[], action: BatchAction): Promise<BatchPlanItem[]> => {

@@ -2,8 +2,8 @@
 // Nada aqui roda sozinho: ler a última medida não chama o Git.
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { BIG_FILES_TIMEOUT_MS, HEALTH_TIMEOUT_MS, analyzeHealth, findBigFiles, optimizeRepo, tm } from '@git-nexus/git-core';
-import type { HealthInfo, HealthOptimized } from '@git-nexus/git-core/pure';
+import { BIG_FILES_TIMEOUT_MS, HEALTH_TIMEOUT_MS, analyzeHealth, checkHealthTips, findBigFiles, optimizeRepo, setHealthOption, tm } from '@git-nexus/git-core';
+import type { HealthInfo, HealthOption, HealthOptimized } from '@git-nexus/git-core/pure';
 
 const MAX_ENTRIES = 500;
 
@@ -56,7 +56,7 @@ export function createHealthStore(dataDir: string, timeoutMs = HEALTH_TIMEOUT_MS
     }
   }
   async function measure(path: string, ctl: AbortController): Promise<HealthInfo> {
-    let info = await limited(ctl, timeoutMs, () => analyzeHealth(path, ctl.signal));
+    let info = await limited(ctl, timeoutMs, async (): Promise<HealthInfo> => ({ ...(await analyzeHealth(path, ctl.signal)), tips: await checkHealthTips(path, ctl.signal) }));
     const big = (await get(path))?.big;
     if (big) info = { ...info, big };
     await change((r) => void (r[path] = info)).catch(() => undefined);
@@ -66,6 +66,15 @@ export function createHealthStore(dataDir: string, timeoutMs = HEALTH_TIMEOUT_MS
   return {
     get,
     analyze: (path: string): Promise<HealthInfo> => only(path, (ctl) => measure(path, ctl)),
+    option: (path: string, option: HealthOption, on: boolean): Promise<HealthInfo> =>
+      only(path, async (ctl) => {
+        await setHealthOption(path, option, on);
+        const now = await get(path);
+        if (!now) return measure(path, ctl);
+        const info = { ...now, tips: await checkHealthTips(path, ctl.signal) };
+        await change((r) => void (r[path] = info)).catch(() => undefined);
+        return info;
+      }),
     bigFiles: (path: string): Promise<HealthInfo> =>
       only(path, async (ctl) => {
         const files = await limited(ctl, bigTimeoutMs, () => findBigFiles(path, ctl.signal));
