@@ -432,6 +432,22 @@ Em **Ferramentas → Saúde do repositório**, veja quanto o repositório ocupa 
 - **Nada é apagado:** nem commits perdidos, nem stashes jogados fora, nem o histórico de desfazer. A história não muda.
 - **Limite de tempo:** a análise para depois de 1 minuto.
 
+**Arquivos grandes.** Depois de analisar, clique em **Procurar** para ver os 20 maiores arquivos de toda a história.
+
+| A tabela mostra | Para que serve |
+|---|---|
+| tamanho | achar o que pesa; acima de 10 MB ganha destaque |
+| onde está | um arquivo apagado continua no histórico e ocupa espaço |
+| bom para LFS | tipos de arquivo que ficam melhor no Git LFS |
+| entrou em | o commit que trouxe o arquivo |
+
+- **Tirar do histórico:** o app explica e mostra o comando para copiar, mas **não executa**, porque muda o código de todos os commits.
+- **Repositórios com mais de 1 milhão de objetos:** o app avisa antes de procurar, porque pode levar minutos. A procura para depois de 10 minutos.
+
+![Arquivos grandes](media/interface/saude-grandes-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/saude-grandes-claro.gif).
+
 ![Saúde do repositório](media/interface/saude-escuro.gif)
 
 Tema claro: [a mesma sequência](media/interface/saude-claro.gif).

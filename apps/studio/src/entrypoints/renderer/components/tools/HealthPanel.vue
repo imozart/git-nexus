@@ -1,11 +1,11 @@
 <script setup lang="ts">
 // Saúde do repositório (#310): quanto ele ocupa e o botão de otimizar. Abrir o painel só mostra a última medida; medir e otimizar são sempre um clique da pessoa.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { GnButton } from '@git-nexus/ui-kit';
-import type { HealthInfo, RepositoryMeta } from '@git-nexus/git-core/pure';
+import { GnBadge, GnButton, GnTooltip } from '@git-nexus/ui-kit';
+import { HUGE_BYTES, MANY_OBJECTS, filterRepoCommand, isLfsCandidate, type BigFile, type HealthInfo, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { formatBytes } from '../../format-bytes';
-import { dateLocale, t } from '../../i18n';
+import { dateLocale, t, type MessageKey } from '../../i18n';
 import { startTaskbarTask } from '../../taskbar';
 import ConfirmDialog from '../ConfirmDialog.vue';
 
@@ -13,11 +13,14 @@ const props = defineProps<{ repo: RepositoryMeta }>();
 
 const info = ref<HealthInfo | null>(null);
 const loaded = ref(false);
-const doing = ref<'' | 'analyze' | 'optimize'>('');
+type Doing = 'analyze' | 'optimize' | 'big';
+const doing = ref<'' | Doing>('');
+const DOING: Record<Doing, MessageKey> = { analyze: 'health.analyzing', optimize: 'health.optimizing', big: 'health.big.searching' };
 const stopping = ref(false);
 const error = ref('');
 const done = ref('');
 const asking = ref(false);
+const askingBig = ref(false);
 const seconds = ref(0);
 
 const size = (n: number): string => formatBytes(n, dateLocale.value);
@@ -52,7 +55,7 @@ async function load(): Promise<void> {
   loaded.value = true;
 }
 let timer: ReturnType<typeof setInterval> | undefined;
-async function run(kind: 'analyze' | 'optimize', fn: (path: string) => Promise<void>): Promise<void> {
+async function run(kind: Doing, fn: (path: string) => Promise<void>): Promise<void> {
   if (doing.value) return;
   const path = props.repo.path;
   doing.value = kind;
@@ -88,6 +91,34 @@ const optimize = (): Promise<void> => {
     done.value = saved > 0 ? t('health.saved', { size: size(saved), before: size(r.before), after: size(r.after) }) : joined ? t('health.joined', { n: num(joined), before: size(r.before), after: size(r.after) }) : t('health.nothing', { size: size(r.after) });
   });
 };
+// --- os maiores arquivos da história ---
+const objects = computed(() => (info.value ? info.value.loose + info.value.packed : 0));
+/** Estimativa grosseira, só para a pessoa decidir: perto de um minuto por milhão de objetos. */
+const minutes = computed(() => Math.max(1, Math.ceil(objects.value / MANY_OBJECTS)));
+/** Abaixo disto não compensa mexer na história: nem mostra o comando. */
+const WORTH_REMOVING = 1024 * 1024;
+const bigRows = computed(() => (info.value?.big?.files ?? []).map((f) => ({ f, huge: f.size >= HUGE_BYTES, lfs: isLfsCandidate(f.path), command: f.size >= WORTH_REMOVING ? filterRepoCommand(f.path) : null })));
+const bigWhen = computed(() => (info.value?.big ? new Date(info.value.big.at).toLocaleString(dateLocale.value) : ''));
+const commitText = (f: BigFile): string => (f.commit ? `${f.commit.hash.slice(0, 7)} · ${new Date(f.commit.date).toLocaleDateString(dateLocale.value)}` : t('health.big.unknown'));
+function askBig(): void {
+  if (objects.value >= MANY_OBJECTS) askingBig.value = true;
+  else void findBig();
+}
+const findBig = (): Promise<void> => {
+  askingBig.value = false;
+  return run('big', async (path) => {
+    const h = await api.findBigFiles(path);
+    if (path === props.repo.path) info.value = h;
+  });
+};
+async function copyCommand(command: string): Promise<void> {
+  try {
+    await api.copyText(command);
+    done.value = t('health.big.copied');
+  } catch (e) {
+    error.value = errMsg(e);
+  }
+}
 async function stop(): Promise<void> {
   stopping.value = true;
   await api.stopHealth(props.repo.path).catch((e) => (error.value = errMsg(e)));
@@ -111,7 +142,7 @@ onBeforeUnmount(() => clearInterval(timer));
       </div>
     </header>
 
-    <p v-if="doing" class="hp__muted" role="status" data-testid="health-doing">{{ t(doing === 'analyze' ? 'health.analyzing' : 'health.optimizing') }}</p>
+    <p v-if="doing" class="hp__muted" role="status" data-testid="health-doing">{{ t(DOING[doing]) }}</p>
     <p v-if="doing" class="hp__muted" aria-hidden="true">{{ t('health.elapsed', { n: seconds }) }}</p>
     <p v-if="error" class="hp__err" role="alert" data-testid="health-error">{{ error }}</p>
     <p v-if="done" class="hp__ok" role="status" data-testid="health-done">{{ done }}</p>
@@ -129,8 +160,47 @@ onBeforeUnmount(() => clearInterval(timer));
         <strong>{{ t(advice.length ? 'health.should' : 'health.fine') }}</strong>
         <ul v-if="advice.length"><li v-for="a in advice" :key="a">{{ a }}</li></ul>
       </div>
+
+      <div class="hp__sec">
+        <h3>{{ t('health.big.title') }}</h3>
+        <GnButton size="sm" :disabled="!!doing" data-testid="health-big" @click="askBig">{{ t(info.big ? 'health.big.again' : 'health.big.find') }}</GnButton>
+      </div>
+      <p class="hp__muted">{{ t('health.big.intro') }}</p>
+      <template v-if="info.big">
+        <p class="hp__muted" data-testid="health-big-when">{{ t('health.when', { when: bigWhen }) }}</p>
+        <p v-if="!bigRows.length" class="hp__muted" data-testid="health-big-none">{{ t('health.big.none') }}</p>
+        <div v-else class="hp__scroll">
+          <table class="hp__table" data-testid="health-big-table">
+            <thead><tr><th scope="col">{{ t('health.big.file') }}</th><th scope="col" class="hp__num">{{ t('health.big.size') }}</th><th scope="col">{{ t('health.big.where') }}</th><th scope="col">{{ t('health.big.commit') }}</th></tr></thead>
+            <tbody>
+              <tr v-for="r in bigRows" :key="r.f.hash" :data-path="r.f.path">
+                <th scope="row">{{ r.f.path }}</th>
+                <td class="hp__num"><strong v-if="r.huge">{{ size(r.f.size) }}</strong><template v-else>{{ size(r.f.size) }}</template></td>
+                <td>
+                  <span class="hp__tags">
+                    <GnBadge :tone="r.f.inHead ? 'accent' : 'neutral'">{{ t(r.f.inHead ? 'health.big.inHead' : 'health.big.past') }}</GnBadge>
+                    <GnBadge v-if="r.huge" tone="warn">{{ t('health.big.huge') }}</GnBadge>
+                    <GnBadge v-if="r.lfs" tone="neutral">{{ t('health.big.lfs') }}<GnTooltip :text="t('health.big.lfsTip')" /></GnBadge>
+                  </span>
+                </td>
+                <td>{{ commitText(r.f) }}<GnTooltip v-if="r.f.commit" :text="`${r.f.commit.subject}\n${r.f.commit.author}`" /></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <details v-if="bigRows.some((r) => r.command)" class="hp__how" data-testid="health-big-how">
+          <summary>{{ t('health.big.how') }}</summary>
+          <p>{{ t('health.big.howText') }}</p>
+          <p><strong>{{ t('health.big.howWarn') }}</strong></p>
+          <ul>
+            <li v-for="r in bigRows.filter((x) => x.command).slice(0, 5)" :key="r.f.hash"><code>{{ r.command }}</code> <GnButton size="sm" variant="ghost" data-testid="health-big-copy" @click="copyCommand(r.command!)">{{ t('health.big.copy') }}</GnButton></li>
+          </ul>
+          <p>{{ t('health.big.howNew') }}</p>
+        </details>
+      </template>
     </template>
 
+    <ConfirmDialog v-if="askingBig" :title="t('health.big.askTitle')" :lines="[t('health.big.askText', { n: num(objects) }), t('health.big.askTime', { n: minutes })]" :confirm-label="t('health.big.find')" @confirm="findBig" @cancel="askingBig = false" />
     <ConfirmDialog v-if="asking" :title="t('health.ask.title')" :lines="[t('health.ask.what'), t('health.ask.safe'), t('health.ask.time')]" :confirm-label="t('health.optimize')" @confirm="optimize" @cancel="asking = false" />
   </section>
 </template>
@@ -152,6 +222,25 @@ onBeforeUnmount(() => clearInterval(timer));
     padding: 10px 12px; background: var(--gn-surface-2); border: 1px solid var(--gn-border); border-radius: var(--gn-radius);
     dt { font-size: 12px; color: var(--gn-muted); }
     dd { margin: 4px 0 0; display: grid; gap: 2px; strong { font-size: 18px; font-variant-numeric: tabular-nums; } span { font-size: 12px; color: var(--gn-muted); } }
+  }
+  &__sec { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; h3 { margin: 0; font-size: 14px; } }
+  &__scroll { overflow-x: auto; border: 1px solid var(--gn-border); border-radius: var(--gn-radius); }
+  &__table {
+    width: 100%; border-collapse: collapse; font-size: 12.5px;
+    th, td { padding: 6px 10px; text-align: left; vertical-align: top; }
+    thead th { background: var(--gn-surface-2); color: var(--gn-muted); font-weight: 400; font-size: 12px; white-space: nowrap; }
+    tbody tr + tr { border-top: 1px solid var(--gn-border); }
+    tbody th { font: 12px var(--gn-mono); overflow-wrap: anywhere; min-width: 180px; }
+    td { white-space: nowrap; }
+  }
+  .hp__num { text-align: right; font-variant-numeric: tabular-nums; }
+  &__tags { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+  &__how {
+    font-size: 12.5px;
+    summary { cursor: pointer; color: var(--gn-muted); }
+    p { margin: 6px 0; max-width: 80ch; }
+    ul { margin: 6px 0; padding-left: 18px; }
+    code { font-family: var(--gn-mono); overflow-wrap: anywhere; }
   }
   &__advice {
     padding: 10px 12px; border: 1px solid var(--gn-border); border-radius: var(--gn-radius);

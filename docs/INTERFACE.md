@@ -325,6 +325,7 @@ A lista de repositórios (`views/ConnectionInterface.vue`) tem **um só HTML** p
 
 - **Medir:** `health.ts` (git-core) lê `count-objects`, `rev-list --count --all`, `ls-tree` e o tamanho da pasta `.git`. Só lê, e para por `AbortSignal` (a pessoa ou 60 s).
 - **Otimizar:** `git gc --no-prune`, com todos os prazos de validade em `never`: compacta e não apaga nada. Com `killTree`, parar encerra também os filhos do `gc`. O Git não informa a porcentagem, por isso a tela mostra o tempo.
+- **Arquivos grandes:** `health-big.ts` lê `cat-file --batch-all-objects` em fluxo, guarda só os maiores e descarta o que nenhuma branch ou tag alcança. Quem trouxe cada um sai de uma passada de `git log` só nos caminhos deles. `filterRepoCommand` (só para copiar) recusa nomes que um terminal possa interpretar. Testes: `saude-grandes.test.ts` e `saude-grandes.mjs`.
 - **Guardar:** `health-store.ts` (worker) grava a última medida em `health.json` e só deixa uma coisa por vez em cada repositório. Ler a medida não chama o Git.
 - **Testes:** `saude.test.ts` (git de verdade, inclusive objetos com cara de um ano atrás) e `saude.mjs`.
 

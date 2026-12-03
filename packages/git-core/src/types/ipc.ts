@@ -139,6 +139,8 @@ export interface GitNexusIPC {
   getHealth(repoPath: string): Promise<HealthInfo | null>;
   /** Mede tamanhos, objetos e commits (só lê). */
   analyzeHealth(repoPath: string): Promise<HealthInfo>;
+  /** Procura os maiores arquivos de toda a história (só lê) e devolve a medida com eles. */
+  findBigFiles(repoPath: string): Promise<HealthInfo>;
   /** Compacta com `git gc`, sem apagar nada nem mexer na história, e mede de novo. */
   optimizeRepo(repoPath: string): Promise<HealthOptimized>;
   /** Para a medida ou a otimização em andamento. */

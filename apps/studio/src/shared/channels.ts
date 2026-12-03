@@ -7,6 +7,7 @@ export const WORKER_METHODS = [
   'addRepositoryPath',
   'getHealth',
   'analyzeHealth',
+  'findBigFiles',
   'optimizeRepo',
   'stopHealth',
   'planBatch',
