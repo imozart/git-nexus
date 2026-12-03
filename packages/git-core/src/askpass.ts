@@ -52,11 +52,25 @@ export function shQuote(path: string): string {
   return `"${body}"`;
 }
 
+/** Um comando git dentro de uma sessão: o ambiente dele e o aviso de que acabou (`good`: o servidor não recusou a credencial). */
+export interface AskpassCommand {
+  env: NodeJS.ProcessEnv;
+  end(good: boolean): void;
+}
+/** Vários comandos que dividem as respostas (um lote): a mesma pergunta é feita uma vez só. */
+export interface AskpassSession {
+  command(): AskpassCommand;
+  /** Esquece tudo o que foi digitado. */
+  close(): void;
+}
+
 export interface AskpassBridge {
   /** Variáveis para o ambiente de cada git iniciado pelo app (o git usa o script, o script fala com este canal). */
   env: NodeJS.ProcessEnv;
   /** Responde a um pedido (`null` = a pessoa cancelou). Pedido desconhecido ou já respondido é ignorado. */
   answer(id: string, value: string | null): void;
+  /** Uma sessão nova (um lote): as respostas valem só para ela e só na memória. */
+  session(): AskpassSession;
   /** Pedidos esperando resposta agora. */
   pending(): number;
   close(): Promise<void>;
@@ -86,17 +100,131 @@ export async function startAskpassBridge(opts: AskpassOptions): Promise<AskpassB
   const sockDir = process.platform === 'win32' ? '' : await mkdtemp(join(tmpdir(), 'gitnexus-ask-'));
   const endpoint = process.platform === 'win32' ? `\\\\.\\pipe\\gitnexus-askpass-${randomBytes(8).toString('hex')}` : join(sockDir, 's');
   const tokenBuf = Buffer.from(token);
+  const baseEnv: NodeJS.ProcessEnv = {
+    GIT_ASKPASS: launcher,
+    SSH_ASKPASS: launcher,
+    // o ssh só chama o programa de senha sem terminal se for obrigado (OpenSSH 8.4 ou mais novo)
+    SSH_ASKPASS_REQUIRE: 'force',
+    GITNEXUS_ASKPASS_ENDPOINT: endpoint,
+  };
   const timeoutMs = opts.timeoutMs ?? ASKPASS_TIMEOUT_MS;
 
-  const waiting = new Map<string, { socket: net.Socket; timer: ReturnType<typeof setTimeout> }>();
+  /** Um git esperando a resposta. `gone`: ele desistiu (o script foi morto). */
+  interface Conn {
+    reply(answer: string | null): void;
+    onGone(cb: () => void): void;
+    gone(): boolean;
+  }
+  type Ended = { answer: string } | { cancel: true } | { gone: true };
+  const waiting = new Map<string, { done: (e: Ended) => void; timer: ReturnType<typeof setTimeout> }>();
   let seq = 0;
-  const finish = (id: string, reply: { answer: string } | { cancel: true }): void => {
+  const finish = (id: string, e: Ended): void => {
     const w = waiting.get(id);
     if (!w) return;
     waiting.delete(id);
     clearTimeout(w.timer);
-    w.socket.end(JSON.stringify(reply) + '\n');
+    w.done(e);
   };
+  /** Mostra a pergunta à pessoa e diz como acabou. */
+  function ask(prompt: string, conn: Conn, shared: boolean, done: (e: Ended) => void): void {
+    const id = `${++seq}-${randomBytes(4).toString('hex')}`;
+    waiting.set(id, { done, timer: setTimeout(() => finish(id, { cancel: true }), timeoutMs) });
+    conn.onGone(() => finish(id, { gone: true }));
+    opts.onRequest({ id, prompt, ...parseAskpassPrompt(prompt), ...(shared ? { shared: true } : {}) });
+  }
+  const answerOf = (e: Ended): string | null => ('answer' in e ? e.answer : null);
+
+  /** Quem atende cada token: o da ponte (um pedido, um diálogo) e os dos comandos de uma sessão. */
+  const tokens = new Map<Buffer, (prompt: string, conn: Conn) => void>();
+  tokens.set(tokenBuf, (prompt, conn) => ask(prompt, conn, false, (e) => conn.reply(answerOf(e))));
+
+  function session(): AskpassSession {
+    interface Cmd {
+      key: Buffer;
+      /** Perguntas que este comando já teve respondidas: se ele pergunta de novo, a resposta não serviu. */
+      served: Set<string>;
+    }
+    /** `given`: respondida, ainda sem saber se o servidor aceitou. Só depois de aceita (`good`) vale para os outros: uma senha errada nunca é tentada em série. */
+    interface Entry {
+      owner: Cmd;
+      state: 'asking' | 'given' | 'good' | 'cancelled';
+      answer: string;
+      queue: { cmd: Cmd; conn: Conn }[];
+    }
+    const entries = new Map<string, Entry>();
+    const mine = new Set<Cmd>();
+    const serve = (cmd: Cmd, prompt: string, conn: Conn, answer: string): void => {
+      cmd.served.add(prompt);
+      conn.reply(answer);
+    };
+    function askFor(prompt: string, e: Entry, cmd: Cmd, conn: Conn): void {
+      e.owner = cmd;
+      e.state = 'asking';
+      e.answer = '';
+      ask(prompt, conn, true, (r) => {
+        if (entries.get(prompt) !== e) return conn.reply(answerOf(r)); // a sessão acabou enquanto a pessoa digitava
+        if ('gone' in r) return next(prompt, e);
+        if ('cancel' in r) {
+          // cancelou uma vez: este lote não pergunta mais isto
+          e.state = 'cancelled';
+          conn.reply(null);
+          for (const w of e.queue.splice(0)) w.conn.reply(null);
+          return;
+        }
+        e.state = 'given';
+        e.answer = r.answer;
+        serve(cmd, prompt, conn, r.answer);
+      });
+    }
+    /** A resposta não serviu (ou o git desistiu): pergunta de novo, para o próximo da fila. */
+    function next(prompt: string, e: Entry): void {
+      const w = e.queue.splice(0, e.queue.findIndex((x) => !x.conn.gone()) + 1).at(-1);
+      if (!w || w.conn.gone()) entries.delete(prompt);
+      else askFor(prompt, e, w.cmd, w.conn);
+    }
+    function request(cmd: Cmd, prompt: string, conn: Conn): void {
+      const e = entries.get(prompt);
+      if (!e) {
+        const fresh: Entry = { owner: cmd, state: 'asking', answer: '', queue: [] };
+        entries.set(prompt, fresh);
+        return askFor(prompt, fresh, cmd, conn);
+      }
+      if (e.state === 'cancelled') return conn.reply(null);
+      if (cmd.served.has(prompt) && (e.state === 'good' || e.owner === cmd)) return askFor(prompt, e, cmd, conn);
+      if (e.state === 'good') return serve(cmd, prompt, conn, e.answer);
+      e.queue.push({ cmd, conn });
+    }
+    return {
+      command: () => {
+        const text = randomBytes(24).toString('hex');
+        const cmd: Cmd = { key: Buffer.from(text), served: new Set() };
+        mine.add(cmd);
+        tokens.set(cmd.key, (prompt, conn) => request(cmd, prompt, conn));
+        return {
+          env: { ...baseEnv, GITNEXUS_ASKPASS_TOKEN: text },
+          end: (good) => {
+            tokens.delete(cmd.key);
+            mine.delete(cmd);
+            for (const [prompt, e] of [...entries]) {
+              if (e.owner !== cmd || e.state !== 'given') continue;
+              if (!good) {
+                next(prompt, e);
+                continue;
+              }
+              e.state = 'good';
+              for (const w of e.queue.splice(0)) serve(w.cmd, prompt, w.conn, e.answer);
+            }
+          },
+        };
+      },
+      close: () => {
+        for (const c of mine) tokens.delete(c.key);
+        mine.clear();
+        for (const e of entries.values()) for (const w of e.queue.splice(0)) w.conn.reply(null);
+        entries.clear();
+      },
+    };
+  }
 
   const server = net.createServer((socket) => {
     let buf = '';
@@ -117,18 +245,20 @@ export async function startAskpassBridge(opts: AskpassOptions): Promise<AskpassB
         return void socket.end(JSON.stringify({ cancel: true }) + '\n');
       }
       const given = Buffer.from(typeof msg.token === 'string' ? msg.token : '');
-      if (given.length !== tokenBuf.length || !timingSafeEqual(given, tokenBuf) || typeof msg.prompt !== 'string') {
-        return void socket.end(JSON.stringify({ cancel: true }) + '\n');
-      }
-      const id = `${++seq}-${randomBytes(4).toString('hex')}`;
-      const timer = setTimeout(() => finish(id, { cancel: true }), timeoutMs);
-      waiting.set(id, { socket, timer });
+      const handler = [...tokens].find(([k]) => k.length === given.length && timingSafeEqual(given, k))?.[1];
+      if (!handler || typeof msg.prompt !== 'string') return void socket.end(JSON.stringify({ cancel: true }) + '\n');
       // o git desistiu (matou o script): o pedido some sozinho
+      let gone = false;
+      const onGone: (() => void)[] = [];
       socket.on('close', () => {
-        if (waiting.delete(id)) clearTimeout(timer);
+        gone = true;
+        for (const cb of onGone) cb();
       });
-      const prompt = msg.prompt.slice(0, 1000);
-      opts.onRequest({ id, prompt, ...parseAskpassPrompt(prompt) });
+      handler(msg.prompt.slice(0, 1000), {
+        reply: (answer) => void socket.end(JSON.stringify(answer === null ? { cancel: true } : { answer }) + '\n'),
+        onGone: (cb) => void onGone.push(cb),
+        gone: () => gone,
+      });
     });
   });
   await new Promise<void>((resolve, reject) => {
@@ -138,14 +268,8 @@ export async function startAskpassBridge(opts: AskpassOptions): Promise<AskpassB
   if (process.platform !== 'win32') await chmod(endpoint, 0o600).catch(() => undefined);
 
   return {
-    env: {
-      GIT_ASKPASS: launcher,
-      SSH_ASKPASS: launcher,
-      // o ssh só chama o programa de senha sem terminal se for obrigado (OpenSSH 8.4 ou mais novo)
-      SSH_ASKPASS_REQUIRE: 'force',
-      GITNEXUS_ASKPASS_ENDPOINT: endpoint,
-      GITNEXUS_ASKPASS_TOKEN: token,
-    },
+    env: { ...baseEnv, GITNEXUS_ASKPASS_TOKEN: token },
+    session,
     answer: (id, value) => finish(id, value === null ? { cancel: true } : { answer: value }),
     pending: () => waiting.size,
     close: async () => {

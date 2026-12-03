@@ -1,8 +1,9 @@
 // Ações em lote (#308): o plano de um repositório (só lê) e a execução dele. O que o plano mostra é o que roda: os mesmos argumentos, na mesma ordem.
 // Nunca usa --force nem reescreve história; um repositório com alterações, com operação em andamento ou sem a branch fica de fora.
 import { access } from 'node:fs/promises';
-import { remoteEnv } from './askpass.js';
-import type { BatchAction, BatchPlan } from './batch-pure.js';
+import { remoteEnv, type AskpassSession } from './askpass.js';
+import { classifyRemoteFailure } from './askpass-pure.js';
+import { BATCH_QUERIES, MAX_QUERY_COUNT, type BatchAction, type BatchPlan } from './batch-pure.js';
 import { explain, isSafeRef } from './branches.js';
 import { formatGitCommand, redactSecrets } from './git-command.js';
 import { tm } from './messages.js';
@@ -11,6 +12,8 @@ import { parseSummary } from './repo-status.js';
 import { runGit } from './runner.js';
 
 const MAX_OUTPUT = 4000;
+/** A saída de uma consulta: o começo importa mais que o fim. */
+const MAX_QUERY_OUTPUT = 20_000;
 
 interface Plan extends BatchPlan {
   args: string[][];
@@ -57,6 +60,11 @@ export async function checkBatchAction(a: BatchAction): Promise<void> {
       return;
     case 'pushTag':
       return tag(a.tag);
+    case 'query':
+      // lista fechada: o nome vem dela e o resto é um número. Nenhum texto da pessoa chega ao Git
+      if (!BATCH_QUERIES.includes(a.query)) throw new Error(tm('batch.err.query'));
+      if (!Number.isInteger(a.count) || a.count < 1 || a.count > MAX_QUERY_COUNT) throw new Error(tm('batch.err.count', { max: MAX_QUERY_COUNT }));
+      return;
     default:
       throw new Error(tm('batch.err.action'));
   }
@@ -137,6 +145,17 @@ async function planSwitch(path: string, branch: string, current: string): Promis
   return go(tm('batch.plan.track', { from, to: branch, remote: `${remote}/${branch}` }), tm('batch.done.switch', { name: branch }), ['switch', '--track', `${remote}/${branch}`]);
 }
 
+const QUERY_ARGS: Record<Extract<BatchAction, { type: 'query' }>['query'], (n: number) => string[]> = {
+  status: () => ['status', '--short', '--branch'],
+  log: (n) => ['log', '-n', String(n), '--no-color', '--no-show-signature', '--decorate=short', '--format=%h %ad %an: %s%d', '--date=short'],
+  branches: () => ['branch', '--no-color', '-vv'],
+  describe: () => ['describe', '--tags', '--always', '--dirty'],
+};
+async function planQuery(path: string, a: Extract<BatchAction, { type: 'query' }>): Promise<Plan> {
+  if ((a.query === 'log' || a.query === 'describe') && !(await commitOf(path, 'HEAD'))) return skip(tm('batch.skip.noCommits'));
+  return go(tm('batch.plan.query'), tm('batch.done.query'), QUERY_ARGS[a.query](a.count));
+}
+
 async function plan(path: string, a: BatchAction): Promise<Plan> {
   if (!(await access(path).then(() => true, () => false))) return skip(tm('batch.skip.unavailable'));
   const status = await runGit(path, ['status', '--porcelain=v2', '--branch', '-z'], { check: false });
@@ -146,6 +165,7 @@ async function plan(path: string, a: BatchAction): Promise<Plan> {
     return remotes.stdout.trim() ? go(tm('batch.plan.fetch'), tm('batch.done.fetch'), ['fetch', '--all', '--prune']) : skip(tm('batch.skip.noRemote'));
   }
   if (a.type === 'pushTag') return planPushTag(path, a.tag);
+  if (a.type === 'query') return planQuery(path, a);
   const s = parseSummary(status.stdout);
   if (await operationInProgress(path)) return skip(tm('batch.skip.busy'));
   // a tag marca um commit: alterações pendentes não entram nela nem são tocadas
@@ -166,6 +186,10 @@ export async function planBatch(path: string, a: BatchAction): Promise<BatchPlan
   return { run, text, commands, ...(publishes ? { publishes } : {}) };
 }
 
+/** Sem códigos de cor: a pessoa pode ter `color.ui=always`. */
+// eslint-disable-next-line no-control-regex
+const plain = (s: string): string => s.replace(/\x1b\[[0-9;]*[A-Za-z]/g, '');
+
 export interface BatchOutcome {
   state: 'ok' | 'skipped' | 'failed';
   text: string;
@@ -173,18 +197,25 @@ export interface BatchOutcome {
   output?: string;
 }
 
-/** Confere de novo (o repositório pode ter mudado desde a prévia) e roda. Nunca pede credencial: falha e diz. */
-export async function runBatchOne(path: string, a: BatchAction): Promise<BatchOutcome> {
+/** Confere de novo (o repositório pode ter mudado desde a prévia) e roda. Com `session`, uma credencial é pedida à pessoa uma vez por lote; sem ela, falha e diz. */
+export async function runBatchOne(path: string, a: BatchAction, session?: AskpassSession): Promise<BatchOutcome> {
   const p = await plan(path, a);
   if (!p.run) return { state: 'skipped', text: p.text, commands: [] };
   const commands: string[] = [];
   let output = '';
   const git = async (args: string[]): Promise<{ ok: boolean; out: string; stdout: string }> => {
     commands.push(formatGitCommand(args));
-    const r = await runGit(path, args, { check: false, env: remoteEnv(true) });
-    const out = redactSecrets(`${r.stderr}\n${r.stdout}`.trim());
-    output = `${output}${output && out ? '\n' : ''}${out}`.slice(-MAX_OUTPUT);
-    return { ok: r.code === 0, out, stdout: r.stdout };
+    const cred = session?.command();
+    let good = true;
+    try {
+      const r = await runGit(path, args, { check: false, env: cred ? { GIT_TERMINAL_PROMPT: '0', ...cred.env } : remoteEnv(true) });
+      const out = redactSecrets(`${r.stderr}\n${r.stdout}`.trim());
+      good = r.code === 0 || classifyRemoteFailure(out) !== 'auth';
+      output = a.type === 'query' ? plain(out).slice(0, MAX_QUERY_OUTPUT) : `${output}${output && out ? '\n' : ''}${out}`.slice(-MAX_OUTPUT);
+      return { ok: r.code === 0, out, stdout: r.stdout };
+    } finally {
+      cred?.end(good);
+    }
   };
   if (p.fresh) {
     // pergunta ao servidor ANTES de criar qualquer coisa: um nome que já existe lá fica de fora, e sem resposta nada é feito

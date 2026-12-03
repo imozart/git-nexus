@@ -13,6 +13,8 @@ export interface AskpassRequest {
   kind: AskpassKind;
   /** Servidor (host[:porta]) a que o pedido se refere, quando o texto traz um endereço. */
   host?: string;
+  /** A resposta vale para os outros repositórios do mesmo lote que perguntarem a mesma coisa. */
+  shared?: boolean;
   /** Usuário já conhecido (vem na URL), quando houver. */
   user?: string;
 }

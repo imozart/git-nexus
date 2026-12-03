@@ -211,9 +211,33 @@ describe('lote com git de verdade', () => {
     expect([(await plan(branch(), ['vazio'])).vazio, (await plan(tag(), ['vazio'])).vazio]).toEqual([expect.stringMatching(/^- /), expect.stringMatching(/^- /)]);
   }, 60_000);
 
+  it('consultas: só leem, mesmo no sujo, e trazem a saída', async () => {
+    git(at('sujo'), 'config', 'color.ui', 'always');
+    const before = ['limpo', 'sujo', 'atras', 'sozinho'].map(photo);
+    for (const query of ['status', 'log', 'branches', 'describe'] as const) expect(await run({ type: 'query', query, count: 3 })).toEqual({ limpo: 'ok', sujo: 'ok', atras: 'ok', sozinho: 'ok', sumido: 'skipped' });
+    expect(['limpo', 'sujo', 'atras', 'sozinho'].map(photo)).toEqual(before);
+    await run({ type: 'query', query: 'status', count: 3 }, ['sujo']);
+    expect(last('sujo').output).toMatch(/^## main\.\.\.origin\/main\n M a$/);
+    await run({ type: 'query', query: 'log', count: 1 }, ['limpo']);
+    expect(last('limpo').output).toMatch(/^[0-9a-f]{7,} \d{4}-\d\d-\d\d T: a .*$/);
+    expect((await plan({ type: 'query', query: 'log', count: 7 }, ['limpo'])).limpo).toContain('git log -n 7 ');
+  }, 60_000);
+
   it('ação desconhecida e repositório fora do catálogo são recusados', async () => {
     await expect(h.planBatch([ids.limpo], { type: 'push' })).rejects.toThrow();
     expect(await h.planBatch([at('limpo'), 'inventado'], { type: 'fetch' })).toEqual([]);
+  });
+});
+
+describe('consultas: lista fechada', () => {
+  it.each(['push', 'status; rm -rf x', 'log | sh', 'log && x', '$(x)', '--output=x', 'log --output=x', '', 'constructor', '__proto__', null, 3])('recusa %j', async (query) => {
+    await expect(checkBatchAction({ type: 'query', query: query as never, count: 10 })).rejects.toThrow();
+  });
+  it.each([0, -1, 101, 1.5, Number.NaN, '5; x', '--all', null])('recusa a quantidade %j', async (count) => {
+    await expect(checkBatchAction({ type: 'query', query: 'log', count: count as never })).rejects.toThrow();
+  });
+  it.each(['status', 'log', 'branches', 'describe'] as const)('aceita %s', async (query) => {
+    await expect(checkBatchAction({ type: 'query', query, count: 100 })).resolves.toBeUndefined();
   });
 });
 

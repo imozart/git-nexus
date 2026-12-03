@@ -177,6 +177,7 @@ Faça a mesma coisa em vários repositórios de uma vez. Clique em **Ações em 
 | **Criar branch** | cria a partir da base (ou da branch atual) e vai para ela | os mesmos casos; quem já tem a branch ou não tem a base |
 | **Criar tag** | cria uma tag com mensagem no commit atual | quem já tem a tag, não tem commits ou está no meio de uma operação |
 | **Publicar uma tag** | envia uma tag que já existe aqui | quem não tem a tag ou não tem remoto |
+| **Consultar** | mostra a situação, os últimos commits, as branches ou a versão; só lê | em commits e versão, quem não tem commits |
 
 Uma pasta que não está disponível sempre fica de fora.
 
@@ -196,7 +197,19 @@ Uma pasta que não está disponível sempre fica de fora.
 
 Tema claro: [a mesma sequência](media/interface/lote-publicar-claro.gif).
 
-O app confere cada repositório de novo antes de mexer nele. Se precisar de senha, aquele repositório falha e o relatório diz.
+O app confere cada repositório de novo antes de mexer nele.
+
+**Senha.** Se o servidor pedir usuário e senha, o app pergunta **uma vez** para os repositórios do mesmo servidor.
+- **Primeiro só um usa:** os outros esperam o servidor aceitar. Uma senha errada não é tentada em todos.
+- **Se não servir:** o app pergunta de novo.
+- **Se você cancelar:** os que dependem dela falham, e o lote não pergunta mais.
+- **No fim:** o app esquece o que você digitou.
+
+**Sem rodar nada:** **Abrir todos** abre os repositórios em abas, e **Copiar caminhos** copia um caminho por linha.
+
+![Consultar vários repositórios](media/interface/lote-consultar-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/lote-consultar-claro.gif).
 
 ![Ações em lote](media/interface/acoes-em-lote-escuro.gif)
 
