@@ -29,6 +29,7 @@ export * from './repo-groups-file.js';
 export * from './worktree-family.js';
 export * from './health-pure.js';
 export * from './health.js';
+export * from './health-big.js';
 export * from './batch-pure.js';
 export * from './batch.js';
 export * from './search-parse.js';

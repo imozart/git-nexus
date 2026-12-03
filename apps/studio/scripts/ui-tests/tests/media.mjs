@@ -709,6 +709,45 @@ scenes['saude'] = async () => {
   await frame('saude', 4);
 };
 
+// ---------- Saúde: arquivos grandes (#310) ----------
+scenes['saude-grandes'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  await openDemo('loja', (dir) => {
+    const r = mkRepo(DEMO, 'loja', { files: { 'frete.js': 'export const frete = 25;\n' }, branch: 'main' });
+    const put = (f, size, msg) => {
+      writeFileSync(join(dir, f), Buffer.from(Uint8Array.from({ length: size }, () => Math.floor(Math.random() * 256))));
+      git(r, 'add', '.');
+      git(r, 'commit', '-qm', msg);
+    };
+    put('apresentacao.mp4', 12 * 1024 * 1024, 'docs: vídeo da loja');
+    git(r, 'rm', '-q', 'apresentacao.mp4');
+    git(r, 'commit', '-qm', 'docs: tira o vídeo');
+    put('catalogo.zip', 4_500_000, 'feat: catálogo');
+    put('banner.psd', 2_300_000, 'feat: banner');
+    put('precos.csv', 900_000, 'feat: preços');
+    return r;
+  });
+  await t.key('k', 2);
+  await t.until(`document.querySelector('.cp__input')`, 5000);
+  await t.ev(`(() => { const i = document.querySelector('.cp__input'); i.value = 'ferramentas'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await sleep(400);
+  await t.key('Enter');
+  await t.until(`document.querySelector('[data-tool="health"]')`, 10000);
+  await t.ev(`document.querySelector('[data-tool="health"]').click()`);
+  await t.until(`document.querySelector('[data-testid="health-analyze"]')`, 8000);
+  await sleep(500);
+  await t.ev(`document.querySelector('[data-testid="health-analyze"]').click()`);
+  await t.until(`document.querySelector('[data-testid="health-big"]')`, 30000);
+  await frame('saude-grandes', 1);
+  await t.ev(`document.querySelector('[data-testid="health-big"]').click()`);
+  await t.until(`document.querySelector('[data-testid="health-big-table"]')`, 60000);
+  await sleep(300);
+  await frame('saude-grandes', 2);
+  await t.ev(`document.querySelector('[data-testid="health-big-how"]').open = true; document.querySelector('[data-testid="health-big-how"]').scrollIntoView({ block: 'end' })`);
+  await sleep(300);
+  await frame('saude-grandes', 3);
+};
+
 // ---------- Progresso no ícone (#331): a opção e os comandos (a barra de tarefas do sistema não aparece na página) ----------
 scenes['progresso-icone'] = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);

@@ -9,6 +9,8 @@ import { runGit, type GitResult } from './runner.js';
 import { commonGitDir } from './worktree-family.js';
 
 export const HEALTH_TIMEOUT_MS = 60_000;
+/** Procurar os arquivos grandes lê a história inteira: em repositórios enormes leva minutos. */
+export const BIG_FILES_TIMEOUT_MS = 10 * 60_000;
 /** A partir daqui vale a pena otimizar (o Git, sozinho, só age com 6.700 soltos ou 50 pacotes). */
 export const LOOSE_LIMIT = 2000;
 export const LOOSE_BYTES_LIMIT = 20 * 1024 * 1024;
@@ -33,7 +35,7 @@ export function healthReasons(h: Pick<HealthInfo, 'loose' | 'looseBytes' | 'pack
   return out;
 }
 
-const checkStopped = (signal: AbortSignal): void => {
+export const checkStopped = (signal: AbortSignal): void => {
   if (signal.aborted) throw new HealthStopped(signal.reason === 'timeout' ? tm('health.err.timeout') : tm('health.err.stopped'));
 };
 

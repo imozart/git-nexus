@@ -2,12 +2,12 @@
 // Nada aqui roda sozinho: ler a última medida não chama o Git.
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { HEALTH_TIMEOUT_MS, analyzeHealth, optimizeRepo, tm } from '@git-nexus/git-core';
+import { BIG_FILES_TIMEOUT_MS, HEALTH_TIMEOUT_MS, analyzeHealth, findBigFiles, optimizeRepo, tm } from '@git-nexus/git-core';
 import type { HealthInfo, HealthOptimized } from '@git-nexus/git-core/pure';
 
 const MAX_ENTRIES = 500;
 
-export function createHealthStore(dataDir: string, timeoutMs = HEALTH_TIMEOUT_MS) {
+export function createHealthStore(dataDir: string, timeoutMs = HEALTH_TIMEOUT_MS, bigTimeoutMs = BIG_FILES_TIMEOUT_MS) {
   const file = join(dataDir, 'health.json');
   const running = new Map<string, AbortController>();
   let queue: Promise<unknown> = Promise.resolve();
@@ -46,20 +46,33 @@ export function createHealthStore(dataDir: string, timeoutMs = HEALTH_TIMEOUT_MS
       running.delete(path);
     }
   }
-  async function measure(path: string, ctl: AbortController): Promise<HealthInfo> {
-    const timer = setTimeout(() => ctl.abort('timeout'), timeoutMs);
+  const get = (path: string): Promise<HealthInfo | null> => serial(async () => (await read())[path] ?? null);
+  async function limited<T>(ctl: AbortController, ms: number, fn: () => Promise<T>): Promise<T> {
+    const timer = setTimeout(() => ctl.abort('timeout'), ms);
     try {
-      const info = await analyzeHealth(path, ctl.signal);
-      await change((r) => void (r[path] = info)).catch(() => undefined);
-      return info;
+      return await fn();
     } finally {
       clearTimeout(timer);
     }
   }
+  async function measure(path: string, ctl: AbortController): Promise<HealthInfo> {
+    let info = await limited(ctl, timeoutMs, () => analyzeHealth(path, ctl.signal));
+    const big = (await get(path))?.big;
+    if (big) info = { ...info, big };
+    await change((r) => void (r[path] = info)).catch(() => undefined);
+    return info;
+  }
 
   return {
-    get: (path: string): Promise<HealthInfo | null> => serial(async () => (await read())[path] ?? null),
+    get,
     analyze: (path: string): Promise<HealthInfo> => only(path, (ctl) => measure(path, ctl)),
+    bigFiles: (path: string): Promise<HealthInfo> =>
+      only(path, async (ctl) => {
+        const files = await limited(ctl, bigTimeoutMs, () => findBigFiles(path, ctl.signal));
+        const info = { ...((await get(path)) ?? (await measure(path, ctl))), big: { at: Date.now(), files } };
+        await change((r) => void (r[path] = info)).catch(() => undefined);
+        return info;
+      }),
     optimize: (path: string): Promise<HealthOptimized> =>
       only(path, async (ctl) => {
         const r = await optimizeRepo(path, ctl.signal);
