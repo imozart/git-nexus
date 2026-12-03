@@ -2,7 +2,7 @@
 // Preferências da janela: valem entre aberturas (a janela "reabre onde estava": texto, opções, máscaras, filtros e a divisória).
 import { reactive } from 'vue';
 import { clampSplit } from '../search-window-core';
-import { MAX_SELECTED, readSets, type RepoSet } from '../multi-search-core';
+import { MAX_SELECTED } from '../multi-search-core';
 import { DEFAULT_FILTERS, readFilters, readHistory, type HistoryEntry } from '../search-filters-core';
 
 const KEY = 'gitnexus.searchWindow';
@@ -64,22 +64,6 @@ function saveHistory(repoId: string, list: HistoryEntry[]): void {
     if (list.length) all[repoId] = list;
     else delete all[repoId];
     localStorage.setItem(HISTORY_KEY, JSON.stringify(all));
-  } catch {
-    /* sem armazenamento: só não lembra */
-  }
-}
-/** Os conjuntos de repositórios salvos ("Backend", "Front"): preferência do usuário, valem para qualquer repositório. */
-const SETS_KEY = 'gitnexus.searchRepoSets';
-function loadSets(): RepoSet[] {
-  try {
-    return readSets(JSON.parse(localStorage.getItem(SETS_KEY) ?? '[]'));
-  } catch {
-    return [];
-  }
-}
-function saveSets(list: RepoSet[]): void {
-  try {
-    localStorage.setItem(SETS_KEY, JSON.stringify(list));
   } catch {
     /* sem armazenamento: só não lembra */
   }
@@ -173,7 +157,6 @@ const live = ref({ hits: 0, files: 0 });
 /** O painel "onde pesquisar" (os repositórios do catálogo do app). */
 const reposOpen = ref(false);
 const catalog = ref<RepositoryMeta[]>([]);
-const repoSets = ref<RepoSet[]>(loadSets());
 /** Os repositórios da busca que está na tela, com o nome único (prefixo virtual) de cada um, e como cada um está. */
 const slots = shallowRef<Slot[]>([]);
 const slotMap = computed(() => new Map(slots.value.map((sl) => [sl.alias, sl])));
@@ -824,10 +807,6 @@ function toggleRepos(): void {
 function onRepos(ids: string[]): void {
   prefs.repoIds = ids;
   prefs.multi = ids.length > 0 && !(ids.length === 1 && ids[0] === props.repo.id);
-}
-function onSets(list: RepoSet[]): void {
-  repoSets.value = list;
-  saveSets(list);
 }
 // trocar onde procurar refaz a busca (a lista velha seria de outro conjunto de repositórios)
 watch(
@@ -1558,9 +1537,7 @@ const splitPct = computed(() => Math.round(prefs.split * 100));
         :model-value="prefs.multi ? prefs.repoIds : [repo.id]"
         :active-id="repo.id"
         :open-ids="openIds"
-        :sets="repoSets"
         @update:model-value="onRepos"
-        @update:sets="onSets"
       />
       <div v-else-if="multiOn" class="sw__chips" data-testid="sw-repos-chip">
         <GnButton size="sm" variant="ghost" tone="accent" data-testid="sw-chip-repos" @click="toggleRepos">{{ t('sw.mr.chip', { n: prefs.repoIds.length }) }}</GnButton>
@@ -1795,7 +1772,7 @@ const splitPct = computed(() => Math.round(prefs.split * 100));
 .sw__head { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px 6px; }
 .sw__field { flex: 1 1 360px; min-width: 0; }
 .sw__masks { display: flex; align-items: center; gap: 6px; flex: 0 1 230px; min-width: 0; font-size: 12px; color: var(--gn-muted); input { flex: 1; min-width: 0; font-family: var(--gn-mono); } }
-.sw__count { align-self: center; min-width: 8em; color: var(--gn-muted); font-size: 12.5px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.sw__count { align-self: center; min-width: 8em; color: var(--gn-muted); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .sw__error { margin: 0; padding: 2px 14px 6px; color: var(--gn-danger); font-size: 12px; white-space: pre-wrap; }
 .sw__notes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0; padding: 0 14px 6px; color: var(--gn-warn); font-size: 12px; }
 .sw__body { flex: 1; display: flex; flex-direction: column; min-height: 0; border-top: 1px solid var(--gn-border); }

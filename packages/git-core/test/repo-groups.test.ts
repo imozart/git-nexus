@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_GROUP_NAME, MAX_REPO_GROUPS, applyRepoGroupAction, dropFromRepoGroups, emptyRepoGroups, parseRepoGroups, type RepoGroupAction, type RepoGroups } from '../src/index.js';
+import { MAX_GROUP_NAME, MAX_REPO_GROUPS, applyRepoGroupAction, dropFromRepoGroups, emptyRepoGroups, parseRepoGroups, setsNotInGroups, type RepoGroupAction, type RepoGroups } from '../src/index.js';
 
-const run = (d: RepoGroups, ...list: RepoGroupAction[]): RepoGroups => list.reduce((s, a, i) => applyRepoGroupAction(s, a, `g${s.groups.length + i}`), d);
+const run = (d: RepoGroups, ...list: RepoGroupAction[]): RepoGroups => list.reduce((s, a, i) => applyRepoGroupAction(s, a, () => `g${s.groups.length + i}`), d);
 const two = (): RepoGroups => ({ version: 1, favorites: ['a'], groups: [{ id: 'x', name: 'Backend', repoIds: ['a', 'b'] }, { id: 'y', name: 'Front', repoIds: ['c'] }] });
 
 describe('parseRepoGroups', () => {
@@ -23,7 +23,7 @@ describe('applyRepoGroupAction', () => {
     expect(run(on, { type: 'favorite', repoId: 'a', on: false }).favorites).toEqual([]);
   });
   it('cria com os repositórios, limpa o nome e recusa vazio, longo e repetido', () => {
-    expect(applyRepoGroupAction(emptyRepoGroups(), { type: 'create', name: '  Meu   grupo ', repoIds: ['a', 'a'] }, 'n').groups).toEqual([{ id: 'n', name: 'Meu grupo', repoIds: ['a'] }]);
+    expect(applyRepoGroupAction(emptyRepoGroups(), { type: 'create', name: '  Meu   grupo ', repoIds: ['a', 'a'] }, () => 'n').groups).toEqual([{ id: 'n', name: 'Meu grupo', repoIds: ['a'] }]);
     for (const name of ['', '   ', 'x'.repeat(MAX_GROUP_NAME + 1), 'backend']) expect(() => run(two(), { type: 'create', name }), name).toThrow();
   });
   it('tem limite de grupos', () => {
@@ -67,4 +67,41 @@ describe('applyRepoGroupAction', () => {
 
 it('sair do catálogo tira o repositório dos favoritos e dos grupos', () => {
   expect(dropFromRepoGroups(two(), 'a')).toEqual({ version: 1, favorites: [], groups: [{ id: 'x', name: 'Backend', repoIds: ['b'] }, { id: 'y', name: 'Front', repoIds: ['c'] }] });
+});
+
+it('replace troca o conteúdo do grupo', () => {
+  expect(run(two(), { type: 'replace', id: 'x', repoIds: ['c', 'c', 'd'] }).groups[0]).toEqual({ id: 'x', name: 'Backend', repoIds: ['c', 'd'] });
+  expect(() => run(two(), { type: 'replace', id: 'sumiu', repoIds: [] })).toThrow();
+});
+
+describe('conjuntos da pesquisa viram grupos', () => {
+  const names = (d: RepoGroups) => d.groups.map((g) => `${g.name}:${g.repoIds.join('')}`);
+  const sets = [{ name: ' Mobile ', ids: ['m', 'n'] }, { name: 'backend', ids: ['b', 'a'] }, { name: 'Front', ids: ['z'] }];
+  const done = run(two(), { type: 'importSets', sets });
+  it('mesmo conteúdo; nome livre entra; igual já existe; nome ocupado com outro conteúdo vira "(2)"', () => expect(names(done)).toEqual(['Backend:ab', 'Front:c', 'Mobile:mn', 'Front (2):z']));
+  it('os favoritos ficam e cada grupo novo tem um id só dele', () => {
+    expect(done.favorites).toEqual(['a']);
+    let n = 0;
+    expect(applyRepoGroupAction(emptyRepoGroups(), { type: 'importSets', sets }, () => `id${n++}`).groups.map((g) => g.id)).toEqual(['id0', 'id1', 'id2']);
+  });
+  it('repetir não cria de novo, e nada fica de fora', () => {
+    expect(run(done, { type: 'importSets', sets })).toEqual(done);
+    expect(setsNotInGroups(done, sets)).toEqual([]);
+  });
+  it('um nome no tamanho máximo e já ocupado continua dentro do limite', () => {
+    const long = 'x'.repeat(MAX_GROUP_NAME);
+    const d = run(emptyRepoGroups(), { type: 'create', name: long, repoIds: ['a'] }, { type: 'importSets', sets: [{ name: long, ids: ['b'] }] });
+    expect(d.groups[1]!.name).toBe(`${'x'.repeat(MAX_GROUP_NAME - 4)} (2)`);
+    expect(parseRepoGroups(d).data).toEqual(d);
+  });
+  it('no limite de grupos, o que não coube é dito', () => {
+    const full: RepoGroups = { version: 1, favorites: [], groups: Array.from({ length: MAX_REPO_GROUPS - 1 }, (_, i) => ({ id: `i${i}`, name: `n${i}`, repoIds: [] })) };
+    const d = run(full, { type: 'importSets', sets });
+    expect(d.groups).toHaveLength(MAX_REPO_GROUPS);
+    expect(setsNotInGroups(d, sets).map((s) => s.name)).toEqual(['backend', 'Front']);
+  });
+  it('lixo é ignorado', () => {
+    for (const v of [undefined, null, 'x', [null, 3, { name: ' ' }, { ids: ['a'] }]]) expect(run(two(), { type: 'importSets', sets: v as never })).toEqual(two());
+    expect(run(emptyRepoGroups(), { type: 'importSets', sets: [{ name: 'A', ids: 'x' as never }] }).groups[0]!.repoIds).toEqual([]);
+  });
 });

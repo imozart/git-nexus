@@ -13,11 +13,9 @@ import {
   pickOpen,
   pruneIds,
   readSets,
-  removeSet,
   runFromDone,
   searchOrder,
   totalsOf,
-  upsertSet,
   virtualFile,
   withRepoHeaders,
   type RepoRun,
@@ -131,7 +129,7 @@ describe('lista com um cabeçalho por repositório', () => {
   });
 });
 
-describe('escolher onde: seleção, atalhos e conjuntos salvos', () => {
+describe('escolher onde: seleção, atalhos e conjuntos antigos', () => {
   const catalog = [meta('1', 'api'), meta('2', 'web'), meta('3', 'lib')];
   it('Todos, Abertos nas abas e a limpeza dos ids que saíram do catálogo', () => {
     expect(pickAll(catalog)).toEqual(['1', '2', '3']);
@@ -143,13 +141,7 @@ describe('escolher onde: seleção, atalhos e conjuntos salvos', () => {
     expect(searchOrder(['1', '2'], 'x')).toEqual(['1', '2']);
     expect(searchOrder(['1', '1', '2'], '1')).toEqual(['1', '2']);
   });
-  it('conjuntos: salvar, trocar pelo nome (sem diferenciar caixa), remover, e ler lixo sem quebrar', () => {
-    let sets = upsertSet([], 'Backend', ['1', '3']);
-    sets = upsertSet(sets, 'Front', ['2']);
-    sets = upsertSet(sets, 'backend', ['3']);
-    expect(sets).toEqual([{ name: 'Front', ids: ['2'] }, { name: 'backend', ids: ['3'] }]);
-    expect(removeSet(sets, 'Front')).toEqual([{ name: 'backend', ids: ['3'] }]);
-    expect(upsertSet(sets, '   ', ['1'])).toEqual(sets);
+  it('conjuntos antigos: lê o que presta e ignora lixo', () => {
     expect(readSets([{ name: ' A ', ids: ['1', 2, null] }, { name: 'a', ids: [] }, { ids: ['1'] }, 7, null])).toEqual([{ name: 'A', ids: ['1'] }]);
     expect(readSets('lixo')).toEqual([]);
   });

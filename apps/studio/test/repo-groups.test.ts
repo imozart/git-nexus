@@ -32,6 +32,11 @@ describe('repo-groups.json', () => {
     await Promise.all(Array.from({ length: 12 }, (_, i) => h.changeRepoGroups({ type: 'create', name: `g${i}` })));
     expect((await read()).groups).toHaveLength(12);
   });
+  it('os conjuntos da pesquisa viram grupos numa gravação só, cada um com o seu id', async () => {
+    const g = (await change({ type: 'importSets', sets: [{ name: 'Back', ids: ['a', 'b'] }, { name: 'Front', ids: ['c'] }] })).groups;
+    expect(new Set(g.map((x) => x.id)).size).toBe(2);
+    expect((await read()).groups.map((x) => [x.name, x.repoIds])).toEqual([['Back', ['a', 'b']], ['Front', ['c']]]);
+  });
   it('um erro não muda o arquivo', async () => {
     await change({ type: 'create', name: 'Backend' });
     const before = readFileSync(file(), 'utf8');
