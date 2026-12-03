@@ -1,5 +1,6 @@
 // Handlers do processo utilitário (sem dependência do Electron: testáveis em Node puro).
 import { withOrigins } from './origin';
+import { randomUUID } from 'node:crypto';
 import { access, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import {
@@ -144,6 +145,12 @@ import {
   type SearchQuery,
   type SecretScanResult,
   searchRepository,
+  applyRepoGroupAction,
+  dropFromRepoGroups,
+  parseRepoGroups,
+  type RepoGroupAction,
+  type RepoGroups,
+  tm,
   SearchIndexes,
   type IndexRule,
   type SearchIndexAction,
@@ -235,6 +242,31 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
     await rename(tmp, storeFile);
   }
 
+  /** Grupos e favoritos: arquivo próprio, para um problema nele nunca atingir o catálogo. */
+  const groupsFile = join(dataDir, 'repo-groups.json');
+  async function loadGroups(): Promise<{ data: RepoGroups; newer: boolean }> {
+    let text: string;
+    try {
+      text = await readFile(groupsFile, 'utf8');
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') return parseRepoGroups(null);
+      throw e; // sem poder ler, gravar por cima apagaria os grupos
+    }
+    try {
+      return parseRepoGroups(JSON.parse(text));
+    } catch {
+      await rename(groupsFile, `${groupsFile}.bad`).catch(() => undefined); // estragado: guarda a cópia e recomeça
+      return parseRepoGroups(null);
+    }
+  }
+  async function saveGroups(d: RepoGroups): Promise<RepoGroups> {
+    await mkdir(dataDir, { recursive: true });
+    const tmp = groupsFile + '.tmp';
+    await writeFile(tmp, JSON.stringify(d, null, 2), 'utf8');
+    await rename(tmp, groupsFile);
+    return d;
+  }
+
   const upsert = (found: RepositoryMeta[]) =>
     serial(async () => {
       const known = new Map((await loadRepos()).map((r) => [r.id, r]));
@@ -263,6 +295,13 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
     },
     getKnownRepositories: async () => sorted(await loadRepos()),
     addRepositoryPath: register,
+    getRepoGroups: () => serial(async () => (await loadGroups()).data),
+    changeRepoGroups: (action: RepoGroupAction) =>
+      serial(async () => {
+        const { data, newer } = await loadGroups();
+        if (newer) throw new Error(tm('groups.err.newer'));
+        return saveGroups(applyRepoGroupAction(data, action, randomUUID()));
+      }),
     getSigningInfo: (repoPath: string) => getSigningInfo(repoPath),
     getGitConfig: (repoPath: string | null) => getGitConfig(repoPath),
     setGitConfig: (repoPath: string | null, scope: GitConfigScope, key: GitConfigKey, value: string | null) => setGitConfig(repoPath, scope, key, value),
@@ -333,6 +372,8 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
       serial(async () => {
         const all = await loadRepos();
         await saveRepos(all.filter((r) => r.id !== id));
+        const g = await loadGroups().catch(() => null);
+        if (g && !g.newer) await saveGroups(dropFromRepoGroups(g.data, id)).catch(() => undefined);
         // o índice de busca sai junto com o repositório
         const gone = all.find((r) => r.id === id);
         if (gone) await indexes.drop(gone.path).catch(() => undefined);

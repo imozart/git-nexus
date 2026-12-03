@@ -199,6 +199,7 @@ function globalCommands(): Command[] {
       title: t('cmd.open', { name: r.name }),
       group: reposGroup,
       keywords: r.path,
+      pinned: repos.isFavorite(r.id),
       run: async () => {
         ws.openRepo(r);
         await repos.touch(r.id);

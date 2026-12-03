@@ -1,3 +1,4 @@
+import type { RepoGroupAction, RepoGroups } from '../repo-groups.js';
 import type { AskpassRequest } from '../askpass-pure.js';
 import type { HistoryFilter } from '../history-filter.js';
 import type { CommitGraphResult } from '../commit-graph-rule.js';
@@ -128,6 +129,10 @@ export interface GitNexusIPC {
   scanDirectories(rootPaths: string[]): Promise<RepositoryMeta[]>;
   getKnownRepositories(): Promise<RepositoryMeta[]>;
   addRepositoryPath(path: string): Promise<RepositoryMeta>;
+  /** Grupos e favoritos do catálogo. */
+  getRepoGroups(): Promise<RepoGroups>;
+  /** Muda os grupos ou os favoritos (uma mudança por vez) e devolve como ficou. */
+  changeRepoGroups(action: RepoGroupAction): Promise<RepoGroups>;
   /** Como os commits deste repositório são assinados (commit.gpgsign, gpg.format, user.signingkey). */
   getSigningInfo(repoPath: string): Promise<SigningInfo>;
   /** As chaves editáveis do `git config` nos escopos global e do repositório (`repoPath` null: só o global). */

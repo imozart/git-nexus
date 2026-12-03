@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RepoSummary, RepositoryMeta } from '@git-nexus/git-core/pure';
-import { DEFAULT_HOME_PREFS, filterRepos, needsAttention, nextSort, parseHomePrefs, sortRepos, type HomeSummaries } from '../src/entrypoints/renderer/home-core';
+import { DEFAULT_HOME_PREFS, filterRepos, homeSections, needsAttention, nextSort, parseHomePrefs, sectionTotals, sortRepos, type HomeSummaries } from '../src/entrypoints/renderer/home-core';
 
 const meta = (id: string, name: string, lastOpenedAt = 0): RepositoryMeta => ({ id, name, path: `C:\\r\\${name}`, lastOpenedAt, isWsl: false }) as RepositoryMeta;
 const sum = (o: Partial<RepoSummary> = {}): RepoSummary => ({
@@ -82,8 +82,28 @@ describe('preferências lembradas', () => {
     expect(parseHomePrefs(null)).toEqual(DEFAULT_HOME_PREFS);
     expect(parseHomePrefs('{não é json')).toEqual(DEFAULT_HOME_PREFS);
     expect(parseHomePrefs('[1,2]')).toEqual(DEFAULT_HOME_PREFS);
-    expect(parseHomePrefs(JSON.stringify({ sort: 'behind', dir: 'asc', density: 'table', filters: ['conflict', 'pending', 'inventado'] }))).toEqual({ sort: 'behind', dir: 'asc', density: 'table', filters: ['pending', 'conflict'] });
+    expect(parseHomePrefs(JSON.stringify({ sort: 'behind', dir: 'asc', density: 'table', filters: ['conflict', 'pending', 'inventado'] }))).toEqual({ sort: 'behind', dir: 'asc', density: 'table', filters: ['pending', 'conflict'], view: 'all', collapsed: [] });
+    expect(parseHomePrefs(JSON.stringify({ view: 'groups', collapsed: ['fav', 3, 'g:x'] }))).toMatchObject({ view: 'groups', collapsed: ['fav', 'g:x'] });
+    expect(parseHomePrefs(JSON.stringify({ view: 'inventada', collapsed: 'fav' }))).toEqual(DEFAULT_HOME_PREFS);
     expect(parseHomePrefs(JSON.stringify({ sort: 'inventado', density: 'gigante', dir: 'x', filters: 'pending' }))).toEqual(DEFAULT_HOME_PREFS);
     expect(parseHomePrefs(JSON.stringify({ sort: 'name' })).dir).toBe('asc'); // sem direção salva: a natural da coluna
+  });
+});
+
+describe('seções da lista (favoritos e grupos)', () => {
+  const data = { version: 1 as const, favorites: ['3', 'fora'], groups: [{ id: 'x', name: 'Back', repoIds: ['1', '3', 'fora'] }, { id: 'y', name: 'Front', repoIds: ['1'] }, { id: 'z', name: 'Vazio', repoIds: [] }] };
+  const show = (...a: Parameters<typeof homeSections>) => homeSections(...a).map((s) => `${s.key}=${ids(s.repos)}`).join(' ');
+  it('sem favoritos, a visão "todos" é uma seção só', () => expect(show(repos, { ...data, favorites: [] }, 'all', false)).toBe('rest=12345'));
+  it('todos: favoritos no topo, sem repetir', () => expect(show(repos, data, 'all', false)).toBe('fav=3 rest=1245'));
+  it('grupos: o repositório aparece em cada grupo; quem não é de grupo nem favorito vai para o fim', () => expect(show(repos, data, 'groups', false)).toBe('fav=3 g:x=13 g:y=1 g:z= none=245'));
+  it('com busca ou filtro, grupo sem resultado some', () => expect(show([repos[0]!], data, 'groups', true)).toBe('g:x=1 g:y=1'));
+  it('favoritos: só eles; sem nenhum, nada', () => expect([show(repos, data, 'favorites', false), show(repos, { ...data, favorites: [] }, 'favorites', false)]).toEqual(['fav=3', '']));
+  it('o resumo conta alterações e atraso, sem contar quem ainda não tem resumo', () => expect(sectionTotals(repos, sums)).toEqual({ total: 5, changed: 1, behind: 1 }));
+  it('200 repositórios e 20 grupos: dividir a lista leva bem menos de 100 ms', () => {
+    const many = Array.from({ length: 200 }, (_, i) => meta(`r${i}`, `repo-${i}`));
+    const groups = Array.from({ length: 20 }, (_, g) => ({ id: `g${g}`, name: `Grupo ${g}`, repoIds: many.filter((_, i) => i % 20 === g || i % 7 === 0).map((r) => r.id) }));
+    const t0 = performance.now();
+    homeSections(filterRepos(many, {}, [], 'repo-1'), { version: 1, favorites: ['r1'], groups }, 'groups', true);
+    expect(performance.now() - t0).toBeLessThan(100);
   });
 });

@@ -19,6 +19,8 @@ export const GIT_FREE_WORKER_METHODS: ReadonlySet<string> = new Set([
   'getKnownRepositories',
   'touchRepository',
   'removeRepository',
+  'getRepoGroups',
+  'changeRepoGroups',
   'scanDirectories',
 ]);
 

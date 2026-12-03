@@ -226,7 +226,7 @@ t.check('"Mais ações" abre o menu com o foco no primeiro item (teclado)', (awa
 await t.key('ArrowDown');
 await t.key('ArrowDown');
 t.check('as setas percorrem os itens do menu', (await t.ev(`document.activeElement?.textContent.trim()`)) === 'Copiar o caminho');
-await t.key('ArrowDown');
+for (let i = 0; i < 3; i++) await t.key('ArrowDown'); // favorito, grupos e a remoção
 t.check('a seta passa pela ação destrutiva e por último a volta ao começo (circular)', (await t.ev(`document.activeElement?.textContent.trim()`)) === 'Remover do catálogo');
 await t.key('ArrowDown');
 t.check('depois do último item volta ao primeiro', (await t.ev(`document.activeElement?.textContent.trim()`)) === 'Mostrar a pasta');
@@ -235,7 +235,7 @@ await sleep(250);
 t.check('Esc fecha o menu e o foco volta ao botão "Mais ações" do cartão', (await t.count('.ctx')) === 0 && (await t.ev(`document.activeElement === ${more('hc-removivel')}`)) === true);
 await t.ev(`${more('hc-removivel')}.click()`);
 await t.until(`document.querySelector('.ctx')`, 3000);
-t.check('o menu tem pasta, terminal, copiar caminho e, separada, a remoção em vermelho', (await t.ev(`[...document.querySelectorAll('.ctx__item')].map((b) => b.textContent.trim()).join('|')`)) === 'Mostrar a pasta|Abrir no terminal|Copiar o caminho|Remover do catálogo' && (await t.count('.ctx__sep')) === 1 && (await t.count('.ctx__item--danger')) === 1);
+t.check('o menu tem pasta, terminal, copiar caminho, favorito, grupos e, separada, a remoção em vermelho', (await t.ev(`[...document.querySelectorAll('.ctx__item')].map((b) => b.textContent.trim()).join('|')`)) === 'Mostrar a pasta|Abrir no terminal|Copiar o caminho|Adicionar aos favoritos|Grupos…|Remover do catálogo' && (await t.count('.ctx__sep')) === 2 && (await t.count('.ctx__item--danger')) === 1);
 await t.shot('home-menu-mais');
 // a captura traz a janela para a frente e o menu fecha ao perder o foco (como deve): reabre se for o caso
 if (!(await t.count('.ctx'))) {

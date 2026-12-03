@@ -1,0 +1,104 @@
+// Grupos e favoritos do catálogo (#307): o modelo e as mudanças, sem disco nem interface. Um repositório pode estar em mais de um grupo; apagar um grupo
+// nunca tira repositórios do catálogo. Quem guarda é o worker (repo-groups.json, na pasta de dados).
+import { tm } from './messages.js';
+
+export interface RepoGroup {
+  id: string;
+  name: string;
+  /** Ids do catálogo, na ordem em que entraram. */
+  repoIds: string[];
+}
+
+export interface RepoGroups {
+  version: 1;
+  favorites: string[];
+  /** Na ordem em que aparecem na tela. */
+  groups: RepoGroup[];
+}
+
+export type RepoGroupAction =
+  | { type: 'favorite'; repoId: string; on: boolean }
+  | { type: 'create'; name: string; repoIds?: string[] }
+  | { type: 'rename'; id: string; name: string }
+  | { type: 'delete'; id: string }
+  | { type: 'move'; id: string; by: -1 | 1 }
+  | { type: 'assign'; id: string; repoIds: string[]; on: boolean };
+
+export const REPO_GROUPS_VERSION = 1;
+export const MAX_REPO_GROUPS = 50;
+export const MAX_GROUP_NAME = 60;
+const MAX_IDS = 2000;
+
+export const emptyRepoGroups = (): RepoGroups => ({ version: REPO_GROUPS_VERSION, favorites: [], groups: [] });
+
+const ids = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && x !== ''))].slice(0, MAX_IDS) : []);
+const same = (a: string, b: string): boolean => a.toLocaleLowerCase() === b.toLocaleLowerCase();
+
+/** O que está guardado. Campo torto é descartado, nunca quebra. `newer`: o arquivo é de uma versão mais nova do app (não pode ser regravado por esta). */
+export function parseRepoGroups(raw: unknown): { data: RepoGroups; newer: boolean } {
+  const o = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+  const data = emptyRepoGroups();
+  data.favorites = ids(o.favorites);
+  for (const g of Array.isArray(o.groups) ? (o.groups as Partial<RepoGroup>[]) : []) {
+    const name = typeof g?.name === 'string' ? g.name.trim().slice(0, MAX_GROUP_NAME) : '';
+    if (!name || typeof g.id !== 'string' || !g.id || data.groups.some((x) => x.id === g.id || same(x.name, name))) continue;
+    if (data.groups.length >= MAX_REPO_GROUPS) break;
+    data.groups.push({ id: g.id, name, repoIds: ids(g.repoIds) });
+  }
+  return { data, newer: typeof o.version === 'number' && o.version > REPO_GROUPS_VERSION };
+}
+
+/** O nome limpo, ou o erro que a pessoa vê. `except`: o próprio grupo, ao renomear. */
+function cleanName(d: RepoGroups, input: unknown, except?: string): string {
+  const name = typeof input === 'string' ? input.trim().replace(/\s+/g, ' ') : '';
+  if (!name) throw new Error(tm('groups.err.noName'));
+  if (name.length > MAX_GROUP_NAME) throw new Error(tm('groups.err.longName', { max: MAX_GROUP_NAME }));
+  if (d.groups.some((g) => g.id !== except && same(g.name, name))) throw new Error(tm('groups.err.sameName', { name }));
+  return name;
+}
+
+/** Aplica uma mudança e devolve o estado novo (o recebido não muda). `newId` é o id de um grupo criado agora. */
+export function applyRepoGroupAction(d: RepoGroups, a: RepoGroupAction, newId: string): RepoGroups {
+  const at = (id: string): number => {
+    const i = d.groups.findIndex((g) => g.id === id);
+    if (i < 0) throw new Error(tm('groups.err.gone'));
+    return i;
+  };
+  const edit = (id: string, fn: (g: RepoGroup) => RepoGroup): RepoGroups => {
+    const i = at(id);
+    return { ...d, groups: d.groups.map((g, k) => (k === i ? fn(g) : g)) };
+  };
+  switch (a.type) {
+    case 'favorite':
+      return { ...d, favorites: a.on ? ids([...d.favorites, a.repoId]) : d.favorites.filter((x) => x !== a.repoId) };
+    case 'create':
+      if (d.groups.length >= MAX_REPO_GROUPS) throw new Error(tm('groups.err.tooMany', { max: MAX_REPO_GROUPS }));
+      return { ...d, groups: [...d.groups, { id: newId, name: cleanName(d, a.name), repoIds: ids(a.repoIds) }] };
+    case 'rename': {
+      const name = cleanName(d, a.name, a.id);
+      return edit(a.id, (g) => ({ ...g, name }));
+    }
+    case 'delete':
+      at(a.id);
+      return { ...d, groups: d.groups.filter((g) => g.id !== a.id) };
+    case 'move': {
+      const i = at(a.id);
+      const j = i + (a.by < 0 ? -1 : 1);
+      if (j < 0 || j >= d.groups.length) return d;
+      const groups = [...d.groups];
+      [groups[i], groups[j]] = [groups[j]!, groups[i]!];
+      return { ...d, groups };
+    }
+    case 'assign': {
+      const list = ids(a.repoIds);
+      return edit(a.id, (g) => ({ ...g, repoIds: a.on ? ids([...g.repoIds, ...list]) : g.repoIds.filter((x) => !list.includes(x)) }));
+    }
+    default:
+      throw new Error(tm('groups.err.gone'));
+  }
+}
+
+/** O repositório saiu do catálogo: sai dos favoritos e dos grupos. */
+export function dropFromRepoGroups(d: RepoGroups, repoId: string): RepoGroups {
+  return { ...d, favorites: d.favorites.filter((x) => x !== repoId), groups: d.groups.map((g) => ({ ...g, repoIds: g.repoIds.filter((x) => x !== repoId) })) };
+}
