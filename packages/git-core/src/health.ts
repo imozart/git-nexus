@@ -1,0 +1,113 @@
+// Saúde do repositório (#310): tamanhos, objetos soltos e pacotes, e a otimização. Só roda quando a pessoa pede; tudo pode ser parado.
+// Otimizar só COMPACTA: não apaga nenhum objeto, nenhum registro de "desfazer" e não reescreve a história.
+import { lstat, readdir } from 'node:fs/promises';
+import { join } from 'node:path';
+import type { HealthInfo, HealthReason } from './health-pure.js';
+import { tm } from './messages.js';
+import { operationInProgress } from './operations.js';
+import { runGit, type GitResult } from './runner.js';
+import { commonGitDir } from './worktree-family.js';
+
+export const HEALTH_TIMEOUT_MS = 60_000;
+/** A partir daqui vale a pena otimizar (o Git, sozinho, só age com 6.700 soltos ou 50 pacotes). */
+export const LOOSE_LIMIT = 2000;
+export const LOOSE_BYTES_LIMIT = 20 * 1024 * 1024;
+export const PACKS_LIMIT = 20;
+
+/** Parou porque a pessoa pediu ou porque passou do tempo. */
+export class HealthStopped extends Error {}
+
+/** A saída de `git count-objects -v`: os tamanhos vêm em KiB. */
+export function parseCountObjects(text: string): Pick<HealthInfo, 'loose' | 'looseBytes' | 'packed' | 'packs' | 'packBytes' | 'garbageBytes'> {
+  const n = (key: string): number => {
+    const line = text.split('\n').find((l) => l.startsWith(`${key}: `));
+    return Number(line?.slice(key.length + 2).trim()) || 0;
+  };
+  return { loose: n('count'), looseBytes: n('size') * 1024, packed: n('in-pack'), packs: n('packs'), packBytes: n('size-pack') * 1024, garbageBytes: n('size-garbage') * 1024 };
+}
+
+export function healthReasons(h: Pick<HealthInfo, 'loose' | 'looseBytes' | 'packs' | 'garbageBytes'>): HealthReason[] {
+  const out: HealthReason[] = [];
+  if (h.loose >= LOOSE_LIMIT || h.looseBytes >= LOOSE_BYTES_LIMIT) out.push('loose');
+  if (h.packs >= PACKS_LIMIT) out.push('packs');
+  return out;
+}
+
+const checkStopped = (signal: AbortSignal): void => {
+  if (signal.aborted) throw new HealthStopped(signal.reason === 'timeout' ? tm('health.err.timeout') : tm('health.err.stopped'));
+};
+
+/** Quanto um arquivo ocupa no disco, pelo que o sistema informa (em muitos discos um arquivo pequeno gasta um bloco inteiro). */
+const onDisk = (s: { size: number; blocks?: number }): number => (s.blocks ? s.blocks * 512 : s.size);
+
+/** Quanto uma pasta ocupa no disco, sem seguir atalhos. Um arquivo que some no meio não conta. */
+async function folderBytes(dir: string, signal: AbortSignal): Promise<number> {
+  let total = 0;
+  const todo = [dir];
+  while (todo.length) {
+    checkStopped(signal);
+    const here = todo.pop()!;
+    const entries = await readdir(here, { withFileTypes: true }).catch(() => []);
+    const sizes = await Promise.all(
+      entries.map(async (e) => {
+        const p = join(here, e.name);
+        if (e.isDirectory()) todo.push(p);
+        return e.isFile() ? lstat(p).then(onDisk, () => 0) : 0;
+      }),
+    );
+    for (const s of sizes) total += s;
+  }
+  return total;
+}
+
+async function gitDirOf(repoPath: string): Promise<string> {
+  const c = await commonGitDir(repoPath);
+  if (c) return c.dir;
+  const r = await runGit(repoPath, ['rev-parse', '--path-format=absolute', '--git-common-dir']);
+  return r.stdout.trim();
+}
+
+/** Mede o repositório. Só lê. Para com `signal` (o motivo `timeout` diz que passou do tempo). */
+export async function analyzeHealth(repoPath: string, signal: AbortSignal): Promise<HealthInfo> {
+  const git = async (args: string[], check = true): Promise<GitResult> => {
+    const r = await runGit(repoPath, args, { check, signal });
+    checkStopped(signal);
+    return r;
+  };
+  checkStopped(signal);
+  const dir = await gitDirOf(repoPath);
+  const hasHead = (await git(['rev-parse', '--verify', '--quiet', 'HEAD^{commit}'], false)).code === 0;
+  const [count, commits, tree, gitBytes] = await Promise.all([
+    git(['count-objects', '-v']),
+    hasHead ? git(['rev-list', '--count', '--all']) : null,
+    hasHead ? git(['ls-tree', '-r', '--format=%(objectsize)', 'HEAD']) : null,
+    folderBytes(dir, signal),
+  ]);
+  const sizes = (tree?.stdout ?? '').split('\n').filter(Boolean);
+  const base = parseCountObjects(count.stdout);
+  return {
+    at: Date.now(),
+    gitBytes,
+    ...base,
+    commits: Number(commits?.stdout.trim()) || 0,
+    files: sizes.length,
+    filesBytes: sizes.reduce((n, s) => n + (Number(s) || 0), 0),
+    reasons: healthReasons(base),
+  };
+}
+
+/** Nada expira: nem objetos, nem os registros de "desfazer" (reflog), nem worktrees, nem conflitos já resolvidos. */
+const KEEP = ['gc.reflogExpire=never', 'gc.reflogExpireUnreachable=never', 'gc.worktreePruneExpire=never', 'gc.rerereResolved=never', 'gc.rerereUnresolved=never'];
+export const OPTIMIZE_ARGS = [...KEEP.flatMap((k) => ['-c', k]), 'gc', '--no-prune'];
+
+/** Compacta com `git gc`, sem apagar nada. Devolve quanto o `.git` ocupava antes e quanto ocupa agora. */
+export async function optimizeRepo(repoPath: string, signal: AbortSignal): Promise<{ before: number; after: number }> {
+  checkStopped(signal);
+  if (await operationInProgress(repoPath)) throw new Error(tm('health.err.busy'));
+  const dir = await gitDirOf(repoPath);
+  const before = await folderBytes(dir, signal);
+  const r = await runGit(repoPath, OPTIMIZE_ARGS, { check: false, signal, killTree: true });
+  checkStopped(signal);
+  if (r.code !== 0) throw new Error(/gc is already running/i.test(r.stderr) ? tm('health.err.running') : r.stderr.trim().split('\n').at(-1) || tm('health.err.failed'));
+  return { before, after: await folderBytes(dir, new AbortController().signal) };
+}

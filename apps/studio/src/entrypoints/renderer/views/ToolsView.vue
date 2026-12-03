@@ -10,6 +10,7 @@ import TagsPanel from '../components/tools/TagsPanel.vue';
 import SubmodulesPanel from '../components/tools/SubmodulesPanel.vue';
 import LfsPanel from '../components/tools/LfsPanel.vue';
 import VersionPanel from '../components/tools/VersionPanel.vue';
+import HealthPanel from '../components/tools/HealthPanel.vue';
 import HostingPanel from '../components/tools/HostingPanel.vue';
 import { api } from '../api';
 import { setUnpushed, unpushedTags } from '../tag-remote';
@@ -24,6 +25,7 @@ const TOOLS: Record<string, { title: MessageKey; component: Component; optional?
   ops: { title: 'tools.ops', component: OperationsPanel },
   stash: { title: 'tools.stash', component: StashPanel },
   file: { title: 'tools.file', component: FilePanel },
+  health: { title: 'tools.health', component: HealthPanel },
   rebase: { title: 'tools.rebase', component: RebasePanel },
   tags: { title: 'tools.tags', component: TagsPanel },
   hosting: { title: 'tools.hosting', component: HostingPanel },
@@ -34,7 +36,7 @@ const TOOLS: Record<string, { title: MessageKey; component: Component; optional?
 /** Grupos por natureza (desfazer, inspecionar, reescrever, integrar, publicar), sempre nesta ordem. */
 const GROUPS: Array<{ id: string; title: MessageKey; tools: string[] }> = [
   { id: 'undo', title: 'tools.g.undo', tools: ['ops', 'stash'] },
-  { id: 'inspect', title: 'tools.g.inspect', tools: ['file'] },
+  { id: 'inspect', title: 'tools.g.inspect', tools: ['file', 'health'] },
   { id: 'rewrite', title: 'tools.g.rewrite', tools: ['rebase', 'tags'] },
   { id: 'integration', title: 'tools.g.integration', tools: ['hosting', 'submodules', 'lfs'] },
   { id: 'publish', title: 'tools.g.publish', tools: ['version'] },
