@@ -188,7 +188,13 @@ await reload();
 await click('home-batch');
 await preview();
 t.check('em inglês', /will run/.test(await t.text(q('batch-status'))) && /has no remote/.test((await rows()).zero), await rows());
+t.check('em inglês: o estado também', (await t.ev(`document.querySelector('.bt tr[data-repo="zero"] td').textContent.trim()`)) === 'skipped', await t.ev(`document.querySelector('.bt tr[data-repo="zero"] td').textContent.trim()`));
+await t.ev(`(() => { window.__dl = []; HTMLAnchorElement.prototype.click = function () {}; const o = URL.createObjectURL.bind(URL); URL.createObjectURL = (b) => { b.text().then((x) => window.__dl.push(x)); return o(b); }; })()`);
 await t.shot('lote-claro-en');
+await click('batch-run');
+await finish();
+await click('batch-md', 500);
+t.check('em inglês: o relatório também', /^# Batch: Fetch/.test((await t.ev('window.__dl'))[0] ?? '') && /\| Repository \| State \|/.test((await t.ev('window.__dl'))[0] ?? ''), await t.ev('window.__dl'));
 await t.ev(`localStorage.setItem('gitnexus.locale', 'pt-BR'); localStorage.removeItem('gitnexus.theme'); localStorage.removeItem('gitnexus.home')`);
 for (const g of (await t.ev('window.gitNexus.getRepoGroups()')).groups) await t.ev(`window.gitNexus.changeRepoGroups({ type: 'delete', id: ${lit(g.id)} })`);
 

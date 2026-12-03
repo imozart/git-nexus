@@ -585,6 +585,53 @@ scenes['acoes-em-lote'] = async () => {
   await t.ev(`localStorage.removeItem('gitnexus.home')`);
 };
 
+// ---------- Ações em lote: criar e publicar (#308) ----------
+scenes['lote-publicar'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  for (const r of await t.ev('window.gitNexus.getKnownRepositories()')) await t.ev(`window.gitNexus.removeRepository(${lit(r.id)})`);
+  for (const g of (await t.ev('window.gitNexus.getRepoGroups()')).groups) await t.ev(`window.gitNexus.changeRepoGroups({ type: 'delete', id: ${lit(g.id)} })`);
+  const base = join(DEMO, 'lotep');
+  rmSync(base, { recursive: true, force: true });
+  mkdirSync(base, { recursive: true });
+  for (const n of ['api-pedidos', 'api-pagamentos', 'loja-web', 'documentos']) {
+    const src = mkRepo(base, n === 'documentos' ? n : `${n}-src`, { files: { 'a.txt': 'a\n' }, branch: 'main' });
+    if (n !== 'documentos') {
+      git(base, 'clone', '-q', '--bare', src, `${n}.git`);
+      git(base, 'clone', '-q', `${n}.git`, n);
+      git(join(base, n), 'config', 'user.name', 'T');
+      git(join(base, n), 'config', 'user.email', 't@t');
+    }
+    await t.ev(`window.gitNexus.addRepositoryPath(${lit(join(base, n))})`);
+  }
+  await t.ev(`localStorage.setItem('gitnexus.home', JSON.stringify({ sort: 'name', density: 'compact', view: 'all' }))`);
+  await reload();
+  await t.until(`document.querySelectorAll('li.repo').length >= 4`, 15000);
+  await t.until(`[...document.querySelectorAll('li.repo')].every((r) => !/carregando/i.test(r.textContent))`, 20000);
+  const type = (id, v) => t.ev(`(() => { const e = document.querySelector('[data-testid="' + ${lit(id)} + '"]'); e.value = ${lit(v)}; e.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await t.ev(`document.querySelector('[data-testid="home-batch"]').click()`);
+  await t.until(`document.querySelector('[data-testid="batch"]')`, 5000);
+  await t.ev(`document.querySelector('.bt .cbx__btn').click()`);
+  await t.until(`document.querySelector('.cbx__opt')`, 5000);
+  await frame('lote-publicar', 1);
+  await t.ev(`[...document.querySelectorAll('.cbx__opt')].find((o) => o.textContent.trim() === 'Criar tag').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))`);
+  await sleep(300);
+  await type('batch-branch', 'v2.1.0');
+  await type('batch-message', 'Versão 2.1');
+  await t.ev(`document.querySelector('[data-testid="batch-publish"]').click()`);
+  await sleep(200);
+  await t.ev(`document.querySelector('[data-testid="batch-preview"]').click()`);
+  await t.until(`document.querySelector('[data-testid="batch-run"]')`, 20000);
+  await frame('lote-publicar', 2);
+  await t.ev(`document.querySelector('[data-testid="batch-run"]').click()`);
+  await t.until(`document.querySelector('[role="alertdialog"]')`, 5000);
+  await frame('lote-publicar', 3);
+  await t.ev(`[...document.querySelectorAll('[role="alertdialog"] button')].find((b) => !b.hasAttribute('data-cancel')).click()`);
+  await t.until(`document.querySelector('[data-testid="batch-md"]')`, 30000);
+  await sleep(500);
+  await frame('lote-publicar', 4);
+  await t.ev(`localStorage.removeItem('gitnexus.home')`);
+};
+
 // ---------- Progresso no ícone (#331): a opção e os comandos (a barra de tarefas do sistema não aparece na página) ----------
 scenes['progresso-icone'] = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);

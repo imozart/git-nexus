@@ -1,8 +1,17 @@
 // Ações em lote (#308): os tipos e o relatório, sem disco nem Git.
 import { tm } from './messages.js';
 
-export type BatchAction = { type: 'fetch' } | { type: 'pull' } | { type: 'switch'; branch: string };
-export const BATCH_ACTIONS: BatchAction['type'][] = ['fetch', 'pull', 'switch'];
+export type BatchAction =
+  | { type: 'fetch' }
+  | { type: 'pull' }
+  | { type: 'switch'; branch: string }
+  /** Cria a branch a partir de `base` (vazia: de onde o repositório está), vai para ela e, com `publish`, a publica. */
+  | { type: 'branch'; branch: string; base: string; publish: boolean }
+  /** Cria uma tag anotada no commit atual e, com `publish`, a publica. */
+  | { type: 'tag'; tag: string; message: string; publish: boolean }
+  /** Publica uma tag que já existe aqui. */
+  | { type: 'pushTag'; tag: string };
+export const BATCH_ACTIONS: BatchAction['type'][] = ['fetch', 'pull', 'switch', 'branch', 'tag', 'pushTag'];
 
 /** O que um repositório vai fazer, calculado sem alterar nada. `run` falso: fica de fora, e `text` diz por quê. */
 export interface BatchPlan {
@@ -10,6 +19,8 @@ export interface BatchPlan {
   text: string;
   /** Os comandos que vão rodar, como a pessoa digitaria. */
   commands: string[];
+  /** O remoto que vai mudar, se a ação publica algo. */
+  publishes?: string;
 }
 export interface BatchPlanItem extends BatchPlan {
   repoId: string;

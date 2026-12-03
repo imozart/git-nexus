@@ -174,6 +174,9 @@ Faça a mesma coisa em vários repositórios de uma vez. Clique em **Ações em 
 | **Buscar** | busca de todos os remotos | quem não tem remoto |
 | **Atualizar os seguros** | traz os commits do remoto, sem criar merge | quem tem alterações, conflitos ou uma operação em andamento; quem divergiu ou não acompanha uma branch do remoto |
 | **Trocar de branch** | vai para a branch que você digitar | quem tem alterações, conflitos ou uma operação em andamento; quem não tem essa branch |
+| **Criar branch** | cria a partir da base (ou da branch atual) e vai para ela | os mesmos casos; quem já tem a branch ou não tem a base |
+| **Criar tag** | cria uma tag com mensagem no commit atual | quem já tem a tag, não tem commits ou está no meio de uma operação |
+| **Publicar uma tag** | envia uma tag que já existe aqui | quem não tem a tag ou não tem remoto |
 
 Uma pasta que não está disponível sempre fica de fora.
 
@@ -182,6 +185,16 @@ Uma pasta que não está disponível sempre fica de fora.
 3. **Execução:** até 4 por vez. A falha de um não para os outros.
 4. **Parar:** **Parar os da fila** tira quem ainda não começou. Quem já começou termina, para não ficar pela metade.
 5. **Relatório:** salve em **Markdown** ou **CSV**, ou use **Repetir** para tentar só os que falharam. Confira antes de enviar a alguém: ele traz o caminho das pastas.
+
+**Publicar.** **Criar branch** e **Criar tag** têm a opção **Publicar também**.
+- **Confirmação:** antes de mudar o servidor, o app mostra a lista exata de repositórios.
+- **Nada é trocado no servidor:** o app pergunta a ele primeiro. Se o nome já existe lá, o repositório fica de fora. Se o servidor não responde, nada é criado.
+- **Se o envio falhar:** a branch ou a tag fica no seu computador, e o relatório diz. **Repetir** só envia.
+- **Para onde:** o remoto `origin`, ou o único que houver. Com vários e sem `origin`, o repositório fica de fora.
+
+![Criar e publicar em vários repositórios](media/interface/lote-publicar-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/lote-publicar-claro.gif).
 
 O app confere cada repositório de novo antes de mexer nele. Se precisar de senha, aquele repositório falha e o relatório diz.
 
