@@ -27,6 +27,8 @@ export const useRepositoriesStore = defineStore('repositories', () => {
   const message = ref<{ kind: 'info' | 'error'; text: string } | null>(null);
   /** Diálogo de clonar / criar repositório aberto na tela inicial (a paleta de comandos também o abre). */
   const createDialog = ref<'clone' | 'init' | null>(null);
+  /** Em quais repositórios o diálogo de ações em lote está aberto (a paleta também o abre). */
+  const batch = ref<RepositoryMeta[] | null>(null);
 
   // Como a lista aparece (ordem, filtros e densidade): lembrado entre as aberturas, como as demais preferências.
   const saved = parseHomePrefs(typeof localStorage === 'undefined' ? null : localStorage.getItem(HOME_PREFS_KEY));
@@ -242,5 +244,5 @@ export const useRepositoriesStore = defineStore('repositories', () => {
     await load();
   }
 
-  return { groups, view, collapsed, sections, isFavorite, changeGroups, loadGroups, toggleSection, families, opened, toggleFamily, loaded, loadFailed, expected, createDialog, summaries, working, progress, report, sort, dir, density, filters, setSort, toggleFilter, needsAttention, refreshSummaries, fetchAll, pullSafe, syncOne, repos, query, busy, message, filtered, load, scanRoots, scanPaths, addRepository, addPath, remove, touch };
+  return { groups, view, collapsed, sections, isFavorite, changeGroups, loadGroups, toggleSection, families, opened, toggleFamily, loaded, loadFailed, expected, createDialog, batch, summaries, working, progress, report, sort, dir, density, filters, setSort, toggleFilter, needsAttention, refreshSummaries, fetchAll, pullSafe, syncOne, repos, query, busy, message, filtered, load, scanRoots, scanPaths, addRepository, addPath, remove, touch };
 });

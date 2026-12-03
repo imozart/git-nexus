@@ -182,6 +182,16 @@ function globalCommands(): Command[] {
       },
     },
     {
+      id: 'repo.batch',
+      title: t('cmd.batch'),
+      group: reposGroup,
+      keywords: 'lote vários grupo trocar branch checkout switch batch many',
+      run: () => {
+        ws.activeId = HOME_TAB;
+        repos.batch = [...new Set(repos.sections.flatMap((s) => s.repos))];
+      },
+    },
+    {
       id: 'repo.pullSafe',
       title: t('cmd.pullSafe'),
       group: reposGroup,
