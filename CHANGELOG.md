@@ -4,6 +4,12 @@ Tudo o que mudou no GitNexus, por versão. As versões seguem o [SemVer](https:/
 
 Este arquivo é **gerado a partir dos commits (Conventional Commits)** a cada release estável, no mesmo commit `chore(release)` que grava a versão: não é preciso editá-lo à mão. Cada versão lista **todos** os commits entre a estável anterior e ela, agrupados por tipo (novidades, correções, testes, CI…); só o commit de registro da própria release fica de fora. Os pacotes para baixar estão em cada [release](https://github.com/imozart/git-nexus/releases).
 
+## [1.30.0] - 2026-12-03
+
+### ✨ Novidades
+
+- **studio:** favoritos e grupos de repositórios na tela inicial ([`51a6e3f`](https://github.com/imozart/git-nexus/commit/51a6e3fa53d63055829a3d0fcd10ef868e7ce65d))
+
 ## [1.29.1] - 2026-12-03
 
 ### 🐛 Correções
@@ -666,6 +672,7 @@ Este arquivo é **gerado a partir dos commits (Conventional Commits)** a cada re
 
 - Initial commit ([`3836781`](https://github.com/imozart/git-nexus/commit/3836781649b234584ffc6d07731856ed0a7d186a))
 
+[1.30.0]: https://github.com/imozart/git-nexus/compare/v1.29.1...v1.30.0
 [1.29.1]: https://github.com/imozart/git-nexus/compare/v1.29.0...v1.29.1
 [1.29.0]: https://github.com/imozart/git-nexus/compare/v1.28.0...v1.29.0
 [1.28.0]: https://github.com/imozart/git-nexus/compare/v1.27.0...v1.28.0
