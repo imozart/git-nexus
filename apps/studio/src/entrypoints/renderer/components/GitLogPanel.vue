@@ -53,6 +53,10 @@ function toggle(e: GitCommandEvent): void {
 const time = (ms: number) => new Date(ms).toLocaleTimeString(dateLocale.value, { hour12: false });
 const statusText = (e: GitCommandEvent) => (e.code === 0 ? t('log.ok') : t('log.failed', { code: e.code }));
 
+// Antes do watch abaixo: com o painel já aberto ele roda na hora e usa as duas (#373).
+const body = ref<HTMLElement>();
+let stick = true;
+
 // abrir o log: os erros novos passam a ser "vistos" (some o ponto do rodapé)
 watch(
   open,
@@ -70,8 +74,6 @@ watch(fresh, (n) => {
 });
 
 // --- rolagem: acompanha o fim da lista, a menos que o usuário tenha subido para ler ------------------------
-const body = ref<HTMLElement>();
-let stick = true;
 const onScroll = () => {
   const el = body.value;
   if (el) stick = el.scrollTop + el.clientHeight >= el.scrollHeight - 12;
