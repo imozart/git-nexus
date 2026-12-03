@@ -206,6 +206,12 @@ export interface GitNexusIPC {
    * ou, se aquele lado apagou o arquivo, a remoção. Serve a apagado, binário, modo, submódulo e ponteiro do LFS.
    */
   resolveConflictSide(repoPath: string, filePath: string, side: 'ours' | 'theirs'): Promise<boolean>;
+  /** Copia as quatro versões de um conflito de texto para uma pasta temporária, para o mesclador externo. Quem abre o programa é `openMergeTool`. */
+  prepareMergeTool(repoPath: string, filePath: string): Promise<{ id: string; files: MergeToolFiles }>;
+  /** O que o mesclador salvou até agora; `null` se a cópia não existe mais ou o conflito mudou. */
+  readMergeTool(id: string): Promise<MergeToolResult | null>;
+  /** Apaga a cópia. */
+  closeMergeTool(id: string): Promise<void>;
   /** Imagem raster de um lado do conflito (só até 5 MB), em base64 para a tela decodificar; `null` se não for imagem ou o lado não existir. */
   getConflictImage(repoPath: string, filePath: string, side: 'base' | 'ours' | 'theirs'): Promise<{ mime: string; base64: string } | null>;
   /**
@@ -534,6 +540,20 @@ export interface BlameLine {
 export interface ExternalToolChoice {
   id: string;
   command?: string;
+}
+
+/** As quatro versões que o mesclador externo recebe (cópias numa pasta temporária). `merged` começa como o arquivo em conflito e é onde o programa salva. */
+export interface MergeToolFiles {
+  base: string;
+  local: string;
+  remote: string;
+  merged: string;
+}
+/** O que o mesclador salvou: o texto, se mudou desde que abriu e se ainda há marcadores de conflito. */
+export interface MergeToolResult {
+  text: string;
+  changed: boolean;
+  unresolved: boolean;
 }
 
 export interface RepoSummary {
@@ -1598,10 +1618,12 @@ export interface GitNexusApi extends GitNexusIPC {
   openInTerminal(repoPath: string, choice?: ExternalToolChoice): Promise<{ app: string }>;
   /** Abre a pasta do repositório no editor (VS Code ou VSCodium, se instalado). Devolve o programa usado. */
   openInEditor(repoPath: string, choice?: ExternalToolChoice): Promise<{ app: string }>;
-  /** Editores e terminais encontrados neste computador (Configurações > Ferramentas externas). */
-  listExternalTools(): Promise<{ editors: { id: string; name: string }[]; terminals: { id: string; name: string }[] }>;
-  /** Abre a ferramenta escolhida na pasta de dados do app, para conferir se funciona. Um comando próprio pede a permissão da pessoa na primeira vez. */
-  testExternalTool(kind: 'editor' | 'terminal', choice: ExternalToolChoice): Promise<{ app: string }>;
+  /** Editores, terminais e mescladores encontrados neste computador (Configurações > Ferramentas externas). */
+  listExternalTools(): Promise<{ editors: { id: string; name: string }[]; terminals: { id: string; name: string }[]; mergers: { id: string; name: string }[] }>;
+  /** Abre um arquivo em conflito no mesclador externo, numa cópia. Devolve o programa e o número da cópia (`readMergeTool`). */
+  openMergeTool(repoPath: string, filePath: string, choice?: ExternalToolChoice): Promise<{ app: string; id: string }>;
+  /** Abre a ferramenta escolhida na pasta de dados do app (o mesclador, com um conflito de exemplo), para conferir se funciona. Um comando próprio pede a permissão da pessoa na primeira vez. */
+  testExternalTool(kind: 'editor' | 'terminal' | 'merge', choice: ExternalToolChoice): Promise<{ app: string }>;
   /** Mostra uma notificação do sistema (clicar nela traz a janela do app para a frente). Devolve se o sistema a mostrou. */
   notify(input: { title: string; body: string }): Promise<boolean>;
   /** Zoom da interface: aumenta, diminui ou volta a 100 %. Devolve o fator novo (1 = 100 %). Também por Ctrl/⌘ + = / - / 0. */

@@ -7,6 +7,7 @@ import { useWorkspaceStore } from '../stores/workspace';
 import MergeConflictResolver from '../components/MergeConflictResolver.vue';
 import MergeChoice from '../components/MergeChoice.vue';
 import MergeResolver from '../components/MergeResolver.vue';
+import MergeToolBar from '../components/MergeToolBar.vue';
 import OperationBanner from '../components/OperationBanner.vue';
 import ToolStripe, { type StripeItem } from '../components/ToolStripe.vue';
 import { newConflictResolver } from '../conflict-resolver-pref';
@@ -101,7 +102,7 @@ async function load(): Promise<void> {
   }
 }
 
-async function resolve(block: MergeConflictBlock, merged: string): Promise<void> {
+async function resolve(block: MergeConflictBlock, merged: string): Promise<boolean> {
   saving.value = true;
   error.value = '';
   info.value = '';
@@ -109,7 +110,7 @@ async function resolve(block: MergeConflictBlock, merged: string): Promise<void>
     const ok = await api.resolveConflictFile(props.repo.path, block.filePath, merged);
     if (!ok) {
       error.value = t('mv.refused');
-      return;
+      return false;
     }
     clearDraft(draftKey(props.repo.id, block.filePath));
     // com o rerere ligado, a decisão é gravada agora (o Git só o faria no commit seguinte) e a tela avisa
@@ -118,11 +119,18 @@ async function resolve(block: MergeConflictBlock, merged: string): Promise<void>
     advanceTo = Math.max(0, conflicts.value.findIndex((c) => c.filePath === block.filePath));
     ws.bump(props.repo.id);
     await load();
+    return true;
   } catch (e) {
     error.value = errMsg(e);
+    return false;
   } finally {
     saving.value = false;
   }
+}
+
+/** O resultado salvo no mesclador externo: a cópia só é apagada depois de gravado. */
+async function useMergeTool(block: MergeConflictBlock, text: string, done: () => Promise<void>): Promise<void> {
+  if (await resolve(block, text)) await done();
 }
 
 /** Esquece a resolução gravada que o Git aplicou ao arquivo e devolve o conflito original. */
@@ -275,6 +283,7 @@ watch(() => ws.versions[props.repo.id], load);
       <p v-if="info && conflicts.length" class="ok pad">{{ info }}</p>
       <template v-for="c in conflicts" :key="c.filePath">
         <template v-if="c.filePath === current">
+          <MergeToolBar v-if="!isChoiceKind(c.kind)" :key="c.filePath" :repo-id="repo.id" :repo-path="repo.path" :file-path="c.filePath" :busy="saving" @use="(text: string, done: () => Promise<void>) => useMergeTool(c, text, done)" />
           <MergeChoice
             v-if="newConflictResolver && isChoiceKind(c.kind)"
             :block="c"

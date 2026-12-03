@@ -1,6 +1,6 @@
 import { EventEmitter } from 'node:events';
 import { describe, expect, it } from 'vitest';
-import { editorLaunches, launchFirst, launchesFor, listInstalled, terminalLaunches, type Spawned } from '../src/entrypoints/external-tools';
+import { editorLaunches, launchFirst, launchesFor, listInstalled, mergeLaunches, terminalLaunches, type Spawned } from '../src/entrypoints/external-tools';
 
 describe('terminalLaunches', () => {
   it('Windows: Windows Terminal primeiro, depois PowerShell e cmd, sempre na pasta do repositório', () => {
@@ -97,5 +97,30 @@ describe('launchFirst', () => {
   it('nenhum funciona: devolve null (a tela explica em vez de falhar calada)', async () => {
     expect(await launchFirst(opts, fake({}) as never)).toBeNull();
     expect(await launchFirst([], fake({}) as never)).toBeNull();
+  });
+});
+
+describe('mergeLaunches', () => {
+  const f = { base: '/t/B & x', local: '/t/L & x', remote: '/t/R & x', merged: '/t/M & x' };
+  const env = { LOCALAPPDATA: 'C:\\L', ProgramFiles: 'C:\\P', HOME: '/Users/a' };
+  it('Windows e macOS: só os programas que existem, pelo caminho inteiro', () => {
+    expect(mergeLaunches('win32', f, env, () => false)).toEqual([]);
+    expect(mergeLaunches('win32', f, env, (p) => p === 'C:\\P\\KDiff3\\kdiff3.exe')).toEqual([{ id: 'kdiff3', name: 'KDiff3', command: 'C:\\P\\KDiff3\\kdiff3.exe', args: [f.base, f.local, f.remote, '-o', f.merged] }]);
+    expect(mergeLaunches('win32', f, env, () => true).every((l) => l.command.endsWith('.exe'))).toBe(true);
+    expect(mergeLaunches('darwin', f, env, (p) => p.startsWith('/Users/a/Applications/Meld.app')).map((l) => l.id)).toEqual(['meld']);
+  });
+  it('todo programa recebe os dois lados e onde salvar, cada caminho num argumento só', () => {
+    for (const os of ['win32', 'darwin', 'linux'])
+      for (const l of mergeLaunches(os, f, env, () => true)) for (const p of [f.local, f.remote, f.merged]) expect(l.args.filter((a) => a === p), `${os} ${l.id}`).toHaveLength(1);
+  });
+  it('a lista da tela traz cada programa uma vez', () => {
+    const all = mergeLaunches('win32', f, env, () => true);
+    const listed = listInstalled(all, 'win32', env, () => true).map((x) => x.id);
+    expect(new Set(listed).size).toBe(listed.length);
+    expect(listed).toContain('winmerge');
+  });
+  it('comando próprio roda só ele', () => {
+    expect(launchesFor('merge', { id: 'custom', command: 'm {local} {remote} {merged}' }, [], '/r', f)).toEqual([{ id: 'custom', name: 'm', command: 'm', args: [f.local, f.remote, f.merged], cwd: '/r' }]);
+    expect(launchesFor('merge', { id: 'custom', command: 'm {local}' }, [], '/r', f)).toEqual([]);
   });
 });

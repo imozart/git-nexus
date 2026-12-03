@@ -52,6 +52,7 @@ export const SETTINGS_INDEX: readonly SettingMeta[] = [
   { id: 'index-delete', section: 'search', label: 'settings.search.delete', keywords: 'apagar índices espaço liberar disco remover delete indexes free space clear' },
   { id: 'tool-editor', section: 'tools', label: 'settings.tools.editor', keywords: 'editor externo vscode code intellij sublime notepad comando programa abrir external ide command open' },
   { id: 'tool-terminal', section: 'tools', label: 'settings.tools.terminal', keywords: 'terminal externo console prompt powershell bash comando programa abrir external shell command open' },
+  { id: 'tool-merge', section: 'tools', label: 'settings.tools.merge', keywords: 'mesclador externo merge conflito kdiff3 meld winmerge p4merge beyond compare vscode comando mergetool external merge tool command' },
   { id: 'shortcuts', section: 'shortcuts', label: 'settings.sec.shortcuts', keywords: 'atalhos teclado teclas remapear comandos shortcuts keyboard keys remap hotkeys keybindings' },
   { id: 'data-folder', section: 'advanced', label: 'settings.adv.data', keywords: 'pasta dados armazenamento data folder storage userdata' },
   { id: 'gitlog-max', section: 'advanced', label: 'settings.adv.logMax', keywords: 'log git comandos histórico limite guardados commands history limit console' },
@@ -126,7 +127,7 @@ const PREFIX = 'gitnexus.';
 export const PREF_KEYS: readonly string[] = [
   'autoFetch', 'autoFetchMinutes', 'collapseUnchanged', 'commitPolicy', 'confirmOff', 'density', 'diffMode', 'diffSource', 'diffWords', 'fontCode', 'fontUi', 'gitLogFilter', 'gitLogMask', 'gitLogMax', 'ligatures', 'locale', 'mergeView.ignoreSpace',
   'mergeView.invisibles', 'mergeView.sideBySide', 'motion', 'newConflictResolver', 'notifications', 'searchIndexDefaults', 'shortcuts', 'showCommitPanel', 'showConflictList', 'showFilesPanel',
-  'showGitLog', 'startIn', 'theme', 'toolEditor', 'toolTerminal', 'updateChannel', 'updateCheck', 'zoom',
+  'showGitLog', 'startIn', 'theme', 'toolEditor', 'toolMerge', 'toolTerminal', 'updateChannel', 'updateCheck', 'zoom',
 ].map((k) => PREFIX + k);
 
 export interface SettingsExport {

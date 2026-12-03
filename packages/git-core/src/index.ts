@@ -5,6 +5,7 @@ export * from './encoding.js';
 export * from './scanner.js';
 export * from './status.js';
 export * from './conflicts.js';
+export * from './merge-tool.js';
 export * from './rerere.js';
 export * from './commit.js';
 export * from './history.js';

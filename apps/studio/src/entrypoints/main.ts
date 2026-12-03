@@ -1,13 +1,13 @@
 import { spawn } from 'node:child_process';
 import { accessSync, constants, existsSync } from 'node:fs';
-import { readFile, stat } from 'node:fs/promises';
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { BrowserWindow, Menu, Notification, app, clipboard, dialog, ipcMain, screen, shell, utilityProcess, type UtilityProcess } from 'electron';
 import { setMessageLocale, tm } from '@git-nexus/git-core';
 import { WORKER_METHODS, channel, type UtilityEvent, type UtilityRequest, type UtilityResponse } from '../shared/channels';
 import { isAllowedUpdateUrl, parseUpdateChannel, type UpdateChannel } from '../shared/update';
-import { GIT_UNAVAILABLE, type GitAvailability } from '@git-nexus/git-core/pure';
+import { GIT_UNAVAILABLE, type GitAvailability, type MergeToolFiles } from '@git-nexus/git-core/pure';
 import { BREW_PATHS, GIT_DOWNLOAD_URL, GIT_FREE_WORKER_METHODS, effectiveMinGitVersion, installMethod } from '../shared/git-install';
 import { detectGit, gitEnvFor, realDetectDeps, realExec } from './git-detect';
 import { installGit, realRun } from './git-install';
@@ -15,7 +15,7 @@ import { GitManager } from './git-manager';
 import { checkGitPath, readGitPath, writeGitPath } from './git-path';
 import { checkForUpdate } from './update';
 import { WINDOWS_INSTALLER_ARGS, cleanupUpdateFiles, downloadVerified, isReadyFile, prepareStage, replaceAppImage, startPortableSwap } from './installer';
-import { editorLaunches, launchFirst, launchesFor, listInstalled, terminalLaunches, type SpawnFn } from './external-tools';
+import { editorLaunches, launchFirst, launchesFor, listInstalled, mergeLaunches, terminalLaunches, type SpawnFn } from './external-tools';
 import { ToolApprovals } from './tool-approvals';
 import { parseChoice, type ToolKind } from '../shared/tool-command';
 import { fitWindowState, readWindowState, writeWindowState } from './window-state';
@@ -473,7 +473,7 @@ const approvals = new ToolApprovals(join(dataDir, 'external-tools.json'), async 
   const options = {
     type: 'warning' as const,
     title: 'GitNexus',
-    message: kind === 'editor' ? tm('tools.askEditor') : tm('tools.askTerminal'),
+    message: kind === 'editor' ? tm('tools.askEditor') : kind === 'merge' ? tm('tools.askMerge') : tm('tools.askTerminal'),
     detail: `${command}\n\n${tm('tools.askDetail')}`,
     buttons: [tm('tools.cancel'), tm('tools.allow')],
     defaultId: 0,
@@ -483,11 +483,12 @@ const approvals = new ToolApprovals(join(dataDir, 'external-tools.json'), async 
   const r = await (win ? dialog.showMessageBox(win, options) : dialog.showMessageBox(options));
   return r.response === 1;
 });
-const toolLaunches = (kind: ToolKind, dir: string) => (kind === 'editor' ? editorLaunches(process.platform, dir, process.env, existsSync) : terminalLaunches(process.platform, dir));
+const toolLaunches = (kind: ToolKind, dir: string, files?: MergeToolFiles) =>
+  files ? mergeLaunches(process.platform, files, process.env, existsSync) : (kind === 'editor' ? editorLaunches(process.platform, dir, process.env, existsSync) : terminalLaunches(process.platform, dir));
 /** Abre a ferramenta na pasta. A escolha vem da interface: é lida e conferida de novo aqui. */
-async function openTool(kind: ToolKind, dir: string, input: unknown): Promise<{ app: string }> {
+async function openTool(kind: ToolKind, dir: string, input: unknown, files?: MergeToolFiles): Promise<{ app: string }> {
   const choice = parseChoice(JSON.stringify(input ?? null));
-  const options = launchesFor(kind, choice, toolLaunches(kind, dir), dir);
+  const options = launchesFor(kind, choice, toolLaunches(kind, dir, files), dir, files);
   if (choice.id === 'custom') {
     if (!options.length) throw new Error(tm('tools.err.invalid'));
     if (!(await approvals.allowed(kind, choice.command ?? ''))) throw new Error(tm('tools.err.denied'));
@@ -495,7 +496,7 @@ async function openTool(kind: ToolKind, dir: string, input: unknown): Promise<{ 
   const app = await launchFirst(options, spawn as unknown as SpawnFn);
   if (app) return { app };
   if (choice.id !== 'auto') throw new Error(tm('tools.err.launch'));
-  throw new Error(kind === 'editor' ? tm('tools.err.noEditor') : tm('tools.err.noTerminal'));
+  throw new Error(kind === 'editor' ? tm('tools.err.noEditor') : kind === 'merge' ? tm('tools.err.noMerge') : tm('tools.err.noTerminal'));
 }
 async function repoFolder(repoPath: unknown): Promise<string> {
   const dir = resolve(String(repoPath ?? ''));
@@ -509,8 +510,39 @@ ipcMain.handle(channel('openInEditor'), needsGit(async (_e: unknown, repoPath: s
 ipcMain.handle(channel('listExternalTools'), () => ({
   editors: listInstalled(toolLaunches('editor', dataDir), process.platform, process.env, existsSync),
   terminals: listInstalled(toolLaunches('terminal', dataDir), process.platform, process.env, existsSync),
+  mergers: listInstalled(toolLaunches('merge', dataDir, sampleMerge()), process.platform, process.env, existsSync),
 }));
-ipcMain.handle(channel('testExternalTool'), (_e, kind: unknown, choice: unknown) => openTool(kind === 'terminal' ? 'terminal' : 'editor', dataDir, choice));
+/** Um conflito de exemplo, para o "Testar" do mesclador (e para listar os programas sem preparar nada). */
+const sampleMerge = (): MergeToolFiles => {
+  const at = (part: string) => join(dataDir, 'merge-test', `sample.${part}.txt`);
+  return { base: at('BASE'), local: at('LOCAL'), remote: at('REMOTE'), merged: at('RESULT') };
+};
+async function testMergeTool(choice: unknown): Promise<{ app: string }> {
+  const f = sampleMerge();
+  await mkdir(join(dataDir, 'merge-test'), { recursive: true });
+  await Promise.all([
+    writeFile(f.base, 'a\nb\nc\n'),
+    writeFile(f.local, 'a\nlocal\nc\n'),
+    writeFile(f.remote, 'a\nremote\nc\n'),
+    writeFile(f.merged, 'a\n<<<<<<< local\nlocal\n=======\nremote\n>>>>>>> remote\nc\n'),
+  ]);
+  return openTool('merge', dataDir, choice, f);
+}
+ipcMain.handle(channel('testExternalTool'), (_e, kind: unknown, choice: unknown) => (kind === 'merge' ? testMergeTool(choice) : openTool(kind === 'terminal' ? 'terminal' : 'editor', dataDir, choice)));
+// os caminhos vêm do worker, nunca da interface: ela só diz o repositório e o arquivo
+ipcMain.handle(
+  channel('openMergeTool'),
+  needsGit(async (_e: unknown, repoPath: string, filePath: unknown, choice: unknown) => {
+    const dir = await repoFolder(repoPath);
+    const { id, files } = (await callWorker('prepareMergeTool', [dir, String(filePath)])) as { id: string; files: MergeToolFiles };
+    try {
+      return { ...(await openTool('merge', dir, choice, files)), id };
+    } catch (e) {
+      await callWorker('closeMergeTool', [id]); // não abriu: a cópia não serve para nada
+      throw e;
+    }
+  }),
+);
 
 // --- Notificações do sistema (a interface decide QUANDO avisar; aqui só se mostra) ---
 // Guarda as notificações abertas: sem uma referência o coletor de lixo pode apagá-las antes do clique.

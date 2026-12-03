@@ -364,7 +364,7 @@ const choose = async (kind, id) => {
 await t.key(',', 2);
 await t.until(`document.querySelector('[data-section="tools"]')`, 8000);
 await t.ev(`document.querySelector('[data-testid="settings-search"]').focus()`);
-for (const [q, id] of [['intellij', 'tool-editor'], ['console', 'tool-terminal']]) {
+for (const [q, id] of [['intellij', 'tool-editor'], ['console', 'tool-terminal'], ['kdiff3', 'tool-merge']]) {
   await t.ev(`(() => { const i = document.querySelector('[data-testid="settings-search"]'); i.value = ${lit(q)}; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   await sleep(250);
   t.check(`a busca por "${q}" acha a ferramenta externa`, (await t.count(`[data-result="${id}"]`)) === 1);
@@ -400,6 +400,17 @@ await choose('terminal', 'Outro comando');
 await setCmd('terminal', `"${process.execPath}" "${script}" terminal {file}`);
 await sleep(200);
 t.check('a escolha vale na hora e fica guardada, sem Salvar', (await t.ev(`JSON.parse(localStorage.getItem('gitnexus.toolEditor')).id`)) === 'custom' && (await t.ev(`JSON.parse(localStorage.getItem('gitnexus.toolTerminal')).id`)) === 'custom');
+await choose('merge', 'Outro comando');
+for (const [cmd, msg] of [['m {local} {remote}', /Faltou/], ['m {local} {remote} {merged} {file}', /Só \{base\}, \{local\}, \{remote\} e \{merged\}/]]) {
+  await setCmd('merge', cmd);
+  await sleep(200);
+  t.check(`mesclador inválido (${cmd}) explica o motivo em role="alert"`, msg.test((await text('[data-testid="settings-tool-merge-error"][role="alert"]')) ?? ''), await text('[data-testid="settings-tool-merge-error"]'));
+}
+await setCmd('merge', `"${process.execPath}" "${script}" {base} {local} {remote} {merged}`);
+await sleep(200);
+await t.ev(`document.querySelector('[data-testid="settings-tool-merge-test"]').click()`);
+t.check('Testar do mesclador roda o comando com os quatro arquivos', (await readOut()) === 'B|L|R|M');
+t.check('a escolha do mesclador fica guardada, sem Salvar', (await t.ev(`JSON.parse(localStorage.getItem('gitnexus.toolMerge')).id`)) === 'custom');
 await t.shot('configuracoes-ferramentas');
 await t.key('Escape');
 await sleep(400);
@@ -414,7 +425,7 @@ t.check('o botão Editor do repositório usa o comando escolhido', /[\\/]configr
 await t.ev(`document.querySelector('.core__pane:not([style*="display: none"]) [data-testid="open-terminal"]').click()`);
 const openedT = await readOut();
 t.check('o botão Terminal também', /^terminal\|.*[\\/]configrepo$/.test(openedT ?? ''), openedT);
-await t.ev(`localStorage.removeItem('gitnexus.toolEditor'); localStorage.removeItem('gitnexus.toolTerminal')`);
+await t.ev(`localStorage.removeItem('gitnexus.toolEditor'); localStorage.removeItem('gitnexus.toolTerminal'); localStorage.removeItem('gitnexus.toolMerge')`);
 
 // ---- Avançado: exportar, importar, redefinir -----------------------------------------------------------------------------------------------------------------------
 await t.ev(`localStorage.setItem('gitnexus.mergeDraft', 'rascunho'); localStorage.setItem('gitnexus.theme', 'dark')`);

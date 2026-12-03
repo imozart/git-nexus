@@ -78,7 +78,8 @@ const messages: Partial<Record<MessageKey, string>> = {
   // ferramentas externas (main.ts)
   'tools.askEditor': 'Allow this command as your editor?',
   'tools.askTerminal': 'Allow this command as your terminal?',
-  'tools.askDetail': 'GitNexus will run this program when you open a repository. Only allow it if you wrote it yourself.',
+  'tools.askMerge': 'Allow this command as your merge tool?',
+  'tools.askDetail': 'GitNexus will run this program when you use this tool. Only allow it if you wrote it yourself.',
   'tools.cancel': 'Cancel',
   'tools.allow': 'Allow',
   'tools.err.invalid': 'The external tool command is invalid. See Settings > External tools.',
@@ -86,6 +87,8 @@ const messages: Partial<Record<MessageKey, string>> = {
   'tools.err.launch': 'Could not open the chosen tool. See Settings > External tools.',
   'tools.err.noEditor': 'Could not find a known editor installed.',
   'tools.err.noTerminal': 'Could not find a terminal to open.',
+  'tools.err.noMerge': 'Could not find a known merge tool installed. See Settings > External tools.',
+  'mergeTool.notText': 'Only a text conflict opens in the external merge tool.',
   'git.err.unavailable': 'Git is not installed on this computer.',
   'git.err.logHint': 'Details in the log: ',
 };

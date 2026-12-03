@@ -60,3 +60,28 @@ describe('parseChoice', () => {
     expect(parseChoice(text)).toEqual({ id: 'auto' });
   });
 });
+
+describe('mesclador', () => {
+  const files = { base: '/t/a.BASE.ts', local: '/t/a.LOCAL.ts', remote: '/t/a.REMOTE.ts', merged: '/t/a & "x" $&.RESULT.ts' };
+  it.each([
+    ['', 'empty'],
+    ['m {local} {remote}', 'mergeMissing'],
+    ['m {base} {local} {merged}', 'mergeMissing'],
+    ['m {local} {remote} {merged} {file}', 'mergePlaceholder'],
+    ['{merged} {local} {remote}', 'mergePlaceholder'],
+    ['m.cmd {local} {remote} {merged}', 'script'],
+  ])('recusa %j (%s)', (text, problem) => {
+    expect(commandProblem(text, 'merge')).toBe(problem);
+    expect(buildCommand('merge', text, '/r', files)).toBeNull();
+  });
+  it('troca os quatro nomes, cada caminho inteiro num argumento; a base é opcional', () => {
+    expect(buildCommand('merge', 'm {base} {local} {remote} -o={merged}', '/r', files)).toEqual({ command: 'm', args: [files.base, files.local, files.remote, `-o=${files.merged}`] });
+    expect(buildCommand('merge', 'm {local} {remote} {merged}', '/r', files)?.args).toEqual([files.local, files.remote, files.merged]);
+  });
+  it('sem os arquivos não há comando', () => {
+    expect(buildCommand('merge', 'm {local} {remote} {merged}', '/r')).toBeNull();
+  });
+  it('o editor não aceita os nomes do mesclador', () => {
+    expect(commandProblem('ed {merged}')).toBe('placeholder');
+  });
+});

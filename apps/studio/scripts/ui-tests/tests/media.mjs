@@ -7,7 +7,8 @@
 // Cada cena monta um repositório de demonstração em C:\gn-demo (ou /tmp/gn-demo): caminho curto, sem nome de usuário nem dado de cliente, que aparece nas capturas.
 // Janela 1320x760, pt-BR, tema escuro, fonte padrão. Cada quadro vira <cena>-<n>.png em GN_MEDIA_OUT; os GIFs são apresentações desses quadros (3 a 5, de 1,5 a 3 s cada),
 // montadas com `apps/studio/scripts/ui-tests/montar-gifs.py` (Pillow). Veja docs/DESENVOLVIMENTO.md.
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { connect, git, mkRepo, sleep } from '../lib.mjs';
 
@@ -332,6 +333,55 @@ scenes.ferramentas = async () => {
   await t.until(`/Abriu/.test(document.querySelector('[data-testid="settings-tool-editor-status"]')?.textContent ?? '')`, 8000);
   await frame('ferramentas', 5);
   await t.ev(`localStorage.removeItem('gitnexus.toolEditor')`);
+};
+
+// ---------- Mesclador externo (#333): escolher, abrir, o aviso sem salvar e usar o resultado (o programa é simulado; quem salva a cópia é a cena) ----------
+scenes.mesclador = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  await t.ev(`localStorage.setItem('gitnexus.toolMerge', JSON.stringify({ id: 'kdiff3' }))`);
+  const FILE = 'frete.js';
+  const body = (v) => ['export function frete(total) {', `  if (total > ${v}) return 0;`, '  return 25;', '}', ''].join('\n');
+  await openDemo('loja', (dir) => {
+    const repo = mkRepo(DEMO, 'loja', { files: { [FILE]: body('200') }, branch: 'main' });
+    const put = (v, m) => {
+      writeFileSync(join(dir, FILE), body(v));
+      git(repo, 'commit', '-qam', m);
+    };
+    git(repo, 'checkout', '-q', '-b', 'feat/frete');
+    put('150', 'feat: frete grátis acima de 150');
+    git(repo, 'checkout', '-q', 'main');
+    put('300', 'feat: frete grátis acima de 300');
+    try {
+      git(repo, 'merge', 'feat/frete');
+    } catch {
+      /* conflito: é o esperado */
+    }
+    return repo;
+  });
+  const tid = (id) => t.ev(`document.querySelector('[data-testid="${id}"]').click()`);
+  await t.key(',', 2);
+  await t.until(`document.querySelector('[data-section="tools"]')`, 8000);
+  await t.ev(`document.querySelector('[data-section="tools"]').click()`);
+  await t.until(`document.querySelector('[data-testid="settings-tool-merge"]')`, 5000);
+  await frame('mesclador', 1);
+  await t.key('Escape');
+  await sleep(400);
+  await t.ev(`[...document.querySelectorAll('[data-testid="repo-view-tab"]')].find((b) => /Conflitos/.test(b.textContent)).click()`);
+  await t.until(`document.querySelector('[data-testid="merge-tool-open"]')`, 15000);
+  await frame('mesclador', 2);
+  await tid('merge-tool-open');
+  await t.until(`document.querySelector('[data-testid="merge-tool-use"]')`, 10000);
+  await frame('mesclador', 3);
+  await tid('merge-tool-use');
+  await t.until(`document.querySelector('[data-testid="merge-tool-error"]')`, 8000);
+  await frame('mesclador', 4);
+  const copies = readdirSync(tmpdir()).filter((n) => n.startsWith('gitnexus-merge-')).map((n) => join(tmpdir(), n));
+  const last = copies.sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0];
+  writeFileSync(join(last, 'frete.RESULT.js'), body('150'));
+  await tid('merge-tool-use');
+  await t.until(`document.querySelector('[data-testid="mv-done"]')`, 10000);
+  await frame('mesclador', 5);
+  await t.ev(`localStorage.removeItem('gitnexus.toolMerge')`);
 };
 
 // ---------- Configurações > Geral e Aparência (#333): as opções novas, e a densidade e o zoom valendo na hora ----------

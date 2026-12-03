@@ -338,6 +338,21 @@ Quando um merge, rebase, pull, cherry-pick ou revert para por conflitos, a aba *
 - **Teclado e leitor de tela:** o fluxo inteiro se faz sem o mouse. **F7** / **Shift+F7** vão ao próximo / anterior, **Alt+↓** ao próximo pendente, **Alt+1** usa a minha, **Alt+2** a que chega, **Alt+3** as duas e **Alt+0** nenhuma, **Ctrl+Z / Ctrl+Y** desfazem e refazem; os atalhos estão na **ajuda da tela** e na **paleta** (Ctrl+K). Cada conflito é uma **região nomeada** ("Conflito 3 de 7, linhas 42 a 58"), a escolha é **anunciada** por uma região viva ("Conflito 3 resolvido: 2 de mim + 1 da origin"), o foco é sempre visível e a ordem de Tab segue a da tela até **Marcar como resolvido**.
 - **Arquivos grandes:** a tela só **desenha o que está perto da área visível** (os trechos iguais e longos ficam dobrados em "N linhas iguais", com 3 linhas de contexto, e os conflitos distantes viram um espaço reservado que continua nomeado para o leitor de tela). Medido num arquivo de **20 mil linhas com 200 conflitos**: a tela abre em cerca de 2 a 3 s (por volta de 1 s é a leitura do Git) e cada escolha atualiza em 50 a 100 ms. O motor de fusão calcula 100 mil linhas em menos de 200 ms, por isso roda na própria tela, sem processo à parte.
 
+### Usar um mesclador externo
+
+Prefere o KDiff3, o Meld ou o VS Code para juntar as versões?
+
+1. Escolha o programa em **Configurações > Ferramentas externas**.
+2. No arquivo em conflito, clique em **Abrir no mesclador externo**.
+3. Junte as versões, salve no programa e volte ao GitNexus.
+4. Clique em **Usar o resultado e marcar como resolvido**.
+
+O programa trabalha numa cópia. O seu repositório só muda no passo 4. **Descartar** apaga a cópia e deixa o conflito como está.
+
+![Abrir um conflito no mesclador externo e usar o resultado](media/interface/mesclador-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/mesclador-claro.gif).
+
 ## Pesquisar no repositório
 
 **Pesquisar no repositório** (**Ctrl+F** ou **Ctrl+Shift+F** de qualquer tela do repositório, ou a paleta; a antiga aba *Buscar no código* de Ferramentas saiu): uma janela grande que procura um texto ou uma **expressão regular** (`.*`) no **conteúdo dos arquivos** com `git grep`, com **Aa** (diferenciar maiúsculas), **ab** (palavra inteira) e uma máscara de arquivos (`*.ts, !dist/`). Vale o que está na pasta agora, inclusive alterações ainda não commitadas e arquivos novos; ficam de fora os ignorados pelo `.gitignore`, e os binários que casam aparecem como ignorados. A pesquisa roda sozinha ao parar de digitar, os resultados chegam **em lotes** (dá para **Parar**) e vêm agrupados por arquivo, com o trecho achado destacado; o contador diz "128 ocorrências em 14 arquivos · 0,2 s". A lista é **virtualizada** (5 mil resultados rolam sem travar) e a divisória entre a lista e o arquivo é arrastável e lembrada.
@@ -586,10 +601,11 @@ O diálogo tem um **menu lateral** com seis seções (setas para cima e para bai
   ![O padrão do índice, apagar com confirmação e o commit de prova](media/interface/busca-git-escuro.gif)
 
   Tema claro: [a mesma sequência](media/interface/busca-git-claro.gif).
-- **Ferramentas externas:** escolha o **editor** e o **terminal** que abrem o repositório.
+- **Ferramentas externas:** escolha o **editor** e o **terminal** que abrem o repositório, e o **mesclador** que abre um conflito.
   - *Automático* usa o primeiro programa encontrado.
   - *Outro comando…* aceita um comando seu, como `meu-editor -g {file}:{line}`. O `{file}` vira o caminho do repositório, e o `{line}` vira 1.
-  - **Testar** abre a ferramenta na hora e mostra o erro, se houver.
+  - **Testar** abre a ferramenta na hora e mostra o erro, se houver. No mesclador, abre um conflito de exemplo.
+  - O comando do mesclador usa `{base}`, `{local}`, `{remote}` e `{merged}` (onde salvar). Só `{base}` é opcional.
   - Antes da primeira execução de um comando seu, o sistema pede permissão. Isso vale também para um comando que veio de um arquivo importado.
 
   ![Escolher o editor, corrigir um comando errado e testar](media/interface/ferramentas-externas-escuro.gif)
