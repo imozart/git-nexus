@@ -300,7 +300,7 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
       serial(async () => {
         const { data, newer } = await loadGroups();
         if (newer) throw new Error(tm('groups.err.newer'));
-        return saveGroups(applyRepoGroupAction(data, action, randomUUID()));
+        return saveGroups(applyRepoGroupAction(data, action, randomUUID));
       }),
     getSigningInfo: (repoPath: string) => getSigningInfo(repoPath),
     getGitConfig: (repoPath: string | null) => getGitConfig(repoPath),

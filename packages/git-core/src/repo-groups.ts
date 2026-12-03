@@ -16,6 +16,12 @@ export interface RepoGroups {
   groups: RepoGroup[];
 }
 
+/** Um conjunto salvo da pesquisa em vários repositórios, de antes dos grupos. */
+export interface OldRepoSet {
+  name: string;
+  ids: string[];
+}
+
 export type RepoGroupAction =
   | { type: 'favorite'; repoId: string; on: boolean }
   | { type: 'create'; name: string; repoIds?: string[] }
@@ -23,6 +29,10 @@ export type RepoGroupAction =
   | { type: 'delete'; id: string }
   | { type: 'move'; id: string; by: -1 | 1 }
   | { type: 'assign'; id: string; repoIds: string[]; on: boolean }
+  /** Troca o conteúdo do grupo. */
+  | { type: 'replace'; id: string; repoIds: string[] }
+  /** Os conjuntos salvos da pesquisa viram grupos (os que cabem). Repetir não cria de novo. */
+  | { type: 'importSets'; sets: OldRepoSet[] }
   /** Tira de `from` e põe em `to`, numa mudança só. Sem `from` só põe; sem `to` só tira. */
   | { type: 'transfer'; repoIds: string[]; from?: string; to?: string };
 
@@ -59,8 +69,26 @@ function cleanName(d: RepoGroups, input: unknown, except?: string): string {
   return name;
 }
 
-/** Aplica uma mudança e devolve o estado novo (o recebido não muda). `newId` é o id de um grupo criado agora. */
-export function applyRepoGroupAction(d: RepoGroups, a: RepoGroupAction, newId: string): RepoGroups {
+/** O grupo que corresponde a um conjunto: o que já existe com o mesmo conteúdo, ou um nome livre ("Back", "Back (2)"…). */
+function groupForSet(d: RepoGroups, s: OldRepoSet): { found: boolean; name: string } {
+  const base = s.name.trim().replace(/\s+/g, ' ').slice(0, MAX_GROUP_NAME);
+  const want = new Set(s.ids);
+  for (let n = 1; ; n++) {
+    const tail = n === 1 ? '' : ` (${n})`;
+    const name = base.slice(0, MAX_GROUP_NAME - tail.length).trim() + tail;
+    const g = d.groups.find((x) => same(x.name, name));
+    if (!g) return { found: false, name };
+    if (g.repoIds.length === want.size && g.repoIds.every((x) => want.has(x))) return { found: true, name: g.name };
+  }
+}
+
+const cleanSets = (v: unknown): OldRepoSet[] => (Array.isArray(v) ? (v as Partial<OldRepoSet>[]).filter((s) => typeof s?.name === 'string' && s.name.trim() !== '').map((s) => ({ name: s.name!, ids: ids(s.ids) })) : []);
+
+/** Os conjuntos que ainda não são grupos (o limite de grupos não deixou). */
+export const setsNotInGroups = (d: RepoGroups, sets: OldRepoSet[]): OldRepoSet[] => cleanSets(sets).filter((s) => !groupForSet(d, s).found);
+
+/** Aplica uma mudança e devolve o estado novo (o recebido não muda). `newId` cria o id de cada grupo novo. */
+export function applyRepoGroupAction(d: RepoGroups, a: RepoGroupAction, newId: () => string): RepoGroups {
   const at = (id: string): number => {
     const i = d.groups.findIndex((g) => g.id === id);
     if (i < 0) throw new Error(tm('groups.err.gone'));
@@ -75,7 +103,7 @@ export function applyRepoGroupAction(d: RepoGroups, a: RepoGroupAction, newId: s
       return { ...d, favorites: a.on ? ids([...d.favorites, a.repoId]) : d.favorites.filter((x) => x !== a.repoId) };
     case 'create':
       if (d.groups.length >= MAX_REPO_GROUPS) throw new Error(tm('groups.err.tooMany', { max: MAX_REPO_GROUPS }));
-      return { ...d, groups: [...d.groups, { id: newId, name: cleanName(d, a.name), repoIds: ids(a.repoIds) }] };
+      return { ...d, groups: [...d.groups, { id: newId(), name: cleanName(d, a.name), repoIds: ids(a.repoIds) }] };
     case 'rename': {
       const name = cleanName(d, a.name, a.id);
       return edit(a.id, (g) => ({ ...g, name }));
@@ -94,6 +122,16 @@ export function applyRepoGroupAction(d: RepoGroups, a: RepoGroupAction, newId: s
     case 'assign': {
       const list = ids(a.repoIds);
       return edit(a.id, (g) => ({ ...g, repoIds: a.on ? ids([...g.repoIds, ...list]) : g.repoIds.filter((x) => !list.includes(x)) }));
+    }
+    case 'replace':
+      return edit(a.id, (g) => ({ ...g, repoIds: ids(a.repoIds) }));
+    case 'importSets': {
+      const out = { ...d, groups: [...d.groups] };
+      for (const s of cleanSets(a.sets)) {
+        const g = groupForSet(out, s);
+        if (!g.found && out.groups.length < MAX_REPO_GROUPS) out.groups.push({ id: newId(), name: g.name, repoIds: s.ids });
+      }
+      return out;
     }
     case 'transfer': {
       // confere os dois antes de mudar qualquer um: um grupo que sumiu não pode deixar a mudança pela metade

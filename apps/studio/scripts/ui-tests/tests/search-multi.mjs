@@ -1,4 +1,4 @@
-// Pesquisar em vários repositórios (Ctrl+F, fase 8 da #233), com git de verdade: o seletor dos repositórios do catálogo (Todos, Abertos nas abas, Só este, conjuntos salvos),
+// Pesquisar em vários repositórios (Ctrl+F, fase 8 da #233), com git de verdade: o seletor dos repositórios do catálogo (Todos, Abertos nas abas, Só este, grupos),
 // os resultados agrupados por repositório e depois por arquivo (o mesmo caminho em dois repositórios não se mistura), o estado de cada repositório (concluído, pasta sumida,
 // cortado no limite), o contador "N ocorrências em M arquivos de K repositórios", editar e salvar NO repositório dono (que não é o da aba), substituir em vários repositórios
 // (desligado por padrão, confirmação e desfazer por repositório) e a recusa de caminho fora do catálogo. Tudo é conferido no disco.
@@ -156,19 +156,36 @@ await t.ev(`document.querySelector(${lit(q('sr-chk-mr-grande'))}).click()`);
 await sleep(300);
 await waitCount('^6 ocorrências em 3 arquivos de 2 repositórios');
 
-// ---- conjuntos salvos e a última seleção lembrada --------------------------------------------------------------------------------------------------------------
-await typeInto(q('sr-set-name'), 'Back');
-await click('sr-set-save');
-await sleep(300);
-t.check('salvar um conjunto: ele aparece com o nome e quantos repositórios tem', /Back · 3/.test((await t.text(q('sr-sets'))) ?? ''), await t.text(q('sr-sets')));
+// ---- grupos da tela inicial e a última seleção lembrada ---------------------------------------------------------------------------------------------------------
+const groupsNow = () => t.ev('window.gitNexus.getRepoGroups()');
+t.check('sem grupos o painel diz que não há nenhum', /Nenhum grupo ainda/.test((await t.text(q('sr-groups'))) ?? ''), await t.text(q('sr-groups')));
+await typeInto(q('sr-group-name'), 'Back');
+await click('sr-group-save');
+await sleep(400);
+t.check('salvar como grupo: ele aparece com o nome e quantos repositórios tem', /Back · 3/.test((await t.text(q('sr-groups'))) ?? ''), await t.text(q('sr-groups')));
 await click('sr-this');
 await sleep(300);
 await waitCount('^3 ocorrências em 1 arquivo');
 t.check('"Só este" volta à busca de um repositório só (sem chip, sem cabeçalhos de repositório)', (await t.count(q('sw-repos-n'))) === 0 && (await t.count('[data-testid="sw-repo-row"]')) === 0, await count());
-await click('sr-set');
+await typeInto(q('sr-group-name'), 'BACK');
+t.check('com o nome de um grupo que existe o botão vira "Atualizar grupo"', (await t.text(q('sr-group-save')))?.trim() === 'Atualizar grupo', await t.text(q('sr-group-save')));
+await click('sr-group-save');
+await sleep(400);
+t.check('atualizar troca o conteúdo do grupo, sem criar outro', /Back · 1/.test((await t.text(q('sr-groups'))) ?? '') && (await groupsNow()).groups.length === 1, await groupsNow());
+const cat = Object.fromEntries((await t.ev('window.gitNexus.getKnownRepositories()')).map((r) => [r.name, r.id]));
+const changeGroups = (a) => t.ev(`window.gitNexus.changeRepoGroups(JSON.parse(${lit(JSON.stringify(a))}))`);
+await changeGroups({ type: 'replace', id: (await groupsNow()).groups[0].id, repoIds: [cat['mr-alfa'], cat['mr-beta'], cat['mr-gama']] });
+await changeGroups({ type: 'favorite', repoId: cat['mr-beta'], on: true });
+await ensureRepos(false);
+await ensureRepos(true);
+await t.until(`/Back · 3/.test(document.querySelector(${lit(q('sr-groups'))}).textContent)`, 5000);
+t.check('o que mudou fora da janela aparece ao abrir o painel, com os favoritos primeiro', (await t.ev(`[...document.querySelectorAll(${lit(q('sr-group'))})].map((b) => b.textContent.trim()).join()`)) === 'Favoritos · 1,Back · 3');
+await t.ev(`document.querySelector(${lit(q('sr-groups') + ' [data-group="Back"]')}).click()`);
 await waitCount('^6 ocorrências em 3 arquivos de 2 repositórios');
-t.check('escolher o conjunto "Back" traz os 3 repositórios de volta', (await heads()).length === 3 && (await t.text(q('sw-repos-n'))) === '3');
-t.check('o conjunto fica guardado nas preferências (sobrevive a fechar a janela)', (await t.ev(`JSON.parse(localStorage.getItem('gitnexus.searchRepoSets') ?? '[]').map((s) => s.name + ':' + s.ids.length).join()`)) === 'Back:3');
+t.check('escolher o grupo "Back" traz os 3 repositórios de volta', (await heads()).length === 3 && (await t.text(q('sw-repos-n'))) === '3');
+t.check('o grupo escolhido fica marcado', (await t.ev(`document.querySelector(${lit(q('sr-groups') + ' [data-group="Back"]')}).getAttribute('aria-pressed')`)) === 'true');
+t.check('é o mesmo grupo da tela inicial, e nada fica nas preferências da pesquisa', (await groupsNow()).groups.map((g) => `${g.name}:${g.repoIds.length}`).join() === 'Back:3' && (await t.ev(`localStorage.getItem('gitnexus.searchRepoSets')`)) === null);
+await shot('multi-grupos');
 
 // ---- substituir em vários repositórios: desligado por padrão, confirmação e desfazer POR REPOSITÓRIO ---------------------------------------------------------------
 await ensureRepos(false);

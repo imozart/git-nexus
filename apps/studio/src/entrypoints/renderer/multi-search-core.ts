@@ -1,10 +1,10 @@
 // Núcleo puro da busca em vários repositórios (fase 8 da #233), sem Vue e sem DOM: o prefixo virtual que identifica o dono de cada arquivo, o estado de cada
-// repositório, os conjuntos salvos e a última seleção, e a montagem da lista com um cabeçalho por repositório.
+// repositório, a última seleção, e a montagem da lista com um cabeçalho por repositório.
 //
 // A ideia que mantém a janela simples: na busca em vários repositórios o `file` de cada ocorrência vira `<alias>/<caminho>`, em que `alias` é um nome único do
 // repositório. Com isso o modelo de resultados, o recolher, o ocultar e a prévia da substituição (tudo chaveado por `file`) funcionam sem saber que há vários
 // repositórios, e o repositório vira a "pasta" de cima. Só quem fala com o disco (abrir, gravar, substituir) desfaz o prefixo (`ownerOf`).
-import type { RepositoryMeta, SearchDone } from '@git-nexus/git-core/pure';
+import type { OldRepoSet, RepositoryMeta, SearchDone } from '@git-nexus/git-core/pure';
 import type { RepoState, Row } from './search-window-core';
 
 /** Um repositório do catálogo participando da busca. */
@@ -140,16 +140,10 @@ export function withRepoHeaders(rows: readonly Row[], slots: readonly Slot[], ru
 
 export const repoKey = (alias: string): string => `r:${alias}`;
 
-// ---------- escolher onde: a seleção, os atalhos e os conjuntos salvos ----------
+// ---------- escolher onde: a seleção, os atalhos e os grupos ----------
 
 export const MAX_SELECTED = 200;
-export const MAX_SETS = 30;
-
-/** Um conjunto salvo ("Backend", "Front"): um nome e os ids do catálogo. */
-export interface RepoSet {
-  name: string;
-  ids: string[];
-}
+const MAX_SETS = 30;
 
 const strings = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string').slice(0, MAX_SELECTED) : []);
 
@@ -159,27 +153,29 @@ export function pruneIds(ids: readonly string[], catalog: readonly Pick<Reposito
   return [...new Set(ids)].filter((i) => known.has(i));
 }
 
-export function readSets(raw: unknown): RepoSet[] {
+/** Os conjuntos salvos de antes dos grupos (#307), lidos só para virarem grupos. */
+export function readSets(raw: unknown): OldRepoSet[] {
   if (!Array.isArray(raw)) return [];
-  const out: RepoSet[] = [];
+  const out: OldRepoSet[] = [];
   for (const s of raw) {
-    const name = typeof (s as RepoSet)?.name === 'string' ? (s as RepoSet).name.trim().slice(0, 60) : '';
+    const name = typeof (s as OldRepoSet)?.name === 'string' ? (s as OldRepoSet).name.trim().slice(0, 60) : '';
     if (!name || out.some((o) => o.name.toLowerCase() === name.toLowerCase())) continue;
-    out.push({ name, ids: strings((s as RepoSet).ids) });
+    out.push({ name, ids: strings((s as OldRepoSet).ids) });
     if (out.length >= MAX_SETS) break;
   }
   return out;
 }
 
-/** Salva (ou troca, pelo nome sem diferenciar caixa) um conjunto; o mais recente fica por último. */
-export function upsertSet(sets: readonly RepoSet[], name: string, ids: readonly string[]): RepoSet[] {
-  const n = name.trim().slice(0, 60);
-  if (!n) return [...sets];
-  const rest = sets.filter((s) => s.name.toLowerCase() !== n.toLowerCase());
-  return [...rest, { name: n, ids: [...new Set(ids)].slice(0, MAX_SELECTED) }].slice(-MAX_SETS);
+const SETS_KEY = 'gitnexus.searchRepoSets';
+export function savedSets(): OldRepoSet[] {
+  try {
+    return readSets(JSON.parse(localStorage.getItem(SETS_KEY) ?? '[]'));
+  } catch {
+    return [];
+  }
 }
-
-export const removeSet = (sets: readonly RepoSet[], name: string): RepoSet[] => sets.filter((s) => s.name !== name);
+export const saveSets = (list: OldRepoSet[]): void => localStorage.setItem(SETS_KEY, JSON.stringify(list));
+export const clearSavedSets = (): void => localStorage.removeItem(SETS_KEY);
 
 /** Os atalhos do seletor. */
 export const pickAll = (catalog: readonly Pick<RepositoryMeta, 'id'>[]): string[] => catalog.map((r) => r.id).slice(0, MAX_SELECTED);

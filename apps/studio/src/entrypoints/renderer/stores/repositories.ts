@@ -1,8 +1,9 @@
 import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
-import { emptyRepoGroups, type RepoGroupAction, type RepoGroups, type RepoSummary, type RepositoryMeta } from '@git-nexus/git-core/pure';
+import { MAX_REPO_GROUPS, emptyRepoGroups, setsNotInGroups, type RepoGroupAction, type RepoGroups, type RepoSummary, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { t } from '../i18n';
+import { clearSavedSets, savedSets, saveSets } from '../multi-search-core';
 import { startTaskbarTask } from '../taskbar';
 import { filterRepos, homeSections, needsAttention as summaryNeedsAttention, nextSort, parseHomePrefs, sortRepos, type HomeDensity, type HomeFilter, type HomeSort, type HomeView } from '../home-core';
 
@@ -60,15 +61,35 @@ export const useRepositoriesStore = defineStore('repositories', () => {
   async function changeGroups(action: RepoGroupAction): Promise<void> {
     groups.value = await api.changeRepoGroups(action);
   }
+  let setsMoved: Promise<void> | null = null;
+  /** Os conjuntos que a pesquisa guardava antes dos grupos viram grupos. Só saem das preferências depois de gravados; o que não deu fica para a próxima abertura. */
+  async function moveSavedSets(): Promise<void> {
+    const sets = savedSets();
+    if (!sets.length) return;
+    try {
+      const g = await api.changeRepoGroups({ type: 'importSets', sets });
+      const left = setsNotInGroups(g, sets);
+      if (left.length) saveSets(left);
+      else clearSavedSets();
+      const done = sets.length - left.length;
+      const text = [done ? t('groups.sets.moved', { n: done }) : '', left.length ? t('groups.sets.left', { n: left.length, max: MAX_REPO_GROUPS }) : ''].filter(Boolean).join(' ');
+      message.value = { kind: left.length ? 'error' : 'info', text };
+    } catch (e) {
+      message.value = { kind: 'error', text: t('groups.sets.failed', { error: errMsg(e) }) };
+    }
+  }
+  async function loadGroups(): Promise<void> {
+    await (setsMoved ??= moveSavedSets());
+    groups.value = await api.getRepoGroups();
+  }
   function toggleSection(key: string): void {
     collapsed.value = collapsed.value.includes(key) ? collapsed.value.filter((k) => k !== key) : [...collapsed.value, key];
   }
 
   async function load(): Promise<void> {
     try {
-      const [list, g] = await Promise.all([api.getKnownRepositories(), api.getRepoGroups().catch(() => groups.value)]);
+      const [list] = await Promise.all([api.getKnownRepositories(), loadGroups().catch(() => undefined)]);
       repos.value = list;
-      groups.value = g;
     } catch (e) {
       loadFailed.value = true;
       throw e;
@@ -208,5 +229,5 @@ export const useRepositoriesStore = defineStore('repositories', () => {
     await load();
   }
 
-  return { groups, view, collapsed, sections, isFavorite, changeGroups, toggleSection, loaded, loadFailed, expected, createDialog, summaries, working, progress, report, sort, dir, density, filters, setSort, toggleFilter, needsAttention, refreshSummaries, fetchAll, pullSafe, syncOne, repos, query, busy, message, filtered, load, scanRoots, scanPaths, addRepository, addPath, remove, touch };
+  return { groups, view, collapsed, sections, isFavorite, changeGroups, loadGroups, toggleSection, loaded, loadFailed, expected, createDialog, summaries, working, progress, report, sort, dir, density, filters, setSort, toggleFilter, needsAttention, refreshSummaries, fetchAll, pullSafe, syncOne, repos, query, busy, message, filtered, load, scanRoots, scanPaths, addRepository, addPath, remove, touch };
 });

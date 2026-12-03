@@ -232,6 +232,23 @@ await menu(`${card('site')}.querySelector('[data-testid="home-more"]').click()`,
 t.check('o menu do repositório também tira dos favoritos', (await t.count('[data-testid="home-no-favorites"]')) === 1);
 await view('Todos');
 
+// --- os conjuntos salvos da pesquisa (de antes dos grupos) viram grupos na primeira abertura ---
+for (const g of (await t.ev('window.gitNexus.getRepoGroups()')).groups) await t.ev(`window.gitNexus.changeRepoGroups({ type: 'delete', id: ${lit(g.id)} })`);
+await t.ev(`window.gitNexus.changeRepoGroups({ type: 'create', name: 'Front', repoIds: [${lit(ids.site)}] })`);
+const old = [{ name: 'Back', ids: [ids.api, ids.zelador] }, { name: 'Front', ids: [ids.loja] }];
+await t.ev(`localStorage.setItem('gitnexus.searchRepoSets', ${lit(JSON.stringify(old))}); localStorage.setItem('gitnexus.home', '{"view":"groups","sort":"name"}')`);
+await reload();
+await t.until(`document.querySelector('[data-group="Back"]')`, 8000);
+const moved = (await t.ev('window.gitNexus.getRepoGroups()')).groups.map((g) => `${g.name}:${g.repoIds.join()}`).join('|');
+t.check('conjuntos antigos: mesmo conteúdo, e o nome já usado por outro grupo ganha "(2)"', moved === `Front:${ids.site}|Back:${ids.api},${ids.zelador}|Front (2):${ids.loja}`, moved);
+t.check('aparecem na tela inicial com os repositórios', by(await secs(), 'Back').repos.join() === 'api,zelador' && by(await secs(), 'Front (2)').repos.join() === 'loja', await secs());
+t.check('o app avisa que os conjuntos agora são grupos', /2 conjuntos salvos da pesquisa agora são grupos/.test((await t.text('.msg')) ?? ''), await t.text('.msg'));
+t.check('as preferências antigas ficam limpas', (await t.ev(`localStorage.getItem('gitnexus.searchRepoSets')`)) === null);
+await t.shot('grupos-conjuntos-migrados');
+await reload();
+t.check('abrir de novo não repete os grupos nem o aviso', (await t.ev('window.gitNexus.getRepoGroups()')).groups.length === 3 && (await t.count('.msg')) === 0);
+await t.ev(`localStorage.removeItem('gitnexus.home')`);
+
 const appErrors = t.errors().filter((e) => !/favicon|Failed to fetch|ERR_CONNECTION|Failed to load resource/.test(String(e)));
 t.check('sem erros no console', appErrors.length === 0, appErrors);
 t.close();

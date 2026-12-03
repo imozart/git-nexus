@@ -282,7 +282,7 @@ Peças do renderer (não do kit: falam com a store e o `api`) que montam o `GnSe
 | `FindBar.vue` | Barra de pesquisa e substituição **do arquivo** aberto | dentro do `CodeEditor`; `role="search"`, contador `role="status"` ("3 de 12") |
 | `SearchWindow.vue` | Janela **Pesquisar no repositório** (`Ctrl+F`, `Ctrl+Shift+F`; `Ctrl+Shift+H` com "Substituir por") | um `GnDialog` com o campo, filtros, a lista de resultados e o arquivo editável embaixo; guarda as preferências em `gitnexus.searchWindow` |
 | `SearchFilters.vue` | Painel de filtros da janela (onde, pasta, novos, ignorados, contexto, agrupar) | só o formulário: quem refaz a busca é a janela |
-| `SearchRepos.vue` | Painel **Repositórios** da janela: onde pesquisar (os do catálogo do app), atalhos Todos / Abertos nas abas / Só este e os conjuntos salvos | só o formulário (`v-model` dos ids e dos conjuntos); `aria-pressed` no atalho que bate com a seleção; contador `role="status"` ("3 de 7 escolhidos") |
+| `SearchRepos.vue` | Painel **Repositórios** da janela: onde pesquisar (os do catálogo do app), atalhos Todos / Abertos nas abas / Só este, os favoritos e os grupos da tela inicial | `v-model` dos ids; os grupos vêm da store `repositories`; `aria-pressed` no atalho que bate com a seleção; contador `role="status"` ("3 de 7 escolhidos") |
 | `HistorySearch.vue` | Barra compacta **Buscar na história** do Grafo (#292, uma linha): o `GnSearchField` (Aa, ab, .*), os três modos (quando entrou ou saiu, linhas alteradas, mensagem) e **Buscar**; escopo, autor, período, arquivo ou máscara e seguir renomeações ficam no popover **Filtros** (com a contagem e chips removíveis); **Ctrl+F** e **/** focam o campo no Grafo; resumo dispensável; última busca lembrada por repositório; o chip do trecho (`-L`) | só o formulário (`v-model:hits`, `v-model:active`, `v-model:running`); região `role="search"`; contador `role="status"` educado; erro `role="alert"`; o resumo "primeira vez que entrou / última que saiu" são botões; **o selo (entrou +2, saiu −3, mudou −1 +2) é sempre texto**, a cor só reforça |
 | `SearchIndexBar.vue` | A linha do **índice de busca** da janela de pesquisa (situação, andamento, proposta "Acelerar as buscas neste repositório?", selo "Busca acelerada") e o diálogo (modo Automático, Sempre ou Nunca, limite de disco, criar, pausar, continuar, reconstruir, apagar) | `role="group"` nomeado; só a **mudança de situação** vai a um `role="status"` (o andamento muda a todo instante e não é anunciado); barra de progresso `role="progressbar"` com `aria-valuenow`; o selo é texto ("Busca acelerada · 2 arquivos conferidos"), não só cor; diálogo modal com o foco em "Fechar" e `Esc` fecha só ele |
 | `RepoViewSwitch.vue` | O **seletor de visão** de um repositório (uma aba por repositório): Staging, Grafo / Histórico, Ferramentas e Conflitos | `role="tablist"` nomeado, `role="tab"` com `aria-selected`/`aria-controls`, setas, Home e End; só a visão ativa entra na ordem do Tab; a contagem de conflitos é texto ("Conflitos (2)"); cada visão é um `role="tabpanel"` (`aria-labelledby`) montado na primeira visita e mantido com `v-show` |
@@ -309,12 +309,13 @@ A lista de repositórios (`views/ConnectionInterface.vue`) tem **um só HTML** p
 
 ## Tela inicial: favoritos e grupos
 
-- **Modelo:** `repo-groups.ts` (git-core), puro e com teste. Cada mudança é uma ação (`favorite`, `create`, `rename`, `delete`, `move`, `assign`).
+- **Modelo:** `repo-groups.ts` (git-core), puro e com teste. Cada mudança é uma ação (`favorite`, `create`, `rename`, `delete`, `move`, `assign`, `replace`, `transfer`, `importSets`).
 - **Onde fica:** `repo-groups.json`, na pasta de dados, separado do catálogo. Um arquivo estragado vira `.bad`; um de versão mais nova é lido, mas nunca regravado.
 - **Na tela:** `homeSections` divide a lista já filtrada e ordenada. Sem favoritos e na visão **Todos**, há uma seção só e nenhum título: a lista fica como era.
 - **Contagem:** um repositório em dois grupos aparece duas vezes, mas conta uma vez no contador.
 - **Arrastar:** `dropAction` (`repo-drag-core.ts`) diz o que muda ao soltar. Mover usa a ação `transfer`, que tira e põe numa gravação só. Pelo teclado, o caminho é **Grupos…**.
 - **Selecionar:** só conta o que está visível. O que a busca ou um filtro escondeu não é alterado.
+- **Conjuntos antigos da pesquisa:** `loadGroups` (store) os transforma em grupos com `importSets` e só então limpa `gitnexus.searchRepoSets`. Repetir não duplica. O que não coube no limite fica guardado para a próxima abertura (`saved-sets.test.ts`).
 - **Desempenho:** `home-200.mjs` mede a rolagem e a busca com 200 repositórios e 20 grupos.
 
 ## Ferramentas: menu lateral com grupos

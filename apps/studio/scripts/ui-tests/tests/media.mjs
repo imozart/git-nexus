@@ -410,6 +410,45 @@ scenes['grupos-arrastar'] = async () => {
   await t.ev(`localStorage.removeItem('gitnexus.home')`);
 };
 
+// ---------- Os conjuntos da pesquisa viram grupos (#307) ----------
+scenes['grupos-pesquisa'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  for (const r of await t.ev('window.gitNexus.getKnownRepositories()')) await t.ev(`window.gitNexus.removeRepository(${lit(r.id)})`);
+  for (const g of (await t.ev('window.gitNexus.getRepoGroups()')).groups) await t.ev(`window.gitNexus.changeRepoGroups({ type: 'delete', id: ${lit(g.id)} })`);
+  mkdirSync(DEMO, { recursive: true });
+  for (const n of ['api-pedidos', 'api-pagamentos', 'loja-web', 'app-celular', 'documentos']) {
+    rmSync(join(DEMO, n), { recursive: true, force: true });
+    await t.ev(`window.gitNexus.addRepositoryPath(${lit(mkRepo(DEMO, n, { files: { 'frete.js': `export const frete = 25; // ${n}\n` }, branch: 'main' }))})`);
+  }
+  const ids = Object.fromEntries((await t.ev('window.gitNexus.getKnownRepositories()')).map((r) => [r.name, r.id]));
+  const old = [{ name: 'Pagamentos', ids: [ids['api-pedidos'], ids['api-pagamentos']] }, { name: 'Telas', ids: [ids['loja-web'], ids['app-celular']] }];
+  await t.ev(`localStorage.setItem('gitnexus.searchRepoSets', ${lit(JSON.stringify(old))}); localStorage.setItem('gitnexus.home', JSON.stringify({ sort: 'name', density: 'compact', view: 'groups' })); localStorage.removeItem('gitnexus.searchWindow')`);
+  await reload();
+  await t.until(`document.querySelector('[data-group="Telas"]')`, 15000);
+  await t.until(`[...document.querySelectorAll('li.repo')].every((r) => !/carregando/i.test(r.textContent))`, 20000);
+  await frame('grupos-pesquisa', 1);
+  await t.ev(`document.querySelector('li.repo[data-repo="api-pedidos"] .repo__btns button').click()`);
+  await t.until(`document.querySelector('.rv__btns')`, 20000);
+  await t.key('f', 2);
+  await t.until(`document.querySelector('[data-testid="sw-repos-toggle"]')`, 8000);
+  await t.ev(`document.querySelector('[data-testid="sw-repos-toggle"]').click()`);
+  await t.until(`document.querySelector('[data-testid="sr-group"]')`, 8000);
+  await t.ev(`(() => { const i = document.querySelector('[data-testid="sw-dialog"] [data-testid="sf-input"], [data-testid="sf-input"]'); i.value = 'frete'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await sleep(1200);
+  await frame('grupos-pesquisa', 2);
+  await t.ev(`document.querySelector('[data-testid="sr-group"][data-group="Pagamentos"]').click()`);
+  await sleep(1200);
+  await frame('grupos-pesquisa', 3);
+  await t.ev(`document.querySelector('[data-testid="sr-chk-documentos"]').click()`);
+  await t.ev(`(() => { const i = document.querySelector('[data-testid="sr-group-name"]'); i.value = 'Pagamentos'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await sleep(1000);
+  await frame('grupos-pesquisa', 4);
+  await t.ev(`document.querySelector('[data-testid="sr-group-save"]').click()`);
+  await sleep(700);
+  await frame('grupos-pesquisa', 5);
+  await t.ev(`localStorage.removeItem('gitnexus.home'); localStorage.removeItem('gitnexus.searchWindow')`);
+};
+
 // ---------- Progresso no ícone (#331): a opção e os comandos (a barra de tarefas do sistema não aparece na página) ----------
 scenes['progresso-icone'] = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);

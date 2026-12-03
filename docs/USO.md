@@ -131,6 +131,7 @@ A tela inicial mostra, para cada repositório catalogado: **branch**, o **indica
 - **Grupos:** um repositório pode estar em vários. Excluir um grupo não tira os repositórios do catálogo nem do disco.
 - **Visões:** **Todos**, **Grupos** ou **Favoritos**. O app lembra a visão e o que está escondido.
 - **Busca e filtros:** valem dentro dos grupos. Um grupo sem resultado some.
+- **Pesquisa:** os mesmos grupos aparecem em [Pesquisar em vários repositórios](#pesquisar-em-vários-repositórios).
 
 ![Favoritos e grupos na tela inicial](media/interface/grupos-escuro.gif)
 
@@ -413,7 +414,17 @@ Para saber "onde isso aparece no meu conjunto de projetos?", o botão **Reposit�
 
 ![O painel Repositórios e os resultados por repositório](media/pesquisa/multi-resultados.png)
 
-- **Escolher:** marque os repositórios, filtre por nome ou caminho, ou use os atalhos **Todos**, **Abertos nas abas** e **Só este** (volta à pesquisa de sempre). Os **conjuntos** guardam uma escolha com nome ("Backend", "Front"): digite o nome e **Salvar conjunto**; clicar no conjunto aplica; o ✕ o apaga. O botão ganha o número escolhido e, com o painel fechado, o chip "3 repositórios" lembra onde a pesquisa está; **a última escolha é lembrada** ao reabrir a janela.
+- **Escolher:** marque os repositórios, filtre por nome ou caminho, ou use os atalhos **Todos**, **Abertos nas abas** e **Só este** (volta à pesquisa de sempre). O botão ganha o número escolhido e, com o painel fechado, o chip "3 repositórios" lembra onde a pesquisa está; **a última escolha é lembrada** ao reabrir a janela.
+- **Grupos:** são os [da tela inicial](#favoritos-e-grupos), com os favoritos na frente. Clique em um para pesquisar só nele.
+  - **Criar:** marque os repositórios, digite um nome e clique em **Salvar como grupo**.
+  - **Trocar o conteúdo:** digite o nome de um grupo que já existe e clique em **Atualizar grupo**.
+  - **Renomear ou excluir:** na tela inicial.
+  - **Conjuntos antigos:** viram grupos sozinhos na primeira abertura. Se já há um grupo com esse nome e outro conteúdo, o conjunto vira "Nome (2)".
+
+![Escolher um grupo na pesquisa](media/interface/grupos-pesquisa-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/grupos-pesquisa-claro.gif).
+
 - **Resultados:** agrupados por **repositório** e, dentro dele, por arquivo (o mesmo caminho em dois repositórios aparece uma vez em cada, sem se misturar). O repositório da aba ativa vem primeiro. O cabeçalho de cada um mostra a contagem e o **estado**, sempre em texto: *buscando…*, *concluído*, *erro*, *indisponível* (a pasta sumiu ou o disco não está ligado), *sem Git* ou *sem a revisão v9* (quando o escopo é um branch/tag e aquele repositório não o tem: não é erro). Clicar no cabeçalho recolhe o repositório; **Parar** no cabeçalho para só aquele, e o **Parar** da janela, todos. O contador diz "320 ocorrências em 41 arquivos de 3 repositórios".
 - **Como roda:** até 4 repositórios ao mesmo tempo (nunca mais que a metade dos núcleos do computador), no máximo **1.000 ocorrências por repositório** e **5.000 no total**: o que passa disso é cortado e o cabeçalho diz ("cortado no limite do repositório", "não coube no limite geral"), então um repositório enorme não esconde os outros. Um repositório com problema **nunca derruba** os demais. Não há "Carregar mais" nessa pesquisa.
 - **O arquivo de baixo** abre e **grava no repositório dono** da ocorrência (o selo mostra qual), com tudo o que a pesquisa de um repositório faz: codificação e fim de linha preservados, aviso de mudança por fora e a tela daquele repositório recarregando ao salvar. Histórico, Blame, copiar `caminho:linha` e abrir fora do app valem para ele. Os escopos *Alterados* e *Stage* valem para cada repositório; *Branch, tag ou commit* aceita um nome e quem não o tem aparece como "sem a revisão".
