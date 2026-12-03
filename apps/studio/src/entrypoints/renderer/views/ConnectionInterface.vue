@@ -15,6 +15,7 @@ import ConfirmDialog from '../components/ConfirmDialog.vue';
 import ContextMenu, { type MenuItem } from '../components/ContextMenu.vue';
 import RepoCreateDialog from '../components/RepoCreateDialog.vue';
 import RepoGroupsDialog from '../components/RepoGroupsDialog.vue';
+import RepoGroupsTransfer from '../components/RepoGroupsTransfer.vue';
 import { REPO_DRAG_TYPE, dropAction, readDrag, type RepoDrag } from '../repo-drag-core';
 import SyncIndicator from '../components/SyncIndicator.vue';
 
@@ -225,6 +226,21 @@ async function onDrop(e: DragEvent, s: HomeSection): Promise<void> {
   store.message = { kind: 'info', text: s.kind === 'ungrouped' ? t('groups.dropped.out', { name }) : t('groups.dropped.in', { name, group: sectionName(s) }) };
 }
 const removing = ref<RepoGroup | null>(null);
+/** Exportar ou importar grupos. */
+const transfer = ref<'export' | 'import' | null>(null);
+const viewMenu = ref<{ x: number; y: number } | null>(null);
+const viewItems = computed<MenuItem[]>(() => [
+  { id: 'export', label: t('groups.export.menu'), disabled: !store.groups.groups.length && !store.groups.favorites.length },
+  { id: 'import', label: t('groups.import.menu') },
+]);
+function openViewMenu(e: MouseEvent): void {
+  const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+  viewMenu.value = { x: Math.max(8, r.right - 200), y: r.bottom + 4 };
+}
+function onViewMenu(id: string): void {
+  viewMenu.value = null;
+  transfer.value = id === 'export' ? 'export' : 'import';
+}
 const groupMenu = ref<{ x: number; y: number; group: RepoGroup; index: number } | null>(null);
 const groupItems = computed<MenuItem[]>(() => [
   { id: 'rename', label: t('groups.rename') },
@@ -327,6 +343,7 @@ async function onMenu(id: string): Promise<void> {
       <span class="conn__grow" />
       <GnButton size="sm" :tone="selecting ? 'accent' : 'neutral'" :aria-pressed="selecting" data-testid="home-select" @click="toggleSelecting">{{ t('home.select') }}</GnButton>
       <GnButton v-if="store.view === 'groups'" size="sm" data-testid="home-new-group" @click="dialog = {}">{{ t('groups.newBtn') }}</GnButton>
+      <GnIconButton v-if="store.view === 'groups'" icon="more" :label="t('groups.moreAll')" data-testid="home-groups-more" @click="openViewMenu" />
       <GnButton size="sm" :disabled="!!store.progress" @click="store.refreshSummaries()">{{ t('home.refreshStatus') }}</GnButton>
       <GnButton size="sm" tone="accent" :disabled="!!store.progress" @click="store.fetchAll()">{{ t('home.fetchAll') }}<GnTooltip :text="t('home.fetchAllTitle')" /></GnButton>
       <GnButton size="sm" variant="primary" :disabled="!!store.progress" @click="store.pullSafe()">
@@ -359,7 +376,7 @@ async function onMenu(id: string): Promise<void> {
     <p v-if="store.busy" class="muted">{{ t('home.busy') }}</p>
     <p v-if="store.message" :class="['msg', `msg--${store.message.kind}`]">{{ store.message.text }}</p>
 
-    <!-- catálogo vazio: as três formas de começar (também é a porta do primeiro uso guiado) -->
+    <!-- catálogo vazio: as formas de começar (também é a porta do primeiro uso guiado) -->
     <section v-if="store.loaded && !store.repos.length && !store.busy" class="start" data-testid="home-start" :aria-label="t('home.empty')">
       <p class="start__lead">{{ t('home.empty') }} {{ t('home.start.hint') }}</p>
       <div class="start__grid">
@@ -377,6 +394,11 @@ async function onMenu(id: string): Promise<void> {
           <strong>{{ t('home.start.scan.title') }}</strong>
           <p class="muted">{{ t('home.start.scan.desc') }}</p>
           <GnButton data-testid="home-start-scan" @click="store.scanRoots()">{{ t('home.scan') }}</GnButton>
+        </div>
+        <div class="start__card">
+          <strong>{{ t('home.start.groups.title') }}</strong>
+          <p class="muted">{{ t('home.start.groups.desc') }}</p>
+          <GnButton data-testid="home-start-groups" @click="transfer = 'import'">{{ t('groups.import.menu') }}</GnButton>
         </div>
       </div>
     </section>
@@ -474,6 +496,8 @@ async function onMenu(id: string): Promise<void> {
       </template>
     </div>
     <ContextMenu v-if="groupMenu" focus-first :x="groupMenu.x" :y="groupMenu.y" :items="groupItems" @select="onGroupMenu" @close="groupMenu = null" />
+    <ContextMenu v-if="viewMenu" focus-first :x="viewMenu.x" :y="viewMenu.y" :items="viewItems" @select="onViewMenu" @close="viewMenu = null" />
+    <RepoGroupsTransfer v-if="transfer" :mode="transfer" @close="transfer = null" />
     <RepoGroupsDialog v-if="dialog" :repos="dialog.repos" :group="dialog.group" @close="dialog = null" />
     <ConfirmDialog v-if="removing" :title="t('groups.deleteTitle', { name: removing.name })" :lines="[t('groups.deleteText')]" :confirm-label="t('groups.delete')" danger @confirm="removeGroup" @cancel="removing = null" />
     <ContextMenu v-if="menu" focus-first :x="menu.x" :y="menu.y" :items="menuItems" @select="onMenu" @close="menu = null" />

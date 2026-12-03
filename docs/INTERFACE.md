@@ -309,12 +309,13 @@ A lista de repositórios (`views/ConnectionInterface.vue`) tem **um só HTML** p
 
 ## Tela inicial: favoritos e grupos
 
-- **Modelo:** `repo-groups.ts` (git-core), puro e com teste. Cada mudança é uma ação (`favorite`, `create`, `rename`, `delete`, `move`, `assign`, `replace`, `transfer`, `importSets`).
+- **Modelo:** `repo-groups.ts` (git-core), puro e com teste. Cada mudança é uma ação (`favorite`, `create`, `rename`, `delete`, `move`, `assign`, `replace`, `transfer`, `importSets`, `merge`).
 - **Onde fica:** `repo-groups.json`, na pasta de dados, separado do catálogo. Um arquivo estragado vira `.bad`; um de versão mais nova é lido, mas nunca regravado.
 - **Na tela:** `homeSections` divide a lista já filtrada e ordenada. Sem favoritos e na visão **Todos**, há uma seção só e nenhum título: a lista fica como era.
 - **Contagem:** um repositório em dois grupos aparece duas vezes, mas conta uma vez no contador.
 - **Arrastar:** `dropAction` (`repo-drag-core.ts`) diz o que muda ao soltar. Mover usa a ação `transfer`, que tira e põe numa gravação só. Pelo teclado, o caminho é **Grupos…**.
 - **Selecionar:** só conta o que está visível. O que a busca ou um filtro escondeu não é alterado.
+- **Exportar e importar:** `repo-groups-file.ts` (git-core) monta, lê e casa; o worker só lê os remotos e grava. O arquivo é tratado como não confiável: os caminhos dele só são **comparados** com repositórios achados aqui, nunca abertos. `remoteKey` tira usuário, senha, porta e parâmetros. `planRepoGroupsImport` não grava; `importRepoGroups` confere o limite de grupos antes de mexer no catálogo. Tela: `RepoGroupsTransfer.vue`; testes: `repo-groups-file.test.ts`, `repo-groups-import.test.ts` (git de verdade) e `grupos-arquivo.mjs`.
 - **Conjuntos antigos da pesquisa:** `loadGroups` (store) os transforma em grupos com `importSets` e só então limpa `gitnexus.searchRepoSets`. Repetir não duplica. O que não coube no limite fica guardado para a próxima abertura (`saved-sets.test.ts`).
 - **Desempenho:** `home-200.mjs` mede a rolagem e a busca com 200 repositórios e 20 grupos.
 

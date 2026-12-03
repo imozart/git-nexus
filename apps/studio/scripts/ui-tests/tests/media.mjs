@@ -449,6 +449,71 @@ scenes['grupos-pesquisa'] = async () => {
   await t.ev(`localStorage.removeItem('gitnexus.home'); localStorage.removeItem('gitnexus.searchWindow')`);
 };
 
+// ---------- Exportar e importar grupos (#307) ----------
+scenes['grupos-arquivo'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  const wipe = async () => {
+    for (const r of await t.ev('window.gitNexus.getKnownRepositories()')) await t.ev(`window.gitNexus.removeRepository(${lit(r.id)})`);
+    for (const g of (await t.ev('window.gitNexus.getRepoGroups()')).groups) await t.ev(`window.gitNexus.changeRepoGroups({ type: 'delete', id: ${lit(g.id)} })`);
+  };
+  const make = (dir, name, remote) => {
+    rmSync(join(DEMO, dir, name), { recursive: true, force: true });
+    mkdirSync(join(DEMO, dir), { recursive: true });
+    const p = mkRepo(join(DEMO, dir), name, { files: { 'a.txt': 'a\n' }, branch: 'main' });
+    if (remote) git(p, 'remote', 'add', 'origin', remote);
+    return p;
+  };
+  const click = async (s, wait = 400) => {
+    await t.ev(`document.querySelector(${lit(s)}).click()`);
+    await sleep(wait);
+  };
+  await wipe();
+  const all = [['api-pedidos', 'https://exemplo.com/loja/api-pedidos.git'], ['api-pagamentos', 'https://exemplo.com/loja/api-pagamentos.git'], ['loja-web', 'https://exemplo.com/loja/loja-web.git'], ['documentos', '']];
+  for (const [n, u] of all) await t.ev(`window.gitNexus.addRepositoryPath(${lit(make('computador-1', n, u))})`);
+  const ids = Object.fromEntries((await t.ev('window.gitNexus.getKnownRepositories()')).map((r) => [r.name, r.id]));
+  const change = (a) => t.ev(`window.gitNexus.changeRepoGroups(JSON.parse(${lit(JSON.stringify(a))}))`);
+  await change({ type: 'create', name: 'Pagamentos', repoIds: [ids['api-pagamentos'], ids['api-pedidos']] });
+  await change({ type: 'create', name: 'Telas', repoIds: [ids['loja-web'], ids.documentos] });
+  await t.ev(`localStorage.setItem('gitnexus.home', JSON.stringify({ sort: 'name', density: 'compact', view: 'groups' }))`);
+  await reload();
+  await t.until(`document.querySelector('[data-testid="home-groups-more"]')`, 15000);
+  await t.until(`[...document.querySelectorAll('li.repo')].every((r) => !/carregando/i.test(r.textContent))`, 20000);
+  await t.ev(`(() => { HTMLAnchorElement.prototype.click = function () {}; const o = URL.createObjectURL.bind(URL); URL.createObjectURL = (b) => { b.text().then((x) => (window.__exp = x)); return o(b); }; })()`);
+  await click('[data-testid="home-groups-more"]');
+  await frame('grupos-arquivo', 1);
+  await t.ev(`[...document.querySelectorAll('.ctx__item')].find((i) => i.textContent.trim() === 'Exportar grupos…').click()`);
+  await t.until(`document.querySelector('[data-testid="groups-export-sum"]')`, 15000);
+  await frame('grupos-arquivo', 2);
+  await click('[data-testid="groups-export-go"]', 700);
+  const file = join(DEMO, 'gitnexus-grupos.json');
+  writeFileSync(file, await t.ev('window.__exp'));
+  await wipe();
+  for (const [n, u] of all) make('computador-2', n === 'documentos' ? 'textos' : n, u.replace('https://exemplo.com/', 'git@exemplo.com:'));
+  await t.ev(`localStorage.setItem('gitnexus.home', JSON.stringify({ sort: 'name', density: 'compact', view: 'all' }))`);
+  await reload();
+  await t.until(`document.querySelector('[data-testid="home-start-groups"]')`, 15000);
+  await frame('grupos-arquivo', 3);
+  await click('[data-testid="home-start-groups"]');
+  const doc = (await t.send('DOM.getDocument', {})).result.root.nodeId;
+  const node = (await t.send('DOM.querySelector', { nodeId: doc, selector: '[data-testid="groups-import-file"]' })).result.nodeId;
+  await t.send('DOM.setFileInputFiles', { nodeId: node, files: [file] });
+  await t.until(`document.querySelector('.rt__list li')`, 10000);
+  await t.ev(`(() => { const e = document.querySelector('[data-testid="groups-root"]'); e.value = ${lit(join(DEMO, 'computador-2'))}; e.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await click('[data-testid="groups-root-go"]');
+  await t.until(`/3 de 4/.test(document.querySelector('[data-testid="groups-import-sum"]').textContent)`, 15000);
+  await frame('grupos-arquivo', 4);
+  await t.ev(`document.querySelector('.rt__list li[data-repo="documentos"] .cbx__btn').click()`);
+  await t.until(`document.querySelector('.cbx__opt')`, 5000);
+  await t.ev(`[...document.querySelectorAll('.cbx__opt')].find((o) => /^textos/.test(o.textContent.trim())).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))`);
+  await sleep(400);
+  await frame('grupos-arquivo', 5);
+  await click('[data-testid="groups-import-go"]');
+  await t.until(`document.querySelector('[data-group="Telas"] li.repo')`, 15000);
+  await t.until(`[...document.querySelectorAll('li.repo')].every((r) => !/carregando/i.test(r.textContent))`, 20000);
+  await frame('grupos-arquivo', 6);
+  await t.ev(`localStorage.removeItem('gitnexus.home')`);
+};
+
 // ---------- Progresso no ícone (#331): a opção e os comandos (a barra de tarefas do sistema não aparece na página) ----------
 scenes['progresso-icone'] = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);

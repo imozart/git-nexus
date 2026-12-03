@@ -1,4 +1,5 @@
 import type { RepoGroupAction, RepoGroups } from '../repo-groups.js';
+import type { GroupsExport, GroupsImportPlan } from '../repo-groups-file.js';
 import type { AskpassRequest } from '../askpass-pure.js';
 import type { HistoryFilter } from '../history-filter.js';
 import type { CommitGraphResult } from '../commit-graph-rule.js';
@@ -133,6 +134,12 @@ export interface GitNexusIPC {
   getRepoGroups(): Promise<RepoGroups>;
   /** Muda os grupos ou os favoritos (uma mudança por vez) e devolve como ficou. */
   changeRepoGroups(action: RepoGroupAction): Promise<RepoGroups>;
+  /** O conteúdo do arquivo de grupos. `root` nulo: usa a pasta em comum dos repositórios. Só lê. */
+  exportRepoGroups(root: string | null): Promise<GroupsExport>;
+  /** Casa um arquivo de grupos com o catálogo e, com `root`, com os repositórios dentro dela. Não grava nada. */
+  planRepoGroupsImport(text: string, root: string | null): Promise<GroupsImportPlan>;
+  /** Grava: `paths[i]` é o repositório daqui para o item `i` do arquivo (nulo: fica de fora). Quem não está no catálogo entra nele. */
+  importRepoGroups(text: string, paths: (string | null)[], favorites: boolean): Promise<RepoGroups>;
   /** Como os commits deste repositório são assinados (commit.gpgsign, gpg.format, user.signingkey). */
   getSigningInfo(repoPath: string): Promise<SigningInfo>;
   /** As chaves editáveis do `git config` nos escopos global e do repositório (`repoPath` null: só o global). */

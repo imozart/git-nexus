@@ -51,6 +51,8 @@ const messages = {
   'groups.err.sameName': 'Já existe um grupo chamado {name}.',
   'groups.err.tooMany': 'O limite é de {max} grupos.',
   'groups.err.gone': 'Este grupo não existe mais.',
+  'groups.err.notGroupsFile': 'Este arquivo não é uma exportação de grupos do GitNexus.',
+  'groups.err.newerFile': 'O arquivo é de uma versão mais nova do GitNexus. Atualize o app para importá-lo.',
   'groups.err.newer': 'Os grupos foram gravados por uma versão mais nova do GitNexus. Atualize o app para mudá-los.',
   'window.err.material': 'Pedido de material da janela inválido.',
   'window.err.taskbar': 'Andamento da barra de tarefas inválido.',

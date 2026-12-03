@@ -97,9 +97,9 @@ Cada repositório é um **cartão** em três linhas: nome, branch e selos (alter
 
 **Filtros** (valem juntos, e o contador "Mostrando N de M" diz o resultado): **Só com pendências** (alterações, commits para enviar ou receber, remota apagada), **Atrás do remoto**, **Sem upstream** e **Com conflito**. A busca por nome ou caminho continua.
 
-**Catálogo vazio.** Sem nenhum repositório, a tela explica as três formas de começar, cada uma com o botão: adicionar uma pasta que já é repositório, clonar de um endereço e varrer uma pasta raiz.
+**Catálogo vazio.** Sem nenhum repositório, a tela explica as quatro formas de começar, cada uma com o botão: adicionar uma pasta que já é repositório, clonar de um endereço, varrer uma pasta raiz e importar grupos.
 
-![Catálogo vazio: as três formas de começar](media/interface/inicio-vazio-claro.png)
+![Catálogo vazio: as quatro formas de começar](media/interface/inicio-vazio-claro.png)
 
 **Tema claro:** [confortável](media/interface/inicio-confortavel-claro.png), [compacto](media/interface/inicio-compacto-claro.png), [tabela](media/interface/inicio-tabela-claro.png) e [o menu "mais"](media/interface/inicio-menu-mais-claro.png).
 
@@ -125,6 +125,8 @@ A tela inicial mostra, para cada repositório catalogado: **branch**, o **indica
 | tirar de um grupo | arraste até **Sem grupo** ou desmarque em **Grupos…** |
 | mexer em vários de uma vez | clique em **Selecionar**, marque e use **Grupos…** ou arraste um deles |
 | renomear, mover ou excluir um grupo | use o menu ao lado do nome do grupo |
+| levar os grupos para outro computador | na visão **Grupos**, abra o menu **…** e clique em **Exportar grupos…** |
+| trazer grupos de um arquivo | no mesmo menu, **Importar grupos…** (com o catálogo vazio, o botão fica na tela inicial) |
 | esconder uma parte da lista | clique no nome dela |
 
 - **Favoritos:** ficam no topo da tela e sobem na paleta (Ctrl+K).
@@ -132,6 +134,19 @@ A tela inicial mostra, para cada repositório catalogado: **branch**, o **indica
 - **Visões:** **Todos**, **Grupos** ou **Favoritos**. O app lembra a visão e o que está escondido.
 - **Busca e filtros:** valem dentro dos grupos. Um grupo sem resultado some.
 - **Pesquisa:** os mesmos grupos aparecem em [Pesquisar em vários repositórios](#pesquisar-em-vários-repositórios).
+
+#### Exportar e importar grupos
+
+- **O que vai no arquivo:** os grupos, os favoritos, o caminho de cada repositório dentro da **pasta raiz** e os endereços dos remotos. Não vão senhas nem o caminho completo.
+- **Como o app acha cada repositório:** primeiro pelo **remoto** (https e ssh contam como iguais), depois pelo **caminho** dentro da pasta que você indicar. Com dois candidatos iguais, ele não adivinha: você escolhe na lista.
+- **O que muda ao importar:** os grupos que você já tem continuam. Um grupo com o mesmo nome ganha os repositórios do arquivo. Quem foi achado na pasta entra no catálogo.
+- **Antes de gravar:** nada muda até você clicar em **Importar**.
+
+![Exportar e importar grupos](media/interface/grupos-arquivo-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/grupos-arquivo-claro.gif).
+
+#### Como fica na tela
 
 ![Favoritos e grupos na tela inicial](media/interface/grupos-escuro.gif)
 

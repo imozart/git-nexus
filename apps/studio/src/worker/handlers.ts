@@ -148,7 +148,12 @@ import {
   applyRepoGroupAction,
   dropFromRepoGroups,
   parseRepoGroups,
+  buildGroupsFile,
+  matchGroupsFile,
+  parseGroupsFile,
+  remoteKey,
   type RepoGroupAction,
+  type GroupsImportPlan,
   type RepoGroups,
   tm,
   SearchIndexes,
@@ -287,6 +292,30 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
     return meta;
   }
 
+  /** Os endereços dos remotos de um repositório, em forma de chave e com o `origin` primeiro. Sem acesso à pasta: nenhum. */
+  async function remotesOf(path: string): Promise<string[]> {
+    const r = await runGit(path, ['config', '--local', '--get-regexp', '^remote\\..*\\.url$'], { check: false }).catch(() => null);
+    const list = (r?.stdout ?? '').split('\n').flatMap((l) => {
+      const at = l.indexOf(' ');
+      const key = at > 0 ? remoteKey(l.slice(at + 1)) : null;
+      return key ? [{ key, first: l.slice(0, at) === 'remote.origin.url' }] : [];
+    });
+    return [...new Set(list.sort((a, b) => Number(b.first) - Number(a.first)).map((x) => x.key))];
+  }
+  async function remotesOfAll(repos: readonly RepositoryMeta[]): Promise<Record<string, string[]>> {
+    const out: Record<string, string[]> = {};
+    let i = 0;
+    await Promise.all(
+      Array.from({ length: Math.min(6, repos.length) }, async () => {
+        while (i < repos.length) {
+          const r = repos[i++]!;
+          out[r.id] = await remotesOf(r.path);
+        }
+      }),
+    );
+    return out;
+  }
+
   const methods = {
     scanDirectories: async (roots: string[]) => {
       const found = await scanDirectories(roots);
@@ -302,6 +331,38 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
         if (newer) throw new Error(tm('groups.err.newer'));
         return saveGroups(applyRepoGroupAction(data, action, randomUUID));
       }),
+    exportRepoGroups: async (root: string | null) => {
+      const { data } = await serial(loadGroups);
+      const used = new Set([...data.favorites, ...data.groups.flatMap((g) => g.repoIds)]);
+      const list = (await loadRepos()).filter((r) => used.has(r.id));
+      return buildGroupsFile(data, list, await remotesOfAll(list), root);
+    },
+    planRepoGroupsImport: async (text: string, root: string | null): Promise<GroupsImportPlan> => {
+      const file = parseGroupsFile(String(text));
+      const known = await loadRepos();
+      const ids = new Set(known.map((r) => r.id));
+      const found = root ? (await scanDirectories([resolve(root)])).filter((r) => !ids.has(r.id)) : [];
+      const all = [...known, ...found];
+      const remotes = await remotesOfAll(all);
+      const locals = all.map((r) => ({ name: r.name, path: r.path, remotes: remotes[r.id] ?? [], known: ids.has(r.id) }));
+      return { file, locals, matches: matchGroupsFile(file, locals, root ? resolve(root) : '') };
+    },
+    importRepoGroups: async (text: string, paths: (string | null)[], favorites: boolean): Promise<RepoGroups> => {
+      const file = parseGroupsFile(String(text));
+      const now = await serial(loadGroups);
+      if (now.newer) throw new Error(tm('groups.err.newer'));
+      const byPath = new Map((await loadRepos()).map((r) => [r.path, r.id]));
+      const chosen = file.repos.map((_, i) => (typeof paths?.[i] === 'string' && paths[i] ? paths[i]! : null));
+      const action = (idOf: (path: string) => string): RepoGroupAction => {
+        const repoIds = (at: number[]): string[] => at.flatMap((i) => (chosen[i] ? [idOf(chosen[i]!)] : []));
+        const groups = file.groups.map((g) => ({ name: g.name, repoIds: repoIds(g.repos), empty: !g.repos.length })).filter((g) => g.empty || g.repoIds.length);
+        return { type: 'merge', groups, favorites: favorites ? repoIds(file.favorites) : [] };
+      };
+      // confere antes de mexer no catálogo: se os grupos não couberem, nada muda
+      applyRepoGroupAction(now.data, action((p) => p), randomUUID);
+      for (const p of new Set(chosen)) if (p && !byPath.has(p)) byPath.set(p, (await register(p)).id);
+      return methods.changeRepoGroups(action((p) => byPath.get(p)!));
+    },
     getSigningInfo: (repoPath: string) => getSigningInfo(repoPath),
     getGitConfig: (repoPath: string | null) => getGitConfig(repoPath),
     setGitConfig: (repoPath: string | null, scope: GitConfigScope, key: GitConfigKey, value: string | null) => setGitConfig(repoPath, scope, key, value),
