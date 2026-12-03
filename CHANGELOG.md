@@ -4,6 +4,35 @@ Tudo o que mudou no GitNexus, por versão. As versões seguem o [SemVer](https:/
 
 Este arquivo é **gerado a partir dos commits (Conventional Commits)** a cada release estável, no mesmo commit `chore(release)` que grava a versão: não é preciso editá-lo à mão. Cada versão lista **todos** os commits entre a estável anterior e ela, agrupados por tipo (novidades, correções, testes, CI…); só o commit de registro da própria release fica de fora. Os pacotes para baixar estão em cada [release](https://github.com/imozart/git-nexus/releases).
 
+## [1.29.0] - 2026-12-03
+
+### ✨ Novidades
+
+- **studio:** efeito translúcido na faixa de abas como opção ([`4ac465e`](https://github.com/imozart/git-nexus/commit/4ac465e395696de6bba001ee8f3a6ce364f20eac))
+- **studio:** andamento no ícone da barra de tarefas e do Dock ([`e3e0e5e`](https://github.com/imozart/git-nexus/commit/e3e0e5e07fe3a78e9863abe6f06a822b4a501e31))
+- **studio:** detalhe ao lado da lista em Operações e Tags ([`d109db5`](https://github.com/imozart/git-nexus/commit/d109db5002b8f2cbdfb3654a09fc41bea413971d))
+- **studio:** abrir conflitos num mesclador externo ([`afb721f`](https://github.com/imozart/git-nexus/commit/afb721fc4781064bc19c83384319f3dc81b81210))
+- **studio:** cabeçalhos e painéis se ajustam ao próprio espaço ([`3be7459`](https://github.com/imozart/git-nexus/commit/3be74598a5f0cddf2722621f51052a36bac78beb))
+- **studio:** novas opções de Busca e Git nas Configurações ([`a1682c4`](https://github.com/imozart/git-nexus/commit/a1682c4e4643f223a05ae72271d7e44c30888fbb))
+- **studio:** novas opções de Geral e Aparência nas Configurações ([`9f86d66`](https://github.com/imozart/git-nexus/commit/9f86d66791740a5e8b11f676d114ad8364fde808))
+- **studio:** escolher o editor e o terminal nas Configurações ([`ce8e720`](https://github.com/imozart/git-nexus/commit/ce8e72093603af8fb644063f9d5e7bfa9b186d3d))
+- **ui-kit:** skeleton com reflexo nas listas que carregam ([`6948d6a`](https://github.com/imozart/git-nexus/commit/6948d6a7e94032929a2f3ee51f46b5cebedebd06))
+- **ui-kit:** transições na troca de visão, na faixa de operação e nos avisos ([`988c98f`](https://github.com/imozart/git-nexus/commit/988c98fe740b0aa7fdddab6bedea76c69c8c0b99))
+
+### 🐛 Correções
+
+- **git-core:** índice de busca não é usado enquanto é apagado ([`f0a92e5`](https://github.com/imozart/git-nexus/commit/f0a92e54b2c17302ae8fd94974f1d8a42d68909c))
+- **git-core:** índice de busca estragado é refeito uma vez só ([`f024250`](https://github.com/imozart/git-nexus/commit/f024250f7b7edabb0d75da7adc56c655d6105082))
+- **studio:** textos das ferramentas externas nos arquivos de tradução ([`9012119`](https://github.com/imozart/git-nexus/commit/90121195ffa36b30c30cb0819c2c1480458c4551))
+
+### 📚 Documentação
+
+- capturas do Grafo no tema claro (filtros, detalhe e comparação) ([`72ad239`](https://github.com/imozart/git-nexus/commit/72ad23999df6acc3007c79041de33304847bed2d))
+
+### 🧪 Testes
+
+- **studio:** navegador dos testes não baixa componentes nem extensões ([`96aa73a`](https://github.com/imozart/git-nexus/commit/96aa73aa93b48d9480443a65478b10c258ad59ce))
+
 ## [1.28.0] - 2026-12-02
 
 ### ✨ Novidades
@@ -631,6 +660,7 @@ Este arquivo é **gerado a partir dos commits (Conventional Commits)** a cada re
 
 - Initial commit ([`3836781`](https://github.com/imozart/git-nexus/commit/3836781649b234584ffc6d07731856ed0a7d186a))
 
+[1.29.0]: https://github.com/imozart/git-nexus/compare/v1.28.0...v1.29.0
 [1.28.0]: https://github.com/imozart/git-nexus/compare/v1.27.0...v1.28.0
 [1.27.0]: https://github.com/imozart/git-nexus/compare/v1.26.0...v1.27.0
 [1.26.0]: https://github.com/imozart/git-nexus/compare/v1.25.0...v1.26.0
