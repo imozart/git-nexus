@@ -376,6 +376,40 @@ scenes['grupos'] = async () => {
   await t.ev(`localStorage.removeItem('gitnexus.home')`);
 };
 
+// ---------- Arrastar para um grupo e selecionar vários (#307) ----------
+scenes['grupos-arrastar'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  for (const r of await t.ev('window.gitNexus.getKnownRepositories()')) await t.ev(`window.gitNexus.removeRepository(${lit(r.id)})`);
+  for (const g of (await t.ev('window.gitNexus.getRepoGroups()')).groups) await t.ev(`window.gitNexus.changeRepoGroups({ type: 'delete', id: ${lit(g.id)} })`);
+  mkdirSync(DEMO, { recursive: true });
+  for (const n of ['api-pedidos', 'api-pagamentos', 'loja-web', 'app-celular', 'documentos']) {
+    rmSync(join(DEMO, n), { recursive: true, force: true });
+    await t.ev(`window.gitNexus.addRepositoryPath(${lit(mkRepo(DEMO, n, { files: { 'a.txt': 'a\n' }, branch: 'main' }))})`);
+  }
+  const ids = Object.fromEntries((await t.ev('window.gitNexus.getKnownRepositories()')).map((r) => [r.name, r.id]));
+  const change = (a) => t.ev(`window.gitNexus.changeRepoGroups(JSON.parse(${lit(JSON.stringify(a))}))`);
+  await change({ type: 'create', name: 'Pagamentos', repoIds: [ids['api-pagamentos'], ids['api-pedidos']] });
+  await change({ type: 'create', name: 'Telas', repoIds: [ids['loja-web']] });
+  await t.ev(`localStorage.setItem('gitnexus.home', JSON.stringify({ sort: 'name', density: 'compact', view: 'groups' }))`);
+  await reload();
+  await t.until(`document.querySelectorAll('li.repo').length >= 5`, 15000);
+  await t.until(`[...document.querySelectorAll('li.repo')].every((r) => !/carregando/i.test(r.textContent))`, 20000);
+  await frame('grupos-arrastar', 1);
+  await t.ev(`(() => { window.__dt = new DataTransfer(); window.__fire = (s, type) => document.querySelector(s).dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: window.__dt })); window.__fire('li.repo[data-repo="app-celular"]', 'dragstart'); window.__fire('[data-group="Telas"]', 'dragover'); })()`);
+  await frame('grupos-arrastar', 2);
+  await t.ev(`window.__fire('[data-group="Telas"]', 'drop')`);
+  await t.until(`document.querySelector('[data-group="Telas"] li.repo[data-repo="app-celular"]')`, 5000);
+  await frame('grupos-arrastar', 3);
+  await t.ev(`document.querySelector('[data-testid="home-select"]').click()`);
+  await sleep(300);
+  for (const n of ['api-pedidos', 'documentos']) await t.ev(`document.querySelector('li.repo[data-repo="${n}"] .repo__main').click()`);
+  await frame('grupos-arrastar', 4);
+  await t.ev(`document.querySelector('[data-testid="home-pick-groups"]').click()`);
+  await t.until(`document.querySelector('[data-testid="groups-dialog"]')`, 5000);
+  await frame('grupos-arrastar', 5);
+  await t.ev(`localStorage.removeItem('gitnexus.home')`);
+};
+
 // ---------- Progresso no ícone (#331): a opção e os comandos (a barra de tarefas do sistema não aparece na página) ----------
 scenes['progresso-icone'] = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);

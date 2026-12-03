@@ -47,6 +47,14 @@ describe('applyRepoGroupAction', () => {
     expect(d.groups.map((g) => g.repoIds)).toEqual([['a', 'b'], ['c', 'a']]);
     expect(run(d, { type: 'assign', id: 'x', repoIds: ['a', 'zz'], on: false }).groups[0]!.repoIds).toEqual(['b']);
   });
+  it('transferir move de um grupo para outro; sem origem só põe, sem destino só tira', () => {
+    const ids = (d: RepoGroups) => d.groups.map((g) => g.repoIds.join(''));
+    expect(ids(run(two(), { type: 'transfer', repoIds: ['a'], from: 'x', to: 'y' }))).toEqual(['b', 'ca']);
+    expect(ids(run(two(), { type: 'transfer', repoIds: ['a'], to: 'y' }))).toEqual(['ab', 'ca']);
+    expect(ids(run(two(), { type: 'transfer', repoIds: ['a', 'b'], from: 'x' }))).toEqual(['', 'c']);
+    expect(run(two(), { type: 'transfer', repoIds: ['a'], from: 'x', to: 'x' })).toEqual(two());
+    expect(() => run(two(), { type: 'transfer', repoIds: ['a'], from: 'sumiu', to: 'y' })).toThrow();
+  });
   it('um grupo que não existe mais e uma ação desconhecida são recusados', () => {
     for (const a of [{ type: 'rename', id: 'q', name: 'z' }, { type: 'delete', id: 'q' }, { type: 'move', id: 'q', by: 1 }, { type: 'assign', id: 'q', repoIds: [], on: true }, { type: 'outra' }]) expect(() => run(two(), a as RepoGroupAction)).toThrow();
   });

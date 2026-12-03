@@ -15,6 +15,7 @@ import ConfirmDialog from '../components/ConfirmDialog.vue';
 import ContextMenu, { type MenuItem } from '../components/ContextMenu.vue';
 import RepoCreateDialog from '../components/RepoCreateDialog.vue';
 import RepoGroupsDialog from '../components/RepoGroupsDialog.vue';
+import { REPO_DRAG_TYPE, dropAction, readDrag, type RepoDrag } from '../repo-drag-core';
 import SyncIndicator from '../components/SyncIndicator.vue';
 
 const store = useRepositoriesStore();
@@ -156,16 +157,73 @@ function sectionText(s: HomeSection): string {
   const n = sectionTotals(s.repos, store.summaries);
   return [t('home.sec.total', { n: n.total }), n.changed ? t('home.sec.changed', { n: n.changed }) : '', n.behind ? t('home.sec.behind', { n: n.behind }) : ''].filter(Boolean).join(' · ');
 }
-async function change(action: RepoGroupAction): Promise<void> {
+async function change(action: RepoGroupAction): Promise<boolean> {
   try {
     await store.changeGroups(action);
+    return true;
   } catch (e) {
     store.message = { kind: 'error', text: errMsg(e) };
+    return false;
   }
 }
-const star = (r: RepositoryMeta): Promise<void> => change({ type: 'favorite', repoId: r.id, on: !store.isFavorite(r.id) });
+const star = (r: RepositoryMeta): Promise<boolean> => change({ type: 'favorite', repoId: r.id, on: !store.isFavorite(r.id) });
 /** Diálogo de grupos aberto: de um repositório, de um grupo (renomear) ou de um grupo novo. */
-const dialog = ref<{ repo?: RepositoryMeta; group?: RepoGroup } | null>(null);
+const dialog = ref<{ repos?: RepositoryMeta[]; group?: RepoGroup } | null>(null);
+
+// --- selecionar vários: um clique no cartão marca em vez de abrir ---
+const selecting = ref(false);
+const selected = ref<string[]>([]);
+/** Só o que existe no catálogo e aparece na lista agora: o que a busca ou o filtro escondeu não é alterado sem a pessoa ver. */
+const picked = computed(() => {
+  const visible = new Set(store.sections.flatMap((s) => s.repos.map((r) => r.id)));
+  return store.repos.filter((r) => visible.has(r.id) && selected.value.includes(r.id));
+});
+function toggleSelecting(): void {
+  selecting.value = !selecting.value;
+  selected.value = [];
+}
+function toggleSelected(id: string): void {
+  selected.value = selected.value.includes(id) ? selected.value.filter((x) => x !== id) : [...selected.value, id];
+}
+const selectAll = (): void => {
+  selected.value = [...new Set(store.sections.flatMap((s) => s.repos.map((r) => r.id)))];
+};
+const onCard = (r: RepositoryMeta): unknown => (selecting.value ? toggleSelected(r.id) : open(r));
+
+// --- arrastar para um grupo (pelo teclado: Grupos… no menu do repositório) ---
+const dragging = ref<RepoDrag | null>(null);
+const over = ref<string | null>(null);
+function onDragStart(e: DragEvent, r: RepositoryMeta, s: HomeSection): void {
+  const many = selecting.value && selected.value.includes(r.id) && picked.value.length > 1;
+  dragging.value = { ids: many ? picked.value.map((x) => x.id) : [r.id], from: s.group?.id };
+  e.dataTransfer?.setData(REPO_DRAG_TYPE, JSON.stringify(dragging.value));
+  if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copyMove';
+}
+function onDragEnd(): void {
+  dragging.value = null;
+  over.value = null;
+}
+/** Com Ctrl (⌥ no macOS) o repositório fica também no grupo de onde saiu. */
+const keeps = (e: DragEvent): boolean => e.ctrlKey || e.altKey;
+function onDragOver(e: DragEvent, s: HomeSection): void {
+  if (!dragging.value || !dropAction(dragging.value, s, keeps(e))) return;
+  e.preventDefault();
+  if (e.dataTransfer) e.dataTransfer.dropEffect = keeps(e) ? 'copy' : 'move';
+  over.value = s.key;
+}
+function onDragLeave(e: DragEvent, s: HomeSection): void {
+  if (over.value === s.key && !(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) over.value = null;
+}
+async function onDrop(e: DragEvent, s: HomeSection): Promise<void> {
+  const d = dragging.value && readDrag(e.dataTransfer?.getData(REPO_DRAG_TYPE), store.repos);
+  const actions = d && dropAction(d, s, keeps(e));
+  onDragEnd();
+  if (!d || !actions) return;
+  e.preventDefault();
+  const name = d.ids.length === 1 ? (store.repos.find((r) => r.id === d.ids[0])?.name ?? '') : t('home.sec.total', { n: d.ids.length });
+  for (const a of actions) if (!(await change(a))) return;
+  store.message = { kind: 'info', text: s.kind === 'ungrouped' ? t('groups.dropped.out', { name }) : t('groups.dropped.in', { name, group: sectionName(s) }) };
+}
 const removing = ref<RepoGroup | null>(null);
 const groupMenu = ref<{ x: number; y: number; group: RepoGroup; index: number } | null>(null);
 const groupItems = computed<MenuItem[]>(() => [
@@ -217,7 +275,7 @@ async function onMenu(id: string): Promise<void> {
   if (!r) return;
   try {
     if (id === 'star') await star(r);
-    else if (id === 'groups') dialog.value = { repo: r };
+    else if (id === 'groups') dialog.value = { repos: [r] };
     else if (id === 'folder') await api.showItemInFolder(r.path, '');
     else if (id === 'terminal') await api.openInTerminal(r.path, chosen('terminal'));
     else if (id === 'copy') {
@@ -267,6 +325,7 @@ async function onMenu(id: string): Promise<void> {
       </div>
       <span class="muted conn__count" :style="catalogLoading ? { visibility: 'hidden' } : undefined" role="status" data-testid="home-count">{{ countText }}</span>
       <span class="conn__grow" />
+      <GnButton size="sm" :tone="selecting ? 'accent' : 'neutral'" :aria-pressed="selecting" data-testid="home-select" @click="toggleSelecting">{{ t('home.select') }}</GnButton>
       <GnButton v-if="store.view === 'groups'" size="sm" data-testid="home-new-group" @click="dialog = {}">{{ t('groups.newBtn') }}</GnButton>
       <GnButton size="sm" :disabled="!!store.progress" @click="store.refreshSummaries()">{{ t('home.refreshStatus') }}</GnButton>
       <GnButton size="sm" tone="accent" :disabled="!!store.progress" @click="store.fetchAll()">{{ t('home.fetchAll') }}<GnTooltip :text="t('home.fetchAllTitle')" /></GnButton>
@@ -274,6 +333,14 @@ async function onMenu(id: string): Promise<void> {
         {{ t('home.pullSafe') }}
         <GnTooltip :text="t('home.pullSafeTitle')" />
       </GnButton>
+    </div>
+    <div v-if="selecting" class="conn__bar conn__pick" role="group" :aria-label="t('home.select')" data-testid="home-pick">
+      <span role="status" data-testid="home-picked">{{ t('home.picked', { n: picked.length }) }}</span>
+      <GnButton size="sm" data-testid="home-pick-all" @click="selectAll">{{ t('home.pickAll') }}</GnButton>
+      <GnButton size="sm" :disabled="!picked.length" data-testid="home-pick-none" @click="selected = []">{{ t('home.pickNone') }}</GnButton>
+      <GnButton size="sm" variant="primary" :disabled="!picked.length" data-testid="home-pick-groups" @click="dialog = { repos: picked }">{{ t('home.groups') }}</GnButton>
+      <span class="conn__grow" />
+      <GnButton size="sm" @click="toggleSelecting">{{ t('home.pickDone') }}</GnButton>
     </div>
     <p v-if="store.progress" class="muted">{{ t('home.progress', { label: store.progress.label, done: store.progress.done, total: store.progress.total }) }}</p>
     <div v-if="store.report" class="report">
@@ -345,7 +412,7 @@ async function onMenu(id: string): Promise<void> {
         </div>
       </div>
       <template v-else>
-      <component :is="titled ? 'section' : 'div'" v-for="p in parts" :key="p.key" class="sec" :aria-label="titled ? sectionName(p) : undefined" :data-section="p.key" :data-group="p.group?.name">
+      <component :is="titled ? 'section' : 'div'" v-for="p in parts" :key="p.key" class="sec" :class="{ 'sec--over': over === p.key }" :aria-label="titled ? sectionName(p) : undefined" :data-section="p.key" :data-group="p.group?.name" @dragover="onDragOver($event, p)" @dragleave="onDragLeave($event, p)" @drop="onDrop($event, p)">
       <header v-if="titled" class="sec__head">
         <GnButton size="sm" variant="ghost" class="sec__toggle" :aria-expanded="p.open" data-testid="home-section" @click="store.toggleSection(p.key)"><GnIcon :name="p.open ? 'chevron-down' : 'chevron-right'" /> <strong>{{ sectionName(p) }}</strong></GnButton>
         <span class="muted sec__sum" data-testid="home-section-sum">{{ sectionText(p) }}</span>
@@ -353,8 +420,9 @@ async function onMenu(id: string): Promise<void> {
       </header>
       <p v-if="p.open && p.group && !p.repos.length" class="muted sec__empty">{{ t('groups.empty') }}</p>
       <ul v-if="p.open && p.repos.length" class="conn__list" :class="`conn__list--${store.density}`" :aria-label="titled ? sectionName(p) : t('home.title')" :aria-busy="listBusy" data-testid="home-list">
-        <li v-for="r in p.rows" :key="r.id" class="repo" :data-repo="r.name" @dblclick="open(r)">
-          <div class="repo__main" @click="open(r)">
+        <li v-for="r in p.rows" :key="r.id" class="repo" :class="{ 'repo--picked': selecting && selected.includes(r.id) }" :data-repo="r.name" :draggable="titled" @dragstart="onDragStart($event, r, p)" @dragend="onDragEnd" @dblclick="selecting || open(r)">
+          <input v-if="selecting" type="checkbox" class="repo__pick" :checked="selected.includes(r.id)" :aria-label="t('home.pickOne', { name: r.name })" @change="toggleSelected(r.id)" />
+          <div class="repo__main" @click="onCard(r)">
             <div class="repo__c repo__c--name">
               <strong>{{ r.name }}</strong>
               <GnBadge v-if="r.isWsl" tone="accent">WSL2</GnBadge>
@@ -406,7 +474,7 @@ async function onMenu(id: string): Promise<void> {
       </template>
     </div>
     <ContextMenu v-if="groupMenu" focus-first :x="groupMenu.x" :y="groupMenu.y" :items="groupItems" @select="onGroupMenu" @close="groupMenu = null" />
-    <RepoGroupsDialog v-if="dialog" :repo="dialog.repo" :group="dialog.group" @close="dialog = null" />
+    <RepoGroupsDialog v-if="dialog" :repos="dialog.repos" :group="dialog.group" @close="dialog = null" />
     <ConfirmDialog v-if="removing" :title="t('groups.deleteTitle', { name: removing.name })" :lines="[t('groups.deleteText')]" :confirm-label="t('groups.delete')" danger @confirm="removeGroup" @cancel="removing = null" />
     <ContextMenu v-if="menu" focus-first :x="menu.x" :y="menu.y" :items="menuItems" @select="onMenu" @close="menu = null" />
     <ChangelogDialog v-if="showChangelog" @close="showChangelog = false" />
@@ -426,6 +494,7 @@ async function onMenu(id: string): Promise<void> {
   &__manual { display: flex; gap: 8px; margin-bottom: 10px; input { flex: 1; } }
   &__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
   &__bar--filters { margin-bottom: 12px; }
+  &__pick { padding: 6px 10px; border: 1px solid var(--gn-border); border-radius: var(--gn-radius); font-size: 12px; }
   &__search { flex: 1; min-width: 220px; }
   &__sort { display: inline-flex; align-items: center; gap: 6px; }
   &__lbl { font-size: 12px; }
@@ -442,6 +511,8 @@ async function onMenu(id: string): Promise<void> {
   &__toggle { min-width: 0; padding-left: 2px; strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
   &__sum { font-size: 12px; white-space: nowrap; }
   &__empty { padding: 4px 8px 8px; font-size: 12px; }
+  // onde o repositório arrastado vai cair
+  &--over { position: relative; &::after { content: ''; position: absolute; inset: 0; border: 2px dashed var(--gn-accent); border-radius: var(--gn-radius); pointer-events: none; } }
 }
 .muted { color: var(--gn-muted); margin: 0; }
 .state-err { color: var(--gn-danger); font-size: 12px; }
@@ -489,6 +560,8 @@ async function onMenu(id: string): Promise<void> {
   contain-intrinsic-size: auto 92px;
   &:hover { border-color: var(--gn-accent); }
   &__main { flex: 1; min-width: 0; cursor: pointer; }
+  &__pick { flex: none; margin: 0; cursor: pointer; }
+  &--picked { border-color: var(--gn-accent); }
   &__btns { display: flex; flex-shrink: 0; gap: 6px; }
   &__btns--skel { visibility: hidden; }
   &__star--on { color: var(--gn-warn); :deep(svg) { fill: currentColor; } }

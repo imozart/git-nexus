@@ -313,6 +313,9 @@ A lista de repositórios (`views/ConnectionInterface.vue`) tem **um só HTML** p
 - **Onde fica:** `repo-groups.json`, na pasta de dados, separado do catálogo. Um arquivo estragado vira `.bad`; um de versão mais nova é lido, mas nunca regravado.
 - **Na tela:** `homeSections` divide a lista já filtrada e ordenada. Sem favoritos e na visão **Todos**, há uma seção só e nenhum título: a lista fica como era.
 - **Contagem:** um repositório em dois grupos aparece duas vezes, mas conta uma vez no contador.
+- **Arrastar:** `dropAction` (`repo-drag-core.ts`) diz o que muda ao soltar. Mover usa a ação `transfer`, que tira e põe numa gravação só. Pelo teclado, o caminho é **Grupos…**.
+- **Selecionar:** só conta o que está visível. O que a busca ou um filtro escondeu não é alterado.
+- **Desempenho:** `home-200.mjs` mede a rolagem e a busca com 200 repositórios e 20 grupos.
 
 ## Ferramentas: menu lateral com grupos
 

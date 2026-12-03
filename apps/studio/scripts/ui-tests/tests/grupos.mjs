@@ -147,6 +147,78 @@ await t.ev(`document.documentElement.dataset.theme = 'light'`);
 await t.shot('grupos-claro');
 await t.ev(`document.documentElement.dataset.theme = 'dark'`);
 
+// --- arrastar ---
+/** Arrasta um repositório de uma seção para outra (com os eventos do navegador) e devolve se o destino aceitou. */
+const drag = (repo, from, to, ctrl = false) => t.ev(`(async () => {
+  const src = document.querySelector('[aria-label="${from}"] li.repo[data-repo="${repo}"]');
+  const dst = document.querySelector('.sec[aria-label="${to}"]');
+  const dt = new DataTransfer();
+  const ev = (el, type) => { const e = new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt, ctrlKey: ${ctrl} }); el.dispatchEvent(e); return e.defaultPrevented; };
+  ev(src, 'dragstart');
+  const ok = ev(dst, 'dragover');
+  await new Promise((r) => setTimeout(r, 60));
+  const marked = dst.classList.contains('sec--over');
+  if (ok) ev(dst, 'drop');
+  ev(src, 'dragend');
+  await new Promise((r) => setTimeout(r, 400));
+  return { ok, marked };
+})()`);
+const inSec = async (n) => (by(await secs(), n)?.repos ?? []).sort().join();
+const d1 = await drag('loja', 'Backend', 'Loja e site');
+t.check('arrastar de um grupo para outro move, e o destino fica marcado', d1.ok && d1.marked && (await inSec('Loja e site')) === 'api,loja' && (await inSec('Backend')) === 'api', [d1, await secs()]);
+t.check('o app diz o que mudou', /loja: agora em Loja e site/.test((await t.text('.msg')) ?? ''), await t.text('.msg'));
+await drag('loja', 'Loja e site', 'Backend', true);
+t.check('com Ctrl o repositório fica nos dois', (await inSec('Loja e site')) === 'api,loja' && (await inSec('Backend')) === 'api,loja');
+await drag('zelador', 'Sem grupo', 'Backend');
+t.check('arrastar quem não tem grupo põe no grupo', (await inSec('Backend')) === 'api,loja,zelador' && !by(await secs(), 'Sem grupo'));
+const same = await drag('api', 'Backend', 'Backend');
+t.check('soltar no próprio grupo não é aceito', same.ok === false && same.marked === false);
+await drag('zelador', 'Backend', 'Favoritos');
+t.check('arrastar para Favoritos marca a estrela e mantém o grupo', (await inSec('Favoritos')) === 'site,zelador' && (await inSec('Backend')) === 'api,loja,zelador');
+await t.ev(`${star('zelador')}.click()`);
+await sleep(300);
+
+// --- selecionar vários ---
+await t.ev(`document.querySelector('[data-testid="home-select"]').click()`);
+await t.until(`document.querySelector('[data-testid="home-pick"]')`, 5000);
+t.check('sem seleção, "Grupos…" fica desligado', (await t.ev(`document.querySelector('[data-testid="home-pick-groups"]').disabled`)) === true);
+await t.ev(`${card('zelador')}.querySelector('.repo__main').click()`);
+await sleep(200);
+t.check('no modo de seleção, clicar no cartão marca em vez de abrir', (await t.text('[data-testid="home-picked"]'))?.trim() === '1 selecionado' && (await t.count('[data-testid="repo-view-tab"]')) === 0);
+await t.ev(`${card('site')}.querySelector('.repo__pick').focus()`);
+await t.key(' ');
+await sleep(250);
+t.check('teclado: a barra de espaço marca a caixa, que tem nome', (await t.text('[data-testid="home-picked"]'))?.trim() === '2 selecionados' && (await t.ev(`${card('site')}.querySelector('.repo__pick').getAttribute('aria-label')`)) === 'Selecionar site', await t.text('[data-testid="home-picked"]'));
+await t.shot('grupos-selecao');
+await t.ev(`document.querySelector('[data-testid="home-pick-groups"]').click()`);
+await t.until(`document.querySelector('[data-testid="groups-dialog"]')`, 5000);
+t.check('o diálogo fala de vários, e um grupo com só alguns deles fica "parcial"', /Grupos de 2 repositórios/.test((await t.text('[data-testid="groups-dialog"]')) ?? '') && (await t.ev(`document.querySelector('input[data-group="Backend"]').indeterminate`)) === true);
+await t.ev(`document.querySelector('input[data-group="Loja e site"]').click()`);
+await sleep(400);
+await t.key('Escape');
+await sleep(250);
+t.check('os dois entram no grupo de uma vez', (await inSec('Loja e site')) === 'api,loja,site,zelador', await secs());
+const many = await drag('site', 'Loja e site', 'Backend');
+t.check('arrastar um selecionado leva todos os selecionados', many.ok && (await inSec('Loja e site')) === 'api,loja' && (await inSec('Backend')) === 'api,loja,site,zelador', await secs());
+await t.ev(`document.querySelector('[data-testid="home-pick-all"]').click()`);
+await sleep(200);
+t.check('"Selecionar todos" conta cada repositório uma vez', (await t.text('[data-testid="home-picked"]'))?.trim() === '4 selecionados');
+await t.ev(`(() => { const i = document.querySelector('.conn__search'); i.value = 'loja'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+await sleep(300);
+t.check('o que a busca escondeu não conta na seleção', (await t.text('[data-testid="home-picked"]'))?.trim() === '1 selecionado', await t.text('[data-testid="home-picked"]'));
+await t.ev(`(() => { const i = document.querySelector('.conn__search'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+await sleep(300);
+await t.ev(`document.querySelector('[data-testid="home-select"]').click()`);
+await sleep(200);
+t.check('sair da seleção tira as caixas', (await t.count('.repo__pick')) === 0);
+const ids = Object.fromEntries((await t.ev('window.gitNexus.getKnownRepositories()')).map((r) => [r.name, r.id]));
+const groupId = (await t.ev('window.gitNexus.getRepoGroups()')).groups.find((g) => g.name === 'Backend').id;
+await t.ev(`window.gitNexus.changeRepoGroups({ type: 'assign', id: ${lit(groupId)}, repoIds: [${lit(ids.zelador)}, ${lit(ids.site)}], on: false })`);
+const outro = (await t.ev('window.gitNexus.getRepoGroups()')).groups.find((g) => g.name === 'Loja e site').id;
+await t.ev(`window.gitNexus.changeRepoGroups({ type: 'assign', id: ${lit(outro)}, repoIds: [${lit(ids.loja)}], on: false })`);
+await t.ev('location.reload()');
+await ready();
+
 // --- excluir ---
 await groupMenu('Backend', 'Excluir grupo');
 await t.until(`document.querySelector('[role="alertdialog"]')`, 5000);

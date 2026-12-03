@@ -22,7 +22,9 @@ export type RepoGroupAction =
   | { type: 'rename'; id: string; name: string }
   | { type: 'delete'; id: string }
   | { type: 'move'; id: string; by: -1 | 1 }
-  | { type: 'assign'; id: string; repoIds: string[]; on: boolean };
+  | { type: 'assign'; id: string; repoIds: string[]; on: boolean }
+  /** Tira de `from` e põe em `to`, numa mudança só. Sem `from` só põe; sem `to` só tira. */
+  | { type: 'transfer'; repoIds: string[]; from?: string; to?: string };
 
 export const REPO_GROUPS_VERSION = 1;
 export const MAX_REPO_GROUPS = 50;
@@ -92,6 +94,15 @@ export function applyRepoGroupAction(d: RepoGroups, a: RepoGroupAction, newId: s
     case 'assign': {
       const list = ids(a.repoIds);
       return edit(a.id, (g) => ({ ...g, repoIds: a.on ? ids([...g.repoIds, ...list]) : g.repoIds.filter((x) => !list.includes(x)) }));
+    }
+    case 'transfer': {
+      // confere os dois antes de mudar qualquer um: um grupo que sumiu não pode deixar a mudança pela metade
+      if (a.from !== undefined) at(a.from);
+      if (a.to !== undefined) at(a.to);
+      let out = d;
+      if (a.to !== undefined) out = applyRepoGroupAction(out, { type: 'assign', id: a.to, repoIds: a.repoIds, on: true }, newId);
+      if (a.from !== undefined && a.from !== a.to) out = applyRepoGroupAction(out, { type: 'assign', id: a.from, repoIds: a.repoIds, on: false }, newId);
+      return out;
     }
     default:
       throw new Error(tm('groups.err.gone'));
