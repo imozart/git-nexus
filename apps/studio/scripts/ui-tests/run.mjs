@@ -72,6 +72,14 @@ async function runOne({ file, work, harness, dist, browser }) {
         '--window-size=1500,900',
         '--no-first-run',
         '--disable-gpu',
+        // nada de baixar componentes e extensões do navegador: cada teste usa um perfil novo, então o Edge baixava tudo de novo (1,3 GB em 4 minutos) e, morto no
+        // meio, deixava sobras na pasta temporária do sistema
+        '--disable-background-networking',
+        '--disable-component-update',
+        '--disable-component-extensions-with-background-pages',
+        '--disable-default-apps',
+        '--disable-extensions',
+        '--no-default-browser-check',
         // movimento reduzido: um teste que age logo depois de uma troca não pega a animação no meio. Quem testa movimento liga com Emulation.setEmulatedMedia
         '--force-prefers-reduced-motion',
         ...(process.env.CI ? ['--no-sandbox'] : []),
