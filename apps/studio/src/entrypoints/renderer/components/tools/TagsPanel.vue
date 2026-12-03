@@ -7,7 +7,10 @@ import type { RemoteTags, RepositoryMeta, TagInfo } from '@git-nexus/git-core/pu
 import { api, errMsg } from '../../api';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { dateLocale, t } from '../../i18n';
+import { countUnpushed, setUnpushed } from '../../tag-remote';
+import { useListDetail } from '../../use-list-detail';
 import ConfirmDialog from '../ConfirmDialog.vue';
+import ToolDetail from './ToolDetail.vue';
 
 const props = defineProps<{ repo: RepositoryMeta }>();
 const ws = useWorkspaceStore();
@@ -30,7 +33,10 @@ const shown = computed(() => {
   const q = filter.value.trim().toLowerCase();
   return q ? tags.value.filter((x) => `${x.name} ${x.subject} ${x.message ?? ''}`.toLowerCase().includes(q)) : tags.value;
 });
-const pushable = computed(() => tags.value.filter((x) => remote.value?.ok && !remote.value.names.includes(x.name)).length);
+const pushable = computed(() => countUnpushed(tags.value, remote.value) ?? 0);
+const root = ref<HTMLElement | null>(null);
+const keyOf = (x: TagInfo): string => x.name;
+const { split, selected, tabStop, toggle, onKey } = useListDetail(shown, keyOf, root);
 
 /** Recarrega a lista. NÃO limpa a mensagem da última ação (o erro de "nome inválido" some se a recarga o apagar). */
 async function load(): Promise<void> {
@@ -42,8 +48,21 @@ async function load(): Promise<void> {
   } finally {
     loading.value = false;
   }
-  // o que o remoto tem: consulta a rede, então fica separado e uma falha não atrapalha a lista
-  remote.value = await api.listRemoteTags(props.repo.path).catch(() => null);
+  await checkRemote();
+}
+
+const checking = ref(false);
+let remoteSeq = 0;
+/** O que o servidor tem: consulta a rede, então fica separado e uma falha não atrapalha a lista. Só este painel pergunta; o menu mostra o resultado. */
+async function checkRemote(): Promise<void> {
+  const mine = ++remoteSeq;
+  const id = props.repo.id;
+  checking.value = true;
+  const r = await api.listRemoteTags(props.repo.path).catch(() => null);
+  if (mine !== remoteSeq) return; // uma consulta mais nova já começou
+  remote.value = r;
+  checking.value = false;
+  setUnpushed(id, countUnpushed(tags.value, r));
 }
 
 /** Roda a ação, mostra o resultado e recarrega. `onResult` roda logo que a ação termina (antes de recarregar, que consulta a rede e demora). */
@@ -129,17 +148,32 @@ watch(() => ws.versions[props.repo.id], load);
     <div class="tg__bar">
       <input v-model="filter" class="tg__filter" :placeholder="t('tags.filter')" :aria-label="t('tags.filter')" />
       <GnButton size="sm" :disabled="!pushable" data-testid="tag-push-all" @click="push()">{{ t('tags.pushAll', { n: pushable }) }}<GnTooltip :text="t('tags.pushAllTip')" /></GnButton>
+      <GnButton size="sm" :disabled="checking" data-testid="tag-check" @click="checkRemote">{{ t('tags.check') }}<GnTooltip :text="t('tags.checkTip')" /></GnButton>
       <small v-if="remote && !remote.ok" class="muted">{{ t('tags.remoteUnknown') }}<GnTooltip :text="remote.message ?? ''" /></small>
     </div>
 
     <p v-if="!tags.length && !loading && !error" class="muted empty">{{ t('tags.empty') }}</p>
     <p v-else-if="tags.length && !shown.length" class="muted empty">{{ t('tags.noMatch') }}</p>
 
+    <div ref="root" class="tg__split" :class="{ 'tg__split--two': split && selected }" data-testid="tags-split">
     <ul class="tg__list">
       <li v-for="x in shown" :key="x.name" class="tag" :data-tag="x.name">
         <div class="tag__main">
           <div class="tag__line">
+          <GnButton
+            size="sm"
+            variant="ghost"
+            class="tag__pick"
+            :class="{ 'tag__pick--on': selected && keyOf(selected) === keyOf(x) }"
+            :aria-current="!!selected && keyOf(selected) === keyOf(x)"
+            :aria-expanded="split ? undefined : !!selected && keyOf(selected) === keyOf(x)"
+            :tabindex="tabStop(x) ? 0 : -1"
+            data-pick
+            @click="toggle(x)"
+            @keydown="onKey($event, x)"
+          >
             <strong class="tag__name">{{ x.name }}</strong>
+          </GnButton>
             <GnBadge :tone="x.annotated ? 'accent' : 'neutral'">{{ x.annotated ? t('tags.annotated') : t('tags.light') }}</GnBadge>
             <GnBadge v-if="remote?.ok" :tone="onRemote(x.name) ? 'success' : 'warn'">
               {{ onRemote(x.name) ? t('tags.onRemote') : t('tags.localOnly') }}
@@ -156,8 +190,11 @@ watch(() => ws.versions[props.repo.id], load);
           <GnButton size="sm" variant="ghost" tone="danger" data-testid="tag-delete" @click="confirm = { kind: 'delete-local', tag: x }">{{ t('tags.delete') }}</GnButton>
           <GnButton v-if="onRemote(x.name)" size="sm" variant="ghost" tone="danger" data-testid="tag-delete-remote" @click="confirm = { kind: 'delete-remote', tag: x }">{{ t('tags.deleteRemote') }}</GnButton>
         </div>
+        <ToolDetail v-if="!split && selected && keyOf(selected) === keyOf(x)" class="tag__detail" :repo="repo" :name="x.name" :hash="x.hash" />
       </li>
     </ul>
+    <ToolDetail v-if="split && selected" class="tg__detail" :repo="repo" :name="selected.name" :hash="selected.hash" />
+    </div>
 
     <ConfirmDialog
       v-if="confirm"
@@ -174,19 +211,23 @@ watch(() => ws.versions[props.repo.id], load);
 <style scoped lang="scss">
 .tg {
   padding: 16px 22px;
-  max-width: 980px;
   &__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; h2 { margin: 0 0 4px; font-size: 16px; } p { margin: 0; max-width: 720px; } }
-  &__new { display: grid; gap: 8px; margin: 14px 0; padding: 12px; border: 1px solid var(--gn-border); border-radius: var(--gn-radius); background: var(--gn-bg); input, textarea { font: inherit; padding: 6px 8px; color: var(--gn-text); background: var(--gn-surface); border: 1px solid var(--gn-border); border-radius: var(--gn-radius); &:focus { outline: none; border-color: var(--gn-accent); } } }
+  &__new { display: grid; gap: 8px; margin: 14px 0; padding: 12px; max-width: 980px; border: 1px solid var(--gn-border); border-radius: var(--gn-radius); background: var(--gn-bg); input, textarea { font: inherit; padding: 6px 8px; color: var(--gn-text); background: var(--gn-surface); border: 1px solid var(--gn-border); border-radius: var(--gn-radius); &:focus { outline: none; border-color: var(--gn-accent); } } }
   &__newbtns { display: flex; align-items: center; gap: 12px; }
-  &__bar { display: flex; align-items: center; gap: 10px; margin: 12px 0 8px; }
+  &__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin: 12px 0 8px; }
   &__filter { flex: 1; max-width: 320px; font: inherit; padding: 5px 8px; color: var(--gn-text); background: var(--gn-bg); border: 1px solid var(--gn-border); border-radius: var(--gn-radius); }
-  &__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+  &__split--two { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  &__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; min-width: 0; }
+  &__detail { position: sticky; top: 12px; max-height: calc(100vh - 140px); overflow: auto; }
 }
 .tag {
-  display: flex; align-items: flex-start; gap: 12px; padding: 8px 12px;
+  display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 12px; padding: 8px 12px;
   border: 1px solid var(--gn-border); border-radius: var(--gn-radius); background: var(--gn-bg);
-  &__main { flex: 1; min-width: 0; }
-  &__line { display: flex; align-items: center; gap: 8px; }
+  &__main { flex: 1 1 240px; min-width: 0; overflow-wrap: anywhere; }
+  &__detail { flex-basis: 100%; }
+  .tag__pick.gn-btn { min-width: 0; padding: 2px 6px; font: inherit; color: var(--gn-text); border: 1px solid transparent; &:focus-visible { outline: 2px solid var(--gn-accent); } }
+  .tag__pick--on.gn-btn { background: var(--gn-surface-2); border-color: var(--gn-accent); }
+  &__line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
   &__name { font-family: var(--gn-mono); }
   &__meta { font-size: 11px; margin-top: 2px; }
   &__msg { margin: 6px 0 0; padding: 6px 8px; font-size: 12px; white-space: pre-wrap; background: var(--gn-surface); border-radius: var(--gn-radius); }

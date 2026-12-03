@@ -41,6 +41,15 @@ const confirmDialog = async () => {
   await sleep(1200);
 };
 
+const size = async (w) => {
+  await t.send('Emulation.setDeviceMetricsOverride', { width: w, height: 900, deviceScaleFactor: 1, mobile: false });
+  await sleep(600);
+};
+const detail = () => t.ev(`(() => { const d = [...document.querySelectorAll('[data-testid="tool-detail"]')].find((e) => e.offsetParent); return d ? { label: d.getAttribute('aria-label'), text: d.innerText, inside: !!d.closest('li'), status: d.querySelector('[role="status"]').textContent } : null; })()`);
+const settled = (re) => t.until(`${re}.test([...document.querySelectorAll('[data-testid="tool-detail-status"]')].map((e) => e.textContent).join(' '))`, 10000);
+const noSide = () => t.ev(`(() => { const b = document.querySelector('.tools__body'); return document.documentElement.scrollWidth <= innerWidth + 1 && b.scrollWidth <= b.clientWidth + 1; })()`);
+const tagCount = () => t.text('[data-count="tags"]');
+
 // abre Ferramentas (a seção Tags já vem escolhida)
 await t.ev(`[...document.querySelectorAll('[data-testid="repo-view-tab"]')].find((b) => /Ferramentas/.test(b.textContent))?.click()`);
 await t.until(`document.querySelector('[data-testid="tag-form"]')`, 15000);
@@ -56,6 +65,9 @@ t.check('a tag leve foi criada no git', localTags().join() === 'v0.1');
 t.check('a linha mostra "leve" e "só local"', /leve/.test(await rowText('v0.1')) && /só local/.test(await rowText('v0.1')), await rowText('v0.1'));
 t.check('o formulário limpou', (await t.ev(`document.querySelector('[data-testid="tag-name"]').value`)) === '');
 
+await t.until(`document.querySelector('[data-count="tags"]')`, 10000);
+t.check('o menu mostra 1 tag fora do servidor', (await tagCount()) === '1', await tagCount());
+
 // --- tag anotada, em um commit anterior ------------------------------------------------------------------------------------------------
 await set('[data-testid="tag-name"]', 'v1.0.0');
 await set('[data-testid="tag-target"]', first);
@@ -65,6 +77,33 @@ await t.ev(`document.querySelector('[data-testid="tag-create"]').click()`);
 await t.until(`${row('v1.0.0')}`, 8000);
 t.check('é anotada no git (objeto tag) e aponta para o commit pedido', git(repo, 'cat-file', '-t', 'v1.0.0').trim() === 'tag' && git(repo, 'rev-parse', 'v1.0.0^{commit}').trim() === first);
 t.check('a linha mostra "anotada" e a mensagem', /anotada/.test(await rowText('v1.0.0')) && /Notas da versão/.test(await rowText('v1.0.0')), await rowText('v1.0.0'));
+
+// --- lista e detalhe (#339) ------------------------------------------------------------------------------------------------------------
+const pick = (n) => `${row(n)}.querySelector('[data-pick]')`;
+await size(1500);
+await t.ev(`${pick('v1.0.0')}.click()`);
+await settled('/^v1\\.0\\.0: /');
+const d1 = await detail();
+t.check('tela larga: o detalhe fica ao lado da lista e mostra o commit da tag', d1 && !d1.inside && /Detalhe: v1\.0\.0/.test(d1.label) && /a\.txt/.test(d1.text), d1);
+t.check('tela larga: sem rolagem lateral', (await noSide()) === true);
+await t.shot('tags-detalhe-1500');
+await t.ev(`${pick('v1.0.0')}.focus()`);
+const order = await t.ev(`[...document.querySelectorAll('[data-tag]')].map((e) => e.dataset.tag)`);
+await t.key('Home');
+await sleep(300);
+t.check('teclado: Home escolhe a primeira tag e leva o foco', (await t.ev(`document.activeElement.closest('[data-tag]')?.dataset.tag`)) === order[0] && (await t.ev(`document.activeElement.getAttribute('aria-current')`)) === 'true', order);
+await t.key('ArrowDown');
+await settled(`/^${order[1].replaceAll('.', '\\.')}: /`);
+t.check('teclado: a seta troca a tag, e o detalhe novo é anunciado', (await t.ev(`document.activeElement.closest('[data-tag]')?.dataset.tag`)) === order[1] && new RegExp(`^${order[1].replaceAll('.', '\\.')}: `).test((await detail()).status));
+t.check('teclado: só a tag escolhida entra na ordem do Tab', (await t.ev(`document.querySelectorAll('[data-tag] [data-pick][tabindex="0"]').length`)) === 1);
+await size(1100);
+const d2 = await detail();
+t.check('tela estreita: o detalhe abre dentro da lista, sem rolagem lateral', d2 && d2.inside && (await noSide()) === true, d2);
+await t.shot('tags-detalhe-1100');
+await t.ev(`${pick(order[1])}.click()`);
+await sleep(400);
+t.check('tela estreita: clicar de novo fecha o detalhe', (await detail()) === null && (await t.ev(`${pick(order[1])}.getAttribute('aria-expanded')`)) === 'false');
+await size(1500);
 
 // --- nome inválido -----------------------------------------------------------------------------------------------------------------------
 await set('[data-testid="tag-name"]', 'com espaço');
@@ -81,6 +120,8 @@ t.check('"Enviar as que faltam" conta a que falta (1)', /\(1\)/.test((await t.te
 await t.ev(`document.querySelector('[data-testid="tag-push-all"]').click()`);
 await t.until(`/no remoto/.test(${row('v1.0.0')}?.innerText ?? '')`, 12000);
 t.check('Enviar as que faltam leva a outra', remoteTags().join() === 'v0.1,v1.0.0', remoteTags());
+await t.until(`!document.querySelector('[data-count="tags"]')`, 8000);
+t.check('com tudo no servidor, o número some do menu', (await t.count('[data-count="tags"]')) === 0);
 await t.shot('tags');
 
 // --- apagar ---------------------------------------------------------------------------------------------------------------------------------
@@ -95,6 +136,17 @@ await t.ev(`${row('v1.0.0')}.querySelector('[data-testid="tag-delete-remote"]').
 await confirmDialog();
 await t.until(`/só local/.test(${row('v1.0.0')}?.innerText ?? '')`, 12000);
 t.check('Apagar no remoto tira do remoto e mantém a local (que volta a "só local")', !remoteTags().includes('v1.0.0') && localTags().includes('v1.0.0'), [remoteTags(), localTags()]);
+
+t.check('a tag que voltou a "só local" volta a contar', (await t.until(`document.querySelector('[data-count="tags"]')?.textContent.trim().startsWith('1')`, 8000).then(() => true, () => false)) === true);
+// sem servidor: o número some e nada vira erro; com ele de volta, "Verificar no servidor" mostra de novo
+git(repo, 'remote', 'set-url', 'origin', join(root, 'nao-existe.git'));
+await t.ev(`document.querySelector('[data-testid="tag-check"]').click()`);
+await t.until(`!document.querySelector('[data-count="tags"]')`, 12000);
+t.check('sem servidor, o número some e não há erro', (await t.count('[data-count="tags"]')) === 0 && (await t.count('[data-testid="tag-error"]')) === 0);
+git(repo, 'remote', 'set-url', 'origin', remote);
+await t.ev(`document.querySelector('[data-testid="tag-check"]').click()`);
+await t.until(`document.querySelector('[data-count="tags"]')`, 12000);
+t.check('"Verificar no servidor" mostra o número de novo', (await tagCount()) === '1', await tagCount());
 
 // --- ir para a tag --------------------------------------------------------------------------------------------------------------------------
 await t.ev(`${row('v1.0.0')}.querySelector('[data-testid="tag-go"]').click()`);
@@ -114,6 +166,37 @@ await t.ev(`document.querySelector('[data-testid="tag-here"]').click()`);
 await t.until(`document.querySelector('[data-testid="tag-target"]')`, 10000);
 const head = git(repo, 'rev-parse', 'HEAD').trim();
 t.check('"Criar tag aqui" abre as Tags com o commit como destino', (await t.ev(`document.querySelector('[data-testid="tag-target"]').value`)) === head);
+
+// --- abrir Ferramentas em outra seção não pergunta nada ao servidor -----------------------------------------------------------------------
+git(repo, 'checkout', '-q', 'main');
+await t.ev(`Object.keys(localStorage).filter((k) => k.startsWith('gitnexus.toolsSection')).forEach((k) => localStorage.setItem(k, 'ops'))`);
+await t.ev('location.reload()');
+await t.until(`document.querySelectorAll('li.repo').length >= 1`, 20000);
+await t.until(`[...document.querySelectorAll('li.repo')].every((r) => !/carregando/i.test(r.textContent))`, 30000);
+await t.ev(`document.querySelector('li.repo .repo__btns button').click()`);
+await t.until(`document.querySelector('[data-testid="repo-view-tab"]')`, 20000);
+await t.ev(`[...document.querySelectorAll('[data-testid="repo-view-tab"]')].find((b) => /Ferramentas/.test(b.textContent))?.click()`);
+await t.until(`document.querySelector('[data-testid="ops-split"] [data-pick]')`, 15000);
+await sleep(2500);
+t.check('abrir Ferramentas em Operações não consulta o servidor (sem número no menu)', (await t.count('[data-count="tags"]')) === 0);
+
+// --- Operações: lista e detalhe -------------------------------------------------------------------------------------------------------------
+await size(1500);
+const pickOp = (i) => `document.querySelectorAll('[data-testid="ops-split"] [data-pick]')[${i}]`;
+await settled('/arquivo/');
+const op = await t.ev(`[...document.querySelectorAll('[data-testid="ops-split"] [data-pick]')].findIndex((b) => /segundo commit/.test(b.textContent))`);
+await t.ev(`${pickOp(op)}.click()`);
+await settled('/segundo commit.*1 arquivo mudou/');
+const o1 = await detail();
+t.check('Operações, tela larga: o detalhe ao lado mostra o commit e o arquivo que entraram', o1 && !o1.inside && /1 commit entrou/.test(o1.text) && /b\.txt/.test(o1.text) && (await noSide()) === true, o1);
+await t.shot('operacoes-detalhe-1500');
+await t.ev(`${pickOp(op)}.focus()`);
+await t.key('End');
+await settled('/Não há estado anterior|arquivo/');
+t.check('Operações: End vai à última, que não tem estado anterior', /Não há estado anterior/.test((await detail()).status), (await detail()).status);
+await size(1100);
+t.check('Operações, tela estreita: o detalhe abre dentro da lista, sem rolagem lateral', (await detail())?.inside === true && (await noSide()) === true);
+await t.shot('operacoes-detalhe-1100');
 
 const appErrors = t.errors().filter((e) => !/favicon|Failed to fetch|ERR_CONNECTION|Failed to load resource/.test(String(e)));
 t.check('nenhum erro da interface no console', appErrors.length === 0, appErrors);
