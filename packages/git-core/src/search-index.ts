@@ -210,6 +210,8 @@ class RepoIndex {
   private gen = 0;
   private rebuildPending = false;
   private rebuilding: Promise<void> | null = null;
+  /** Apagamentos em andamento: até acabar, a memória ainda mostra o índice velho e a pasta está pela metade, então ninguém o consulta nem começa a atualizá-lo. */
+  private erasing = 0;
   /** Sobe cada vez que o índice é apagado: o defeito achado por uma consulta que começou ANTES (com os arquivos velhos) não é do índice novo e não o apaga. */
   private epoch = 0;
   /** Sobe a cada mudança do manifesto (arquivo tirado, trocado ou acrescentado): a consulta calcula o que está "atrasado" ANTES de ler o índice e, se o manifesto mudou no meio, não confia no resultado. */
@@ -377,6 +379,15 @@ class RepoIndex {
 
   /** Esquece o índice (arquivos e memória). O modo escolhido fica. */
   private async reset(why?: 'corrupt' | 'delete'): Promise<void> {
+    this.erasing++;
+    try {
+      await this.erase(why);
+    } finally {
+      this.erasing--;
+    }
+  }
+
+  private async erase(why?: 'corrupt' | 'delete'): Promise<void> {
     this.epoch++;
     // `nextSeg` NÃO volta ao começo: um segmento novo com o nome de um velho seria apagado pelo `retire` (minuto de atraso) do velho, ou lido com o dicionário velho do cache
     const keep = { nextSeg: this.meta.nextSeg, mode: this.meta.mode, ownMode: this.meta.ownMode, ownLimit: this.meta.ownLimit, limitMB: this.meta.limitMB, recent: this.meta.recent, treeFiles: this.meta.treeFiles, treeBytes: this.meta.treeBytes, treeAt: this.meta.treeAt, dismissedAt: this.meta.dismissedAt, invalidations: this.meta.invalidations + (why === 'corrupt' ? 1 : 0) };
@@ -561,7 +572,7 @@ class RepoIndex {
   }
 
   private start(): void {
-    if (this.task || this.mode === 'never') return;
+    if (this.task || this.erasing || this.mode === 'never') return;
     let restart = false;
     const ctl = new AbortController();
     this.ctl = ctl;
@@ -844,7 +855,7 @@ class RepoIndex {
     try {
       await this.load();
       this.resumeRebuild();
-      if (this.rebuilding) return null;
+      if (this.rebuilding || this.erasing) return null;
       epoch = this.epoch;
       const mv = this.mver;
       if (this.mode === 'never' || this.meta.state === 'none' || this.meta.state === 'error' || !this.manifest || !this.segs.length) {

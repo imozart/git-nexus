@@ -36,6 +36,13 @@ const ready = async () => {
   await waitFor(async () => !(await idx.info(dir)).progress);
 };
 
+/** Pronto E sem tarefa: o estado vira "pronto" um instante antes de a tarefa sair, e quem chama `start` nesse instante não começa nada. */
+const idle = async () => {
+  await ready();
+  const inside = (idx as unknown as { repo(p: string): { task: Promise<void> | null } }).repo(dir);
+  expect(await waitFor(() => !inside.task)).toBe(true);
+};
+
 /** Quantas vezes o índice deste repositório foi apagado por defeito (o `meta.json` guarda). */
 const invalidations = (): number => {
   try {
@@ -340,7 +347,7 @@ describe('estado, controle e robustez', () => {
   }, 60_000);
 
   it('a atualização e a busca acham o mesmo defeito ao mesmo tempo: uma reconstrução só', async () => {
-    await ready();
+    await idle();
     // o índice por dentro: a ordem dos dois é forçada, em vez de depender da sorte
     interface Inside {
       start(): void;
@@ -371,6 +378,88 @@ describe('estado, controle e robustez', () => {
       expect(await same({ pattern: 'ALVO' })).toBe(true);
     } finally {
       inside.runSync = real;
+    }
+  }, 60_000);
+
+  // o apagamento leva um instante (são vários arquivos). Aqui ele fica parado no meio, para o outro chegar exatamente nessa hora
+  interface Erasing {
+    start(): void;
+    lookup(keys: number[]): Promise<string[]>;
+    rebuildAfterCorruption(): Promise<void>;
+    runSync(signal: AbortSignal): Promise<void>;
+    segs: Array<{ remove(): Promise<void> }>;
+  }
+  const holdErase = (inside: Erasing) => {
+    const seg = inside.segs[0]!;
+    const real = seg.remove.bind(seg);
+    let begun = (): void => undefined;
+    let release = (): void => undefined;
+    const started = new Promise<void>((r) => (begun = r));
+    const gate = new Promise<void>((r) => (release = r));
+    seg.remove = async () => {
+      begun();
+      await gate;
+      await real();
+    };
+    return { started, release };
+  };
+
+  it('busca que chega enquanto a atualização apaga o índice com defeito: não pede outro apagamento', async () => {
+    await idle();
+    const inside = (idx as unknown as { repo(p: string): Erasing }).repo(dir);
+    const realSync = inside.runSync.bind(inside);
+    const realLookup = inside.lookup.bind(inside);
+    let runs = 0;
+    inside.runSync = async (signal) => {
+      if (++runs > 1) return realSync(signal);
+      throw new CorruptIndexError('teste');
+    };
+    const hold = holdErase(inside);
+    try {
+      const before = invalidations();
+      inside.start(); // a atualização acha o defeito e começa a apagar
+      await hold.started;
+      inside.lookup = () => Promise.reject(new CorruptIndexError('teste')); // quem lesse os arquivos agora veria o mesmo defeito
+      expect((await fast({ pattern: 'ALVO' })).done.accelerated).toBeUndefined();
+      inside.lookup = realLookup;
+      hold.release();
+      expect(await untilRebuilt(before, 'ALVO')).toBe(true);
+      expect(invalidations()).toBe(before + 1);
+      expect(runs).toBe(2); // a que quebrou e a que refez
+      expect(await same({ pattern: 'ALVO' })).toBe(true);
+    } finally {
+      hold.release();
+      inside.runSync = realSync;
+      inside.lookup = realLookup;
+    }
+  }, 60_000);
+
+  it('atualização marcada que chega enquanto o índice é apagado: espera o apagamento', async () => {
+    await idle();
+    const inside = (idx as unknown as { repo(p: string): Erasing }).repo(dir);
+    const realSync = inside.runSync.bind(inside);
+    let erasing = true;
+    const early: boolean[] = [];
+    inside.runSync = (signal) => {
+      early.push(erasing);
+      return realSync(signal);
+    };
+    const hold = holdErase(inside);
+    try {
+      const before = invalidations();
+      const rebuild = inside.rebuildAfterCorruption();
+      await hold.started;
+      inside.start(); // o relógio da atualização dispara bem agora
+      erasing = false;
+      hold.release();
+      await rebuild;
+      expect(await untilRebuilt(before, 'ALVO')).toBe(true);
+      expect(early[0]).toBe(false); // nenhuma atualização começou com o índice pela metade
+      expect(invalidations()).toBe(before + 1);
+      expect(await same({ pattern: 'ALVO' })).toBe(true);
+    } finally {
+      hold.release();
+      inside.runSync = realSync;
     }
   }, 60_000);
 
