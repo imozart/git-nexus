@@ -68,6 +68,20 @@ await t.ev(`document.querySelector('[data-testid="home-density"] [role=radio]:la
 await sleep(500);
 const tab = await scrollRun('rolagemTabela');
 t.check('a tabela de 200 linhas também rola sem engasgar', tab.frames > 20 && tab.fps >= 30, tab);
+// 20 grupos (#307): a mesma rolagem, na visão de grupos, e o tempo da busca
+const all = await t.ev('window.gitNexus.getKnownRepositories().then((l) => l.map((r) => r.id))');
+for (let g = 0; g < 20; g++) await t.ev(`window.gitNexus.changeRepoGroups(JSON.parse(${lit(JSON.stringify({ type: 'create', name: `Grupo ${g}`, repoIds: all.filter((_, i) => i % 20 === g) }))}))`);
+await t.ev(`localStorage.setItem('gitnexus.home', JSON.stringify({ view: 'groups', sort: 'name' }))`);
+await t.ev('location.reload()');
+await t.until(`document.querySelectorAll('li.repo').length === ${N}`, 60000);
+await t.until(`[...document.querySelectorAll('li.repo')].every((r) => !/carregando/i.test(r.textContent))`, 120000);
+await sleep(1500); // a tela termina de montar antes da medida, como nas duas rolagens de cima
+const grp = await scrollRun('rolagemVinteGrupos');
+t.check('20 grupos: as seções aparecem todas e a lista rola a mais de 30 quadros por segundo', (await t.count('[data-group]')) === 20 && grp.max > 2000 && grp.fps >= 30, grp);
+const busca = await t.ev(`new Promise((res) => { const i = document.querySelector('.conn__search'); i.value = 'repo-17'; const t0 = performance.now(); i.dispatchEvent(new Event('input', { bubbles: true })); const poll = () => (document.querySelectorAll('li.repo').length === 10 ? res(performance.now() - t0) : performance.now() - t0 > 5000 ? res(5000) : setTimeout(poll, 0)); poll(); })`);
+medidas.buscaVinteGruposMs = Math.round(busca);
+t.check('20 grupos: a busca responde (meta: 100 ms; folga para máquina lenta e CI: 400 ms)', busca < 400, Math.round(busca));
+await t.ev(`localStorage.removeItem('gitnexus.home')`);
 await t.shot('home-200');
 writeFileSync(join(OUT, 'medidas-home-200.json'), JSON.stringify(medidas, null, 2));
 t.check('sem erro de página', t.errors().filter((e) => !/favicon|Failed to fetch/.test(e)).length === 0, t.errors());

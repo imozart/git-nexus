@@ -121,6 +121,9 @@ A tela inicial mostra, para cada repositório catalogado: **branch**, o **indica
 | marcar um favorito | clique na **estrela** do repositório |
 | criar um grupo | escolha a visão **Grupos** e clique em **Novo grupo…** |
 | pôr um repositório em grupos | no menu **Mais ações** do repositório, clique em **Grupos…** e marque |
+| mover um repositório para um grupo | arraste-o até o grupo; com **Ctrl** (⌥ no macOS) ele fica nos dois |
+| tirar de um grupo | arraste até **Sem grupo** ou desmarque em **Grupos…** |
+| mexer em vários de uma vez | clique em **Selecionar**, marque e use **Grupos…** ou arraste um deles |
 | renomear, mover ou excluir um grupo | use o menu ao lado do nome do grupo |
 | esconder uma parte da lista | clique no nome dela |
 
@@ -132,6 +135,10 @@ A tela inicial mostra, para cada repositório catalogado: **branch**, o **indica
 ![Favoritos e grupos na tela inicial](media/interface/grupos-escuro.gif)
 
 Tema claro: [a mesma sequência](media/interface/grupos-claro.gif).
+
+![Arrastar para um grupo e selecionar vários](media/interface/grupos-arrastar-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/grupos-arrastar-claro.gif).
 
 ## Aba de Staging (referência: IntelliJ)
 
