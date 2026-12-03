@@ -25,6 +25,8 @@ import { APP_LOG_NAME, UPDATE_LOG_NAME, createUpdateLog, describeError } from '.
 import { HostingService } from '../worker/hosting-service';
 import { SecureTokenStore } from './hosting-store';
 import { attachSmoke, smokeEnabled } from './smoke';
+import { Taskbar } from './taskbar';
+import { parseTaskbarInput } from '../shared/taskbar';
 import { cycleArgs, runUpdateCycle } from './cycle';
 
 // --- Portabilidade: dados ao lado do executável, nada no registro/AppData ---------------
@@ -79,6 +81,9 @@ let worker: UtilityProcess | null = null;
 let nextId = 1;
 const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Error) => void }>();
 
+/** Progresso no ícone do app (barra de tarefas, Dock). */
+const taskbar = new Taskbar(() => BrowserWindow.getAllWindows(), process.platform);
+
 function startWorker(): UtilityProcess {
   const w = utilityProcess.fork(join(__dirname, 'utility.cjs'), [], {
     env: { ...process.env, GITNEXUS_DATA_DIR: dataDir },
@@ -89,6 +94,7 @@ function startWorker(): UtilityProcess {
       if (msg.event === 'appError') return void appLog(`${msg.data.source}: ${msg.data.message}${msg.data.stack ? `\n${msg.data.stack}` : ''}`);
       // eventos espontâneos do worker, repassados a todas as janelas: comandos git (aba "Log") e andamento de fetch/pull/push
       const ch = msg.event === 'gitProgress' ? 'gitProgress' : msg.event === 'askpass' ? 'askpass' : msg.event === 'searchBatch' ? 'searchBatch' : msg.event === 'searchDone' ? 'searchDone' : msg.event === 'historyBatch' ? 'historyBatch' : msg.event === 'historyDone' ? 'historyDone' : msg.event === 'searchIndex' ? 'searchIndex' : 'gitCommands';
+      if (msg.event === 'searchIndex') taskbar.onIndex(msg.data);
       for (const win of BrowserWindow.getAllWindows()) if (!win.isDestroyed()) win.webContents.send(channel(ch), msg.data);
       return;
     }
@@ -103,6 +109,7 @@ function startWorker(): UtilityProcess {
     for (const p of pending.values()) p.reject(new Error('Processo utilitário encerrou.'));
     pending.clear();
     worker = null;
+    taskbar.workerGone();
   });
   return w;
 }
@@ -564,6 +571,14 @@ ipcMain.handle(channel('notify'), (e, input: { title?: unknown; body?: unknown }
   return true;
 });
 
+// Progresso no ícone do app: a interface informa as tarefas dela; as do índice vêm do worker (taskbar.ts).
+ipcMain.handle(channel('setTaskbarProgress'), (_e, input: unknown) => {
+  const parsed = parseTaskbarInput(input);
+  if (!parsed) throw new Error(tm('window.err.taskbar'));
+  taskbar.setUi(parsed);
+  return taskbar.supported;
+});
+
 // Zoom pelos comandos da paleta: a interface só pede a ação; quem sabe o fator atual é este processo.
 ipcMain.handle(channel('getZoom'), () => currentZoom);
 ipcMain.handle(channel('setZoom'), (e, action: unknown) => {
@@ -635,6 +650,14 @@ function createWindow(): void {
   win.on('maximize', remember);
   win.on('unmaximize', remember);
   win.on('close', remember);
+  // Progresso no ícone: recarregar ou cair encerra as tarefas da interface; clicar ou digitar apaga o vermelho de uma falha
+  win.webContents.on('did-start-navigation', (d) => {
+    if (d.isMainFrame && !d.isSameDocument) taskbar.uiGone();
+  });
+  win.webContents.on('render-process-gone', () => taskbar.uiGone());
+  win.webContents.on('input-event', (_e, input) => {
+    if (input.type === 'mouseDown' || input.type === 'keyDown' || input.type === 'rawKeyDown') taskbar.acknowledge();
+  });
   // Links externos abrem no navegador; a janela nunca navega para fora do app.
   win.webContents.setWindowOpenHandler(({ url }) => {
     if (/^https?:\/\//.test(url)) void shell.openExternal(url);

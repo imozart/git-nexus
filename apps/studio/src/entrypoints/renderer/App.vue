@@ -15,6 +15,7 @@ import { isDialogOpen } from '@git-nexus/ui-kit';
 import { api } from './api';
 import { LOCALES, locale, setLocale, t } from './i18n';
 import { notificationsEnabled, notifyUser } from './notifications';
+import { initTaskbar, taskbarEnabled } from './taskbar';
 import { FONT_PREFS, fontCode, fontUi, ligatures, setFontCode, setFontUi, setLigatures } from './font';
 import { THEME_PREFS, setThemePref, themePref } from './theme';
 import { startIn } from './prefs';
@@ -139,6 +140,16 @@ function globalCommands(): Command[] {
       group: app,
       keywords: 'notificação teste testar notifications test',
       run: async () => upd.say((await notifyUser({ title: t('notif.testTitle'), body: t('notif.testBody') }, true)) ? t('notif.testSent') : t('notif.testBlocked')),
+    },
+    {
+      id: 'app.taskbarToggle',
+      title: taskbarEnabled.value ? t('cmd.taskbarOff') : t('cmd.taskbarOn'),
+      group: app,
+      keywords: 'progresso andamento barra de tarefas dock ícone taskbar progress icon desligar ligar',
+      run: () => {
+        taskbarEnabled.value = !taskbarEnabled.value;
+        upd.say(taskbarEnabled.value ? t('taskbar.on') : t('taskbar.off'));
+      },
     },
     { id: 'app.update', title: t('cmd.update'), group: app, keywords: 'nova versão upgrade atualizar update', run: () => upd.check(true) },
     {
@@ -357,6 +368,7 @@ onMounted(() => {
   gitLog.start();
   askpass.listen();
   stopZoom = watchZoom();
+  initTaskbar();
   void pushIndexDefaults().catch(() => undefined); // o worker guarda o último: se falhar agora, vale o de antes
   stopGit = gitInstall.start(); // Git ausente (ou antigo): aviso, bloqueio e instalação automática
   // atualização: 8 s depois de abrir (não atrasa a abertura) e a cada 12 h
