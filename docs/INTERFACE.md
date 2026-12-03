@@ -302,6 +302,12 @@ A lista de repositórios (`views/ConnectionInterface.vue`) tem **um só HTML** p
 - **Nomes longos quebram em duas linhas** no menu; nada de reticências. O painel tem largura de leitura (`.tools__panel`, 1280 px).
 - Teste de interface: `ferramentas-grupos.mjs` (os painéis individuais seguem nos seus testes, que abrem pela paleta).
 
+## Lista com detalhe (Ferramentas)
+
+- **Como usar:** `useListDetail(itens, chave, raiz)` cuida da escolha, do teclado e de quando cabem os dois lado a lado (`DETAIL_LIMITS`). O botão de cada linha leva `data-pick`.
+- **Detalhe:** `ToolDetail.vue`. Com `before`, mostra o que mudou entre dois estados; sem ele, mostra um commit. A região `role="status"` anuncia o item novo.
+- **Tags fora do servidor:** `tag-remote.ts` guarda o número por repositório. Só o painel Tags consulta o servidor. O menu nunca consulta.
+
 ## Log do Git: origem dos comandos
 
 - **Origem:** cada `GitCommandEvent` leva `origin: 'user' | 'background'`. O runner (`git-core/runner.ts`) a lê de um `AsyncLocalStorage` (`withGitOrigin`), então vale para tudo o que uma chamada inicia, inclusive depois de `await` e em chamadas paralelas; sem contexto, o comando é de segundo plano. Quem decide é o worker: `worker/origin.ts` (`BACKGROUND_METHODS`, mais `fetchRepo`/`pullRepo` com `silent`) e `createHandlers` envolve cada método com `withOrigins`. O índice de busca marca os seus comandos como segundo plano por conta própria, mesmo posto para andar por uma busca sua.

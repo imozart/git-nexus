@@ -335,6 +335,45 @@ scenes.ferramentas = async () => {
   await t.ev(`localStorage.removeItem('gitnexus.toolEditor')`);
 };
 
+// ---------- Ferramentas com detalhe (#339): Operações e Tags, e o número de tags fora do servidor ----------
+scenes['ferramentas-detalhe'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  const server = join(DEMO, 'loja-servidor.git');
+  rmSync(server, { recursive: true, force: true });
+  await openDemo('loja', (dir) => {
+    const repo = mkRepo(DEMO, 'loja', { files: { 'frete.js': 'export const frete = 25;\n' }, branch: 'main' });
+    const put = (f, c, m) => {
+      writeFileSync(join(dir, f), c);
+      git(repo, 'add', '.');
+      git(repo, 'commit', '-qm', m);
+    };
+    git(DEMO, 'init', '-q', '--bare', '-b', 'main', server);
+    git(repo, 'remote', 'add', 'origin', server);
+    git(repo, 'tag', '-a', 'v1.0.0', '-m', 'Primeira versão');
+    put('carrinho.js', 'export const itens = [];\nexport const soma = () => 0;\n', 'feat: carrinho');
+    git(repo, 'tag', '-a', 'v1.1.0', '-m', 'Carrinho de compras');
+    git(repo, 'push', '-q', '-u', 'origin', 'main', 'v1.0.0');
+    put('frete.js', 'export const frete = 25;\nexport const gratis = 150;\n', 'feat: frete grátis acima de 150');
+    git(repo, 'checkout', '-q', '-b', 'feat/cupom');
+    put('cupom.js', 'export const cupom = 10;\n', 'feat: cupom de desconto');
+    return repo;
+  });
+  await t.ev(`[...document.querySelectorAll('[data-testid="repo-view-tab"]')].find((b) => /Ferramentas/.test(b.textContent)).click()`);
+  await t.until(`document.querySelector('[data-testid="ops-split"] [data-pick]')`, 15000);
+  await t.until(`/arquivo/.test(document.querySelector('[data-testid="tool-detail-status"]')?.textContent ?? '')`, 10000);
+  await frame('ferramentas-detalhe', 1);
+  await t.ev(`[...document.querySelectorAll('[data-testid="ops-split"] [data-pick]')].find((b) => /carrinho/.test(b.textContent)).click()`);
+  await t.until(`/carrinho.*arquivo/.test(document.querySelector('[data-testid="tool-detail-status"]')?.textContent ?? '')`, 10000);
+  await frame('ferramentas-detalhe', 2);
+  await t.ev(`document.querySelector('[role="tab"][data-tool="tags"]').click()`);
+  await t.until(`document.querySelector('[data-count="tags"]')`, 15000);
+  await t.until(`/arquivo/.test(document.querySelector('[data-testid="tool-detail-status"]')?.textContent ?? '')`, 10000);
+  await frame('ferramentas-detalhe', 3);
+  await t.ev(`document.querySelector('[data-tag="v1.0.0"] [data-pick]').click()`);
+  await t.until(`/^v1.0.0/.test(document.querySelector('[data-testid="tool-detail-status"]')?.textContent ?? '')`, 10000);
+  await frame('ferramentas-detalhe', 4);
+};
+
 // ---------- Mesclador externo (#333): escolher, abrir, o aviso sem salvar e usar o resultado (o programa é simulado; quem salva a cópia é a cena) ----------
 scenes.mesclador = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);

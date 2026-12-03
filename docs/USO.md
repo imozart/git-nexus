@@ -310,6 +310,16 @@ Tema claro: [simples](media/interface/ferramentas-simples-claro.png), [1100 px](
 - **Versão e changelog:** calcula a próxima versão (SemVer) e o changelog a partir dos Conventional Commits desde a última tag `vX.Y.Z`, com **as mesmas regras e o mesmo código do pipeline de release** (`scripts/lib/release-core.mjs`): breaking → major, `feat` → minor, o resto → patch (ou force o incremento). Mostra "v1.0.0 → v1.1.0" e as seções (Novidades, Correções…, com escopo, PR e ticket); **Copiar notas**, **Salvar no CHANGELOG.md** (insere no topo, sem duplicar versão, preservando CRLF) e **Criar tag** anotada com o changelog na mensagem (local; o push é seu). Sem tags, a primeira versão vem do `package.json`. Funciona em qualquer repositório que use Conventional Commits.
 - **GitHub e GitLab (PRs/MRs e CI):** a aba *PRs / MRs e CI* reconhece o remoto (`https://`, `git@host:`, `ssh://`) e funciona com **github.com, GitHub Enterprise, gitlab.com e GitLab próprio (on-premise)**; para um host que o app não reconhece, você escolhe se é GitHub ou GitLab. Conecte uma conta com um token de acesso (o link e os escopos necessários aparecem na tela): ele é **validado no provedor** e guardado **criptografado pelo sistema** (DPAPI no Windows, Keychain no macOS, libsecret no Linux; sem isso o token só vive na memória); as chamadas à API acontecem no processo principal e o token **nunca volta para a tela**. Aí dá para: **listar** pull requests / merge requests (abertos, mergeados, fechados) com o **status do CI** de cada um (GitHub: check-runs e statuses; GitLab: pipeline) e ver a falha; **criar** um PR/MR com título e **descrição montados dos Conventional Commits** da branch (seções por tipo, escopo e `Refs:` com os tickets), escolhendo o destino, como rascunho e **enviando a branch antes** (push) se ainda não existir no remoto. No **detalhe de um commit do Grafo** aparece o status de CI dele. Só abre no navegador páginas do mesmo host do remoto.
 
+### Operações e Tags com detalhe
+
+Escolha uma operação ou uma tag para ver o que mudou. Com espaço, o detalhe fica ao lado da lista; numa tela estreita, abre abaixo do item. As **setas**, **Home** e **End** trocam de item.
+
+O número ao lado de **Tags** mostra quantas ainda não estão no servidor. O app só pergunta ao servidor quando você abre as Tags, recarrega ou clica em **Verificar no servidor**. Sem rede, o número não aparece.
+
+![O detalhe de Operações e de Tags](media/interface/ferramentas-detalhe-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/ferramentas-detalhe-claro.gif).
+
 ## Resolver conflitos
 
 Quando um merge, rebase, pull, cherry-pick ou revert para por conflitos, a aba **Conflitos** lista os arquivos. Ligue **Configurações › Novo resolvedor de conflitos (experimental)** para usar a tela que mostra **o arquivo como vai ficar**, com a origem de cada linha, e decide **linha a linha**; a tela antiga (versões lado a lado e editor com marcadores) continua disponível desligando a opção.

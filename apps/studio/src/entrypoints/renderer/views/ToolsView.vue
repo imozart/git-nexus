@@ -12,6 +12,7 @@ import LfsPanel from '../components/tools/LfsPanel.vue';
 import VersionPanel from '../components/tools/VersionPanel.vue';
 import HostingPanel from '../components/tools/HostingPanel.vue';
 import { api } from '../api';
+import { setUnpushed, unpushedTags } from '../tag-remote';
 import { t, type MessageKey } from '../i18n';
 import { useWorkspaceStore } from '../stores/workspace';
 
@@ -49,7 +50,10 @@ async function loadUsage(): Promise<void> {
   }
 }
 onMounted(loadUsage);
-watch(() => ws.versions[props.repo.id], loadUsage);
+watch(() => ws.versions[props.repo.id], () => {
+  setUnpushed(props.repo.id, null); // o repositório mudou: o número só volta quando o painel Tags perguntar de novo ao servidor
+  void loadUsage();
+});
 const used = (id: string): boolean => {
   const o = TOOLS[id]!.optional;
   return !o || !!usage.value?.[o];
@@ -77,6 +81,8 @@ const counter = (id: string): { n: number; tip: string } | null => {
   const u = usage.value;
   if (id === 'stash' && u?.stash) return { n: u.stash, tip: t('tools.cnt.stash', { n: u.stash }) };
   if (id === 'submodules' && u?.submodulesPending) return { n: u.submodulesPending, tip: t('tools.cnt.submodules', { n: u.submodulesPending }) };
+  const tags = id === 'tags' ? (unpushedTags.get(props.repo.id) ?? 0) : 0;
+  if (tags) return { n: tags, tip: t('tools.cnt.tags', { n: tags }) };
   return null;
 };
 

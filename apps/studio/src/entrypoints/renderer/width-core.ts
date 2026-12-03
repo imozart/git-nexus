@@ -13,6 +13,8 @@ export const bandOf = (width: number, l: Limits): Band => (width <= 0 ? 'wide' :
 export const HEAD_LIMITS: Limits = { compact: 1100, narrow: 800 };
 export const DIFF_LIMITS: Limits = { compact: 760, narrow: 520 };
 export const GRAPH_LIMITS: Limits = { compact: 1250, narrow: 900 };
+/** Ferramentas: com menos que isto, o detalhe abre dentro da lista em vez de ao lado. */
+export const DETAIL_LIMITS: Limits = { compact: 980, narrow: 0 };
 export const BODY_LIMITS: Limits = { compact: 1200, narrow: 860 };
 
 /** Largura dos painéis laterais do Staging em cada faixa: encolhem antes de esmagar o diff. */
