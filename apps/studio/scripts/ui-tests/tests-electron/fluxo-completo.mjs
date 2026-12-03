@@ -20,6 +20,10 @@ const bar = (tasks, failed = false) => t.ev(`window.gitNexus.setTaskbarProgress(
 const shows = process.platform !== 'linux';
 t.check('o progresso no ícone atravessa a ponte e chega à janela', (await bar([{ id: 'e2e:1', percent: 40 }])) === shows && (await bar([], true)) === shows && (await bar([])) === shows);
 t.check('um pedido de progresso inválido é recusado', (await t.ev(`window.gitNexus.setTaskbarProgress({ tasks: 'x' }).then(() => 'aceito', () => 'recusado')`)) === 'recusado');
+// material da janela: a resposta depende do sistema; o que não pode é falhar, nem dizer "ligado" onde não há suporte
+const material = await t.ev(`window.gitNexus.setWindowMaterial({ pref: 'auto', theme: 'dark' })`);
+t.check('o material da janela responde: ligado, ou o motivo de não haver', material.active === (material.blocked === null) && (process.platform !== 'linux' || material.blocked === 'platform'), material);
+t.check('e desliga', (await t.ev(`window.gitNexus.setWindowMaterial({ pref: 'off', theme: 'dark' })`)).active === false);
 t.check('o teclado atravessa o app: Ctrl+K abre a paleta', await (async () => {
   await t.ev(`document.body.focus()`);
   await t.key('K', 2);

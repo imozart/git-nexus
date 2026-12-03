@@ -203,6 +203,14 @@ A janela não usa a barra de título do sistema: os botões de minimizar, maximi
 - **Linux sem suporte a overlay** (alguns gerenciadores de janela): se o ajuste falhar, o erro vai para o `gitnexus-app.log`; para voltar à moldura do sistema, abra o app com `GITNEXUS_NATIVE_FRAME=1`.
 - **Testes:** `apps/studio/test/title-bar.test.ts` (regras puras) e `ui-tests/tests/title-bar.mjs` (a interface com a moldura simulada por `?titlebar=overlay|inset` no harness: arrasto, margens, cores do tema). O visual dos botões nativos e o Snap Layouts do Windows 11 só se conferem num Electron real.
 
+## Material da janela
+
+- **Quem decide:** `windowMaterial` (`shared/window-material.ts`), que é pura e tem teste. O processo principal liga o efeito, e a interface põe `data-material="on"` no `<html>`.
+- **O que muda:** só a faixa de abas (`.core__top`). O fundo do `body` fica transparente, então tudo abaixo da faixa precisa de fundo próprio.
+- **Contraste:** 55 % da cor do tema (`MATERIAL_TINT`) fica por cima do material. O teste faz a conta de 4,5:1 no pior papel de parede do Mica. A vibrancy do macOS não tem essa conta.
+- **Botões da janela:** com o efeito, o fundo deles é transparente e deixa ver a faixa.
+- **Conferir à mão:** o efeito não aparece no navegador de teste nem na CI. O `material-janela.mjs` confere as cores e a opção com a resposta simulada (`?material=mica`).
+
 ## Elevação, camadas e foco
 
 Três níveis de sombra, uma escala de camadas e uma regra de foco, todos em tokens (`apps/ui-kit/src/styles/tokens.scss`), com valor nos dois temas. **Regra do marco:** as cores do sistema não mudam; sombra é só preto com transparência.

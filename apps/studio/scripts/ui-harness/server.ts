@@ -182,6 +182,8 @@ const MAIN_STUBS: Record<string, (...a: any[]) => unknown> = {
   // Zoom simulado: guarda o fator em disco (o teste lê zoom.txt) e devolve o novo, com os mesmos degraus do app.
   // Barra de título: o harness não tem janela; só aceita (o teste lê as chamadas registradas pela página, veja api.setTitleBar abaixo).
   setTitleBar: async () => false,
+  // Material: o harness não tem janela (a resposta vem da URL, veja api.setWindowMaterial abaixo).
+  setWindowMaterial: async () => ({ active: false, kind: null, blocked: 'platform' }),
   getZoom: async () => {
     const { readFile } = await import('node:fs/promises');
     return Number(await readFile(join(dataDir, 'zoom.txt'), 'utf8').catch(() => '1')) || 1;
@@ -227,6 +229,13 @@ const tb = new URLSearchParams(location.search).get('titlebar');
 api.titleBar = tb === 'overlay' || tb === 'inset' ? tb : 'native';
 window.__titleBarCalls = [];
 api.setTitleBar = async (colors) => { window.__titleBarCalls.push(colors); return api.titleBar === 'overlay'; };
+// Material simulado pela URL (?material=mica, ou o motivo: platform, old, frame, transparency).
+const mat = new URLSearchParams(location.search).get('material') ?? 'platform';
+window.__materialCalls = [];
+api.setWindowMaterial = async (input) => {
+  window.__materialCalls.push(JSON.parse(JSON.stringify(input)));
+  return mat === 'mica' ? { active: input.pref === 'auto', kind: 'mica', blocked: null } : { active: false, kind: null, blocked: mat };
+};
 window.__taskbarCalls = [];
 api.setTaskbarProgress = async (input) => { window.__taskbarCalls.push(JSON.parse(JSON.stringify(input))); return true; };
 // -1: a primeira sondagem só marca o ponto de partida (uma página recarregada não repete etapas antigas)

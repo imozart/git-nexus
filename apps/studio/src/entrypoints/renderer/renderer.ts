@@ -3,6 +3,7 @@ import { createPinia } from 'pinia';
 import { createApp } from 'vue';
 import './theme';
 import './title-bar';
+import './window-material';
 import './font';
 import './motion';
 import App from './App.vue';

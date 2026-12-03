@@ -27,6 +27,7 @@ export const SETTINGS_INDEX: readonly SettingMeta[] = [
   { id: 'start-in', section: 'general', label: 'settings.startIn', keywords: 'iniciar abrir começar reabrir tela inicial últimos repositórios abas start open reopen home last tabs startup' },
   { id: 'confirms', section: 'general', label: 'settings.confirms', keywords: 'confirmar confirmação perguntar descartar cherry-pick revert pergunta confirm ask discard prompt' },
   { id: 'theme', section: 'appearance', label: 'settings.theme', keywords: 'tema escuro claro dark light sistema cores aparência theme color' },
+  { id: 'window-material', section: 'appearance', label: 'settings.material', keywords: 'material janela mica vibrancy translúcido transparência transparente papel de parede window translucent transparency wallpaper' },
   { id: 'motion', section: 'appearance', label: 'settings.motion', keywords: 'movimento animação animações reduzido motion animation reduced' },
   { id: 'density', section: 'appearance', label: 'settings.density', keywords: 'densidade espaço compacta confortável linhas density spacing compact comfortable rows' },
   { id: 'zoom', section: 'appearance', label: 'settings.zoom', keywords: 'zoom tamanho aumentar diminuir lupa porcentagem size bigger smaller scale percent' },
@@ -128,7 +129,7 @@ const PREFIX = 'gitnexus.';
 export const PREF_KEYS: readonly string[] = [
   'autoFetch', 'autoFetchMinutes', 'collapseUnchanged', 'commitPolicy', 'confirmOff', 'density', 'diffMode', 'diffSource', 'diffWords', 'fontCode', 'fontUi', 'gitLogFilter', 'gitLogMask', 'gitLogMax', 'ligatures', 'locale', 'mergeView.ignoreSpace',
   'mergeView.invisibles', 'mergeView.sideBySide', 'motion', 'newConflictResolver', 'notifications', 'searchIndexDefaults', 'shortcuts', 'showCommitPanel', 'showConflictList', 'showFilesPanel',
-  'showGitLog', 'startIn', 'taskbarProgress', 'theme', 'toolEditor', 'toolMerge', 'toolTerminal', 'updateChannel', 'updateCheck', 'zoom',
+  'showGitLog', 'startIn', 'taskbarProgress', 'theme', 'toolEditor', 'toolMerge', 'toolTerminal', 'updateChannel', 'updateCheck', 'windowMaterial', 'zoom',
 ].map((k) => PREFIX + k);
 
 export interface SettingsExport {
