@@ -5,6 +5,8 @@ import { createGraphBuilder, filterBreaksGraph, wantsCommitGraph, type HistoryFi
 import { api, errMsg } from '../api';
 import { asksBefore } from '../prefs';
 import { useWorkspaceStore } from '../stores/workspace';
+import { useBand } from '../use-element-width';
+import { GRAPH_LIMITS } from '../width-core';
 import { dateLocale, t, type MessageKey } from '../i18n';
 import { KIND_KEY, KIND_TONE, kindNumbers, rangerFor } from '../history-search-core';
 import {
@@ -190,6 +192,8 @@ const range = computed(() => visibleRange(scrollTop.value, viewportH.value, rowH
 const windowItems = computed(() => shown.value.slice(range.value.start, range.value.end));
 const offsetY = computed(() => range.value.start * rowH.value);
 /** Nada para mostrar ainda (primeira carga, ou busca na história sem resultado até agora): a lista mostra o formato do que vem. */
+const headEl = ref<HTMLElement>();
+const headBand = useBand(headEl, GRAPH_LIMITS);
 const waiting = computed(() => !shown.value.length && !error.value && (hits.value ? searching.value : loading.value));
 let ro: ResizeObserver | undefined;
 function onScroll(): void {
@@ -571,8 +575,8 @@ async function createBranchHere(): Promise<void> {
 
 <template>
   <div class="gv">
-    <header class="gv__head">
-      <strong>{{ repo.name }}</strong>
+    <header ref="headEl" class="gv__head" :data-band="headBand">
+      <strong class="gv__name">{{ repo.name }}<GnTooltip v-if="headBand !== 'wide'" :text="repo.name" /></strong>
       <span class="muted" :style="waiting && !hits ? { visibility: 'hidden' } : undefined" data-testid="gv-count">{{ hits ? t('gv.results', { n: hits.length }) : counts ? t('gv.commitsOf', { n: counts.count, total: counts.total }) : t('gv.commitsAll', { n: commits.length }) }}{{ !hits && !counts && hasMore ? '+' : '' }}</span>
       <GraphFilters v-model="filter" :repo-path="repo.path" :repo-id="repo.id" />
       <Transition name="gn-list"><span v-if="note" class="gv__note" role="status">{{ note }}</span></Transition>
@@ -581,8 +585,8 @@ async function createBranchHere(): Promise<void> {
       <GnSegmented :model-value="split.orient" :options="splitOptions" :aria-label="t('gv.split')" data-testid="gv-split" @update:model-value="split = withOrient(split, $event as 'side' | 'bottom')" />
       <GnButton size="sm" :aria-pressed="split.open" data-testid="gv-detail-toggle" @click="split.open = !split.open">{{ split.open ? t('gv.detailHide') : t('gv.detailShow') }}</GnButton>
       <GnSegmented v-model="density" :options="densityOptions" :aria-label="t('gv.density')" :title="t('gv.density')" data-testid="gv-density" />
-      <GnButton size="sm" :disabled="loading" @click="load">{{ t('rv.refresh') }}</GnButton>
-      <GnButton size="sm" tone="accent" @click="ws.open('repo', repo)">{{ t('gv.backToStaging') }}</GnButton>
+      <GnButton size="sm" :disabled="loading" :aria-label="t('rv.refresh')" @click="load"><GnIcon name="refresh" /><span class="gv__lbl">{{ t('rv.refresh') }}</span><GnTooltip v-if="headBand !== 'wide'" :text="t('rv.refresh')" /></GnButton>
+      <GnButton size="sm" tone="accent" :aria-label="t('gv.backToStaging')" @click="ws.open('repo', repo)"><GnIcon name="left" /><span class="gv__lbl">{{ t('gv.backToStaging') }}</span><GnTooltip v-if="headBand !== 'wide'" :text="t('gv.backToStaging')" /></GnButton>
     </header>
     <HistorySearch v-model:hits="hits" v-model:active="active" v-model:running="searching" :repo="repo" :target="target" :selected="selectedHash" @select="(h: string) => (selectedHash = h)" @consumed="ws.historyTarget = null" />
     <p v-if="error" class="err">{{ error }}</p>
@@ -797,7 +801,12 @@ async function createBranchHere(): Promise<void> {
 <style scoped lang="scss">
 .gv {
   display: flex; flex-direction: column; height: 100%;
-  &__head { display: flex; align-items: center; gap: 10px; padding: 8px 14px; border-bottom: 1px solid var(--gn-border); }
+  // a barra quebra por item (nunca no meio de um texto); compacta: os dois últimos botões ficam só com o ícone
+  &__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 14px; border-bottom: 1px solid var(--gn-border); white-space: nowrap; }
+  &__head:not([data-band='wide']) &__lbl { display: none; }
+  &__head[data-band='narrow'] { gap: 6px; }
+  // nome comprido: reticências em vez de empurrar a barra para outra linha (o nome inteiro fica na dica)
+  &__head:not([data-band='wide']) &__name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
   &__note { font-size: 11px; color: var(--gn-success); }
   &__body { flex: 1; min-height: 0; display: flex; &--bottom { flex-direction: column; } }
   &__main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
