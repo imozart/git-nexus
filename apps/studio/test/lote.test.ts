@@ -143,6 +143,13 @@ describe('lote: relatório', () => {
     expect(md).toContain('## a\n\n`````text\num\n```\n# dois\n````\n`````\n');
     expect(md).not.toContain('## b');
   });
+  it('uma saída enorme, cheia de espaços, não trava o relatório', () => {
+    const t0 = Date.now();
+    const output = `${' '.repeat(200_000)}x`;
+    batchMarkdown('x', [{ name: 'a', path: '/a', state: 'ok', text: 't', commands: [], output }], true);
+    batchCsv([{ name: 'a', path: '/a', state: 'ok', text: output, commands: [output], output }]);
+    expect(Date.now() - t0).toBeLessThan(1000);
+  });
   it('CSV: aspas, quebra de linha e nada que a planilha execute', () => {
     const out = batchCsv(rows);
     expect(out.startsWith('\uFEFF')).toBe(true);
