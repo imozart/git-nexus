@@ -53,6 +53,9 @@ export interface RepositoryMeta {
   lastOpenedAt: number;
 }
 
+/** Por id do catálogo: quem divide o mesmo repositório (worktrees) tem a mesma `key`. `main`: é a pasta principal. Quem está sozinho não aparece. */
+export type RepoFamilies = Record<string, { key: string; main: boolean }>;
+
 export type ConventionalCommitType =
   | 'feat'
   | 'fix'
@@ -130,6 +133,8 @@ export interface GitNexusIPC {
   scanDirectories(rootPaths: string[]): Promise<RepositoryMeta[]>;
   getKnownRepositories(): Promise<RepositoryMeta[]>;
   addRepositoryPath(path: string): Promise<RepositoryMeta>;
+  /** Quais repositórios do catálogo são worktrees do mesmo repositório. */
+  getRepoFamilies(): Promise<RepoFamilies>;
   /** Grupos e favoritos do catálogo. */
   getRepoGroups(): Promise<RepoGroups>;
   /** Muda os grupos ou os favoritos (uma mudança por vez) e devolve como ficou. */

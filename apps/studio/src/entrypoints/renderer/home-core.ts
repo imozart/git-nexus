@@ -1,5 +1,5 @@
 // Tela inicial (#286): ordenar e filtrar a lista de repositórios, e lembrar a escolha (sem Vue, para testar).
-import type { RepoGroups, RepoSummary, RepositoryMeta } from '@git-nexus/git-core/pure';
+import type { RepoFamilies, RepoGroups, RepoSummary, RepositoryMeta } from '@git-nexus/git-core/pure';
 
 /** Estado de um repositório na lista: o resumo, ou o erro de quem não pôde ser lido, ou nada ainda (carregando). */
 export type HomeSummary = RepoSummary | { error: string } | undefined;
@@ -134,6 +134,45 @@ export function homeSections(list: RepositoryMeta[], data: RepoGroups, view: Hom
   return out;
 }
 
+/** Um cartão da lista. */
+export interface HomeRow {
+  repo: RepositoryMeta;
+  /** Só no cartão que representa vários worktrees: todos eles (ele vem primeiro). */
+  members?: RepositoryMeta[];
+  family?: string;
+  /** Os outros estão à mostra, logo abaixo. */
+  open?: boolean;
+  /** É um dos que estão à mostra. */
+  child?: boolean;
+}
+
+/** Os cartões de uma seção: worktrees do mesmo repositório viram um só, no lugar do primeiro. Quem representa é a pasta principal, se estiver na seção. */
+export function homeRows(repos: readonly RepositoryMeta[], families: RepoFamilies, opened: readonly string[]): HomeRow[] {
+  const groups = new Map<string, RepositoryMeta[]>();
+  for (const r of repos) {
+    const key = families[r.id]?.key;
+    if (key) groups.set(key, [...(groups.get(key) ?? []), r]);
+  }
+  const done = new Set<string>();
+  return repos.flatMap((r): HomeRow[] => {
+    const key = families[r.id]?.key;
+    const all = key ? groups.get(key)! : [];
+    if (!key || all.length < 2) return [{ repo: r }];
+    if (done.has(key)) return [];
+    done.add(key);
+    const lead = all.find((x) => families[x.id]!.main) ?? r;
+    const others = all.filter((x) => x !== lead);
+    const open = opened.includes(key);
+    return [{ repo: lead, members: [lead, ...others], family: key, open }, ...(open ? others.map((repo) => ({ repo, child: true })) : [])];
+  });
+}
+
+/** Em quem uma ação do cartão vale (estrela, grupos, selecionar, arrastar): num cartão fechado, em todos os worktrees dele. */
+export const rowTargets = (row: HomeRow): RepositoryMeta[] => (row.members && !row.open ? row.members : [row.repo]);
+
+/** Quantos cartões a lista inteira ocupa (para reservar o espaço enquanto carrega). */
+export const cardCount = (repos: readonly RepositoryMeta[], families: RepoFamilies): number => new Set(repos.map((r) => families[r.id]?.key ?? r.id)).size;
+
 /** O resumo de uma seção: quantos repositórios, quantos com alterações e quantos atrás do remoto. */
 export function sectionTotals(repos: RepositoryMeta[], sums: HomeSummaries): { total: number; changed: number; behind: number } {
   let changed = 0;
@@ -155,9 +194,13 @@ export interface HomePrefs {
   view: HomeView;
   /** Seções recolhidas (a chave delas). */
   collapsed: string[];
+  /** Repositórios cujos worktrees estão à mostra (a chave da família). */
+  opened: string[];
 }
 
-export const DEFAULT_HOME_PREFS: HomePrefs = { sort: 'opened', dir: 'desc', density: 'comfortable', filters: [], view: 'all', collapsed: [] };
+export const DEFAULT_HOME_PREFS: HomePrefs = { sort: 'opened', dir: 'desc', density: 'comfortable', filters: [], view: 'all', collapsed: [], opened: [] };
+
+const keys = (v: unknown): string[] => (Array.isArray(v) ? v.filter((k): k is string => typeof k === 'string' && k.length < 100).slice(0, 100) : []);
 
 /** Lê o que está salvo (JSON): valor desconhecido ou torto volta ao padrão, campo por campo, nunca quebra. */
 export function parseHomePrefs(raw: string | null | undefined): HomePrefs {
@@ -175,6 +218,7 @@ export function parseHomePrefs(raw: string | null | undefined): HomePrefs {
     density: HOME_DENSITIES.find((d) => d === o.density) ?? DEFAULT_HOME_PREFS.density,
     filters: Array.isArray(o.filters) ? HOME_FILTERS.filter((f) => (o.filters as unknown[]).includes(f)) : [],
     view: HOME_VIEWS.find((v) => v === o.view) ?? DEFAULT_HOME_PREFS.view,
-    collapsed: Array.isArray(o.collapsed) ? (o.collapsed as unknown[]).filter((k): k is string => typeof k === 'string' && k.length < 100).slice(0, 100) : [],
+    collapsed: keys(o.collapsed),
+    opened: keys(o.opened),
   };
 }

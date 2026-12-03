@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RepoSummary, RepositoryMeta } from '@git-nexus/git-core/pure';
-import { DEFAULT_HOME_PREFS, filterRepos, homeSections, needsAttention, nextSort, parseHomePrefs, sectionTotals, sortRepos, type HomeSummaries } from '../src/entrypoints/renderer/home-core';
+import { DEFAULT_HOME_PREFS, cardCount, filterRepos, homeRows, homeSections, needsAttention, nextSort, parseHomePrefs, rowTargets, sectionTotals, sortRepos, type HomeSummaries } from '../src/entrypoints/renderer/home-core';
 
 const meta = (id: string, name: string, lastOpenedAt = 0): RepositoryMeta => ({ id, name, path: `C:\\r\\${name}`, lastOpenedAt, isWsl: false }) as RepositoryMeta;
 const sum = (o: Partial<RepoSummary> = {}): RepoSummary => ({
@@ -82,8 +82,8 @@ describe('preferências lembradas', () => {
     expect(parseHomePrefs(null)).toEqual(DEFAULT_HOME_PREFS);
     expect(parseHomePrefs('{não é json')).toEqual(DEFAULT_HOME_PREFS);
     expect(parseHomePrefs('[1,2]')).toEqual(DEFAULT_HOME_PREFS);
-    expect(parseHomePrefs(JSON.stringify({ sort: 'behind', dir: 'asc', density: 'table', filters: ['conflict', 'pending', 'inventado'] }))).toEqual({ sort: 'behind', dir: 'asc', density: 'table', filters: ['pending', 'conflict'], view: 'all', collapsed: [] });
-    expect(parseHomePrefs(JSON.stringify({ view: 'groups', collapsed: ['fav', 3, 'g:x'] }))).toMatchObject({ view: 'groups', collapsed: ['fav', 'g:x'] });
+    expect(parseHomePrefs(JSON.stringify({ sort: 'behind', dir: 'asc', density: 'table', filters: ['conflict', 'pending', 'inventado'] }))).toEqual({ sort: 'behind', dir: 'asc', density: 'table', filters: ['pending', 'conflict'], view: 'all', collapsed: [], opened: [] });
+    expect(parseHomePrefs(JSON.stringify({ view: 'groups', collapsed: ['fav', 3, 'g:x'], opened: [null, 'k'] }))).toMatchObject({ view: 'groups', collapsed: ['fav', 'g:x'], opened: ['k'] });
     expect(parseHomePrefs(JSON.stringify({ view: 'inventada', collapsed: 'fav' }))).toEqual(DEFAULT_HOME_PREFS);
     expect(parseHomePrefs(JSON.stringify({ sort: 'inventado', density: 'gigante', dir: 'x', filters: 'pending' }))).toEqual(DEFAULT_HOME_PREFS);
     expect(parseHomePrefs(JSON.stringify({ sort: 'name' })).dir).toBe('asc'); // sem direção salva: a natural da coluna
@@ -106,4 +106,21 @@ describe('seções da lista (favoritos e grupos)', () => {
     homeSections(filterRepos(many, {}, [], 'repo-1'), { version: 1, favorites: ['r1'], groups }, 'groups', true);
     expect(performance.now() - t0).toBeLessThan(100);
   });
+});
+
+describe('worktrees num cartão só', () => {
+  const list = [meta('w1', 'tour-fix'), meta('s', 'solto'), meta('m', 'tour'), meta('w2', 'tour-pr')];
+  const fam = { w1: { key: 'k', main: false }, m: { key: 'k', main: true }, w2: { key: 'k', main: false } };
+  const show = (rows: ReturnType<typeof homeRows>) => rows.map((w) => `${w.child ? '>' : ''}${w.repo.id}${w.members ? `(${w.members.map((r) => r.id).join()})` : ''}`).join(' ');
+  it('a pasta principal representa, no lugar do primeiro da ordem', () => expect(show(homeRows(list, fam, []))).toBe('m(m,w1,w2) s'));
+  it('à mostra: os outros vêm logo abaixo', () => expect(show(homeRows(list, fam, ['k']))).toBe('m(m,w1,w2) >w1 >w2 s'));
+  it('sem a principal na seção, o primeiro representa', () => expect(show(homeRows(list.filter((r) => r.id !== 'm'), fam, []))).toBe('w1(w1,w2) s'));
+  it('um só da família na seção é um cartão comum', () => expect(show(homeRows([list[0]!, list[1]!], fam, []))).toBe('w1 s'));
+  it('sem famílias a lista é a mesma', () => expect(show(homeRows(list, {}, ['k']))).toBe('w1 s m w2'));
+  it('a ação de um cartão fechado vale para todos; à mostra, só para ele', () => {
+    expect(ids(rowTargets(homeRows(list, fam, [])[0]!))).toBe('mw1w2');
+    expect(ids(rowTargets(homeRows(list, fam, ['k'])[0]!))).toBe('m');
+    expect(ids(rowTargets(homeRows(list, fam, ['k'])[1]!))).toBe('w1');
+  });
+  it('conta cartões para reservar o espaço', () => expect([cardCount(list, fam), cardCount(list, {})]).toEqual([2, 4]));
 });

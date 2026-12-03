@@ -514,6 +514,34 @@ scenes['grupos-arquivo'] = async () => {
   await t.ev(`localStorage.removeItem('gitnexus.home')`);
 };
 
+// ---------- Worktrees num cartão só (#307) ----------
+scenes['worktrees-cartao'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  for (const r of await t.ev('window.gitNexus.getKnownRepositories()')) await t.ev(`window.gitNexus.removeRepository(${lit(r.id)})`);
+  for (const g of (await t.ev('window.gitNexus.getRepoGroups()')).groups) await t.ev(`window.gitNexus.changeRepoGroups({ type: 'delete', id: ${lit(g.id)} })`);
+  const base = join(DEMO, 'wt');
+  rmSync(base, { recursive: true, force: true });
+  mkdirSync(base, { recursive: true });
+  const loja = mkRepo(base, 'loja-web', { files: { 'a.txt': 'a\n' }, branch: 'main' });
+  git(loja, 'worktree', 'add', '-q', '-b', 'fix/frete', join(base, 'loja-web-frete'));
+  git(loja, 'worktree', 'add', '-q', '-b', 'feat/cupom', join(base, 'loja-web-cupom'));
+  writeFileSync(join(base, 'loja-web-frete', 'a.txt'), 'mudou\n');
+  for (const p of [loja, join(base, 'loja-web-frete'), join(base, 'loja-web-cupom'), mkRepo(base, 'api-pedidos', { files: { 'a.txt': 'a\n' }, branch: 'main' }), mkRepo(base, 'documentos', { files: { 'a.txt': 'a\n' }, branch: 'main' })]) await t.ev(`window.gitNexus.addRepositoryPath(${lit(p)})`);
+  await t.ev(`localStorage.setItem('gitnexus.home', JSON.stringify({ sort: 'name', density: 'comfortable', view: 'all' }))`);
+  await reload();
+  await t.until(`document.querySelector('[data-testid="home-worktrees"]')`, 15000);
+  await t.until(`[...document.querySelectorAll('li.repo')].every((r) => !/carregando/i.test(r.textContent))`, 20000);
+  await frame('worktrees-cartao', 1);
+  await t.ev(`document.querySelector('[data-testid="home-worktrees"]').click()`);
+  await t.until(`document.querySelector('.ctx__item')`, 5000);
+  await frame('worktrees-cartao', 2);
+  await t.ev(`[...document.querySelectorAll('.ctx__item')].find((i) => i.textContent.trim() === 'Mostrar os cartões').click()`);
+  await t.until(`document.querySelectorAll('li.repo').length === 5`, 5000);
+  await sleep(500);
+  await frame('worktrees-cartao', 3);
+  await t.ev(`localStorage.removeItem('gitnexus.home')`);
+};
+
 // ---------- Progresso no ícone (#331): a opção e os comandos (a barra de tarefas do sistema não aparece na página) ----------
 scenes['progresso-icone'] = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);

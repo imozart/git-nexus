@@ -1,17 +1,19 @@
 import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
-import { MAX_REPO_GROUPS, emptyRepoGroups, setsNotInGroups, type RepoGroupAction, type RepoGroups, type RepoSummary, type RepositoryMeta } from '@git-nexus/git-core/pure';
+import { MAX_REPO_GROUPS, emptyRepoGroups, setsNotInGroups, type RepoFamilies, type RepoGroupAction, type RepoGroups, type RepoSummary, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { t } from '../i18n';
 import { clearSavedSets, savedSets, saveSets } from '../multi-search-core';
 import { startTaskbarTask } from '../taskbar';
-import { filterRepos, homeSections, needsAttention as summaryNeedsAttention, nextSort, parseHomePrefs, sortRepos, type HomeDensity, type HomeFilter, type HomeSort, type HomeView } from '../home-core';
+import { cardCount, filterRepos, homeSections, needsAttention as summaryNeedsAttention, nextSort, parseHomePrefs, sortRepos, type HomeDensity, type HomeFilter, type HomeSort, type HomeView } from '../home-core';
 
 const HOME_PREFS_KEY = 'gitnexus.home';
 /** Quantos repositórios havia da última vez: é quanto espaço a lista reserva enquanto o catálogo carrega. */
 const HOME_COUNT_KEY = 'gitnexus.homeCount';
 /** Quantos repositórios resumem ao mesmo tempo (cada resumo roda dois processos curtos do git): com 200 repositórios, 6 por vez mantém a tela fluida. */
 const SUMMARY_CONCURRENCY = 6;
+/** Quanto a lista espera para saber quem é worktree de quem; depois disso aparece sem juntar, e junta quando a resposta chega. */
+const FAMILIES_WAIT = 500;
 
 export const useRepositoriesStore = defineStore('repositories', () => {
   const repos = ref<RepositoryMeta[]>([]);
@@ -34,10 +36,12 @@ export const useRepositoriesStore = defineStore('repositories', () => {
   const filters = ref<HomeFilter[]>(saved.filters);
   const view = ref<HomeView>(saved.view);
   const collapsed = ref<string[]>(saved.collapsed);
-  watch([sort, dir, density, filters, view, collapsed], () => {
-    if (typeof localStorage !== 'undefined') localStorage.setItem(HOME_PREFS_KEY, JSON.stringify({ sort: sort.value, dir: dir.value, density: density.value, filters: filters.value, view: view.value, collapsed: collapsed.value }));
+  const opened = ref<string[]>(saved.opened);
+  const families = ref<RepoFamilies>({});
+  watch([sort, dir, density, filters, view, collapsed, opened], () => {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(HOME_PREFS_KEY, JSON.stringify({ sort: sort.value, dir: dir.value, density: density.value, filters: filters.value, view: view.value, collapsed: collapsed.value, opened: opened.value }));
   });
-  watch(() => [loaded.value, repos.value.length] as const, ([ok, n]) => {
+  watch(() => [loaded.value, cardCount(repos.value, families.value)] as const, ([ok, n]) => {
     if (ok && typeof localStorage !== 'undefined') localStorage.setItem(HOME_COUNT_KEY, String(n));
   });
   /** Escolhe a ordenação (a mesma de novo inverte a direção). */
@@ -86,9 +90,18 @@ export const useRepositoriesStore = defineStore('repositories', () => {
     collapsed.value = collapsed.value.includes(key) ? collapsed.value.filter((k) => k !== key) : [...collapsed.value, key];
   }
 
+  /** Mostra ou esconde os worktrees de um repositório. */
+  function toggleFamily(key: string): void {
+    opened.value = opened.value.includes(key) ? opened.value.filter((k) => k !== key) : [...opened.value, key];
+  }
+  async function loadFamilies(): Promise<void> {
+    families.value = await api.getRepoFamilies().catch(() => families.value);
+  }
+
   async function load(): Promise<void> {
     try {
-      const [list] = await Promise.all([api.getKnownRepositories(), loadGroups().catch(() => undefined)]);
+      const wait = new Promise<void>((done) => setTimeout(done, FAMILIES_WAIT));
+      const [list] = await Promise.all([api.getKnownRepositories(), loadGroups().catch(() => undefined), Promise.race([loadFamilies(), wait])]);
       repos.value = list;
     } catch (e) {
       loadFailed.value = true;
@@ -229,5 +242,5 @@ export const useRepositoriesStore = defineStore('repositories', () => {
     await load();
   }
 
-  return { groups, view, collapsed, sections, isFavorite, changeGroups, loadGroups, toggleSection, loaded, loadFailed, expected, createDialog, summaries, working, progress, report, sort, dir, density, filters, setSort, toggleFilter, needsAttention, refreshSummaries, fetchAll, pullSafe, syncOne, repos, query, busy, message, filtered, load, scanRoots, scanPaths, addRepository, addPath, remove, touch };
+  return { groups, view, collapsed, sections, isFavorite, changeGroups, loadGroups, toggleSection, families, opened, toggleFamily, loaded, loadFailed, expected, createDialog, summaries, working, progress, report, sort, dir, density, filters, setSort, toggleFilter, needsAttention, refreshSummaries, fetchAll, pullSafe, syncOne, repos, query, busy, message, filtered, load, scanRoots, scanPaths, addRepository, addPath, remove, touch };
 });
