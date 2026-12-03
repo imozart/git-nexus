@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { GnBadge, GnButton, GnIcon, GnIconButton, GnSegmented, GnSkeleton, GnTooltip } from '@git-nexus/ui-kit';
 import { syncState, type RepoGroup, type RepoGroupAction, type RepoSummary, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
-import { HOME_DENSITIES, HOME_FILTERS, HOME_SORTS, HOME_VIEWS, changesOf, defaultDir, sectionTotals, type HomeDensity, type HomeFilter, type HomeSection, type HomeSort, type HomeView } from '../home-core';
+import { HOME_DENSITIES, HOME_FILTERS, HOME_SORTS, HOME_VIEWS, changesOf, defaultDir, homeRows, rowTargets, sectionTotals, type HomeDensity, type HomeFilter, type HomeRow, type HomeSection, type HomeSort, type HomeView } from '../home-core';
 import { dateLocale, t, type MessageKey } from '../i18n';
 import { agoText, lastFetchText } from '../sync';
 import { chosen } from '../external-tools';
@@ -121,7 +121,7 @@ const parts = computed(() => {
   let left = shown.value;
   return store.sections.map((s) => {
     const open = !titled.value || !store.collapsed.includes(s.key);
-    const rows = open ? s.repos.slice(0, left) : [];
+    const rows = open ? homeRows(s.repos, store.families, store.opened).slice(0, left) : [];
     left -= rows.length;
     return { ...s, open, rows };
   });
@@ -132,7 +132,7 @@ const rowTotal = computed(() => store.sections.reduce((n, s) => n + s.repos.leng
 const titled = computed(() => store.view === 'groups' || store.sections.some((s) => s.kind !== 'rest'));
 /** O catálogo ainda não chegou: a lista mostra o formato dos cartões, na quantidade da última vez. */
 const catalogLoading = computed(() => !store.loaded && !store.loadFailed);
-const listBusy = computed(() => catalogLoading.value || rows.value.some((r) => !store.summaries[r.id]));
+const listBusy = computed(() => catalogLoading.value || rows.value.some((w) => !store.summaries[w.repo.id]));
 let timer: ReturnType<typeof setTimeout> | undefined;
 function grow(): void {
   clearTimeout(timer);
@@ -167,7 +167,41 @@ async function change(action: RepoGroupAction): Promise<boolean> {
     return false;
   }
 }
-const star = (r: RepositoryMeta): Promise<boolean> => change({ type: 'favorite', repoId: r.id, on: !store.isFavorite(r.id) });
+/** A estrela de um cartão vale para todos os worktrees dele (quando estão juntos). */
+const starred = (w: HomeRow): boolean => rowTargets(w).every((r) => store.isFavorite(r.id));
+async function star(w: HomeRow): Promise<void> {
+  const on = !starred(w);
+  for (const r of rowTargets(w)) if (store.isFavorite(r.id) !== on && !(await change({ type: 'favorite', repoId: r.id, on }))) return;
+}
+
+// --- worktrees do mesmo repositório num cartão só ---
+const wtMenu = ref<{ x: number; y: number; row: HomeRow } | null>(null);
+function openWtMenu(e: MouseEvent, row: HomeRow): void {
+  const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+  wtMenu.value = { x: r.left, y: r.bottom + 4, row };
+}
+/** "tour-fix · fix/login · 2 alterações" */
+function wtLabel(r: RepositoryMeta): string {
+  const s = sum(r);
+  return [r.name, s?.branch, s && changesOf(s) ? t('home.changes', { n: changesOf(s) }) : '', s?.conflicted ? t('home.conflicts', { n: s.conflicted }) : ''].filter(Boolean).join(' · ');
+}
+const wtItems = computed<MenuItem[]>(() => [
+  ...(wtMenu.value?.row.members ?? []).map((r) => ({ id: r.id, label: wtLabel(r) })),
+  { id: 'sep', separator: true },
+  { id: 'toggle', label: t(wtMenu.value?.row.open ? 'home.wt.hide' : 'home.wt.show') },
+]);
+async function onWtMenu(id: string): Promise<void> {
+  const row = wtMenu.value?.row;
+  wtMenu.value = null;
+  if (id === 'toggle') store.toggleFamily(row!.family!);
+  else {
+    const r = row?.members?.find((x) => x.id === id);
+    if (r) await open(r);
+  }
+}
+/** Quantos worktrees que o cartão fechado não mostra têm alterações ou conflitos. */
+const wtChanged = (w: HomeRow): number => (w.open ? 0 : (w.members ?? []).slice(1).filter((r) => { const s = sum(r); return !!s && changesOf(s) + s.conflicted > 0; }).length);
+const wtTip = (w: HomeRow): string => [t('home.wt.tip'), wtChanged(w) ? t('home.wt.changed', { n: wtChanged(w) }) : ''].filter(Boolean).join(' ');
 /** Diálogo de grupos aberto: de um repositório, de um grupo (renomear) ou de um grupo novo. */
 const dialog = ref<{ repos?: RepositoryMeta[]; group?: RepoGroup } | null>(null);
 
@@ -183,20 +217,23 @@ function toggleSelecting(): void {
   selecting.value = !selecting.value;
   selected.value = [];
 }
-function toggleSelected(id: string): void {
-  selected.value = selected.value.includes(id) ? selected.value.filter((x) => x !== id) : [...selected.value, id];
+const isPicked = (w: HomeRow): boolean => rowTargets(w).every((r) => selected.value.includes(r.id));
+const isPartly = (w: HomeRow): boolean => !isPicked(w) && rowTargets(w).some((r) => selected.value.includes(r.id));
+function toggleSelected(w: HomeRow): void {
+  const ids = rowTargets(w).map((r) => r.id);
+  selected.value = isPicked(w) ? selected.value.filter((x) => !ids.includes(x)) : [...new Set([...selected.value, ...ids])];
 }
 const selectAll = (): void => {
   selected.value = [...new Set(store.sections.flatMap((s) => s.repos.map((r) => r.id)))];
 };
-const onCard = (r: RepositoryMeta): unknown => (selecting.value ? toggleSelected(r.id) : open(r));
+const onCard = (w: HomeRow): unknown => (selecting.value ? toggleSelected(w) : open(w.repo));
 
 // --- arrastar para um grupo (pelo teclado: Grupos… no menu do repositório) ---
 const dragging = ref<RepoDrag | null>(null);
 const over = ref<string | null>(null);
-function onDragStart(e: DragEvent, r: RepositoryMeta, s: HomeSection): void {
-  const many = selecting.value && selected.value.includes(r.id) && picked.value.length > 1;
-  dragging.value = { ids: many ? picked.value.map((x) => x.id) : [r.id], from: s.group?.id };
+function onDragStart(e: DragEvent, w: HomeRow, s: HomeSection): void {
+  const many = selecting.value && selected.value.includes(w.repo.id) && picked.value.length > 1;
+  dragging.value = { ids: (many ? picked.value : rowTargets(w)).map((x) => x.id), from: s.group?.id };
   e.dataTransfer?.setData(REPO_DRAG_TYPE, JSON.stringify(dragging.value));
   if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copyMove';
 }
@@ -270,28 +307,29 @@ async function removeGroup(): Promise<void> {
 }
 
 // --- menu "mais" de cada repositório ---------------------------------------------------------------------------------------------------------------
-const menu = ref<{ x: number; y: number; repo: RepositoryMeta } | null>(null);
+const menu = ref<{ x: number; y: number; row: HomeRow } | null>(null);
 const menuItems = computed<MenuItem[]>(() => [
   { id: 'folder', label: t('home.openFolder') },
   { id: 'terminal', label: t('home.openTerminal') },
   { id: 'copy', label: t('home.copyPath') },
   { id: 'sep0', separator: true },
-  { id: 'star', label: t(menu.value && store.isFavorite(menu.value.repo.id) ? 'home.unstar' : 'home.star') },
+  { id: 'star', label: t(menu.value && starred(menu.value.row) ? 'home.unstar' : 'home.star') },
   { id: 'groups', label: t('home.groups') },
   { id: 'sep', separator: true },
-  { id: 'remove', label: t('home.removeMenu'), danger: true },
+  { id: 'remove', label: menu.value && rowTargets(menu.value.row).length > 1 ? t('home.wt.removeOne', { name: menu.value.row.repo.name }) : t('home.removeMenu'), danger: true },
 ]);
-function openMenu(e: MouseEvent, repo: RepositoryMeta): void {
+function openMenu(e: MouseEvent, row: HomeRow): void {
   const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-  menu.value = { x: Math.max(8, r.right - 200), y: r.bottom + 4, repo };
+  menu.value = { x: Math.max(8, r.right - 200), y: r.bottom + 4, row };
 }
 async function onMenu(id: string): Promise<void> {
-  const r = menu.value?.repo;
+  const row = menu.value?.row;
   menu.value = null;
-  if (!r) return;
+  if (!row) return;
+  const r = row.repo;
   try {
-    if (id === 'star') await star(r);
-    else if (id === 'groups') dialog.value = { repos: [r] };
+    if (id === 'star') await star(row);
+    else if (id === 'groups') dialog.value = { repos: rowTargets(row) };
     else if (id === 'folder') await api.showItemInFolder(r.path, '');
     else if (id === 'terminal') await api.openInTerminal(r.path, chosen('terminal'));
     else if (id === 'copy') {
@@ -442,12 +480,14 @@ async function onMenu(id: string): Promise<void> {
       </header>
       <p v-if="p.open && p.group && !p.repos.length" class="muted sec__empty">{{ t('groups.empty') }}</p>
       <ul v-if="p.open && p.repos.length" class="conn__list" :class="`conn__list--${store.density}`" :aria-label="titled ? sectionName(p) : t('home.title')" :aria-busy="listBusy" data-testid="home-list">
-        <li v-for="r in p.rows" :key="r.id" class="repo" :class="{ 'repo--picked': selecting && selected.includes(r.id) }" :data-repo="r.name" :draggable="titled" @dragstart="onDragStart($event, r, p)" @dragend="onDragEnd" @dblclick="selecting || open(r)">
-          <input v-if="selecting" type="checkbox" class="repo__pick" :checked="selected.includes(r.id)" :aria-label="t('home.pickOne', { name: r.name })" @change="toggleSelected(r.id)" />
-          <div class="repo__main" @click="onCard(r)">
+        <li v-for="w in p.rows" :key="w.repo.id" class="repo" :class="{ 'repo--picked': selecting && isPicked(w), 'repo--child': w.child }" :data-repo="w.repo.name" :draggable="titled" @dragstart="onDragStart($event, w, p)" @dragend="onDragEnd" @dblclick="selecting || open(w.repo)">
+          <template v-for="r in [w.repo]" :key="r.id">
+          <input v-if="selecting" type="checkbox" class="repo__pick" :checked="isPicked(w)" :indeterminate="isPartly(w)" :aria-label="t('home.pickOne', { name: r.name })" @change="toggleSelected(w)" />
+          <div class="repo__main" @click="onCard(w)">
             <div class="repo__c repo__c--name">
               <strong>{{ r.name }}</strong>
               <GnBadge v-if="r.isWsl" tone="accent">WSL2</GnBadge>
+              <GnButton v-if="w.members" size="sm" class="repo__wt" :tone="wtChanged(w) ? 'warn' : 'neutral'" aria-haspopup="menu" :aria-label="t('home.wt.label', { name: r.name, n: w.members.length })" :aria-description="wtTip(w)" data-testid="home-worktrees" @click.stop="openWtMenu($event, w)" @dblclick.stop><GnIcon name="git-branch" />{{ w.members.length }}<span class="repo__wtword">worktrees</span><GnTooltip :text="wtTip(w)" /></GnButton>
             </div>
             <div class="repo__c repo__c--branch">
               <GnBadge v-if="!sum(r) && !sumError(r)" class="repo__skbadge" aria-hidden="true">&nbsp;</GnBadge>
@@ -487,15 +527,17 @@ async function onMenu(id: string): Promise<void> {
             <GnButton size="sm" tone="accent" @click="open(r)">{{ t('home.open') }}</GnButton>
             <GnButton size="sm" :disabled="!!store.working[r.id]" @click="fetchOne(r)">{{ t('home.fetch') }}<GnTooltip :text="t('home.fetchTitle')" /></GnButton>
             <GnButton size="sm" tone="accent" :disabled="!!store.working[r.id] || !sum(r)?.upstream" @click="pullOne(r)">{{ t('home.pull') }}<GnTooltip :text="t('home.pullTitle')" /></GnButton>
-            <GnIconButton icon="star" class="repo__star" :class="{ 'repo__star--on': store.isFavorite(r.id) }" :label="t('home.favorite', { name: r.name })" :title="t(store.isFavorite(r.id) ? 'home.unstar' : 'home.star')" :aria-pressed="store.isFavorite(r.id)" data-testid="home-star" @click.stop="star(r)" />
-            <GnIconButton icon="more" :label="t('home.more')" data-testid="home-more" @click.stop="openMenu($event, r)" />
+            <GnIconButton icon="star" class="repo__star" :class="{ 'repo__star--on': starred(w) }" :label="t('home.favorite', { name: r.name })" :title="t(starred(w) ? 'home.unstar' : 'home.star')" :aria-pressed="starred(w)" data-testid="home-star" @click.stop="star(w)" />
+            <GnIconButton icon="more" :label="t('home.more')" data-testid="home-more" @click.stop="openMenu($event, w)" />
           </div>
+          </template>
         </li>
       </ul>
       </component>
       </template>
     </div>
     <ContextMenu v-if="groupMenu" focus-first :x="groupMenu.x" :y="groupMenu.y" :items="groupItems" @select="onGroupMenu" @close="groupMenu = null" />
+    <ContextMenu v-if="wtMenu" focus-first :x="wtMenu.x" :y="wtMenu.y" :items="wtItems" @select="onWtMenu" @close="wtMenu = null" />
     <ContextMenu v-if="viewMenu" focus-first :x="viewMenu.x" :y="viewMenu.y" :items="viewItems" @select="onViewMenu" @close="viewMenu = null" />
     <RepoGroupsTransfer v-if="transfer" :mode="transfer" @close="transfer = null" />
     <RepoGroupsDialog v-if="dialog" :repos="dialog.repos" :group="dialog.group" @close="dialog = null" />
@@ -586,6 +628,9 @@ async function onMenu(id: string): Promise<void> {
   &__main { flex: 1; min-width: 0; cursor: pointer; }
   &__pick { flex: none; margin: 0; cursor: pointer; }
   &--picked { border-color: var(--gn-accent); }
+  // um worktree à mostra, abaixo do cartão do repositório dele
+  &--child { margin-left: 22px; }
+  &__wt { flex-shrink: 0; gap: 4px; font-weight: 400; }
   &__btns { display: flex; flex-shrink: 0; gap: 6px; }
   &__btns--skel { visibility: hidden; }
   &__star--on { color: var(--gn-warn); :deep(svg) { fill: currentColor; } }
@@ -618,6 +663,7 @@ async function onMenu(id: string): Promise<void> {
   gap: 4px;
   .repo { padding: 5px 12px; contain-intrinsic-size: auto 38px; }
   .repo__main { display: flex; align-items: center; gap: 4px 10px; }
+  .repo__wtword { display: none; }
   .repo__c--name { display: inline-flex; align-items: center; gap: 6px; flex: 0 0 190px; overflow: hidden; strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
   .repo__c--state { flex: 0 1 auto; flex-wrap: nowrap; }
   .repo__c--commit { flex: 1 1 0; display: flex; font-size: 12px; }
@@ -641,6 +687,9 @@ $cols: minmax(150px, 1.2fr) minmax(100px, 0.8fr) minmax(210px, 1.5fr) minmax(70p
   .repo { padding: 6px 14px; gap: 10px; contain-intrinsic-size: auto 42px; }
   .repo__main { display: grid; grid-template-columns: $cols; align-items: center; gap: 0 10px; }
   .repo__btns { flex: 0 0 284px; }
+  .repo__wtword { display: none; }
+  // sem recuo: as colunas continuam alinhadas com o cabeçalho
+  .repo--child { margin-left: 0; box-shadow: inset 3px 0 0 var(--gn-accent); }
   // no HTML o selo de sincronização vem antes dos selos de estado (leitura do cartão); a coluna "Alterações" vem antes de "Remoto"
   .repo__c--state { order: 3; }
   .repo__c--sync { order: 4; }

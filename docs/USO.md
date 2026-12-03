@@ -135,6 +135,25 @@ A tela inicial mostra, para cada repositório catalogado: **branch**, o **indica
 - **Busca e filtros:** valem dentro dos grupos. Um grupo sem resultado some.
 - **Pesquisa:** os mesmos grupos aparecem em [Pesquisar em vários repositórios](#pesquisar-em-vários-repositórios).
 
+#### Worktrees num cartão só
+
+Pastas do mesmo repositório (worktrees) que estão no catálogo aparecem num cartão só, com o nome da pasta principal.
+
+| Para fazer isto | Faça assim |
+|---|---|
+| abrir uma das pastas | clique em **N worktrees** e escolha |
+| ver um cartão por pasta | no mesmo menu, **Mostrar os cartões** (o app lembra) |
+| voltar a um cartão só | no mesmo menu, **Juntar num cartão só** |
+
+- **Aviso:** o botão fica amarelo quando uma pasta que o cartão não mostra tem alterações.
+- **Com o cartão fechado:** a estrela, **Grupos…**, **Selecionar** e arrastar valem para todas as pastas. **Buscar**, **Pull**, abrir a pasta e remover valem só para a pasta do cartão.
+- **Contagens:** continuam contando cada pasta.
+- **Busca:** acha uma pasta pelo nome mesmo com o cartão fechado.
+
+![Worktrees num cartão só](media/interface/worktrees-cartao-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/worktrees-cartao-claro.gif).
+
 #### Exportar e importar grupos
 
 - **O que vai no arquivo:** os grupos, os favoritos, o caminho de cada repositório dentro da **pasta raiz** e os endereços dos remotos. Não vão senhas nem o caminho completo.

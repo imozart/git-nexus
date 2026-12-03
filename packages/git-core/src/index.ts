@@ -26,6 +26,7 @@ export * from './tags.js';
 export * from './clone.js';
 export * from './repo-groups.js';
 export * from './repo-groups-file.js';
+export * from './worktree-family.js';
 export * from './search-parse.js';
 export * from './search-run.js';
 export * from './trigram-index-pure.js';

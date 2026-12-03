@@ -148,6 +148,7 @@ import {
   applyRepoGroupAction,
   dropFromRepoGroups,
   parseRepoGroups,
+  repoFamilies,
   buildGroupsFile,
   matchGroupsFile,
   parseGroupsFile,
@@ -324,6 +325,7 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
     },
     getKnownRepositories: async () => sorted(await loadRepos()),
     addRepositoryPath: register,
+    getRepoFamilies: async () => repoFamilies(await loadRepos()),
     getRepoGroups: () => serial(async () => (await loadGroups()).data),
     changeRepoGroups: (action: RepoGroupAction) =>
       serial(async () => {

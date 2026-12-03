@@ -5,6 +5,7 @@ export const WORKER_METHODS = [
   'scanDirectories',
   'getKnownRepositories',
   'addRepositoryPath',
+  'getRepoFamilies',
   'getRepoGroups',
   'changeRepoGroups',
   'exportRepoGroups',
