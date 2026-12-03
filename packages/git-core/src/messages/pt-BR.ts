@@ -82,7 +82,8 @@ const messages = {
   // ferramentas externas (main.ts)
   'tools.askEditor': 'Permitir este comando como editor?',
   'tools.askTerminal': 'Permitir este comando como terminal?',
-  'tools.askDetail': 'O GitNexus vai executar este programa quando você abrir um repositório. Só permita se foi você que o escreveu.',
+  'tools.askMerge': 'Permitir este comando como mesclador?',
+  'tools.askDetail': 'O GitNexus vai executar este programa quando você usar esta ferramenta. Só permita se foi você que o escreveu.',
   'tools.cancel': 'Cancelar',
   'tools.allow': 'Permitir',
   'tools.err.invalid': 'O comando da ferramenta externa é inválido. Veja Configurações > Ferramentas externas.',
@@ -90,6 +91,8 @@ const messages = {
   'tools.err.launch': 'Não consegui abrir a ferramenta escolhida. Veja Configurações > Ferramentas externas.',
   'tools.err.noEditor': 'Não encontrei um editor conhecido instalado.',
   'tools.err.noTerminal': 'Não encontrei um terminal para abrir.',
+  'tools.err.noMerge': 'Não encontrei um mesclador conhecido instalado. Veja Configurações > Ferramentas externas.',
+  'mergeTool.notText': 'Só um conflito de texto abre no mesclador externo.',
   'git.err.unavailable': 'O Git não está instalado neste computador.',
   'git.err.logHint': 'Detalhes no log: ',
 } as const;

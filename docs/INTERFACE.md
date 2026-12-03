@@ -128,12 +128,16 @@ A volta ao Staging ficou mais pesada porque, por 140 ms, o navegador desenha as 
 - **Zoom:** quem manda é o processo principal. O `zoom.ts` guarda uma cópia, para mostrar e exportar.
 - **Canal beta:** o processo principal guarda o canal da última verificação, para baixar a mesma versão que ofereceu.
 
-## Ferramentas externas (editor e terminal)
+## Ferramentas externas (editor, terminal e mesclador)
 
-- **Regras do comando** (`shared/tool-command.ts`): a interface e o processo principal usam as mesmas. Nada passa pelo shell. Arquivos `.cmd` e `.bat` são recusados, e só `{file}` e `{line}` são aceitos.
+- **Regras do comando** (`shared/tool-command.ts`): a interface e o processo principal usam as mesmas. Nada passa pelo shell. Arquivos `.cmd` e `.bat` são recusados, e só `{file}` e `{line}` são aceitos. O mesclador aceita só `{base}`, `{local}`, `{remote}` e `{merged}`.
 - **Permissão** (`tool-approvals.ts`): um comando próprio só roda depois que a pessoa aceita numa janela do sistema. A resposta fica em `external-tools.json`, na pasta de dados. Se o texto mudar, o app pergunta de novo.
 - **Exportação:** a escolha vai no arquivo exportado, mas a permissão não vai.
-- **Programa novo na lista:** acrescente-o em `editorLaunches` ou `terminalLaunches`, com um `id` só dele.
+- **Programa novo na lista:** acrescente-o em `editorLaunches`, `terminalLaunches` ou `mergeLaunches`, com um `id` só dele.
+- **Mesclador** (`merge-tool.ts` do git-core): o programa recebe uma **cópia** das quatro versões, numa pasta temporária. O app não espera o programa fechar, porque vários avisam que fecharam assim que abrem. Quem decide é a pessoa, em **Usar o resultado**.
+- **Quando o resultado não vale:** nada foi salvo, ainda há marcadores ou o conflito mudou (por exemplo, o merge foi abortado). Nos três casos o arquivo do repositório não muda.
+- **Caminhos:** saem do worker para o processo principal. A interface só diz o repositório e o arquivo.
+- **Cópia esquecida:** é apagada 7 dias depois, quando outro conflito é aberto no mesclador.
 
 ## Largura de cada parte, não da janela
 

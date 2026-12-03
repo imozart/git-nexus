@@ -3,6 +3,7 @@
 // não executa nada. Programas que só existem como script (`code.cmd`, no Windows) ficam de fora de propósito: precisariam do shell.
 // Os caminhos do Windows são montados com `win32.join` (e não com o `join` do sistema): assim o resultado é o mesmo em qualquer plataforma, inclusive no teste.
 import { posix, win32 } from 'node:path';
+import type { MergeToolFiles } from '@git-nexus/git-core/pure';
 import { buildCommand, type ToolChoice, type ToolInfo, type ToolKind } from '../shared/tool-command';
 
 export interface Launch {
@@ -76,6 +77,65 @@ export function editorLaunches(platform: NodeJS.Platform | string, dir: string, 
   ];
 }
 
+/**
+ * Mescladores a tentar (os argumentos são os mesmos que o `git mergetool` usa). No macOS o programa é chamado de dentro do aplicativo: o `open -a` não entrega
+ * argumentos a um aplicativo que já está aberto.
+ */
+export function mergeLaunches(platform: NodeJS.Platform | string, f: MergeToolFiles, env: Record<string, string | undefined>, exists: (p: string) => boolean): Launch[] {
+  const args: Record<string, { name: string; args: string[] }> = {
+    vscode: { name: 'VS Code', args: ['--wait', '--merge', f.remote, f.local, f.base, f.merged] },
+    vscodium: { name: 'VSCodium', args: ['--wait', '--merge', f.remote, f.local, f.base, f.merged] },
+    intellij: { name: 'IntelliJ IDEA', args: ['merge', f.local, f.remote, f.base, f.merged] },
+    kdiff3: { name: 'KDiff3', args: [f.base, f.local, f.remote, '-o', f.merged] },
+    meld: { name: 'Meld', args: ['--output', f.merged, f.local, f.base, f.remote] },
+    bcompare: { name: 'Beyond Compare', args: [f.local, f.remote, f.base, f.merged] },
+    p4merge: { name: 'P4Merge', args: [f.base, f.remote, f.local, f.merged] },
+    winmerge: { name: 'WinMerge', args: ['-e', '-u', '-fl', '-dl', 'Local', '-dm', 'Base', '-dr', 'Remote', f.local, f.base, f.remote, '-o', f.merged] },
+  };
+  const make = (id: string, command: string): Launch => ({ id, command, ...args[id]! });
+  if (platform === 'win32') {
+    const roots = [env.LOCALAPPDATA && win32.join(env.LOCALAPPDATA, 'Programs'), env.ProgramFiles, env['ProgramFiles(x86)']].filter((r): r is string => !!r);
+    const out: Launch[] = [];
+    for (const [id, folder, exe] of [
+      ['vscode', 'Microsoft VS Code', 'Code.exe'],
+      ['vscodium', 'VSCodium', 'VSCodium.exe'],
+      ['intellij', 'IntelliJ IDEA\\bin', 'idea64.exe'],
+      ['kdiff3', 'KDiff3', 'kdiff3.exe'],
+      ['kdiff3', 'KDiff3\\bin', 'kdiff3.exe'],
+      ['meld', 'Meld', 'Meld.exe'],
+      ['bcompare', 'Beyond Compare 5', 'BCompare.exe'],
+      ['bcompare', 'Beyond Compare 4', 'BCompare.exe'],
+      ['p4merge', 'Perforce', 'p4merge.exe'],
+      ['winmerge', 'WinMerge', 'WinMergeU.exe'],
+    ] as const) {
+      for (const r of roots) {
+        const full = win32.join(r, folder, exe);
+        if (exists(full)) out.push(make(id, full));
+      }
+    }
+    return out;
+  }
+  if (platform === 'darwin') {
+    const out: Launch[] = [];
+    for (const [id, path] of [
+      ['vscode', 'Visual Studio Code.app/Contents/Resources/app/bin/code'],
+      ['vscodium', 'VSCodium.app/Contents/Resources/app/bin/codium'],
+      ['intellij', 'IntelliJ IDEA.app/Contents/MacOS/idea'],
+      ['kdiff3', 'kdiff3.app/Contents/MacOS/kdiff3'],
+      ['meld', 'Meld.app/Contents/MacOS/Meld'],
+      ['bcompare', 'Beyond Compare.app/Contents/MacOS/bcomp'],
+      ['p4merge', 'p4merge.app/Contents/MacOS/p4merge'],
+    ] as const) {
+      for (const r of ['/Applications', `${env.HOME ?? ''}/Applications`]) {
+        const full = posix.join(r, path);
+        if (exists(full)) out.push(make(id, full));
+      }
+    }
+    return out;
+  }
+  return [make('vscode', 'code'), make('vscodium', 'codium'), make('intellij', 'idea'), make('meld', 'meld'), make('kdiff3', 'kdiff3'), make('bcompare', 'bcompare'), make('p4merge', 'p4merge')];
+}
+
 /** Se o programa existe: caminho inteiro, nome no PATH ou, no macOS, o aplicativo do `open -a`. */
 export function isInstalled(l: Launch, platform: NodeJS.Platform | string, env: Record<string, string | undefined>, exists: (p: string) => boolean): boolean {
   if (platform === 'darwin' && l.command === 'open') {
@@ -95,10 +155,10 @@ export function listInstalled(launches: Launch[], platform: NodeJS.Platform | st
 }
 
 /** O que tentar para a escolha: automático = todos, na ordem; um programa = só ele; comando próprio = só o comando (`[]` se ele for inválido). */
-export function launchesFor(kind: ToolKind, choice: ToolChoice, launches: Launch[], dir: string): Launch[] {
+export function launchesFor(kind: ToolKind, choice: ToolChoice, launches: Launch[], dir: string, files?: MergeToolFiles): Launch[] {
   if (choice.id === 'auto') return launches;
   if (choice.id !== 'custom') return launches.filter((l) => l.id === choice.id);
-  const c = buildCommand(kind, choice.command ?? '', dir);
+  const c = buildCommand(kind, choice.command ?? '', dir, files);
   return c ? [{ id: 'custom', name: c.command, ...c, cwd: dir }] : [];
 }
 

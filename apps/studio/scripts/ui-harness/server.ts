@@ -7,7 +7,7 @@ import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { extname, join } from 'node:path';
 import { onGitCommand, onGitProgress, setActiveAskpass, startAskpassBridge } from '@git-nexus/git-core';
-import type { GitCommandEvent, GitProgressEvent } from '@git-nexus/git-core/pure';
+import type { GitCommandEvent, GitProgressEvent, MergeToolFiles } from '@git-nexus/git-core/pure';
 import { validateCommitMessage } from '@git-nexus/governance-policy';
 import { createHandlers } from '../../src/worker/handlers';
 import { checkForUpdate } from '../../src/entrypoints/update';
@@ -44,10 +44,10 @@ class PlainTokenStore implements TokenStore {
 const hosting = new HostingService(new PlainTokenStore());
 
 /** Comando próprio (Ferramentas externas): roda DE VERDADE, pelo mesmo código do app. A pergunta de permissão é simulada: um comando com "NEGAR" é recusado. */
-async function customTool(kind: ToolKind, dir: string, input: unknown): Promise<{ app: string } | null> {
+async function customTool(kind: ToolKind, dir: string, input: unknown, files?: MergeToolFiles): Promise<{ app: string } | null> {
   const choice = parseChoice(JSON.stringify(input ?? null));
   if (choice.id !== 'custom') return null;
-  const options = launchesFor(kind, choice, [], dir);
+  const options = launchesFor(kind, choice, [], dir, files);
   if (!options.length) throw new Error('O comando da ferramenta externa é inválido.');
   if (choice.command?.includes('NEGAR')) throw new Error('Comando não permitido: nada foi executado.');
   const { spawn } = await import('node:child_process');
@@ -163,8 +163,18 @@ const MAIN_STUBS: Record<string, (...a: any[]) => unknown> = {
     await writeFile(join(dataDir, 'opened-editor.txt'), String(repoPath), 'utf8');
     return { app: 'VS Code (simulado)' };
   },
-  listExternalTools: async () => ({ editors: [{ id: 'vscode', name: 'VS Code' }], terminals: [{ id: 'wt', name: 'Windows Terminal' }] }),
-  testExternalTool: async (kind: 'editor' | 'terminal', choice: unknown) => (await customTool(kind, dataDir, choice)) ?? { app: kind === 'editor' ? 'VS Code (simulado)' : 'Terminal (simulado)' },
+  listExternalTools: async () => ({ editors: [{ id: 'vscode', name: 'VS Code' }], terminals: [{ id: 'wt', name: 'Windows Terminal' }], mergers: [{ id: 'kdiff3', name: 'KDiff3' }] }),
+  testExternalTool: async (kind: ToolKind, choice: unknown) => (await customTool(kind, dataDir, choice, { base: 'B', local: 'L', remote: 'R', merged: 'M' })) ?? { app: kind === 'editor' ? 'VS Code (simulado)' : 'Terminal (simulado)' },
+  // Mesclador: a cópia é a de verdade (worker); o programa é o comando escolhido ou, sem ele, um simulado que não faz nada.
+  openMergeTool: async (repoPath: string, filePath: string, choice?: unknown) => {
+    const { id, files } = await handlers.prepareMergeTool(repoPath, filePath);
+    try {
+      return { ...((await customTool('merge', repoPath, choice, files)) ?? { app: 'KDiff3 (simulado)' }), id };
+    } catch (e) {
+      await handlers.closeMergeTool(id);
+      throw e;
+    }
+  },
   // Notificação simulada: só diz que mostrou (o teste observa a chamada na própria página).
   notify: async () => true,
   // Zoom simulado: guarda o fator em disco (o teste lê zoom.txt) e devolve o novo, com os mesmos degraus do app.
