@@ -12,6 +12,7 @@ export * from './git-command.js';
 export * from './sync-state.js';
 export * from './progress.js';
 export * from './clone-pure.js';
+export * from './repo-groups.js';
 export * from './search-pure.js';
 export * from './git-config-pure.js';
 export * from './search-index-pure.js';

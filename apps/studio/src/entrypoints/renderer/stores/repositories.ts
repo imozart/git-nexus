@@ -1,10 +1,10 @@
 import { defineStore } from 'pinia';
 import { computed, ref, watch } from 'vue';
-import type { RepoSummary, RepositoryMeta } from '@git-nexus/git-core/pure';
+import { emptyRepoGroups, type RepoGroupAction, type RepoGroups, type RepoSummary, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { t } from '../i18n';
 import { startTaskbarTask } from '../taskbar';
-import { filterRepos, needsAttention as summaryNeedsAttention, nextSort, parseHomePrefs, sortRepos, type HomeDensity, type HomeFilter, type HomeSort } from '../home-core';
+import { filterRepos, homeSections, needsAttention as summaryNeedsAttention, nextSort, parseHomePrefs, sortRepos, type HomeDensity, type HomeFilter, type HomeSort, type HomeView } from '../home-core';
 
 const HOME_PREFS_KEY = 'gitnexus.home';
 /** Quantos repositórios havia da última vez: é quanto espaço a lista reserva enquanto o catálogo carrega. */
@@ -31,8 +31,10 @@ export const useRepositoriesStore = defineStore('repositories', () => {
   const dir = ref(saved.dir);
   const density = ref<HomeDensity>(saved.density);
   const filters = ref<HomeFilter[]>(saved.filters);
-  watch([sort, dir, density, filters], () => {
-    if (typeof localStorage !== 'undefined') localStorage.setItem(HOME_PREFS_KEY, JSON.stringify({ sort: sort.value, dir: dir.value, density: density.value, filters: filters.value }));
+  const view = ref<HomeView>(saved.view);
+  const collapsed = ref<string[]>(saved.collapsed);
+  watch([sort, dir, density, filters, view, collapsed], () => {
+    if (typeof localStorage !== 'undefined') localStorage.setItem(HOME_PREFS_KEY, JSON.stringify({ sort: sort.value, dir: dir.value, density: density.value, filters: filters.value, view: view.value, collapsed: collapsed.value }));
   });
   watch(() => [loaded.value, repos.value.length] as const, ([ok, n]) => {
     if (ok && typeof localStorage !== 'undefined') localStorage.setItem(HOME_COUNT_KEY, String(n));
@@ -50,9 +52,23 @@ export const useRepositoriesStore = defineStore('repositories', () => {
   /** A lista como aparece: filtrada e ordenada. */
   const filtered = computed(() => sortRepos(filterRepos(repos.value, summaries.value, filters.value, query.value), summaries.value, sort.value, dir.value));
 
+  // --- grupos e favoritos (o worker guarda; a interface mostra o que ele devolve) ---
+  const groups = ref<RepoGroups>(emptyRepoGroups());
+  const isFavorite = (id: string): boolean => groups.value.favorites.includes(id);
+  /** A lista dividida em seções (favoritos, grupos…), conforme a visão escolhida. */
+  const sections = computed(() => homeSections(filtered.value, groups.value, view.value, !!query.value.trim() || filters.value.length > 0));
+  async function changeGroups(action: RepoGroupAction): Promise<void> {
+    groups.value = await api.changeRepoGroups(action);
+  }
+  function toggleSection(key: string): void {
+    collapsed.value = collapsed.value.includes(key) ? collapsed.value.filter((k) => k !== key) : [...collapsed.value, key];
+  }
+
   async function load(): Promise<void> {
     try {
-      repos.value = await api.getKnownRepositories();
+      const [list, g] = await Promise.all([api.getKnownRepositories(), api.getRepoGroups().catch(() => groups.value)]);
+      repos.value = list;
+      groups.value = g;
     } catch (e) {
       loadFailed.value = true;
       throw e;
@@ -192,5 +208,5 @@ export const useRepositoriesStore = defineStore('repositories', () => {
     await load();
   }
 
-  return { loaded, loadFailed, expected, createDialog, summaries, working, progress, report, sort, dir, density, filters, setSort, toggleFilter, needsAttention, refreshSummaries, fetchAll, pullSafe, syncOne, repos, query, busy, message, filtered, load, scanRoots, scanPaths, addRepository, addPath, remove, touch };
+  return { groups, view, collapsed, sections, isFavorite, changeGroups, toggleSection, loaded, loadFailed, expected, createDialog, summaries, working, progress, report, sort, dir, density, filters, setSort, toggleFilter, needsAttention, refreshSummaries, fetchAll, pullSafe, syncOne, repos, query, busy, message, filtered, load, scanRoots, scanPaths, addRepository, addPath, remove, touch };
 });

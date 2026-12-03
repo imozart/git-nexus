@@ -46,6 +46,12 @@ const messages = {
   'history.noGit': 'O Git não foi encontrado neste computador.',
   // janela (main.ts)
   'window.err.titleBarColors': 'Cores da barra de título inválidas.',
+  'groups.err.noName': 'Dê um nome ao grupo.',
+  'groups.err.longName': 'O nome do grupo pode ter até {max} letras.',
+  'groups.err.sameName': 'Já existe um grupo chamado {name}.',
+  'groups.err.tooMany': 'O limite é de {max} grupos.',
+  'groups.err.gone': 'Este grupo não existe mais.',
+  'groups.err.newer': 'Os grupos foram gravados por uma versão mais nova do GitNexus. Atualize o app para mudá-los.',
   'window.err.material': 'Pedido de material da janela inválido.',
   'window.err.taskbar': 'Andamento da barra de tarefas inválido.',
   // instalação do Git (git-install.ts)

@@ -1,0 +1,84 @@
+<script setup lang="ts">
+// Grupos do catálogo (#307). Dois usos: "Grupos de <repositório>" (marcar em quais grupos ele fica, e criar um) e "Novo grupo" / "Renomear grupo" (só o nome).
+import { computed, ref } from 'vue';
+import { GnButton, GnDialog } from '@git-nexus/ui-kit';
+import { MAX_GROUP_NAME, type RepoGroup, type RepoGroupAction, type RepositoryMeta } from '@git-nexus/git-core/pure';
+import { errMsg } from '../api';
+import { t } from '../i18n';
+import { useRepositoriesStore } from '../stores/repositories';
+
+const props = defineProps<{ repo?: RepositoryMeta; group?: RepoGroup }>();
+const emit = defineEmits<{ (e: 'close'): void }>();
+
+const store = useRepositoriesStore();
+const name = ref(props.group?.name ?? '');
+const busy = ref(false);
+const error = ref('');
+const heading = computed(() => (props.repo ? t('groups.of', { name: props.repo.name }) : props.group ? t('groups.rename') : t('groups.new')));
+const isIn = (g: RepoGroup): boolean => !!props.repo && g.repoIds.includes(props.repo.id);
+
+async function run(action: RepoGroupAction): Promise<boolean> {
+  busy.value = true;
+  error.value = '';
+  try {
+    await store.changeGroups(action);
+    return true;
+  } catch (e) {
+    error.value = errMsg(e);
+    return false;
+  } finally {
+    busy.value = false;
+  }
+}
+
+async function submit(): Promise<void> {
+  if (busy.value || !name.value.trim()) return;
+  const ok = await run(props.group ? { type: 'rename', id: props.group.id, name: name.value } : { type: 'create', name: name.value, repoIds: props.repo ? [props.repo.id] : [] });
+  if (!ok) return;
+  if (props.repo) name.value = '';
+  else emit('close');
+}
+</script>
+
+<template>
+  <GnDialog width="min(440px, 92vw)" :label="heading" :initial-focus="repo && store.groups.groups.length ? 'input[type=checkbox]' : '[data-name]'" @close="emit('close')">
+    <div class="rg" data-testid="groups-dialog">
+      <h3>{{ heading }}</h3>
+      <template v-if="repo">
+        <ul v-if="store.groups.groups.length" class="rg__list" :aria-label="heading">
+          <li v-for="g in store.groups.groups" :key="g.id">
+            <label class="rg__chk"><input type="checkbox" :checked="isIn(g)" :disabled="busy" :data-group="g.name" @change="run({ type: 'assign', id: g.id, repoIds: [repo.id], on: ($event.target as HTMLInputElement).checked })" /> {{ g.name }}</label>
+          </li>
+        </ul>
+        <p v-else class="rg__muted">{{ t('groups.none') }}</p>
+      </template>
+      <form class="rg__form" @submit.prevent="submit">
+        <label class="rg__field">
+          <span>{{ repo ? t('groups.newHere') : t('groups.name') }}</span>
+          <input v-model="name" data-name data-testid="groups-name" :maxlength="MAX_GROUP_NAME" spellcheck="false" autocomplete="off" />
+        </label>
+        <GnButton v-if="repo" type="submit" :disabled="busy || !name.trim()" data-testid="groups-create">{{ t('groups.create') }}</GnButton>
+        <p v-if="error" class="rg__err" role="alert" data-testid="groups-error">{{ error }}</p>
+        <div class="rg__btns">
+          <GnButton type="button" data-testid="groups-close" @click="emit('close')">{{ repo ? t('home.close') : t('dlg.cancel') }}</GnButton>
+          <GnButton v-if="!repo" type="submit" variant="primary" :disabled="busy || !name.trim()" data-testid="groups-create">{{ group ? t('groups.renameGo') : t('groups.create') }}</GnButton>
+        </div>
+      </form>
+    </div>
+  </GnDialog>
+</template>
+
+<style scoped lang="scss">
+.rg {
+  padding: 18px 20px;
+  h3 { margin: 0 0 12px; font-size: 15px; overflow-wrap: anywhere; }
+  &__list { list-style: none; margin: 0 0 12px; padding: 0; max-height: 240px; overflow: auto; }
+  &__chk { display: flex; align-items: center; gap: 8px; padding: var(--gn-gap-row) 0; cursor: pointer; overflow-wrap: anywhere; }
+  &__muted { margin: 0 0 12px; color: var(--gn-muted); }
+  &__form { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 8px; }
+  &__field { display: grid; gap: 4px; > span { font-size: 12px; color: var(--gn-muted); } input { width: 100%; } }
+  &__form:not(:has(> .gn-btn)) &__field { grid-column: 1 / -1; }
+  &__err { grid-column: 1 / -1; margin: 0; color: var(--gn-danger); overflow-wrap: anywhere; }
+  &__btns { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+}
+</style>

@@ -307,6 +307,13 @@ A lista de repositórios (`views/ConnectionInterface.vue`) tem **um só HTML** p
 - **Desempenho com centenas de repositórios:** `content-visibility: auto` em cada cartão (o navegador só desenha o que está na tela), resumo em lotes de 6 (`SUMMARY_CONCURRENCY`) e nenhum processo do Git além do `status` e do `log -1` por repositório (`getRepoSummary` lê `FETCH_HEAD` e o registro do stash direto dos arquivos). `home-200.mjs` mede e grava `medidas-home-200.json`.
 - **Menu "mais":** `ContextMenu` com `focus-first` (o foco vai ao primeiro item, as setas, Home e End percorrem, Esc fecha e o foco volta ao botão). `GnSegmented` agora move o foco junto com a seleção quando se usa as setas.
 
+## Tela inicial: favoritos e grupos
+
+- **Modelo:** `repo-groups.ts` (git-core), puro e com teste. Cada mudança é uma ação (`favorite`, `create`, `rename`, `delete`, `move`, `assign`).
+- **Onde fica:** `repo-groups.json`, na pasta de dados, separado do catálogo. Um arquivo estragado vira `.bad`; um de versão mais nova é lido, mas nunca regravado.
+- **Na tela:** `homeSections` divide a lista já filtrada e ordenada. Sem favoritos e na visão **Todos**, há uma seção só e nenhum título: a lista fica como era.
+- **Contagem:** um repositório em dois grupos aparece duas vezes, mas conta uma vez no contador.
+
 ## Ferramentas: menu lateral com grupos
 
 `views/ToolsView.vue` tem o mesmo desenho do menu das Configurações: um `tablist` **vertical** (`aria-orientation="vertical"`) com `role="group"` por grupo, `role="tab"` por ferramenta e só a ativa no Tab (as setas, Home e End percorrem e trocam a ferramenta; o botão "Mais ferramentas" entra na ordem das setas). O painel é o `role="tabpanel"` `#tools-panel`, com o nome da ferramenta.

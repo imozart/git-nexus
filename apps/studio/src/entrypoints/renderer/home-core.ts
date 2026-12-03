@@ -1,5 +1,5 @@
 // Tela inicial (#286): ordenar e filtrar a lista de repositórios, e lembrar a escolha (sem Vue, para testar).
-import type { RepoSummary, RepositoryMeta } from '@git-nexus/git-core/pure';
+import type { RepoGroups, RepoSummary, RepositoryMeta } from '@git-nexus/git-core/pure';
 
 /** Estado de um repositório na lista: o resumo, ou o erro de quem não pôde ser lido, ou nada ainda (carregando). */
 export type HomeSummary = RepoSummary | { error: string } | undefined;
@@ -9,6 +9,10 @@ export type HomeSort = 'opened' | 'name' | 'branch' | 'changes' | 'behind' | 'ac
 export type HomeDir = 'asc' | 'desc';
 export type HomeDensity = 'comfortable' | 'compact' | 'table';
 export type HomeFilter = 'pending' | 'behind' | 'no-upstream' | 'conflict';
+
+/** Como a lista se divide: tudo junto, por grupo ou só os favoritos. */
+export type HomeView = 'all' | 'groups' | 'favorites';
+export const HOME_VIEWS: HomeView[] = ['all', 'groups', 'favorites'];
 
 export const HOME_SORTS: HomeSort[] = ['opened', 'name', 'branch', 'changes', 'behind', 'activity'];
 export const HOME_DENSITIES: HomeDensity[] = ['comfortable', 'compact', 'table'];
@@ -95,14 +99,65 @@ export function nextSort(cur: { sort: HomeSort; dir: HomeDir }, clicked: HomeSor
   return cur.sort === clicked ? { sort: clicked, dir: cur.dir === 'asc' ? 'desc' : 'asc' } : { sort: clicked, dir: defaultDir(clicked) };
 }
 
+/** Uma parte da lista. `group` só existe nas seções de grupo. */
+export interface HomeSection {
+  /** `fav`, `rest`, `none` (sem grupo) ou `g:<id>`: é a chave do que está recolhido. */
+  key: string;
+  kind: 'favorites' | 'rest' | 'group' | 'ungrouped';
+  group?: { id: string; name: string; index: number };
+  repos: RepositoryMeta[];
+}
+
+/**
+ * Divide a lista (já filtrada e ordenada) em seções. Os favoritos vêm primeiro. Na visão de grupos um repositório aparece em cada grupo em que está, e o
+ * que não está em grupo nenhum vai para "Sem grupo". Com busca ou filtro ligado (`hideEmpty`), um grupo sem resultado some.
+ */
+export function homeSections(list: RepositoryMeta[], data: RepoGroups, view: HomeView, hideEmpty: boolean): HomeSection[] {
+  const favs = new Set(data.favorites);
+  const pinned = list.filter((r) => favs.has(r.id));
+  const favorites: HomeSection = { key: 'fav', kind: 'favorites', repos: pinned };
+  if (view === 'favorites') return pinned.length ? [favorites] : [];
+  const out: HomeSection[] = pinned.length ? [favorites] : [];
+  if (view === 'all') {
+    const rest = list.filter((r) => !favs.has(r.id));
+    return rest.length ? [...out, { key: 'rest', kind: 'rest', repos: rest }] : out;
+  }
+  const grouped = new Set<string>();
+  data.groups.forEach((g, index) => {
+    const inside = new Set(g.repoIds);
+    const repos = list.filter((r) => inside.has(r.id));
+    for (const r of repos) grouped.add(r.id);
+    if (repos.length || !hideEmpty) out.push({ key: `g:${g.id}`, kind: 'group', group: { id: g.id, name: g.name, index }, repos });
+  });
+  const none = list.filter((r) => !grouped.has(r.id) && !favs.has(r.id));
+  if (none.length) out.push({ key: 'none', kind: 'ungrouped', repos: none });
+  return out;
+}
+
+/** O resumo de uma seção: quantos repositórios, quantos com alterações e quantos atrás do remoto. */
+export function sectionTotals(repos: RepositoryMeta[], sums: HomeSummaries): { total: number; changed: number; behind: number } {
+  let changed = 0;
+  let behind = 0;
+  for (const r of repos) {
+    const s = sums[r.id];
+    if (!ok(s)) continue;
+    if (changesOf(s) || s.conflicted) changed++;
+    if (s.behind > 0) behind++;
+  }
+  return { total: repos.length, changed, behind };
+}
+
 export interface HomePrefs {
   sort: HomeSort;
   dir: HomeDir;
   density: HomeDensity;
   filters: HomeFilter[];
+  view: HomeView;
+  /** Seções recolhidas (a chave delas). */
+  collapsed: string[];
 }
 
-export const DEFAULT_HOME_PREFS: HomePrefs = { sort: 'opened', dir: 'desc', density: 'comfortable', filters: [] };
+export const DEFAULT_HOME_PREFS: HomePrefs = { sort: 'opened', dir: 'desc', density: 'comfortable', filters: [], view: 'all', collapsed: [] };
 
 /** Lê o que está salvo (JSON): valor desconhecido ou torto volta ao padrão, campo por campo, nunca quebra. */
 export function parseHomePrefs(raw: string | null | undefined): HomePrefs {
@@ -119,5 +174,7 @@ export function parseHomePrefs(raw: string | null | undefined): HomePrefs {
     dir: o.dir === 'asc' || o.dir === 'desc' ? o.dir : defaultDir(sort),
     density: HOME_DENSITIES.find((d) => d === o.density) ?? DEFAULT_HOME_PREFS.density,
     filters: Array.isArray(o.filters) ? HOME_FILTERS.filter((f) => (o.filters as unknown[]).includes(f)) : [],
+    view: HOME_VIEWS.find((v) => v === o.view) ?? DEFAULT_HOME_PREFS.view,
+    collapsed: Array.isArray(o.collapsed) ? (o.collapsed as unknown[]).filter((k): k is string => typeof k === 'string' && k.length < 100).slice(0, 100) : [],
   };
 }

@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnIconButton, GnSegmented, GnSkeleton, GnTooltip } from '@git-nexus/ui-kit';
-import { syncState, type RepoSummary, type RepositoryMeta } from '@git-nexus/git-core/pure';
+import { GnBadge, GnButton, GnIcon, GnIconButton, GnSegmented, GnSkeleton, GnTooltip } from '@git-nexus/ui-kit';
+import { syncState, type RepoGroup, type RepoGroupAction, type RepoSummary, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
-import { HOME_DENSITIES, HOME_FILTERS, HOME_SORTS, changesOf, defaultDir, type HomeDensity, type HomeFilter, type HomeSort } from '../home-core';
+import { HOME_DENSITIES, HOME_FILTERS, HOME_SORTS, HOME_VIEWS, changesOf, defaultDir, sectionTotals, type HomeDensity, type HomeFilter, type HomeSection, type HomeSort, type HomeView } from '../home-core';
 import { dateLocale, t, type MessageKey } from '../i18n';
 import { agoText, lastFetchText } from '../sync';
 import { chosen } from '../external-tools';
@@ -11,8 +11,10 @@ import { useRepositoriesStore } from '../stores/repositories';
 import { useWorkspaceStore } from '../stores/workspace';
 import ChangelogDialog from '../components/ChangelogDialog.vue';
 import ComboBox from '../components/ComboBox.vue';
+import ConfirmDialog from '../components/ConfirmDialog.vue';
 import ContextMenu, { type MenuItem } from '../components/ContextMenu.vue';
 import RepoCreateDialog from '../components/RepoCreateDialog.vue';
+import RepoGroupsDialog from '../components/RepoGroupsDialog.vue';
 import SyncIndicator from '../components/SyncIndicator.vue';
 
 const store = useRepositoriesStore();
@@ -112,23 +114,86 @@ const ariaSort = (c: { sort?: HomeSort }): string => (c.sort && c.sort === store
 // Com centenas de repositórios, montar todos os cartões de uma vez trava a tela por meio segundo: monta os primeiros já e o resto em fatias, uma por vez.
 const CHUNK = 40;
 const shown = ref(CHUNK);
-const rows = computed(() => store.filtered.slice(0, shown.value));
+/** As seções com os repositórios que já podem ser montados: a conta das fatias passa de uma seção para a outra, e o que está recolhido não conta. */
+const parts = computed(() => {
+  let left = shown.value;
+  return store.sections.map((s) => {
+    const open = !titled.value || !store.collapsed.includes(s.key);
+    const rows = open ? s.repos.slice(0, left) : [];
+    left -= rows.length;
+    return { ...s, open, rows };
+  });
+});
+const rows = computed(() => parts.value.flatMap((p) => p.rows));
+const rowTotal = computed(() => store.sections.reduce((n, s) => n + s.repos.length, 0));
+/** Com uma seção só, e que não é de grupo nem de favoritos, a lista fica como sempre foi: sem título. */
+const titled = computed(() => store.view === 'groups' || store.sections.some((s) => s.kind !== 'rest'));
 /** O catálogo ainda não chegou: a lista mostra o formato dos cartões, na quantidade da última vez. */
 const catalogLoading = computed(() => !store.loaded && !store.loadFailed);
 const listBusy = computed(() => catalogLoading.value || rows.value.some((r) => !store.summaries[r.id]));
 let timer: ReturnType<typeof setTimeout> | undefined;
 function grow(): void {
   clearTimeout(timer);
-  if (shown.value >= store.filtered.length) return;
+  if (shown.value >= rowTotal.value) return;
   timer = setTimeout(() => {
     shown.value += CHUNK;
     grow();
   }, 16);
 }
-watch(() => store.filtered.length, grow, { immediate: true });
+watch(rowTotal, grow, { immediate: true });
 onBeforeUnmount(() => clearTimeout(timer));
 
-const countText = computed(() => t('home.count', { n: store.filtered.length, total: store.repos.length }));
+/** Quantos repositórios diferentes estão na lista (um que está em dois grupos conta uma vez). */
+const shownCount = computed(() => new Set(store.sections.flatMap((s) => s.repos.map((r) => r.id))).size);
+const countText = computed(() => t('home.count', { n: shownCount.value, total: store.repos.length }));
+
+// --- favoritos e grupos ------------------------------------------------------------------------------------------------------------------------------
+const VIEW_KEYS: Record<HomeView, MessageKey> = { all: 'home.view.all', groups: 'home.view.groups', favorites: 'home.view.favorites' };
+const viewOptions = computed(() => HOME_VIEWS.map((v) => ({ value: v, label: t(VIEW_KEYS[v]) })));
+const sectionName = (s: HomeSection): string => (s.group ? s.group.name : t(s.kind === 'favorites' ? 'home.sec.favorites' : s.kind === 'ungrouped' ? 'home.sec.ungrouped' : 'home.sec.rest'));
+/** "6 repositórios · 2 com alterações · 1 atrás" */
+function sectionText(s: HomeSection): string {
+  const n = sectionTotals(s.repos, store.summaries);
+  return [t('home.sec.total', { n: n.total }), n.changed ? t('home.sec.changed', { n: n.changed }) : '', n.behind ? t('home.sec.behind', { n: n.behind }) : ''].filter(Boolean).join(' · ');
+}
+async function change(action: RepoGroupAction): Promise<void> {
+  try {
+    await store.changeGroups(action);
+  } catch (e) {
+    store.message = { kind: 'error', text: errMsg(e) };
+  }
+}
+const star = (r: RepositoryMeta): Promise<void> => change({ type: 'favorite', repoId: r.id, on: !store.isFavorite(r.id) });
+/** Diálogo de grupos aberto: de um repositório, de um grupo (renomear) ou de um grupo novo. */
+const dialog = ref<{ repo?: RepositoryMeta; group?: RepoGroup } | null>(null);
+const removing = ref<RepoGroup | null>(null);
+const groupMenu = ref<{ x: number; y: number; group: RepoGroup; index: number } | null>(null);
+const groupItems = computed<MenuItem[]>(() => [
+  { id: 'rename', label: t('groups.rename') },
+  { id: 'up', label: t('groups.up'), disabled: groupMenu.value?.index === 0 },
+  { id: 'down', label: t('groups.down'), disabled: groupMenu.value?.index === store.groups.groups.length - 1 },
+  { id: 'sep', separator: true },
+  { id: 'delete', label: t('groups.delete'), danger: true },
+]);
+function openGroupMenu(e: MouseEvent, s: HomeSection): void {
+  const group = store.groups.groups.find((g) => g.id === s.group?.id);
+  if (!group) return;
+  const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+  groupMenu.value = { x: Math.max(8, r.right - 200), y: r.bottom + 4, group, index: s.group!.index };
+}
+async function onGroupMenu(id: string): Promise<void> {
+  const m = groupMenu.value;
+  groupMenu.value = null;
+  if (!m) return;
+  if (id === 'rename') dialog.value = { group: m.group };
+  else if (id === 'delete') removing.value = m.group;
+  else await change({ type: 'move', id: m.group.id, by: id === 'up' ? -1 : 1 });
+}
+async function removeGroup(): Promise<void> {
+  const g = removing.value;
+  removing.value = null;
+  if (g) await change({ type: 'delete', id: g.id });
+}
 
 // --- menu "mais" de cada repositório ---------------------------------------------------------------------------------------------------------------
 const menu = ref<{ x: number; y: number; repo: RepositoryMeta } | null>(null);
@@ -136,6 +201,9 @@ const menuItems = computed<MenuItem[]>(() => [
   { id: 'folder', label: t('home.openFolder') },
   { id: 'terminal', label: t('home.openTerminal') },
   { id: 'copy', label: t('home.copyPath') },
+  { id: 'sep0', separator: true },
+  { id: 'star', label: t(menu.value && store.isFavorite(menu.value.repo.id) ? 'home.unstar' : 'home.star') },
+  { id: 'groups', label: t('home.groups') },
   { id: 'sep', separator: true },
   { id: 'remove', label: t('home.removeMenu'), danger: true },
 ]);
@@ -148,7 +216,9 @@ async function onMenu(id: string): Promise<void> {
   menu.value = null;
   if (!r) return;
   try {
-    if (id === 'folder') await api.showItemInFolder(r.path, '');
+    if (id === 'star') await star(r);
+    else if (id === 'groups') dialog.value = { repo: r };
+    else if (id === 'folder') await api.showItemInFolder(r.path, '');
     else if (id === 'terminal') await api.openInTerminal(r.path, chosen('terminal'));
     else if (id === 'copy') {
       await api.copyText(r.path);
@@ -188,6 +258,7 @@ async function onMenu(id: string): Promise<void> {
         <ComboBox class="conn__sortbox" :options="sortOptions" :model-value="store.sort" :aria-label="t('home.sortBy')" @update:model-value="pickSort" />
         <GnIconButton :icon="store.dir === 'asc' ? 'up' : 'down'" :label="dirLabel" :title="t('home.dirToggle', { dir: dirLabel })" data-testid="home-dir" @click="store.dir = store.dir === 'asc' ? 'desc' : 'asc'" />
       </div>
+      <GnSegmented :model-value="store.view" :options="viewOptions" :aria-label="t('home.view')" data-testid="home-view" @update:model-value="store.view = $event as HomeView" />
       <GnSegmented :model-value="store.density" :options="densityOptions" :aria-label="t('home.density')" :title="t('home.density')" data-testid="home-density" @update:model-value="store.density = $event as HomeDensity" />
     </div>
     <div v-if="store.repos.length || (catalogLoading && store.expected)" class="conn__bar conn__bar--filters">
@@ -196,6 +267,7 @@ async function onMenu(id: string): Promise<void> {
       </div>
       <span class="muted conn__count" :style="catalogLoading ? { visibility: 'hidden' } : undefined" role="status" data-testid="home-count">{{ countText }}</span>
       <span class="conn__grow" />
+      <GnButton v-if="store.view === 'groups'" size="sm" data-testid="home-new-group" @click="dialog = {}">{{ t('groups.newBtn') }}</GnButton>
       <GnButton size="sm" :disabled="!!store.progress" @click="store.refreshSummaries()">{{ t('home.refreshStatus') }}</GnButton>
       <GnButton size="sm" tone="accent" :disabled="!!store.progress" @click="store.fetchAll()">{{ t('home.fetchAll') }}<GnTooltip :text="t('home.fetchAllTitle')" /></GnButton>
       <GnButton size="sm" variant="primary" :disabled="!!store.progress" @click="store.pullSafe()">
@@ -241,10 +313,11 @@ async function onMenu(id: string): Promise<void> {
         </div>
       </div>
     </section>
-    <p v-else-if="store.loaded && !store.filtered.length && !store.busy" class="muted empty">{{ t('home.noMatch') }}</p>
+    <p v-else-if="store.loaded && store.view === 'favorites' && !store.groups.favorites.length && !store.busy" class="muted empty" data-testid="home-no-favorites">{{ t('home.noFavorites') }}</p>
+    <p v-else-if="store.loaded && !rowTotal && !store.busy" class="muted empty">{{ t('home.noMatch') }}</p>
 
     <span class="gn-sr" role="status">{{ catalogLoading ? t('home.loading') : '' }}</span>
-    <div v-if="store.filtered.length || (catalogLoading && store.expected)" class="conn__wrap">
+    <div v-if="store.sections.length || (catalogLoading && store.expected)" class="conn__wrap">
       <!-- cabeçalho do modo Tabela: cada coluna ordenável é um botão (a ordem também está no seletor acima, para quem não usa a tabela) -->
       <div v-if="store.density === 'table'" class="conn__thead" data-testid="home-thead">
         <template v-for="c in COLUMNS" :key="c.key">
@@ -271,8 +344,16 @@ async function onMenu(id: string): Promise<void> {
           <div class="repo__btns repo__btns--skel"><GnButton size="sm" tabindex="-1" disabled>{{ t('home.open') }}</GnButton><GnButton size="sm" tabindex="-1" disabled>{{ t('home.fetch') }}</GnButton></div>
         </div>
       </div>
-      <ul v-else class="conn__list" :class="`conn__list--${store.density}`" :aria-label="t('home.title')" :aria-busy="listBusy" data-testid="home-list">
-        <li v-for="r in rows" :key="r.id" class="repo" :data-repo="r.name" @dblclick="open(r)">
+      <template v-else>
+      <component :is="titled ? 'section' : 'div'" v-for="p in parts" :key="p.key" class="sec" :aria-label="titled ? sectionName(p) : undefined" :data-section="p.key" :data-group="p.group?.name">
+      <header v-if="titled" class="sec__head">
+        <GnButton size="sm" variant="ghost" class="sec__toggle" :aria-expanded="p.open" data-testid="home-section" @click="store.toggleSection(p.key)"><GnIcon :name="p.open ? 'chevron-down' : 'chevron-right'" /> <strong>{{ sectionName(p) }}</strong></GnButton>
+        <span class="muted sec__sum" data-testid="home-section-sum">{{ sectionText(p) }}</span>
+        <GnIconButton v-if="p.group" icon="more" :label="t('groups.more', { name: p.group.name })" data-testid="home-group-more" @click="openGroupMenu($event, p)" />
+      </header>
+      <p v-if="p.open && p.group && !p.repos.length" class="muted sec__empty">{{ t('groups.empty') }}</p>
+      <ul v-if="p.open && p.repos.length" class="conn__list" :class="`conn__list--${store.density}`" :aria-label="titled ? sectionName(p) : t('home.title')" :aria-busy="listBusy" data-testid="home-list">
+        <li v-for="r in p.rows" :key="r.id" class="repo" :data-repo="r.name" @dblclick="open(r)">
           <div class="repo__main" @click="open(r)">
             <div class="repo__c repo__c--name">
               <strong>{{ r.name }}</strong>
@@ -316,11 +397,17 @@ async function onMenu(id: string): Promise<void> {
             <GnButton size="sm" tone="accent" @click="open(r)">{{ t('home.open') }}</GnButton>
             <GnButton size="sm" :disabled="!!store.working[r.id]" @click="fetchOne(r)">{{ t('home.fetch') }}<GnTooltip :text="t('home.fetchTitle')" /></GnButton>
             <GnButton size="sm" tone="accent" :disabled="!!store.working[r.id] || !sum(r)?.upstream" @click="pullOne(r)">{{ t('home.pull') }}<GnTooltip :text="t('home.pullTitle')" /></GnButton>
+            <GnIconButton icon="star" class="repo__star" :class="{ 'repo__star--on': store.isFavorite(r.id) }" :label="t('home.favorite', { name: r.name })" :title="t(store.isFavorite(r.id) ? 'home.unstar' : 'home.star')" :aria-pressed="store.isFavorite(r.id)" data-testid="home-star" @click.stop="star(r)" />
             <GnIconButton icon="more" :label="t('home.more')" data-testid="home-more" @click.stop="openMenu($event, r)" />
           </div>
         </li>
       </ul>
+      </component>
+      </template>
     </div>
+    <ContextMenu v-if="groupMenu" focus-first :x="groupMenu.x" :y="groupMenu.y" :items="groupItems" @select="onGroupMenu" @close="groupMenu = null" />
+    <RepoGroupsDialog v-if="dialog" :repo="dialog.repo" :group="dialog.group" @close="dialog = null" />
+    <ConfirmDialog v-if="removing" :title="t('groups.deleteTitle', { name: removing.name })" :lines="[t('groups.deleteText')]" :confirm-label="t('groups.delete')" danger @confirm="removeGroup" @cancel="removing = null" />
     <ContextMenu v-if="menu" focus-first :x="menu.x" :y="menu.y" :items="menuItems" @select="onMenu" @close="menu = null" />
     <ChangelogDialog v-if="showChangelog" @close="showChangelog = false" />
     <RepoCreateDialog v-if="store.createDialog" :mode="store.createDialog" @cancel="store.createDialog = null" @done="created($event, store.createDialog!)" />
@@ -347,7 +434,14 @@ async function onMenu(id: string): Promise<void> {
   &__count { font-size: 12px; }
   &__grow { flex: 1; }
   &__wrap { overflow-x: auto; }
-  &__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+  &__list { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+}
+.sec {
+  & + & { margin-top: 14px; }
+  &__head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; min-width: 0; }
+  &__toggle { min-width: 0; padding-left: 2px; strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+  &__sum { font-size: 12px; white-space: nowrap; }
+  &__empty { padding: 4px 8px 8px; font-size: 12px; }
 }
 .muted { color: var(--gn-muted); margin: 0; }
 .state-err { color: var(--gn-danger); font-size: 12px; }
@@ -397,6 +491,7 @@ async function onMenu(id: string): Promise<void> {
   &__main { flex: 1; min-width: 0; cursor: pointer; }
   &__btns { display: flex; flex-shrink: 0; gap: 6px; }
   &__btns--skel { visibility: hidden; }
+  &__star--on { color: var(--gn-warn); :deep(svg) { fill: currentColor; } }
   &__path .gn-skel { direction: ltr; }
   &__skname { display: inline-block; width: 120px; }
   // o selo com um espaço no lugar do texto: a linha de base (e a altura da linha) é a do selo de verdade
@@ -437,7 +532,7 @@ async function onMenu(id: string): Promise<void> {
 // tabela: colunas alinhadas, com cabeçalho que ordena. Em janela estreita rola na horizontal em vez de espremer.
 $cols: minmax(150px, 1.2fr) minmax(100px, 0.8fr) minmax(210px, 1.5fr) minmax(70px, 0.5fr) minmax(170px, 1.6fr) minmax(100px, 0.6fr);
 .conn__thead {
-  display: grid; grid-template-columns: $cols 250px; align-items: center; gap: 0 10px; min-width: 1120px;
+  display: grid; grid-template-columns: $cols 284px; align-items: center; gap: 0 10px; min-width: 1154px;
   padding: 0 15px; margin-bottom: 4px; font-size: 12px; color: var(--gn-muted);
   // o cabeçalho é texto que se clica, não uma fileira de botões com moldura
   .th { text-align: left; justify-content: flex-start; padding: 2px 0; border: none; background: none; color: var(--gn-muted); font-size: 12px; min-width: 0; }
@@ -445,10 +540,10 @@ $cols: minmax(150px, 1.2fr) minmax(100px, 0.8fr) minmax(210px, 1.5fr) minmax(70p
   .th__arrow { margin-left: 4px; font-size: 9px; color: var(--gn-accent); }
 }
 .conn__list--table {
-  gap: 2px; min-width: 1120px;
+  gap: 2px; min-width: 1154px;
   .repo { padding: 6px 14px; gap: 10px; contain-intrinsic-size: auto 42px; }
   .repo__main { display: grid; grid-template-columns: $cols; align-items: center; gap: 0 10px; }
-  .repo__btns { flex: 0 0 250px; }
+  .repo__btns { flex: 0 0 284px; }
   // no HTML o selo de sincronização vem antes dos selos de estado (leitura do cartão); a coluna "Alterações" vem antes de "Remoto"
   .repo__c--state { order: 3; }
   .repo__c--sync { order: 4; }

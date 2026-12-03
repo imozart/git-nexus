@@ -13,6 +13,8 @@ export interface Command {
   alias?: string;
   /** Palavras extras para a busca. */
   keywords?: string;
+  /** Sobe na busca da paleta (um repositório favorito). */
+  pinned?: boolean;
   /** Quando devolve false o comando some da paleta e o atalho não dispara (ex.: só na aba ativa). */
   when?: () => boolean;
   run: () => unknown;
@@ -163,7 +165,7 @@ export const useCommandsStore = defineStore('commands', () => {
     return list
       .map((c) => {
         const s = fuzzyScore(query, `${c.title} ${c.group} ${c.keywords ?? ''}`);
-        return s === null ? null : { c, s: s + (recent.value.includes(c.id) ? 30 : 0) };
+        return s === null ? null : { c, s: s + (recent.value.includes(c.id) ? 30 : 0) + (c.pinned ? 20 : 0) };
       })
       .filter((x): x is { c: Command; s: number } => x !== null)
       .sort((a, b) => b.s - a.s)

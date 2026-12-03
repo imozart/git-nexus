@@ -24,6 +24,7 @@ export * from './commit-ops.js';
 export { ensureCommitGraph, resetCommitGraphMemo } from './commit-graph.js';
 export * from './tags.js';
 export * from './clone.js';
+export * from './repo-groups.js';
 export * from './search-parse.js';
 export * from './search-run.js';
 export * from './trigram-index-pure.js';

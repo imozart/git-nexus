@@ -114,6 +114,25 @@ A tela inicial mostra, para cada repositório catalogado: **branch**, o **indica
 - **Clonar…** (`git clone`): informe o endereço (`https://…` ou `git@servidor:grupo/projeto.git`), a pasta onde o repositório será criado e, se quiser, o nome da pasta (o padrão é o nome do projeto no endereço) e uma branch. O diálogo mostra o caminho final antes de você confirmar, mostra o andamento do `git` (porcentagem) e, ao terminar, abre o repositório numa aba. Se o clone falhar, a mensagem diz a causa (não encontrado, sem acesso, sem conexão, pasta já existe) e a pasta que ele tinha começado a criar é apagada; uma pasta que já tinha arquivos nunca é tocada. Para endereços privados o app **pergunta usuário e senha** (veja [Credenciais](#credenciais-usuário-senha-token-e-chaves-ssh)). Endereços do tipo `ext::` (que executam comandos) são recusados.
 - **Novo…** (`git init`): escolha a pasta, um nome de subpasta (opcional; vazio usa a própria pasta), a **branch inicial** (padrão `main`) e um modelo de `.gitignore` (Node.js, Java, Python, .NET, Go, Rust ou só IDEs e sistema). Um `.gitignore` que já exista na pasta é mantido. Os dois também estão na paleta (Ctrl+K, "clonar" e "novo repositório").
 
+### Favoritos e grupos
+
+| Para fazer isto | Faça assim |
+|---|---|
+| marcar um favorito | clique na **estrela** do repositório |
+| criar um grupo | escolha a visão **Grupos** e clique em **Novo grupo…** |
+| pôr um repositório em grupos | no menu **Mais ações** do repositório, clique em **Grupos…** e marque |
+| renomear, mover ou excluir um grupo | use o menu ao lado do nome do grupo |
+| esconder uma parte da lista | clique no nome dela |
+
+- **Favoritos:** ficam no topo da tela e sobem na paleta (Ctrl+K).
+- **Grupos:** um repositório pode estar em vários. Excluir um grupo não tira os repositórios do catálogo nem do disco.
+- **Visões:** **Todos**, **Grupos** ou **Favoritos**. O app lembra a visão e o que está escondido.
+- **Busca e filtros:** valem dentro dos grupos. Um grupo sem resultado some.
+
+![Favoritos e grupos na tela inicial](media/interface/grupos-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/grupos-claro.gif).
+
 ## Aba de Staging (referência: IntelliJ)
 
 - **Lista de arquivos** em dois grupos — *Alterações* (rastreados) e *Arquivos não versionados* — com checkbox: marcado = no commit (stage), parcial = parte no stage, vazio = pendente. O resumo no topo mostra quantos estão no commit e quantos pendentes. Cores/letras por status (M, A, D, R, novo).
