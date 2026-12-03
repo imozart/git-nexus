@@ -90,7 +90,7 @@ function block(s: string): string {
     longest = Math.max(longest, run);
   }
   const fence = '`'.repeat(Math.max(3, longest + 1));
-  return `${fence}text\n${s.replace(/\s+$/, '')}\n${fence}`;
+  return `${fence}text\n${s.trimEnd()}\n${fence}`;
 }
 
 /** O relatório em Markdown. Nada do que veio dos repositórios vira formatação. `withOutput`: a saída de cada um vai depois da tabela (consultas). */
