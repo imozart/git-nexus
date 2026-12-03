@@ -33,6 +33,8 @@ export type RepoGroupAction =
   | { type: 'replace'; id: string; repoIds: string[] }
   /** Os conjuntos salvos da pesquisa viram grupos (os que cabem). Repetir não cria de novo. */
   | { type: 'importSets'; sets: OldRepoSet[] }
+  /** Junta grupos importados aos que existem (pelo nome) e soma os favoritos. Tudo ou nada. */
+  | { type: 'merge'; groups: { name: string; repoIds: string[] }[]; favorites: string[] }
   /** Tira de `from` e põe em `to`, numa mudança só. Sem `from` só põe; sem `to` só tira. */
   | { type: 'transfer'; repoIds: string[]; from?: string; to?: string };
 
@@ -130,6 +132,14 @@ export function applyRepoGroupAction(d: RepoGroups, a: RepoGroupAction, newId: (
       for (const s of cleanSets(a.sets)) {
         const g = groupForSet(out, s);
         if (!g.found && out.groups.length < MAX_REPO_GROUPS) out.groups.push({ id: newId(), name: g.name, repoIds: s.ids });
+      }
+      return out;
+    }
+    case 'merge': {
+      let out: RepoGroups = { ...d, favorites: ids([...d.favorites, ...ids(a.favorites)]) };
+      for (const g of a.groups) {
+        const have = out.groups.find((x) => same(x.name, g.name));
+        out = applyRepoGroupAction(out, have ? { type: 'assign', id: have.id, repoIds: g.repoIds, on: true } : { type: 'create', name: g.name, repoIds: g.repoIds }, newId);
       }
       return out;
     }

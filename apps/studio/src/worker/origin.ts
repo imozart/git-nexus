@@ -9,7 +9,7 @@ import type { GitOrigin } from '@git-nexus/git-core/pure';
  * Um comando que ALTERA o repositório aparece em "Minhas ações" de qualquer jeito, qualquer que seja a origem.
  */
 export const BACKGROUND_METHODS: ReadonlySet<string> = new Set([
-  'getGitStatus', 'getInProgress', 'getRebaseState', 'getRepoSummary', 'listBranches', 'compareWithBase', 'getSyncCommits', 'getAmendInfo',
+  'getGitStatus', 'getInProgress', 'getRebaseState', 'getRepoSummary', 'exportRepoGroups', 'planRepoGroupsImport', 'importRepoGroups', 'listBranches', 'compareWithBase', 'getSyncCommits', 'getAmendInfo',
   'getHistory', 'getHistoryCount', 'ensureCommitGraph', 'getAuthors', 'listStashes', 'listTags', 'getOperations', 'getRepoPolicy', 'getReleaseInfo', 'getMergeConflicts', 'getResolvedConflictFiles', 'getRerereState',
   'getSigningInfo', 'getGitConfig', 'getLfsInfo', 'getToolsUsage', 'getSubmodules', 'getFileEncoding', 'listTrackedFiles',
   'startSearch', 'startMultiSearch', 'startHistorySearch', 'searchHistory', 'getSearchIndex', 'getSearchIndexDefaults', 'setSearchIndexDefaults', 'listSearchIndexes', 'deleteAllSearchIndexes', 'controlSearchIndex', 'configureSearchIndex',

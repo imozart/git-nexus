@@ -1,5 +1,5 @@
 // Tela inicial com cartões ricos (#286): último commit, à frente/atrás, stash, conflito e "última busca" conferidos contra o Git, ordenação, filtros e as três
-// densidades (confortável, compacto, tabela) por teclado e por mouse, o menu "mais" e o catálogo vazio com as três formas de começar.
+// densidades (confortável, compacto, tabela) por teclado e por mouse, o menu "mais" e o catálogo vazio com as quatro formas de começar.
 import { execFileSync } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -12,10 +12,10 @@ const t = await connect(OUT, report);
 const theme = process.env.GN_HOME_THEME ?? 'dark';
 await t.ev(`localStorage.setItem('gitnexus.locale', 'pt-BR'); localStorage.setItem('gitnexus.autoFetch', '0'); localStorage.setItem('gitnexus.theme', ${lit(theme)}); localStorage.removeItem('gitnexus.home')`);
 
-// --- catálogo vazio: as três formas de começar (o catálogo do harness começa vazio) -------------------------------------------------------------------
+// --- catálogo vazio: as quatro formas de começar (o catálogo do harness começa vazio) -------------------------------------------------------------------
 await t.ev('location.reload()');
 await t.until(`document.querySelector('[data-testid="home-start"]')`, 25000);
-t.check('catálogo vazio: o guia mostra as três formas de começar, cada uma com o botão', (await t.ev(`['home-start-add', 'home-start-clone', 'home-start-scan'].every((id) => !!document.querySelector('[data-testid="' + id + '"]')) && document.querySelectorAll('.start__card').length === 3`)) === true);
+t.check('catálogo vazio: o guia mostra as quatro formas de começar, cada uma com o botão', (await t.ev(`['home-start-add', 'home-start-clone', 'home-start-scan', 'home-start-groups'].every((id) => !!document.querySelector('[data-testid="' + id + '"]')) && document.querySelectorAll('.start__card').length === 4`)) === true);
 t.check('catálogo vazio: não há lista nem cabeçalho de tabela', (await t.count('[data-testid="home-list"], [data-testid="home-thead"]')) === 0);
 await t.shot('home-vazio');
 
