@@ -5,7 +5,7 @@ import type { BatchDoneEvent, BatchItemEvent, RepositoryMeta } from '@git-nexus/
 import { defaultConcurrency } from './multi-search';
 
 export interface BatchDeps<A> {
-  run: (path: string, action: A) => Promise<Pick<BatchItemEvent, 'state' | 'text' | 'commands' | 'output'>>;
+  run: (path: string, action: A, id: string) => Promise<Pick<BatchItemEvent, 'state' | 'text' | 'commands' | 'output'>>;
   /** Quem divide o mesmo repositório tem a mesma chave. */
   lockKey: (path: string) => Promise<string>;
   emit: (e: { event: 'batchItem'; data: BatchItemEvent } | { event: 'batchDone'; data: BatchDoneEvent }) => void;
@@ -24,7 +24,7 @@ export function createBatchRunner<A>(deps: BatchDeps<A>) {
       if (!waiting.delete(r.id)) return item({ repoId: r.id, state: 'stopped' });
       item({ repoId: r.id, state: 'running' });
       try {
-        item({ repoId: r.id, ...(await deps.run(r.path, action)) });
+        item({ repoId: r.id, ...(await deps.run(r.path, action, id)) });
       } catch (e) {
         item({ repoId: r.id, state: 'failed', text: e instanceof Error ? e.message : String(e) });
       }

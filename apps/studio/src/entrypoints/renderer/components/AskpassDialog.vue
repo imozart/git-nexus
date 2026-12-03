@@ -66,6 +66,7 @@ const submit = () => send(req.value?.kind === 'confirm' ? 'yes' : value.value);
         </template>
         <p v-if="req.kind === 'confirm'" class="ak__warn">{{ t('askpass.confirmWarn') }}</p>
         <p v-else class="ak__hint">{{ t('askpass.hint') }}</p>
+        <p v-if="req.shared" class="ak__hint" data-testid="askpass-shared">{{ t('askpass.shared') }}</p>
         <div class="ak__btns">
           <GnButton type="button" data-testid="askpass-cancel" @click="send(null)">{{ req.kind === 'confirm' ? t('askpass.no') : t('dlg.cancel') }}</GnButton>
           <GnButton type="submit" variant="primary" data-testid="askpass-ok">{{ req.kind === 'confirm' ? t('askpass.yes') : t('askpass.ok') }}</GnButton>

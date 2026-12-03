@@ -152,6 +152,7 @@ import {
   commonGitDir,
   planBatch,
   runBatchOne,
+  type AskpassSession,
   type BatchAction,
   type BatchDoneEvent,
   type BatchItemEvent,
@@ -224,7 +225,9 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
     emit,
   });
   /** Ações em lote (#308). */
-  const batches = createBatchRunner<BatchAction>({ run: runBatchOne, lockKey: async (path) => (await commonGitDir(path))?.dir ?? path, emit });
+  /** As credenciais digitadas num lote valem só para ele, e só na memória. */
+  const batchSessions = new Map<string, AskpassSession>();
+  const batches = createBatchRunner<BatchAction>({ run: (path, action, id) => runBatchOne(path, action, batchSessions.get(id)), lockKey: async (path) => (await commonGitDir(path))?.dir ?? path, emit });
   const storeFile = join(dataDir, 'repositories.json');
   /** Cópias de segurança das substituições em vários arquivos: uma pasta por lote, na pasta de dados (o id vem da interface, então só aceita o formato esperado). */
   const replacedDir = (id: string): string => {
@@ -362,7 +365,17 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
     startBatch: async (repoIds: string[], action: BatchAction, id: string) => {
       await checkBatchAction(action);
       const repos = await fromCatalog(repoIds);
-      void batches.start(repos, action, String(id)).catch(() => undefined);
+      const key = String(id);
+      const session = batchSessions.has(key) ? undefined : getActiveAskpass()?.session();
+      if (session) batchSessions.set(key, session);
+      void batches
+        .start(repos, action, key)
+        .catch(() => undefined)
+        .finally(() => {
+          if (!session) return;
+          session.close();
+          batchSessions.delete(key);
+        });
     },
     stopBatch: async (id: string, repoId?: string | null) => batches.stop(String(id), repoId == null ? undefined : String(repoId)),
     getRepoFamilies: async () => repoFamilies(await loadRepos()),

@@ -632,6 +632,43 @@ scenes['lote-publicar'] = async () => {
   await t.ev(`localStorage.removeItem('gitnexus.home')`);
 };
 
+// ---------- Ações em lote: consultar (#308) ----------
+scenes['lote-consultar'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  for (const r of await t.ev('window.gitNexus.getKnownRepositories()')) await t.ev(`window.gitNexus.removeRepository(${lit(r.id)})`);
+  for (const g of (await t.ev('window.gitNexus.getRepoGroups()')).groups) await t.ev(`window.gitNexus.changeRepoGroups({ type: 'delete', id: ${lit(g.id)} })`);
+  const base = join(DEMO, 'lotec');
+  rmSync(base, { recursive: true, force: true });
+  mkdirSync(base, { recursive: true });
+  for (const n of ['api-pedidos', 'api-pagamentos', 'loja-web']) await t.ev(`window.gitNexus.addRepositoryPath(${lit(mkRepo(base, n, { files: { 'a.txt': 'a\n' }, branch: 'main' }))})`);
+  writeFileSync(join(base, 'loja-web', 'a.txt'), 'mudou\n');
+  writeFileSync(join(base, 'loja-web', 'novo.txt'), 'novo\n');
+  git(join(base, 'api-pedidos'), 'switch', '-q', '-c', 'fix/frete');
+  await t.ev(`localStorage.setItem('gitnexus.home', JSON.stringify({ sort: 'name', density: 'compact', view: 'all' }))`);
+  await reload();
+  await t.until(`document.querySelectorAll('li.repo').length >= 3`, 15000);
+  await t.until(`[...document.querySelectorAll('li.repo')].every((r) => !/carregando/i.test(r.textContent))`, 20000);
+  await t.ev(`document.querySelector('[data-testid="home-batch"]').click()`);
+  await t.until(`document.querySelector('[data-testid="batch"]')`, 5000);
+  await t.ev(`document.querySelector('.bt .cbx__btn').click()`);
+  await t.until(`document.querySelector('.cbx__opt')`, 5000);
+  await t.ev(`[...document.querySelectorAll('.cbx__opt')].find((o) => o.textContent.trim() === 'Consultar (só lê)').dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))`);
+  await sleep(300);
+  await t.ev(`document.querySelectorAll('.bt .cbx__btn')[1].click()`);
+  await t.until(`document.querySelector('.cbx__opt')`, 5000);
+  await frame('lote-consultar', 1);
+  await t.key('Escape');
+  await sleep(250);
+  await t.ev(`document.querySelector('[data-testid="batch-preview"]').click()`);
+  await t.until(`document.querySelector('[data-testid="batch-run"]')`, 20000);
+  await frame('lote-consultar', 2);
+  await t.ev(`document.querySelector('[data-testid="batch-run"]').click()`);
+  await t.until(`document.querySelector('[data-testid="batch-md"]')`, 30000);
+  await sleep(500);
+  await frame('lote-consultar', 3);
+  await t.ev(`localStorage.removeItem('gitnexus.home')`);
+};
+
 // ---------- Progresso no ícone (#331): a opção e os comandos (a barra de tarefas do sistema não aparece na página) ----------
 scenes['progresso-icone'] = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);

@@ -10,8 +10,13 @@ export type BatchAction =
   /** Cria uma tag anotada no commit atual e, com `publish`, a publica. */
   | { type: 'tag'; tag: string; message: string; publish: boolean }
   /** Publica uma tag que já existe aqui. */
-  | { type: 'pushTag'; tag: string };
-export const BATCH_ACTIONS: BatchAction['type'][] = ['fetch', 'pull', 'switch', 'branch', 'tag', 'pushTag'];
+  | { type: 'pushTag'; tag: string }
+  /** Uma consulta de uma lista fechada: só lê. `count` vale para o `log`. */
+  | { type: 'query'; query: BatchQuery; count: number };
+export const BATCH_ACTIONS: BatchAction['type'][] = ['fetch', 'pull', 'switch', 'branch', 'tag', 'pushTag', 'query'];
+export type BatchQuery = 'status' | 'log' | 'branches' | 'describe';
+export const BATCH_QUERIES: BatchQuery[] = ['status', 'log', 'branches', 'describe'];
+export const MAX_QUERY_COUNT = 100;
 
 /** O que um repositório vai fazer, calculado sem alterar nada. `run` falso: fica de fora, e `text` diz por quê. */
 export interface BatchPlan {
@@ -76,11 +81,24 @@ function code(s: string): string {
   return /[|`]/.test(one) ? `<code>${one.replace(/[&<>|\\`]/g, (c) => `&#${c.charCodeAt(0)};`)}</code>` : `\`${one}\``;
 }
 
-/** O relatório em Markdown. Nada do que veio dos repositórios vira formatação. */
-export function batchMarkdown(title: string, rows: readonly BatchRow[]): string {
+/** Um bloco de código que o texto não consegue fechar: a cerca é maior que qualquer sequência de crases dele. */
+function block(s: string): string {
+  let longest = 0;
+  let run = 0;
+  for (const ch of s) {
+    run = ch === '`' ? run + 1 : 0;
+    longest = Math.max(longest, run);
+  }
+  const fence = '`'.repeat(Math.max(3, longest + 1));
+  return `${fence}text\n${s.replace(/\s+$/, '')}\n${fence}`;
+}
+
+/** O relatório em Markdown. Nada do que veio dos repositórios vira formatação. `withOutput`: a saída de cada um vai depois da tabela (consultas). */
+export function batchMarkdown(title: string, rows: readonly BatchRow[], withOutput = false): string {
   const head = [tm('batch.col.repo'), tm('batch.col.state'), tm('batch.col.result'), tm('batch.col.commands'), tm('batch.col.path')];
   const body = rows.map((r) => `| ${[cell(r.name), batchStateText(r.state), cell(r.text), r.commands.map(code).join('<br>'), code(r.path)].join(' | ')} |`);
-  return [`# ${cell(title)}`, '', `| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`, ...body, ''].join('\n');
+  const outputs = withOutput ? rows.flatMap((r) => (r.output ? ['', `## ${cell(r.name)}`, '', block(r.output)] : [])) : [];
+  return [`# ${cell(title)}`, '', `| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`, ...body, ...outputs, ''].join('\n');
 }
 
 /** Um valor de CSV. O apóstrofo impede que a planilha execute como fórmula um texto que começa com `=`, `+`, `-` ou `@`. */

@@ -138,6 +138,11 @@ describe('lote: relatório', () => {
     expect(md.replace(/\\./g, '').split('|')).toHaveLength(7);
     expect(md).toContain('<code>git x "a&#92;&#124;b" &#96;c&#96; &#60;d&#62;</code>');
   });
+  it('Markdown de consulta: a saída vai num bloco que ela não consegue fechar', () => {
+    const md = batchMarkdown('x', [{ name: 'a', path: '/a', state: 'ok', text: 't', commands: [], output: 'um\n```\n# dois\n````\n' }, { name: 'b', path: '/b', state: 'skipped', text: 't', commands: [] }], true);
+    expect(md).toContain('## a\n\n`````text\num\n```\n# dois\n````\n`````\n');
+    expect(md).not.toContain('## b');
+  });
   it('CSV: aspas, quebra de linha e nada que a planilha execute', () => {
     const out = batchCsv(rows);
     expect(out.startsWith('\uFEFF')).toBe(true);
