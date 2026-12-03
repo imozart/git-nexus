@@ -121,6 +121,96 @@ describe('lote com git de verdade', () => {
     expect(await run({ type: 'switch', branch: 'release/2.1' }, ['limpo'])).toEqual({ limpo: 'skipped' });
     expect(git(at('limpo'), 'branch', '--show-current')).toBe('main');
   }, 60_000);
+  const branch = (o: Partial<Extract<BatchAction, { type: 'branch' }>> = {}): BatchAction => ({ type: 'branch', branch: 'feat/x', base: '', publish: false, ...o });
+  const tag = (o: Partial<Extract<BatchAction, { type: 'tag' }>> = {}): BatchAction => ({ type: 'tag', tag: 'v1.0', message: 'Versão 1.0; "ok" $(x)', publish: false, ...o });
+  const server = (): string => git(at('servidor.git'), 'for-each-ref', '--format=%(refname)');
+  const last = (name: string): BatchItemEvent => events.filter((e) => e.event === 'batchItem' && e.data.repoId === ids[name]).at(-1)!.data as BatchItemEvent;
+
+  it('criar branch: só no limpo, sem seguir a base, e o servidor não muda', async () => {
+    const before = [photo('sujo'), server()];
+    expect(await plan(branch())).toMatchObject({ limpo: 'git switch --no-track -c feat/x HEAD', sujo: expect.stringMatching(/^- /), sozinho: 'git switch --no-track -c feat/x HEAD', sumido: expect.stringMatching(/^- /) });
+    expect(await run(branch({ base: 'origin/release/2.1' }))).toEqual({ limpo: 'ok', atras: 'ok', sujo: 'skipped', sozinho: 'skipped', sumido: 'skipped' });
+    expect([git(at('limpo'), 'branch', '--show-current'), git(at('limpo'), 'for-each-ref', '--format=%(upstream)', 'refs/heads/feat/x')]).toEqual(['feat/x', '']);
+    expect([photo('sujo'), server()]).toEqual(before);
+    // já existe: nada muda
+    expect((await plan(branch(), ['limpo'])).limpo).toMatch(/^- .*feat\/x/);
+  }, 60_000);
+  it('criar e publicar: a prévia diz o remoto, e a branch chega ao servidor uma vez só', async () => {
+    const list = (await h.planBatch([ids.limpo, ids.sozinho], branch({ publish: true }))) as BatchPlanItem[];
+    expect(list.map((p) => [p.run, p.publishes])).toEqual([[true, 'origin'], [false, undefined]]);
+    expect(server()).not.toContain('feat/x');
+    // os dois clones criam a mesma branch no mesmo servidor: o segundo encontra o nome lá e não mexe em nada
+    expect(await run(branch({ publish: true }), ['limpo'])).toEqual({ limpo: 'ok' });
+    expect(server()).toContain('refs/heads/feat/x');
+    expect(git(at('limpo'), 'rev-parse', '--abbrev-ref', '@{u}')).toBe('origin/feat/x');
+    const before = photo('atras');
+    expect(await run(branch({ publish: true }), ['atras'])).toEqual({ atras: 'skipped' });
+    expect(photo('atras')).toBe(before);
+  }, 60_000);
+  it('publicar com o servidor fora do ar: nada é criado aqui', async () => {
+    git(at('limpo'), 'remote', 'set-url', 'origin', at('nao-existe.git'));
+    const before = photo('limpo');
+    expect(await run(branch({ publish: true }), ['limpo'])).toEqual({ limpo: 'failed' });
+    expect(await run(tag({ publish: true }), ['limpo'])).toEqual({ limpo: 'failed' });
+    expect(photo('limpo')).toBe(before);
+  }, 60_000);
+  it('o envio recusado deixa a branch aqui, o relatório diz, e repetir só publica', async () => {
+    const hook = join(at('servidor.git'), 'hooks', 'pre-receive');
+    mkdirSync(join(at('servidor.git'), 'hooks'), { recursive: true });
+    writeFileSync(hook, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+    expect(await run(branch({ publish: true }), ['limpo'])).toEqual({ limpo: 'failed' });
+    expect(last('limpo').text).toMatch(/criada aqui, mas não publicada/);
+    expect(server()).not.toContain('feat/x');
+    rmSync(hook);
+    expect((await plan(branch({ publish: true }), ['limpo'])).limpo).toBe('git push --set-upstream origin refs/heads/feat/x:refs/heads/feat/x');
+    expect(await run(branch({ publish: true }), ['limpo'])).toEqual({ limpo: 'ok' });
+    expect(server()).toContain('refs/heads/feat/x');
+  }, 60_000);
+  it('uma branch daqui, de outro trabalho, nunca é publicada por engano', async () => {
+    git(at('limpo'), 'branch', 'feat/x');
+    git(at('limpo'), 'switch', '-q', 'feat/x');
+    commit(at('limpo'), 'meu');
+    git(at('limpo'), 'switch', '-q', 'main');
+    expect((await plan(branch({ publish: true }), ['limpo'])).limpo).toMatch(/^- /);
+  }, 60_000);
+  it('criar tag: anotada, com a mensagem exata, e as alterações pendentes ficam', async () => {
+    git(at('sujo'), 'config', 'user.name', 'T');
+    git(at('sujo'), 'config', 'user.email', 't@t');
+    expect(await run(tag(), ['sujo', 'sumido'])).toEqual({ sujo: 'ok', sumido: 'skipped' });
+    expect([git(at('sujo'), 'cat-file', '-t', 'v1.0'), git(at('sujo'), 'for-each-ref', '--format=%(contents:subject)', 'refs/tags/v1.0')]).toEqual(['tag', 'Versão 1.0; "ok" $(x)']);
+    expect(readFileSync(join(at('sujo'), 'a'), 'utf8')).toBe('mudou');
+    expect(server()).not.toContain('v1.0');
+    expect((await plan(tag(), ['sujo'])).sujo).toMatch(/^- /);
+  }, 60_000);
+  it('publicar tag: nova vai; a que o servidor já tem, nunca é trocada', async () => {
+    for (const n of ['limpo', 'atras']) {
+      git(at(n), 'config', 'user.name', 'T');
+      git(at(n), 'config', 'user.email', 't@t');
+    }
+    expect(await run(tag({ publish: true }), ['limpo'])).toEqual({ limpo: 'ok' });
+    const was = git(at('servidor.git'), 'rev-parse', 'v1.0');
+    expect(await run(tag({ publish: true, message: 'outra' }), ['atras'])).toEqual({ atras: 'skipped' });
+    expect(git(at('atras'), 'tag')).toBe('');
+    git(at('atras'), 'tag', '-a', 'v1.0', '-m', 'outra');
+    expect(await run({ type: 'pushTag', tag: 'v1.0' }, ['atras', 'sozinho'])).toEqual({ atras: 'skipped', sozinho: 'skipped' });
+    expect(git(at('servidor.git'), 'rev-parse', 'v1.0')).toBe(was);
+    git(at('atras'), 'tag', '-a', 'v2.0', '-m', 'dois');
+    expect(await run({ type: 'pushTag', tag: 'v2.0' }, ['atras'])).toEqual({ atras: 'ok' });
+    expect(server()).toContain('refs/tags/v2.0');
+  }, 60_000);
+  it('vários remotos sem origin: não adivinha para onde publicar', async () => {
+    git(at('limpo'), 'remote', 'rename', 'origin', 'um');
+    expect((await plan(branch({ publish: true }), ['limpo'])).limpo).toContain('git push --set-upstream um ');
+    git(at('limpo'), 'remote', 'add', 'dois', at('servidor.git'));
+    expect((await plan(branch({ publish: true }), ['limpo'])).limpo).toMatch(/^- .*dois/);
+  }, 60_000);
+  it('repositório sem commits fica de fora', async () => {
+    mkdirSync(at('vazio'));
+    git(at('vazio'), 'init', '-q', '-b', 'main');
+    ids.vazio = ((await h.addRepositoryPath(at('vazio'))) as RepositoryMeta).id;
+    expect([(await plan(branch(), ['vazio'])).vazio, (await plan(tag(), ['vazio'])).vazio]).toEqual([expect.stringMatching(/^- /), expect.stringMatching(/^- /)]);
+  }, 60_000);
+
   it('ação desconhecida e repositório fora do catálogo são recusados', async () => {
     await expect(h.planBatch([ids.limpo], { type: 'push' })).rejects.toThrow();
     expect(await h.planBatch([at('limpo'), 'inventado'], { type: 'fetch' })).toEqual([]);
@@ -130,6 +220,13 @@ describe('lote com git de verdade', () => {
 describe('nome de branch', () => {
   it.each(['', ' ', '-f', '--force', 'a b', 'a;b', 'a|b', 'a&b', '$(x)', 'a..b', 'HEAD~1', '@{-1}', 'x.lock', 'a//b', '/a', 'a/', '*', 'a^'])('recusa %j', async (branch) => {
     await expect(checkBatchAction({ type: 'switch', branch })).rejects.toThrow();
+    await expect(checkBatchAction({ type: 'branch', branch, base: '', publish: false })).rejects.toThrow();
+    await expect(checkBatchAction({ type: 'tag', tag: branch, message: 'm', publish: false })).rejects.toThrow();
+    await expect(checkBatchAction({ type: 'pushTag', tag: branch })).rejects.toThrow();
+    if (branch) await expect(checkBatchAction({ type: 'branch', branch: 'ok', base: branch, publish: false })).rejects.toThrow();
+  });
+  it.each(['', '  ', 'x'.repeat(5001), 'a\0b'])('mensagem de tag recusada (%#)', async (message) => {
+    await expect(checkBatchAction({ type: 'tag', tag: 'v1', message, publish: false })).rejects.toThrow();
   });
   it.each(['main', 'release/2.1', 'feat/ABC-1_x'])('aceita %s', async (branch) => {
     await expect(checkBatchAction({ type: 'switch', branch })).resolves.toBeUndefined();

@@ -1,5 +1,6 @@
 // i18n do renderer: idioma reativo (troca na hora, sem recarregar) e `t()` para templates e scripts.
 import { computed, ref, watch } from 'vue';
+import { setMessageLocale } from '@git-nexus/git-core/pure';
 import { LOCALES, SUPPORTED_LOCALES, localeDef, pickLocalePref, resolveLocale, translate, type Dict, type Locale, type LocalePref, type Vars } from './core';
 import type { MessageKey } from './pt-BR';
 
@@ -28,6 +29,7 @@ watch(
     document.documentElement.lang = def.id;
     document.documentElement.dir = def.dir;
     // mensagens geradas pelo núcleo/worker (erros do Git etc.) seguem o idioma da interface; sem a ponte (testes), ignora
+    setMessageLocale(l); // as que o núcleo monta aqui mesmo, na tela (o estado e o relatório de um lote)
     void window.gitNexus?.setLocale?.(l)?.catch?.(() => undefined);
   },
   { immediate: true },
