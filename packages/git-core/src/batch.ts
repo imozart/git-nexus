@@ -90,5 +90,5 @@ export async function runBatchOne(path: string, a: BatchAction): Promise<BatchOu
     if (r.code !== 0) return { state: 'failed', text: explain(out, tm('batch.err.failed')), commands, output };
   }
   const same = a.type === 'pull' && /Already up[ -]to[ -]date/i.test(output);
-  return { state: 'ok', text: a.type === 'switch' ? tm('batch.done.switch', { name: a.branch }) : a.type === 'fetch' ? tm('batch.done.fetch') : tm(same ? 'batch.done.same' : 'batch.done.pull'), commands, ...(output ? { output } : {}) };
+  return { state: 'ok', text: a.type === 'switch' ? tm('batch.done.switch', { name: a.branch }) : a.type === 'fetch' ? tm('batch.done.fetch') : (same ? tm('batch.done.same') : tm('batch.done.pull')), commands, ...(output ? { output } : {}) };
 }

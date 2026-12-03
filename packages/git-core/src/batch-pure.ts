@@ -40,12 +40,30 @@ export interface BatchRow {
   output?: string;
 }
 
-export const BATCH_STATE_KEYS = { waiting: 'batch.state.waiting', running: 'batch.state.running', ok: 'batch.state.ok', skipped: 'batch.state.skipped', failed: 'batch.state.failed', stopped: 'batch.state.stopped' } as const;
-export const batchStateText = (s: BatchState): string => tm(BATCH_STATE_KEYS[s]);
+export function batchStateText(s: BatchState): string {
+  switch (s) {
+    case 'waiting':
+      return tm('batch.state.waiting');
+    case 'running':
+      return tm('batch.state.running');
+    case 'ok':
+      return tm('batch.state.ok');
+    case 'skipped':
+      return tm('batch.state.skipped');
+    case 'failed':
+      return tm('batch.state.failed');
+    case 'stopped':
+      return tm('batch.state.stopped');
+  }
+}
 
 const oneLine = (s: string): string => s.replace(/\s+/g, ' ').trim();
 const cell = (s: string): string => oneLine(s).replace(/([\\|`<>*_[\]])/g, '\\$1');
-const code = (s: string): string => `\`${oneLine(s).replace(/`/g, "'").replace(/\|/g, '\\|')}\``;
+/** Um trecho de código numa célula de tabela. Com `|` ou crase não há como escapar dentro de crases: vira `<code>`, com os caracteres especiais por número. */
+function code(s: string): string {
+  const one = oneLine(s);
+  return /[|`]/.test(one) ? `<code>${one.replace(/[&<>|\\`]/g, (c) => `&#${c.charCodeAt(0)};`)}</code>` : `\`${one}\``;
+}
 
 /** O relatório em Markdown. Nada do que veio dos repositórios vira formatação. */
 export function batchMarkdown(title: string, rows: readonly BatchRow[]): string {

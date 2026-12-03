@@ -128,8 +128,15 @@ describe('lote: relatório', () => {
     expect(md).toHaveLength(7);
     expect(md[4]).toContain('a\\|p\\_i');
     expect(md[4]).toContain('Agora em \\`x\\` \\<b\\>');
-    expect(md[4]).toContain('`git switch a\\|b`');
+    expect(md[4]).toContain('<code>git switch a&#124;b</code>');
+    expect(md[4]).toContain('`C:\\r\\a`');
     for (const l of md.slice(2, 6)) expect(l.replace(/\\\|/g, '').split('|')).toHaveLength(7);
+  });
+  it('Markdown: barra invertida antes da barra vertical não abre outra coluna', () => {
+    const md = batchMarkdown('x', [{ name: 'a\\|b', path: 'C:\\x\\', state: 'ok', text: '\\|', commands: ['git x "a\\|b" `c` <d>'] }]).split('\n')[4]!;
+    // como o GitHub lê: uma barra invertida escapa o caractere seguinte, e só uma barra vertical solta separa colunas
+    expect(md.replace(/\\./g, '').split('|')).toHaveLength(7);
+    expect(md).toContain('<code>git x "a&#92;&#124;b" &#96;c&#96; &#60;d&#62;</code>');
   });
   it('CSV: aspas, quebra de linha e nada que a planilha execute', () => {
     const out = batchCsv(rows);
