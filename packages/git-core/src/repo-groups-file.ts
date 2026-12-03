@@ -53,6 +53,13 @@ export interface GroupsImportPlan {
   matches: ({ path: string; how: GroupsMatchHow } | null)[];
 }
 
+/** Sem as barras do fim. É um laço porque a regex `/\/+$/` fica lenta num texto com muitas barras, e o arquivo pode vir de outra pessoa. */
+function noEndSlash(s: string): string {
+  let n = s.length;
+  while (n > 0 && s[n - 1] === '/') n--;
+  return s.slice(0, n);
+}
+
 /** O endereço de um remoto em forma de chave (`host/dono/projeto`): https, ssh e scp dão a mesma. Sem usuário, senha, porta nem parâmetros. Pasta local não serve. */
 export function remoteKey(raw: string): string | null {
   const url = raw.trim();
@@ -64,11 +71,11 @@ export function remoteKey(raw: string): string | null {
     const scp = /^(?:[^@/\s]+@)?([^:/\\\s]{2,}):([^?#\s]+)$/.exec(url);
     if (scp) [, host, path] = scp as unknown as [string, string, string];
   }
-  const clean = path.replace(/^\/+/, '').replace(/\/+$/, '').replace(/\.git$/i, '');
+  const clean = noEndSlash(path.replace(/^\/+/, '')).replace(/\.git$/i, '');
   return host && clean ? `${host}/${clean}`.toLowerCase() : null;
 }
 
-const norm = (p: string): string => p.replace(/\\/g, '/').replace(/\/+$/, '');
+const norm = (p: string): string => noEndSlash(p.replace(/\\/g, '/'));
 
 /** A pasta mais funda que contém todos. Vazia se não há uma (unidades diferentes, por exemplo). */
 export function commonRoot(paths: readonly string[]): string {

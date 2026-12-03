@@ -18,7 +18,10 @@ describe('remoteKey', () => {
   it.each(['', 'C:\\servidor\\api.git', 'C:/servidor/api.git', '/srv/api.git', '../api.git', 'file:///srv/api.git', '\\\\maquina\\api.git', 'https://github.com/'])('%s não serve para outra máquina', (u) => expect(remoteKey(u)).toBeNull());
   it('um texto enorme não trava', () => {
     const t0 = Date.now();
-    for (const u of ['a'.repeat(200_000), 'a@'.repeat(100_000), `https://${'a:'.repeat(100_000)}`]) remoteKey(u);
+    const bars = '/'.repeat(200_000);
+    for (const u of ['a'.repeat(200_000), 'a@'.repeat(100_000), `https://${'a:'.repeat(100_000)}`, `https://h/a${bars}b`, `h:a${bars}b`, `https://${bars}`]) remoteKey(u);
+    commonRoot([`/a${bars}b`, `/a${bars}c`]);
+    pathInside('/a', `/a${bars}b`);
     expect(Date.now() - t0).toBeLessThan(1000);
   });
 });
