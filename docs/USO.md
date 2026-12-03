@@ -165,6 +165,30 @@ Tema claro: [a mesma sequência](media/interface/worktrees-cartao-claro.gif).
 
 Tema claro: [a mesma sequência](media/interface/grupos-arquivo-claro.gif).
 
+#### Ações em lote
+
+Faça a mesma coisa em vários repositórios de uma vez. Clique em **Ações em lote…** na tela inicial, no menu de um grupo ou na paleta (Ctrl+K).
+
+| Ação | O que faz | Quem fica de fora |
+|---|---|---|
+| **Buscar** | busca de todos os remotos | quem não tem remoto |
+| **Atualizar os seguros** | traz os commits do remoto, sem criar merge | quem tem alterações, conflitos ou uma operação em andamento; quem divergiu ou não acompanha uma branch do remoto |
+| **Trocar de branch** | vai para a branch que você digitar | quem tem alterações, conflitos ou uma operação em andamento; quem não tem essa branch |
+
+Uma pasta que não está disponível sempre fica de fora.
+
+1. **Em quem vale:** nos repositórios selecionados. Sem seleção, em todos os que a lista mostra (a busca e os filtros valem).
+2. **Prévia:** mostra o que cada um vai fazer e por que alguém fica de fora. Nada muda.
+3. **Execução:** até 4 por vez. A falha de um não para os outros.
+4. **Parar:** **Parar os da fila** tira quem ainda não começou. Quem já começou termina, para não ficar pela metade.
+5. **Relatório:** salve em **Markdown** ou **CSV**, ou use **Repetir** para tentar só os que falharam. Confira antes de enviar a alguém: ele traz o caminho das pastas.
+
+O app confere cada repositório de novo antes de mexer nele. Se precisar de senha, aquele repositório falha e o relatório diz.
+
+![Ações em lote](media/interface/acoes-em-lote-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/acoes-em-lote-claro.gif).
+
 #### Como fica na tela
 
 ![Favoritos e grupos na tela inicial](media/interface/grupos-escuro.gif)

@@ -1,10 +1,13 @@
-import type { AskpassRequest, GitCommandEvent, GitNexusApi, GitProgressEvent, HistoryBatchEvent, HistoryDone, SearchBatchEvent, SearchDone, SearchIndexInfo } from '@git-nexus/git-core/pure';
+import type { AskpassRequest, BatchDoneEvent, BatchItemEvent, GitCommandEvent, GitNexusApi, GitProgressEvent, HistoryBatchEvent, HistoryDone, SearchBatchEvent, SearchDone, SearchIndexInfo } from '@git-nexus/git-core/pure';
 
 /** Métodos executados no UtilityProcess (trabalho pesado de Git / disco). */
 export const WORKER_METHODS = [
   'scanDirectories',
   'getKnownRepositories',
   'addRepositoryPath',
+  'planBatch',
+  'startBatch',
+  'stopBatch',
   'getRepoFamilies',
   'getRepoGroups',
   'changeRepoGroups',
@@ -162,6 +165,9 @@ export type UtilityEvent =
   | { event: 'historyDone'; data: HistoryDone }
   /** O índice de busca de um repositório mudou de estado ou andou (construção, atualização, pausa, erro). */
   | { event: 'searchIndex'; data: SearchIndexInfo }
+  /** Ações em lote: o andamento de um repositório e o fim do lote. */
+  | { event: 'batchItem'; data: BatchItemEvent }
+  | { event: 'batchDone'; data: BatchDoneEvent }
   /** O git/ssh pediu uma credencial: o processo principal repassa à interface, que mostra o diálogo. */
   | { event: 'askpass'; data: AskpassRequest }
   /** Exceção não tratada dentro do worker: o processo principal a registra no log do app. */

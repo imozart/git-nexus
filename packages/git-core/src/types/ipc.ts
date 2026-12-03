@@ -1,4 +1,5 @@
 import type { RepoGroupAction, RepoGroups } from '../repo-groups.js';
+import type { BatchAction, BatchDoneEvent, BatchItemEvent, BatchPlanItem } from '../batch-pure.js';
 import type { GroupsExport, GroupsImportPlan } from '../repo-groups-file.js';
 import type { AskpassRequest } from '../askpass-pure.js';
 import type { HistoryFilter } from '../history-filter.js';
@@ -133,6 +134,12 @@ export interface GitNexusIPC {
   scanDirectories(rootPaths: string[]): Promise<RepositoryMeta[]>;
   getKnownRepositories(): Promise<RepositoryMeta[]>;
   addRepositoryPath(path: string): Promise<RepositoryMeta>;
+  /** Ações em lote: o que cada repositório do catálogo vai fazer. Não altera nada. */
+  planBatch(repoIds: string[], action: BatchAction): Promise<BatchPlanItem[]>;
+  /** Roda o lote e devolve na hora; o andamento chega por `onBatchItem` e o fim por `onBatchDone`. O `id` é de quem chama. */
+  startBatch(repoIds: string[], action: BatchAction, id: string): Promise<void>;
+  /** Tira da fila um repositório (ou todos os que não começaram). Quem está rodando termina. */
+  stopBatch(id: string, repoId?: string): Promise<void>;
   /** Quais repositórios do catálogo são worktrees do mesmo repositório. */
   getRepoFamilies(): Promise<RepoFamilies>;
   /** Grupos e favoritos do catálogo. */
@@ -1621,6 +1628,8 @@ export interface GitNexusApi extends GitNexusIPC {
   onSearchBatch(cb: (e: SearchBatchEvent) => void): () => void;
   /** Fim de uma busca (concluída, cortada, cancelada ou com erro). */
   onSearchDone(cb: (e: SearchDone) => void): () => void;
+  onBatchItem(cb: (e: BatchItemEvent) => void): () => void;
+  onBatchDone(cb: (e: BatchDoneEvent) => void): () => void;
   /** Lotes e fim de uma busca na história (`startHistorySearch`). */
   onHistoryBatch(cb: (e: HistoryBatchEvent) => void): () => void;
   onHistoryDone(cb: (e: HistoryDone) => void): () => void;

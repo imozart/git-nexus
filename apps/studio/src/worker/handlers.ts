@@ -148,6 +148,14 @@ import {
   applyRepoGroupAction,
   dropFromRepoGroups,
   parseRepoGroups,
+  checkBatchAction,
+  commonGitDir,
+  planBatch,
+  runBatchOne,
+  type BatchAction,
+  type BatchDoneEvent,
+  type BatchItemEvent,
+  type BatchPlanItem,
   repoFamilies,
   buildGroupsFile,
   matchGroupsFile,
@@ -177,7 +185,8 @@ import {
 } from '@git-nexus/governance-policy';
 import { HOOK_REJECTED_PREFIX, type WorkerMethod } from '../shared/channels';
 import { createReleaseTag, getReleaseInfo, writeChangelog } from './release';
-import { createMultiSearcher, MAX_REPOS, subId } from './multi-search';
+import { createBatchRunner } from './batch-runner';
+import { createMultiSearcher, defaultConcurrency, MAX_REPOS, subId } from './multi-search';
 
 /** Lê o `.gitnexus.json` da raiz do repositório (ausente = sem política do time). */
 export async function readRepoPolicy(repoPath: string): Promise<RepoPolicyInfo> {
@@ -197,7 +206,9 @@ export type HandlerEvent =
   | { event: 'searchDone'; data: SearchDone }
   | { event: 'historyBatch'; data: HistoryBatchEvent }
   | { event: 'historyDone'; data: HistoryDone }
-  | { event: 'searchIndex'; data: SearchIndexInfo };
+  | { event: 'searchIndex'; data: SearchIndexInfo }
+  | { event: 'batchItem'; data: BatchItemEvent }
+  | { event: 'batchDone'; data: BatchDoneEvent };
 
 export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void = () => undefined, opts: { indexRule?: Partial<IndexRule> } = {}): Record<WorkerMethod, (...args: any[]) => Promise<unknown>> {
   /** Buscas em andamento: `cancelSearch` e uma busca nova com o mesmo id encerram o processo do git de verdade. */
@@ -212,6 +223,8 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
     exists: (path) => access(path).then(() => true, () => false),
     emit,
   });
+  /** Ações em lote (#308). */
+  const batches = createBatchRunner<BatchAction>({ run: runBatchOne, lockKey: async (path) => (await commonGitDir(path))?.dir ?? path, emit });
   const storeFile = join(dataDir, 'repositories.json');
   /** Cópias de segurança das substituições em vários arquivos: uma pasta por lote, na pasta de dados (o id vem da interface, então só aceita o formato esperado). */
   const replacedDir = (id: string): string => {
@@ -317,6 +330,12 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
     return out;
   }
 
+  /** Os repositórios do catálogo com estes ids, na ordem pedida. Um id que não está nele nunca roda. */
+  async function fromCatalog(repoIds: unknown): Promise<RepositoryMeta[]> {
+    const catalog = new Map((await loadRepos()).map((r) => [r.id, r]));
+    return [...new Set((Array.isArray(repoIds) ? repoIds : []).map(String))].flatMap((i) => catalog.get(i) ?? []);
+  }
+
   const methods = {
     scanDirectories: async (roots: string[]) => {
       const found = await scanDirectories(roots);
@@ -325,6 +344,27 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
     },
     getKnownRepositories: async () => sorted(await loadRepos()),
     addRepositoryPath: register,
+    planBatch: async (repoIds: string[], action: BatchAction): Promise<BatchPlanItem[]> => {
+      await checkBatchAction(action);
+      const repos = await fromCatalog(repoIds);
+      const out: BatchPlanItem[] = [];
+      let i = 0;
+      const worker = async (): Promise<void> => {
+        while (i < repos.length) {
+          const at = i++;
+          const p = await planBatch(repos[at]!.path, action).catch((e: unknown) => ({ run: false, text: e instanceof Error ? e.message : String(e), commands: [] }));
+          out[at] = { repoId: repos[at]!.id, ...p };
+        }
+      };
+      await Promise.all(Array.from({ length: defaultConcurrency() }, worker));
+      return out;
+    },
+    startBatch: async (repoIds: string[], action: BatchAction, id: string) => {
+      await checkBatchAction(action);
+      const repos = await fromCatalog(repoIds);
+      void batches.start(repos, action, String(id)).catch(() => undefined);
+    },
+    stopBatch: async (id: string, repoId?: string | null) => batches.stop(String(id), repoId == null ? undefined : String(repoId)),
     getRepoFamilies: async () => repoFamilies(await loadRepos()),
     getRepoGroups: () => serial(async () => (await loadGroups()).data),
     changeRepoGroups: (action: RepoGroupAction) =>

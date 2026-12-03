@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { AskpassRequest, CommitPolicy, ConventionalCommitInput, GitCommandEvent, GitInstallProgress, GitNexusApi, GitProgressEvent, HistoryBatchEvent, HistoryDone, SearchBatchEvent, SearchDone, SearchIndexInfo, UpdateProgress } from '@git-nexus/git-core/pure';
+import type { AskpassRequest, BatchDoneEvent, BatchItemEvent, CommitPolicy, ConventionalCommitInput, GitCommandEvent, GitInstallProgress, GitNexusApi, GitProgressEvent, HistoryBatchEvent, HistoryDone, SearchBatchEvent, SearchDone, SearchIndexInfo, UpdateProgress } from '@git-nexus/git-core/pure';
 import { validateCommitMessage } from '@git-nexus/governance-policy';
 import { MAIN_METHODS, WORKER_METHODS, channel } from '../shared/channels';
 import { titleBarModeFromArgv } from '../shared/title-bar';
@@ -63,6 +63,17 @@ const api = {
     const handler = (_e: unknown, p: SearchIndexInfo) => cb(p);
     ipcRenderer.on(channel('searchIndex'), handler);
     return () => ipcRenderer.removeListener(channel('searchIndex'), handler);
+  },
+  // Eventos: andamento de uma ação em lote e o fim dela (`startBatch`).
+  onBatchItem: (cb: (e: BatchItemEvent) => void) => {
+    const handler = (_e: unknown, p: BatchItemEvent) => cb(p);
+    ipcRenderer.on(channel('batchItem'), handler);
+    return () => ipcRenderer.removeListener(channel('batchItem'), handler);
+  },
+  onBatchDone: (cb: (e: BatchDoneEvent) => void) => {
+    const handler = (_e: unknown, p: BatchDoneEvent) => cb(p);
+    ipcRenderer.on(channel('batchDone'), handler);
+    return () => ipcRenderer.removeListener(channel('batchDone'), handler);
   },
   // Evento: o git/ssh precisa de uma credencial (usuário, senha, token, frase-senha): a interface mostra o diálogo.
   onAskpassRequest: (cb: (r: AskpassRequest) => void) => {

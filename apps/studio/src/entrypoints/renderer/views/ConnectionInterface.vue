@@ -9,6 +9,7 @@ import { agoText, lastFetchText } from '../sync';
 import { chosen } from '../external-tools';
 import { useRepositoriesStore } from '../stores/repositories';
 import { useWorkspaceStore } from '../stores/workspace';
+import BatchDialog from '../components/BatchDialog.vue';
 import ChangelogDialog from '../components/ChangelogDialog.vue';
 import ComboBox from '../components/ComboBox.vue';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
@@ -279,7 +280,15 @@ function onViewMenu(id: string): void {
   transfer.value = id === 'export' ? 'export' : 'import';
 }
 const groupMenu = ref<{ x: number; y: number; group: RepoGroup; index: number } | null>(null);
+/** Os repositórios de um grupo que aparecem na lista (a busca e os filtros valem). */
+const groupRepos = (g?: RepoGroup): RepositoryMeta[] => store.sections.find((s) => s.group && s.group.id === g?.id)?.repos ?? [];
+/** Ações em lote: nos selecionados, se há; senão em tudo o que a lista mostra. */
+function openBatch(): void {
+  store.batch = picked.value.length ? picked.value : [...new Set(store.sections.flatMap((s) => s.repos))];
+}
 const groupItems = computed<MenuItem[]>(() => [
+  { id: 'batch', label: t('batch.menu'), disabled: !groupRepos(groupMenu.value?.group).length },
+  { id: 'batchSep', separator: true },
   { id: 'rename', label: t('groups.rename') },
   { id: 'up', label: t('groups.up'), disabled: groupMenu.value?.index === 0 },
   { id: 'down', label: t('groups.down'), disabled: groupMenu.value?.index === store.groups.groups.length - 1 },
@@ -296,7 +305,8 @@ async function onGroupMenu(id: string): Promise<void> {
   const m = groupMenu.value;
   groupMenu.value = null;
   if (!m) return;
-  if (id === 'rename') dialog.value = { group: m.group };
+  if (id === 'batch') store.batch = groupRepos(m.group);
+  else if (id === 'rename') dialog.value = { group: m.group };
   else if (id === 'delete') removing.value = m.group;
   else await change({ type: 'move', id: m.group.id, by: id === 'up' ? -1 : 1 });
 }
@@ -382,6 +392,7 @@ async function onMenu(id: string): Promise<void> {
       <GnButton size="sm" :tone="selecting ? 'accent' : 'neutral'" :aria-pressed="selecting" data-testid="home-select" @click="toggleSelecting">{{ t('home.select') }}</GnButton>
       <GnButton v-if="store.view === 'groups'" size="sm" data-testid="home-new-group" @click="dialog = {}">{{ t('groups.newBtn') }}</GnButton>
       <GnIconButton v-if="store.view === 'groups'" icon="more" :label="t('groups.moreAll')" data-testid="home-groups-more" @click="openViewMenu" />
+      <GnButton size="sm" :disabled="!rowTotal" data-testid="home-batch" @click="openBatch">{{ t('batch.menu') }}<GnTooltip :text="t('batch.tip')" /></GnButton>
       <GnButton size="sm" :disabled="!!store.progress" @click="store.refreshSummaries()">{{ t('home.refreshStatus') }}</GnButton>
       <GnButton size="sm" tone="accent" :disabled="!!store.progress" @click="store.fetchAll()">{{ t('home.fetchAll') }}<GnTooltip :text="t('home.fetchAllTitle')" /></GnButton>
       <GnButton size="sm" variant="primary" :disabled="!!store.progress" @click="store.pullSafe()">
@@ -539,6 +550,7 @@ async function onMenu(id: string): Promise<void> {
     <ContextMenu v-if="groupMenu" focus-first :x="groupMenu.x" :y="groupMenu.y" :items="groupItems" @select="onGroupMenu" @close="groupMenu = null" />
     <ContextMenu v-if="wtMenu" focus-first :x="wtMenu.x" :y="wtMenu.y" :items="wtItems" @select="onWtMenu" @close="wtMenu = null" />
     <ContextMenu v-if="viewMenu" focus-first :x="viewMenu.x" :y="viewMenu.y" :items="viewItems" @select="onViewMenu" @close="viewMenu = null" />
+    <BatchDialog v-if="store.batch" :repos="store.batch" @close="store.batch = null" />
     <RepoGroupsTransfer v-if="transfer" :mode="transfer" @close="transfer = null" />
     <RepoGroupsDialog v-if="dialog" :repos="dialog.repos" :group="dialog.group" @close="dialog = null" />
     <ConfirmDialog v-if="removing" :title="t('groups.deleteTitle', { name: removing.name })" :lines="[t('groups.deleteText')]" :confirm-label="t('groups.delete')" danger @confirm="removeGroup" @cancel="removing = null" />

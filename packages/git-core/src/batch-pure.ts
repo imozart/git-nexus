@@ -1,0 +1,65 @@
+// Ações em lote (#308): os tipos e o relatório, sem disco nem Git.
+import { tm } from './messages.js';
+
+export type BatchAction = { type: 'fetch' } | { type: 'pull' } | { type: 'switch'; branch: string };
+export const BATCH_ACTIONS: BatchAction['type'][] = ['fetch', 'pull', 'switch'];
+
+/** O que um repositório vai fazer, calculado sem alterar nada. `run` falso: fica de fora, e `text` diz por quê. */
+export interface BatchPlan {
+  run: boolean;
+  text: string;
+  /** Os comandos que vão rodar, como a pessoa digitaria. */
+  commands: string[];
+}
+export interface BatchPlanItem extends BatchPlan {
+  repoId: string;
+}
+
+export type BatchState = 'waiting' | 'running' | 'ok' | 'skipped' | 'failed' | 'stopped';
+/** O andamento de um repositório. Só traz o que mudou. */
+export interface BatchItemEvent {
+  /** O lote (escolhido por quem chama). */
+  id: string;
+  repoId: string;
+  state: BatchState;
+  text?: string;
+  commands?: string[];
+  output?: string;
+}
+export interface BatchDoneEvent {
+  id: string;
+}
+
+/** Uma linha do relatório. */
+export interface BatchRow {
+  name: string;
+  path: string;
+  state: BatchState;
+  text: string;
+  commands: string[];
+  output?: string;
+}
+
+export const BATCH_STATE_KEYS = { waiting: 'batch.state.waiting', running: 'batch.state.running', ok: 'batch.state.ok', skipped: 'batch.state.skipped', failed: 'batch.state.failed', stopped: 'batch.state.stopped' } as const;
+export const batchStateText = (s: BatchState): string => tm(BATCH_STATE_KEYS[s]);
+
+const oneLine = (s: string): string => s.replace(/\s+/g, ' ').trim();
+const cell = (s: string): string => oneLine(s).replace(/([\\|`<>*_[\]])/g, '\\$1');
+const code = (s: string): string => `\`${oneLine(s).replace(/`/g, "'").replace(/\|/g, '\\|')}\``;
+
+/** O relatório em Markdown. Nada do que veio dos repositórios vira formatação. */
+export function batchMarkdown(title: string, rows: readonly BatchRow[]): string {
+  const head = [tm('batch.col.repo'), tm('batch.col.state'), tm('batch.col.result'), tm('batch.col.commands'), tm('batch.col.path')];
+  const body = rows.map((r) => `| ${[cell(r.name), batchStateText(r.state), cell(r.text), r.commands.map(code).join('<br>'), code(r.path)].join(' | ')} |`);
+  return [`# ${cell(title)}`, '', `| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`, ...body, ''].join('\n');
+}
+
+/** Um valor de CSV. O apóstrofo impede que a planilha execute como fórmula um texto que começa com `=`, `+`, `-` ou `@`. */
+const csv = (s: string): string => `"${(/^[=+\-@\t\r]/.test(s) ? `'${s}` : s).replace(/"/g, '""')}"`;
+
+/** O relatório em CSV, com marca de UTF-8 (para a planilha ler os acentos). */
+export function batchCsv(rows: readonly BatchRow[]): string {
+  const head = [tm('batch.col.repo'), tm('batch.col.path'), tm('batch.col.state'), tm('batch.col.result'), tm('batch.col.commands'), tm('batch.col.output')];
+  const body = rows.map((r) => [r.name, r.path, batchStateText(r.state), r.text, r.commands.join('; '), r.output ?? '']);
+  return '\uFEFF' + [head, ...body].map((l) => l.map(csv).join(',')).join('\r\n') + '\r\n';
+}
