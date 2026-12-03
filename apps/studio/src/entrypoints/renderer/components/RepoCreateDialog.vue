@@ -6,6 +6,7 @@ import { GnButton, GnDialog } from '@git-nexus/ui-kit';
 import { GITIGNORE_TEMPLATES, isValidBranchName, isValidFolderName, repoNameFromUrl, type GitProgressEvent, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { t } from '../i18n';
+import { startTaskbarTask } from '../taskbar';
 import ComboBox from './ComboBox.vue';
 
 const props = defineProps<{ mode: 'clone' | 'init' }>();
@@ -55,10 +56,14 @@ async function submit(): Promise<void> {
   busy.value = true;
   error.value = '';
   progress.value = null;
+  const icon = props.mode === 'clone' ? startTaskbarTask('clone') : null;
+  let failed = false;
   try {
     if (props.mode === 'clone') {
       off = api.onGitProgress((e: GitProgressEvent) => {
-        if (e.op === 'clone') progress.value = { phase: e.phase, percent: e.percent };
+        if (e.op !== 'clone') return;
+        progress.value = { phase: e.phase, percent: e.percent };
+        icon?.update(e.percent);
       });
       const repo = await api.cloneRepository({ url: url.value.trim(), parentDir: parent.value.trim(), name: name.value.trim(), branch: branch.value.trim() });
       emit('done', { repo });
@@ -67,8 +72,10 @@ async function submit(): Promise<void> {
       emit('done', { repo: r.repo, note: r.gitignore === 'exists' ? t('create.gitignoreKept') : undefined });
     }
   } catch (e) {
+    failed = true;
     error.value = errMsg(e);
   } finally {
+    icon?.end(failed);
     off?.();
     busy.value = false;
   }

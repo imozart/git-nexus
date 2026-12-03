@@ -335,6 +335,25 @@ scenes.ferramentas = async () => {
   await t.ev(`localStorage.removeItem('gitnexus.toolEditor')`);
 };
 
+// ---------- Progresso no ícone (#331): a opção e os comandos (a barra de tarefas do sistema não aparece na página) ----------
+scenes['progresso-icone'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  await openDemo('loja', () => mkRepo(DEMO, 'loja', { files: { 'frete.js': 'export const frete = 25;\n' }, branch: 'main' }));
+  await t.key(',', 2);
+  await t.until(`document.querySelector('[data-testid="settings-taskbar"]')`, 8000);
+  await t.ev(`document.querySelector('[data-setting="taskbar-progress"]').scrollIntoView({ block: 'center' })`);
+  await frame('progresso-icone', 1);
+  await t.ev(`document.querySelector('[data-testid="settings-taskbar"]').click()`);
+  await frame('progresso-icone', 2);
+  await t.key('Escape');
+  await sleep(400);
+  await pal('andamento');
+  await frame('progresso-icone', 3);
+  await t.key('Enter');
+  await sleep(600);
+  await frame('progresso-icone', 4);
+};
+
 // ---------- Ferramentas com detalhe (#339): Operações e Tags, e o número de tags fora do servidor ----------
 scenes['ferramentas-detalhe'] = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);

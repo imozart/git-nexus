@@ -23,6 +23,7 @@ export const SETTINGS_INDEX: readonly SettingMeta[] = [
   { id: 'auto-fetch', section: 'general', label: 'settings.autoFetch', keywords: 'buscar fetch automático remoto origin sincronizar sync' },
   { id: 'update-channel', section: 'general', label: 'settings.updateChannel', keywords: 'canal atualização beta estável versão de teste update channel stable prerelease' },
   { id: 'fetch-interval', section: 'general', label: 'settings.fetchInterval', keywords: 'intervalo minutos buscar fetch automático tempo interval minutes every' },
+  { id: 'taskbar-progress', section: 'general', label: 'settings.taskbar', keywords: 'progresso andamento barra de tarefas dock ícone janela minimizada taskbar progress icon' },
   { id: 'start-in', section: 'general', label: 'settings.startIn', keywords: 'iniciar abrir começar reabrir tela inicial últimos repositórios abas start open reopen home last tabs startup' },
   { id: 'confirms', section: 'general', label: 'settings.confirms', keywords: 'confirmar confirmação perguntar descartar cherry-pick revert pergunta confirm ask discard prompt' },
   { id: 'theme', section: 'appearance', label: 'settings.theme', keywords: 'tema escuro claro dark light sistema cores aparência theme color' },
@@ -127,7 +128,7 @@ const PREFIX = 'gitnexus.';
 export const PREF_KEYS: readonly string[] = [
   'autoFetch', 'autoFetchMinutes', 'collapseUnchanged', 'commitPolicy', 'confirmOff', 'density', 'diffMode', 'diffSource', 'diffWords', 'fontCode', 'fontUi', 'gitLogFilter', 'gitLogMask', 'gitLogMax', 'ligatures', 'locale', 'mergeView.ignoreSpace',
   'mergeView.invisibles', 'mergeView.sideBySide', 'motion', 'newConflictResolver', 'notifications', 'searchIndexDefaults', 'shortcuts', 'showCommitPanel', 'showConflictList', 'showFilesPanel',
-  'showGitLog', 'startIn', 'theme', 'toolEditor', 'toolMerge', 'toolTerminal', 'updateChannel', 'updateCheck', 'zoom',
+  'showGitLog', 'startIn', 'taskbarProgress', 'theme', 'toolEditor', 'toolMerge', 'toolTerminal', 'updateChannel', 'updateCheck', 'zoom',
 ].map((k) => PREFIX + k);
 
 export interface SettingsExport {

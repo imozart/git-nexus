@@ -16,6 +16,10 @@ t.check('a interface foi carregada do pacote (file://)', (await t.ev('location.p
 t.check('a JetBrains Mono embutida chegou no app empacotado (as 4 faces carregam do app.asar)', await t.ev(`Promise.all([400, 500, 600, 700].map((w) => document.fonts.load(w + ' 12px "JetBrains Mono"').then(() => document.fonts.check(w + ' 12px "JetBrains Mono"')))).then((r) => r.every(Boolean))`));
 t.check('a ponte do preload existe', (await t.ev(`typeof window.gitNexus?.getKnownRepositories`)) === 'function');
 t.check('a lista de repositórios vem do processo principal', Array.isArray(await t.ev('window.gitNexus.getKnownRepositories()')));
+const bar = (tasks, failed = false) => t.ev(`window.gitNexus.setTaskbarProgress(${JSON.stringify({ enabled: true, tasks, failed })})`);
+const shows = process.platform !== 'linux';
+t.check('o progresso no ícone atravessa a ponte e chega à janela', (await bar([{ id: 'e2e:1', percent: 40 }])) === shows && (await bar([], true)) === shows && (await bar([])) === shows);
+t.check('um pedido de progresso inválido é recusado', (await t.ev(`window.gitNexus.setTaskbarProgress({ tasks: 'x' }).then(() => 'aceito', () => 'recusado')`)) === 'recusado');
 t.check('o teclado atravessa o app: Ctrl+K abre a paleta', await (async () => {
   await t.ev(`document.body.focus()`);
   await t.key('K', 2);

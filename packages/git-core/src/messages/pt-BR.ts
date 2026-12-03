@@ -46,6 +46,7 @@ const messages = {
   'history.noGit': 'O Git não foi encontrado neste computador.',
   // janela (main.ts)
   'window.err.titleBarColors': 'Cores da barra de título inválidas.',
+  'window.err.taskbar': 'Andamento da barra de tarefas inválido.',
   // instalação do Git (git-install.ts)
   'git.err.cancelled': 'Instalação cancelada.',
   'git.err.tooBig': 'O arquivo é grande demais.',

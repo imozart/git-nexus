@@ -3,6 +3,7 @@
 // idioma da barra, caixa do seletor de branch, comandos da paleta): nada é duplicado.
 import { computed } from 'vue';
 import { autoFetchEnabled, autoFetchMinutes } from '../../auto-fetch';
+import { taskbarEnabled } from '../../taskbar';
 import { asksBefore, setAsksBefore, startIn } from '../../prefs';
 import { FETCH_MINUTES, OPTIONAL_CONFIRMS, START_IN, type OptionalConfirm, type StartIn } from '../../prefs-core';
 import type { UpdateChannel } from '../../../../shared/update';
@@ -60,6 +61,11 @@ const CONFIRM_LABEL: Record<OptionalConfirm, MessageKey> = { discard: 'settings.
       <span>{{ t('settings.fetchInterval') }}</span>
       <ComboBox class="sd__combo" block :disabled="!autoFetchEnabled" :options="minuteOptions" :model-value="String(autoFetchMinutes)" :aria-label="t('settings.fetchInterval')" @update:model-value="autoFetchMinutes = Number($event)" />
     </div>
+    <label class="sd__chk sd__chk--gap" data-setting="taskbar-progress">
+      <input type="checkbox" data-testid="settings-taskbar" :checked="taskbarEnabled" @change="taskbarEnabled = ($event.target as HTMLInputElement).checked" />
+      {{ t('settings.taskbar') }}
+    </label>
+    <p class="sd__hint">{{ t('settings.taskbarHint') }}</p>
     <div class="sd__field" data-setting="start-in">
       <span>{{ t('settings.startIn') }}</span>
       <GnSegmented class="sd__seg" :model-value="startIn" :options="startOptions" :aria-label="t('settings.startIn')" data-testid="settings-start-in" @update:model-value="startIn = $event as StartIn" />

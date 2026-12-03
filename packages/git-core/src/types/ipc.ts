@@ -1626,6 +1626,8 @@ export interface GitNexusApi extends GitNexusIPC {
   testExternalTool(kind: 'editor' | 'terminal' | 'merge', choice: ExternalToolChoice): Promise<{ app: string }>;
   /** Mostra uma notificação do sistema (clicar nela traz a janela do app para a frente). Devolve se o sistema a mostrou. */
   notify(input: { title: string; body: string }): Promise<boolean>;
+  /** Tarefas da interface para o progresso no ícone do app (barra de tarefas, Dock), sempre por inteiro. `failed`: uma acabou de falhar. Devolve se o sistema mostra. */
+  setTaskbarProgress(input: { enabled: boolean; tasks: { id: string; percent: number | null }[]; failed: boolean }): Promise<boolean>;
   /** Zoom da interface: aumenta, diminui ou volta a 100 %. Devolve o fator novo (1 = 100 %). Também por Ctrl/⌘ + = / - / 0. */
   setZoom(action: 'in' | 'out' | 'reset' | number): Promise<number>;
   /** O zoom de agora (1 = 100 %). */

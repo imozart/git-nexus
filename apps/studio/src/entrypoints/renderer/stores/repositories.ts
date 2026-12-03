@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import type { RepoSummary, RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { t } from '../i18n';
+import { startTaskbarTask } from '../taskbar';
 import { filterRepos, needsAttention as summaryNeedsAttention, nextSort, parseHomePrefs, sortRepos, type HomeDensity, type HomeFilter, type HomeSort } from '../home-core';
 
 const HOME_PREFS_KEY = 'gitnexus.home';
@@ -116,11 +117,17 @@ export const useRepositoriesStore = defineStore('repositories', () => {
     }
     const items: { name: string; ok: boolean; text: string }[] = [];
     progress.value = { label: title, done: 0, total: list.length };
-    await pool(list, 4, async (r) => {
-      const res = await syncOne(r, kind, true);
-      items.push({ name: r.name, ok: res.ok, text: res.message });
-      progress.value!.done++;
-    });
+    const icon = startTaskbarTask('batch');
+    try {
+      await pool(list, 4, async (r) => {
+        const res = await syncOne(r, kind, true);
+        items.push({ name: r.name, ok: res.ok, text: res.message });
+        progress.value!.done++;
+        icon.update((progress.value!.done / list.length) * 100);
+      });
+    } finally {
+      icon.end(items.length < list.length || items.some((i) => !i.ok));
+    }
     progress.value = null;
     report.value = { title, items: items.sort((a, b) => Number(a.ok) - Number(b.ok) || a.name.localeCompare(b.name)) };
   }

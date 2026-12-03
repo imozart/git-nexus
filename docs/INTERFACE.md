@@ -121,6 +121,13 @@ A volta ao Staging ficou mais pesada porque, por 140 ms, o navegador desenha as 
 - **`core.editor`:** tem lista fechada, porque o Git executa esse valor pelo shell.
 - **Commit de prova** (`testSigning`): roda numa pasta temporária e não chama hooks.
 
+## Progresso no ícone do app
+
+- **Na interface:** `startTaskbarTask(nome)` devolve `update(porcentagem)` e `end(falhou)`. Chame `end` num `finally`.
+- **No processo principal:** `Taskbar` junta essas tarefas com as do índice e chama `setProgressBar`. Recarregar a tela ou perder o worker limpa as tarefas deles, para a barra nunca ficar presa.
+- **O que aparece:** `taskbarProgress` (`shared/taskbar.ts`) decide. É pura e tem teste.
+- **Índice:** só a construção conta. A atualização depois de cada mudança é curta e fica em silêncio.
+
 ## Densidade e confirmações
 
 - **Densidade:** o `data-density` do `<html>` muda o `--gn-density`. Numa linha nova, use `--gn-gap-row` (menus e listas) ou `--gn-gap-file` (arquivos) no espaço de cima e de baixo. A tela inicial e o Grafo têm a própria densidade.

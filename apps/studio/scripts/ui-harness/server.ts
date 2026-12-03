@@ -177,6 +177,8 @@ const MAIN_STUBS: Record<string, (...a: any[]) => unknown> = {
   },
   // Notificação simulada: só diz que mostrou (o teste observa a chamada na própria página).
   notify: async () => true,
+  // Progresso no ícone: o harness não tem janela (o teste lê as chamadas registradas pela página, veja api.setTaskbarProgress abaixo).
+  setTaskbarProgress: async () => true,
   // Zoom simulado: guarda o fator em disco (o teste lê zoom.txt) e devolve o novo, com os mesmos degraus do app.
   // Barra de título: o harness não tem janela; só aceita (o teste lê as chamadas registradas pela página, veja api.setTitleBar abaixo).
   setTitleBar: async () => false,
@@ -225,6 +227,8 @@ const tb = new URLSearchParams(location.search).get('titlebar');
 api.titleBar = tb === 'overlay' || tb === 'inset' ? tb : 'native';
 window.__titleBarCalls = [];
 api.setTitleBar = async (colors) => { window.__titleBarCalls.push(colors); return api.titleBar === 'overlay'; };
+window.__taskbarCalls = [];
+api.setTaskbarProgress = async (input) => { window.__taskbarCalls.push(JSON.parse(JSON.stringify(input))); return true; };
 // -1: a primeira sondagem só marca o ponto de partida (uma página recarregada não repete etapas antigas)
 let gitInstallSeen = -1;
 api.onGitInstallProgress = (cb) => {
