@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, type ChildProcess } from 'node:child_process';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { formatGitCommand, isReadOnlyGit, readOnlyEnv, trimOutput } from './git-command.js';
 import type { GitCommandEvent, GitOrigin } from './types/ipc.js';
@@ -65,6 +65,8 @@ export interface GitRunOptions {
   discardStdout?: boolean;
   /** Encerra o processo do git quando o sinal dispara (a busca nova cancela a anterior): o resultado volta com `aborted` e `code` -1, sem erro. */
   signal?: AbortSignal;
+  /** Ao parar, encerra também os processos que o git abriu (um `gc` roda o trabalho pesado num filho). */
+  killTree?: boolean;
 }
 
 /**
@@ -84,6 +86,20 @@ export class GitError extends Error {
   }
 }
 
+/** Encerra o processo e tudo o que ele abriu. */
+function killTree(child: ChildProcess): void {
+  if (!child.pid) return;
+  if (process.platform === 'win32') {
+    spawn('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', windowsHide: true }).on('error', () => child.kill());
+    return;
+  }
+  try {
+    process.kill(-child.pid, 'SIGTERM');
+  } catch {
+    child.kill();
+  }
+}
+
 /**
  * Executa `git` no repositório. Para caminhos `\\wsl$\...` roda o git DENTRO da
  * distro via `wsl.exe`, evitando o protocolo 9P (lento e causa de `index.lock` preso).
@@ -100,6 +116,8 @@ export function runGit(repoPath: string, args: string[], opts: GitRunOptions = {
       cwd,
       env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...readOnlyEnv(args), ...opts.env },
       windowsHide: true,
+      // um grupo próprio, para poder encerrar todos de uma vez (no Windows quem faz isso é o taskkill)
+      detached: !!opts.killTree && process.platform !== 'win32',
     });
     const out: Buffer[] = [];
     const err: Buffer[] = [];
@@ -116,7 +134,8 @@ export function runGit(repoPath: string, args: string[], opts: GitRunOptions = {
     let aborted = false;
     const onAbort = () => {
       aborted = true;
-      child.kill();
+      if (opts.killTree) killTree(child);
+      else child.kill();
       // um filho do git (hook, alias, ssh) pode manter os canais abertos depois que o git morre: sem isso o "close" só vem quando ele terminar
       setTimeout(() => {
         child.stdout.destroy();

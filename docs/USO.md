@@ -421,6 +421,21 @@ Tema claro: [simples](media/interface/ferramentas-simples-claro.png), [1100 px](
 - **Versão e changelog:** calcula a próxima versão (SemVer) e o changelog a partir dos Conventional Commits desde a última tag `vX.Y.Z`, com **as mesmas regras e o mesmo código do pipeline de release** (`scripts/lib/release-core.mjs`): breaking → major, `feat` → minor, o resto → patch (ou force o incremento). Mostra "v1.0.0 → v1.1.0" e as seções (Novidades, Correções…, com escopo, PR e ticket); **Copiar notas**, **Salvar no CHANGELOG.md** (insere no topo, sem duplicar versão, preservando CRLF) e **Criar tag** anotada com o changelog na mensagem (local; o push é seu). Sem tags, a primeira versão vem do `package.json`. Funciona em qualquer repositório que use Conventional Commits.
 - **GitHub e GitLab (PRs/MRs e CI):** a aba *PRs / MRs e CI* reconhece o remoto (`https://`, `git@host:`, `ssh://`) e funciona com **github.com, GitHub Enterprise, gitlab.com e GitLab próprio (on-premise)**; para um host que o app não reconhece, você escolhe se é GitHub ou GitLab. Conecte uma conta com um token de acesso (o link e os escopos necessários aparecem na tela): ele é **validado no provedor** e guardado **criptografado pelo sistema** (DPAPI no Windows, Keychain no macOS, libsecret no Linux; sem isso o token só vive na memória); as chamadas à API acontecem no processo principal e o token **nunca volta para a tela**. Aí dá para: **listar** pull requests / merge requests (abertos, mergeados, fechados) com o **status do CI** de cada um (GitHub: check-runs e statuses; GitLab: pipeline) e ver a falha; **criar** um PR/MR com título e **descrição montados dos Conventional Commits** da branch (seções por tipo, escopo e `Refs:` com os tickets), escolhendo o destino, como rascunho e **enviando a branch antes** (push) se ainda não existir no remoto. No **detalhe de um commit do Grafo** aparece o status de CI dele. Só abre no navegador páginas do mesmo host do remoto.
 
+### Saúde do repositório
+
+Em **Ferramentas → Saúde do repositório**, veja quanto o repositório ocupa e se vale a pena compactar.
+
+1. **Analisar:** mede a pasta `.git`, o que está compactado e o que está solto, os arquivos e os commits. Nada roda sozinho, e a última medida fica guardada.
+2. **Otimizar…:** roda o `git gc`, que junta e compacta o que está guardado, e mostra quanto economizou.
+3. **Parar:** interrompe a qualquer momento, sem estragar o repositório.
+
+- **Nada é apagado:** nem commits perdidos, nem stashes jogados fora, nem o histórico de desfazer. A história não muda.
+- **Limite de tempo:** a análise para depois de 1 minuto.
+
+![Saúde do repositório](media/interface/saude-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/saude-claro.gif).
+
 ### Operações e Tags com detalhe
 
 Escolha uma operação ou uma tag para ver o que mudou. Com espaço, o detalhe fica ao lado da lista; numa tela estreita, abre abaixo do item. As **setas**, **Home** e **End** trocam de item.

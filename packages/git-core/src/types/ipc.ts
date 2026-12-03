@@ -1,5 +1,6 @@
 import type { RepoGroupAction, RepoGroups } from '../repo-groups.js';
 import type { BatchAction, BatchDoneEvent, BatchItemEvent, BatchPlanItem } from '../batch-pure.js';
+import type { HealthInfo, HealthOptimized } from '../health-pure.js';
 import type { GroupsExport, GroupsImportPlan } from '../repo-groups-file.js';
 import type { AskpassRequest } from '../askpass-pure.js';
 import type { HistoryFilter } from '../history-filter.js';
@@ -134,6 +135,14 @@ export interface GitNexusIPC {
   scanDirectories(rootPaths: string[]): Promise<RepositoryMeta[]>;
   getKnownRepositories(): Promise<RepositoryMeta[]>;
   addRepositoryPath(path: string): Promise<RepositoryMeta>;
+  /** A última medida da saúde do repositório, ou null se nunca foi feita. Não roda o Git. */
+  getHealth(repoPath: string): Promise<HealthInfo | null>;
+  /** Mede tamanhos, objetos e commits (só lê). */
+  analyzeHealth(repoPath: string): Promise<HealthInfo>;
+  /** Compacta com `git gc`, sem apagar nada nem mexer na história, e mede de novo. */
+  optimizeRepo(repoPath: string): Promise<HealthOptimized>;
+  /** Para a medida ou a otimização em andamento. */
+  stopHealth(repoPath: string): Promise<void>;
   /** Ações em lote: o que cada repositório do catálogo vai fazer. Não altera nada. */
   planBatch(repoIds: string[], action: BatchAction): Promise<BatchPlanItem[]>;
   /** Roda o lote e devolve na hora; o andamento chega por `onBatchItem` e o fim por `onBatchDone`. O `id` é de quem chama. */

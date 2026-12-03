@@ -187,6 +187,7 @@ import {
 import { HOOK_REJECTED_PREFIX, type WorkerMethod } from '../shared/channels';
 import { createReleaseTag, getReleaseInfo, writeChangelog } from './release';
 import { createBatchRunner } from './batch-runner';
+import { createHealthStore } from './health-store';
 import { createMultiSearcher, defaultConcurrency, MAX_REPOS, subId } from './multi-search';
 
 /** Lê o `.gitnexus.json` da raiz do repositório (ausente = sem política do time). */
@@ -224,6 +225,7 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
     exists: (path) => access(path).then(() => true, () => false),
     emit,
   });
+  const health = createHealthStore(dataDir);
   /** Ações em lote (#308). */
   /** As credenciais digitadas num lote valem só para ele, e só na memória. */
   const batchSessions = new Map<string, AskpassSession>();
@@ -347,6 +349,10 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
     },
     getKnownRepositories: async () => sorted(await loadRepos()),
     addRepositoryPath: register,
+    getHealth: (repoPath: string) => health.get(String(repoPath)),
+    analyzeHealth: (repoPath: string) => health.analyze(String(repoPath)),
+    optimizeRepo: (repoPath: string) => health.optimize(String(repoPath)),
+    stopHealth: async (repoPath: string) => health.stop(String(repoPath)),
     planBatch: async (repoIds: string[], action: BatchAction): Promise<BatchPlanItem[]> => {
       await checkBatchAction(action);
       const repos = await fromCatalog(repoIds);
@@ -493,6 +499,7 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
         // o índice de busca sai junto com o repositório
         const gone = all.find((r) => r.id === id);
         if (gone) await indexes.drop(gone.path).catch(() => undefined);
+        if (gone) await health.drop(gone.path).catch(() => undefined);
       }),
     touchRepository: (id: string) =>
       serial(async () =>

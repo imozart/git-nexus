@@ -669,6 +669,46 @@ scenes['lote-consultar'] = async () => {
   await t.ev(`localStorage.removeItem('gitnexus.home')`);
 };
 
+// ---------- Saúde do repositório (#310) ----------
+scenes['saude'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  const repo = await openDemo('loja', (dir) => {
+    const r = mkRepo(DEMO, 'loja', { files: { 'frete.js': 'export const frete = 25;\n' }, branch: 'main' });
+    git(r, 'config', 'gc.auto', '0');
+    const big = Array.from({ length: 2100 }, (_, i) => i);
+    for (const i of big) writeFileSync(join(dir, `item-${i}.txt`), `item ${i}\n`);
+    const text = Array.from({ length: 60000 }, () => `${Math.random()}\n`).join('');
+    for (let i = 0; i < 12; i++) {
+      writeFileSync(join(dir, 'catalogo.csv'), `versão ${i}\n${text}`);
+      git(r, 'add', '.');
+      git(r, 'commit', '-qm', `feat: catálogo ${i}`);
+    }
+    return r;
+  });
+  void repo;
+  await t.key('k', 2);
+  await t.until(`document.querySelector('.cp__input')`, 5000);
+  await t.ev(`(() => { const i = document.querySelector('.cp__input'); i.value = 'ferramentas'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await sleep(400);
+  await t.key('Enter');
+  await t.until(`document.querySelector('[data-tool="health"]')`, 10000);
+  await t.ev(`document.querySelector('[data-tool="health"]').click()`);
+  await t.until(`document.querySelector('[data-testid="health-panel"]')`, 8000);
+  await sleep(500);
+  await frame('saude', 1);
+  await t.ev(`document.querySelector('[data-testid="health-analyze"]').click()`);
+  await t.until(`document.querySelector('[data-card="git"]')`, 60000);
+  await sleep(300);
+  await frame('saude', 2);
+  await t.ev(`document.querySelector('[data-testid="health-optimize"]').click()`);
+  await t.until(`document.querySelector('[role="alertdialog"]')`, 5000);
+  await frame('saude', 3);
+  await t.ev(`[...document.querySelectorAll('[role="alertdialog"] button')].find((b) => !b.hasAttribute('data-cancel')).click()`);
+  await t.until(`document.querySelector('[data-testid="health-done"]')`, 120000);
+  await sleep(300);
+  await frame('saude', 4);
+};
+
 // ---------- Progresso no ícone (#331): a opção e os comandos (a barra de tarefas do sistema não aparece na página) ----------
 scenes['progresso-icone'] = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
