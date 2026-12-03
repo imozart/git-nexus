@@ -4,6 +4,18 @@ Tudo o que mudou no GitNexus, por versão. As versões seguem o [SemVer](https:/
 
 Este arquivo é **gerado a partir dos commits (Conventional Commits)** a cada release estável, no mesmo commit `chore(release)` que grava a versão: não é preciso editá-lo à mão. Cada versão lista **todos** os commits entre a estável anterior e ela, agrupados por tipo (novidades, correções, testes, CI…); só o commit de registro da própria release fica de fora. Os pacotes para baixar estão em cada [release](https://github.com/imozart/git-nexus/releases).
 
+## [1.31.0] - 2026-12-03
+
+### ✨ Novidades
+
+- **studio:** exportar e importar grupos de repositórios ([`022e4d5`](https://github.com/imozart/git-nexus/commit/022e4d5637b327a7e90604800899e372a09fd12e))
+- **studio:** conjuntos da pesquisa viram grupos de repositórios ([`ddaeae2`](https://github.com/imozart/git-nexus/commit/ddaeae22409a5ae4bec05cc31d0bcf59e84114dd))
+- **studio:** arrastar repositórios para grupos e selecionar vários ([`689143f`](https://github.com/imozart/git-nexus/commit/689143f662de7050d1b4105a88b59026f7c2efc4))
+
+### 🐛 Correções
+
+- **git-core:** não travar com caminhos cheios de barras nos grupos importados ([`b0a71ca`](https://github.com/imozart/git-nexus/commit/b0a71ca315b3ef2a8f86f5e472b3f3110fcff723))
+
 ## [1.30.0] - 2026-12-03
 
 ### ✨ Novidades
@@ -672,6 +684,7 @@ Este arquivo é **gerado a partir dos commits (Conventional Commits)** a cada re
 
 - Initial commit ([`3836781`](https://github.com/imozart/git-nexus/commit/3836781649b234584ffc6d07731856ed0a7d186a))
 
+[1.31.0]: https://github.com/imozart/git-nexus/compare/v1.30.0...v1.31.0
 [1.30.0]: https://github.com/imozart/git-nexus/compare/v1.29.1...v1.30.0
 [1.29.1]: https://github.com/imozart/git-nexus/compare/v1.29.0...v1.29.1
 [1.29.0]: https://github.com/imozart/git-nexus/compare/v1.28.0...v1.29.0
