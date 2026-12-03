@@ -58,9 +58,9 @@ async function customTool(kind: ToolKind, dir: string, input: unknown): Promise<
 
 // Git simulado: o teste liga o estado pela página (`fetch('/fakegit?mode=missing')`). Sem isso o harness diz que o Git está ok (o git real da máquina é o dos handlers).
 // Com `missing`, as chamadas que dependem do Git são recusadas como no app (GIT_UNAVAILABLE); `install` percorre as etapas e vira `ok`; `fail=1` faz a instalação falhar.
-const fakeGit = { missing: false, fail: false, cancel: false, installs: 0, manual: 0, delay: 120 };
+const fakeGit = { custom: false, missing: false, fail: false, cancel: false, installs: 0, manual: 0, delay: 120 };
 const gitInstallEvents: unknown[] = [];
-const fakeAvail = () => ({ status: fakeGit.missing ? 'missing' : 'ok', ...(fakeGit.missing ? {} : { path: 'git', version: '2.56.1' }), method: 'windows-installer', canInstall: true });
+const fakeAvail = () => ({ status: fakeGit.missing ? 'missing' : 'ok', ...(fakeGit.missing ? {} : { path: fakeGit.custom ? '/opt/meu-git/bin/git' : 'git', version: '2.56.1', ...(fakeGit.custom ? { custom: true } : {}) }), method: 'windows-installer', canInstall: true });
 // O atraso vem da URL do teste: só vale dentro de 0–5000 ms; fora disso, 0.
 const wait = (ms: number) => {
   const safe = ms >= 0 && ms <= 5000 ? ms : 0;
@@ -70,6 +70,8 @@ const wait = (ms: number) => {
 const MAIN_STUBS: Record<string, (...a: any[]) => unknown> = {
   getGitAvailability: () => fakeAvail(),
   recheckGit: () => fakeAvail(),
+  pickGitExecutable: () => ((fakeGit.custom = true), fakeAvail()),
+  clearGitExecutable: () => ((fakeGit.custom = false), fakeAvail()),
   cancelGitInstall: () => void (fakeGit.cancel = true),
   openGitDownloadPage: () => void fakeGit.manual++,
   installGit: async () => {

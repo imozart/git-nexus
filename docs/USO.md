@@ -574,6 +574,18 @@ O diálogo tem um **menu lateral** com seis seções (setas para cima e para bai
   ![As opções novas de Geral e Aparência](media/interface/geral-aparencia-escuro.gif)
 
   Tema claro: [a mesma sequência](media/interface/geral-aparencia-claro.gif).
+- **Busca:** o padrão do índice de busca, para os repositórios sem escolha própria.
+  - **Modo:** *Automático*, *Sempre* ou *Nunca*, com um limite de disco por repositório.
+  - **Propor o índice quando:** por número de arquivos, tamanho do texto ou demora da busca.
+  - **Espaço ocupado:** quanto cada índice usa. **Apagar todos os índices** pede confirmação e não toca nos repositórios.
+- **Git**, além da identidade e da assinatura:
+  - **Executável:** qual Git o app usa. *Escolher…* abre uma janela do sistema. Vale só neste computador.
+  - **Assinar um commit de prova:** confere a chave numa pasta temporária, sem mudar seus repositórios.
+  - **Editor de mensagem:** o editor que o Git abre no terminal.
+
+  ![O padrão do índice, apagar com confirmação e o commit de prova](media/interface/busca-git-escuro.gif)
+
+  Tema claro: [a mesma sequência](media/interface/busca-git-claro.gif).
 - **Ferramentas externas:** escolha o **editor** e o **terminal** que abrem o repositório.
   - *Automático* usa o primeiro programa encontrado.
   - *Outro comando…* aceita um comando seu, como `meu-editor -g {file}:{line}`. O `{file}` vira o caminho do repositório, e o `{line}` vira 1.

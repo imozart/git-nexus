@@ -98,6 +98,15 @@ async function act(action: SearchIndexAction): Promise<void> {
     busy.value = false;
   }
 }
+/** Volta a seguir o padrão geral (Configurações > Busca). */
+async function followDefault(): Promise<void> {
+  try {
+    info.value = await api.configureSearchIndex(props.repo.path, { mode: null, limitMB: null });
+    limit.value = Math.round(info.value.limitBytes / 1024 / 1024);
+  } catch (e) {
+    error.value = errMsg(e);
+  }
+}
 async function setMode(mode: SearchIndexMode): Promise<void> {
   try {
     info.value = await api.configureSearchIndex(props.repo.path, { mode });
@@ -164,6 +173,10 @@ const measured = computed(() => {
           <GnSegmented :model-value="info?.mode ?? 'auto'" :options="modes" :aria-label="t('si.mode')" data-testid="sid-mode" @update:model-value="setMode" />
         </div>
         <p class="sid__hint" data-testid="sid-hint">{{ modeHint }}</p>
+        <p class="sid__hint" data-testid="sid-source">
+          {{ t(info?.ownMode || info?.ownLimit ? 'si.own' : 'si.follows') }}
+          <GnButton v-if="info?.ownMode || info?.ownLimit" size="sm" variant="ghost" data-testid="sid-follow" @click="followDefault">{{ t('si.follow') }}</GnButton>
+        </p>
         <dl v-if="info" class="sid__stats" data-testid="sid-stats">
           <dt>{{ t('si.row.state') }}</dt>
           <dd data-testid="sid-state">{{ stateWord }}<template v-if="state === 'building' || state === 'paused'"> · {{ pct }} %</template></dd>

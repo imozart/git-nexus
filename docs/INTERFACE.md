@@ -114,6 +114,13 @@ As classes ficam no `tokens.scss`. Todas usam os mesmos keyframes (`gn-move-in` 
 
 A volta ao Staging ficou mais pesada porque, por 140 ms, o navegador desenha as duas visões.
 
+## Padrão do índice e executável do Git
+
+- **Índice:** um repositório sem escolha própria segue `SearchIndexes.defaults`. A preferência fica no `localStorage` (para exportar), e o worker guarda uma cópia em `search-index/defaults.json`. Leia sempre `r.mode` e `r.limitMB`, nunca `meta.mode` direto.
+- **Executável do Git:** só entra por uma janela do sistema e fica em `git-path.json`. De propósito, não é uma preferência: um arquivo importado não pode trocar o programa que o app executa.
+- **`core.editor`:** tem lista fechada, porque o Git executa esse valor pelo shell.
+- **Commit de prova** (`testSigning`): roda numa pasta temporária e não chama hooks.
+
 ## Densidade e confirmações
 
 - **Densidade:** o `data-density` do `<html>` muda o `--gn-density`. Numa linha nova, use `--gn-gap-row` (menus e listas) ou `--gn-gap-file` (arquivos) no espaço de cima e de baixo. A tela inicial e o Grafo têm a própria densidade.
