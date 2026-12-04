@@ -170,6 +170,7 @@ function globalCommands(): Command[] {
     { id: 'repo.new', title: t('cmd.newRepo'), group: reposGroup, keywords: 'novo criar init iniciar repositório new create', run: () => { ws.activeId = HOME_TAB; repos.createDialog = 'init'; } },
     { id: 'repo.add', title: t('cmd.addRepo'), group: reposGroup, keywords: 'novo pasta new folder add', run: () => repos.addRepository() },
     { id: 'repo.scan', title: t('cmd.scan'), group: reposGroup, keywords: 'scanner catalogar scan catalog', run: () => repos.scanRoots() },
+    { id: 'repo.cleanupGroup', title: t('cmd.cleanupGroup'), group: reposGroup, keywords: 'limpar apagar branches mergeadas vários grupo lote clean merged branches group', run: () => { ws.activeId = HOME_TAB; repos.cleanupGroup = { repos: [...new Set(repos.sections.flatMap((s) => s.repos))], group: t('gc.selection') }; } },
     { id: 'repo.status', title: t('cmd.status'), group: reposGroup, keywords: 'refresh', run: () => repos.refreshSummaries() },
     {
       id: 'repo.fetchAll',

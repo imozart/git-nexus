@@ -953,6 +953,63 @@ scenes['grupos-ordem'] = async () => {
   await t.ev(`localStorage.removeItem('gitnexus.home'); localStorage.removeItem('gitnexus.testGroupsTip'); localStorage.setItem('gitnexus.groupsTip', '1')`);
 };
 
+// ---------- Limpar branches de um grupo (#309): o menu do grupo, a prévia por repositório, confirmar e o resultado ----------
+scenes['limpeza-lote'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  for (const r of await t.ev('window.gitNexus.getKnownRepositories()')) await t.ev(`window.gitNexus.removeRepository(${lit(r.id)})`);
+  for (const g of (await t.ev('window.gitNexus.getRepoGroups()')).groups) await t.ev(`window.gitNexus.changeRepoGroups({ type: 'delete', id: ${lit(g.id)} })`);
+  const base = join(DEMO, 'limpeza-lote');
+  rmSync(base, { recursive: true, force: true });
+  mkdirSync(base, { recursive: true });
+  for (const n of ['api-pedidos', 'api-pagamentos', 'loja-web']) {
+    const bare = join(base, `${n}.git`);
+    git(base, 'init', '-q', '--bare', '-b', 'main', bare);
+    const r = mkRepo(base, n, { files: { 'leia-me.md': `# ${n}\n` }, branch: 'main' });
+    git(r, 'remote', 'add', 'origin', bare);
+    git(r, 'push', '-q', '-u', 'origin', 'main');
+    git(r, 'remote', 'set-head', 'origin', 'main');
+    for (const b of ['feat/checkout', 'fix/arredondamento']) {
+      git(r, 'switch', '-q', '-c', b, 'main');
+      writeFileSync(join(r, `${b.replace(/\//g, '-')}.txt`), `${b}\n`);
+      git(r, 'add', '.');
+      git(r, 'commit', '-qm', `${b}: pronto`);
+      git(r, 'switch', '-q', 'main');
+      git(r, 'merge', '-q', '--no-ff', '-m', `merge ${b}`, b);
+    }
+    git(r, 'push', '-q', 'origin', 'main', 'feat/checkout', 'fix/arredondamento');
+    await t.ev(`window.gitNexus.addRepositoryPath(${lit(r)})`);
+  }
+  const ids = (await t.ev('window.gitNexus.getKnownRepositories()')).map((r) => r.id);
+  await t.ev(`window.gitNexus.changeRepoGroups(JSON.parse(${lit(JSON.stringify({ type: 'create', name: 'Pagamentos', repoIds: ids }))}))`);
+  await t.ev(`localStorage.setItem('gitnexus.home', JSON.stringify({ sort: 'name', density: 'compact', view: 'groups' }))`);
+  await reload();
+  await t.until(`document.querySelector('[data-group="Pagamentos"] li.repo')`, 15000);
+  await t.until(`[...document.querySelectorAll('li.repo')].every((r) => !/carregando/i.test(r.textContent))`, 20000);
+  await t.ev(`document.querySelector('[data-group="Pagamentos"] [data-testid="home-group-more"]').click()`);
+  await t.until(`document.querySelector('.ctx__item')`, 5000);
+  await frame('limpeza-lote', 1);
+  await t.ev(`[...document.querySelectorAll('.ctx__item')].find((i) => i.textContent.trim() === 'Limpar branches mergeadas…').click()`);
+  await t.until(`document.querySelector('[data-testid="gc"]')`, 5000);
+  await t.ev(`[...document.querySelectorAll('[data-testid="gc-scope"] .gn-seg__opt')].find((o) => o.textContent.trim() === 'As duas').click()`);
+  await sleep(200);
+  await t.ev(`document.querySelector('[data-testid="gc-preview"]').click()`);
+  await t.until(`document.querySelector('[data-testid="gc-summary"]')`, 30000);
+  await sleep(400);
+  await t.ev(`document.querySelector('[data-testid="gc-safe"]').click()`);
+  await sleep(300);
+  await frame('limpeza-lote', 2);
+  await t.ev(`document.querySelector('[data-testid="gc-delete"]').click()`);
+  await sleep(300);
+  await t.ev(`(() => { const i = document.querySelector('[data-testid="gc-typed"]'); i.value = '6'; i.dispatchEvent(new Event('input', { bubbles: true })); i.focus(); })()`);
+  await sleep(300);
+  await frame('limpeza-lote', 3);
+  await t.ev(`document.querySelector('[data-testid="gc-go"]').click()`);
+  await t.until(`document.querySelector('[data-testid="gc-report"]')`, 60000);
+  await sleep(600);
+  await frame('limpeza-lote', 4);
+  await t.ev(`localStorage.removeItem('gitnexus.home')`);
+};
+
 // ---------- Limpar branches mergeadas (#297): prévia, confirmar digitando o número e o resultado ----------
 scenes['limpar-branches'] = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
