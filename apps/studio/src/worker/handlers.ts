@@ -1,8 +1,8 @@
 // Handlers do processo utilitário (sem dependência do Electron: testáveis em Node puro).
 import { withOrigins } from './origin';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { access, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { basename, join, resolve } from 'node:path';
 import {
   CommitRejectedError,
   abortOperation,
@@ -178,6 +178,12 @@ import {
   type MultiSearchOptions,
   type MultiSearchStarted,
   setMessageLocale,
+  deleteBranches,
+  listCleanableBranches,
+  type BranchCleanupEvent,
+  type CleanupOptions,
+  type CleanupRunDone,
+  type CleanupTarget,
 } from '@git-nexus/git-core';
 import {
   DEFAULT_POLICY,
@@ -200,10 +206,10 @@ export async function readRepoPolicy(repoPath: string): Promise<RepoPolicyInfo> 
   try {
     text = await readFile(join(repoPath, REPO_CONFIG_FILE), 'utf8');
   } catch {
-    return { found: false, commit: {}, secrets: { ...DEFAULT_SECRETS, ignorePaths: [] }, errors: [] };
+    return { found: false, commit: {}, secrets: { ...DEFAULT_SECRETS, ignorePaths: [] }, branches: { protected: [] }, errors: [] };
   }
   const p = parseRepoConfig(text.replace(/^﻿/, ''));
-  return { found: true, commit: p.commit, secrets: p.secrets, errors: p.errors };
+  return { found: true, commit: p.commit, secrets: p.secrets, branches: p.branches, errors: p.errors };
 }
 
 /** Evento espontâneo do worker que não é resposta a um pedido (lotes e fim de uma busca). */
@@ -214,11 +220,14 @@ export type HandlerEvent =
   | { event: 'historyDone'; data: HistoryDone }
   | { event: 'searchIndex'; data: SearchIndexInfo }
   | { event: 'batchItem'; data: BatchItemEvent }
-  | { event: 'batchDone'; data: BatchDoneEvent };
+  | { event: 'batchDone'; data: BatchDoneEvent }
+  | { event: 'branchCleanup'; data: BranchCleanupEvent };
 
 export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void = () => undefined, opts: { indexRule?: Partial<IndexRule> } = {}): Record<WorkerMethod, (...args: any[]) => Promise<unknown>> {
   /** Buscas em andamento: `cancelSearch` e uma busca nova com o mesmo id encerram o processo do git de verdade. */
   const searches = new Map<string, AbortController>();
+  /** Limpezas de branches em andamento (#297): `stopCleanBranches` para a que tem o id. */
+  const cleanups = new Map<string, AbortController>();
   /** Buscas na história em andamento (fase 9 da #233): o mesmo id reiniciado ou `cancelSearch` encerram o `git log` de verdade. */
   const histories = new Map<string, AbortController>();
   /** Índices de busca persistentes (fase 10 da #233): um por repositório, na pasta de dados. As buscas os consultam; a construção corre em segundo plano neste worker. */
@@ -430,6 +439,33 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
           session.close();
           batchSessions.delete(key);
         });
+    },
+    listCleanableBranches: async (repoPath: string, opts: CleanupOptions) => {
+      const team = (await readRepoPolicy(repoPath)).branches.protected;
+      return listCleanableBranches(repoPath, { ...opts, protected: [...team, ...(Array.isArray(opts?.protected) ? opts.protected : [])] });
+    },
+    cleanBranches: async (repoPath: string, targets: CleanupTarget[], base: string, id: string): Promise<CleanupRunDone> => {
+      const key = String(id);
+      cleanups.get(key)?.abort();
+      const ac = new AbortController();
+      cleanups.set(key, ac);
+      try {
+        // uma pasta por repositório (nome legível e um pedaço do hash do caminho, para dois "api" não se misturarem)
+        const folder = `${basename(repoPath).replace(/[^\w.-]+/g, '_').slice(0, 60) || 'repo'}-${createHash('sha1').update(resolve(repoPath)).digest('hex').slice(0, 8)}`;
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+        const run = await deleteBranches(repoPath, targets, {
+          reportPath: join(dataDir, 'branch-cleanup', folder, `${stamp}.md`),
+          base: String(base),
+          signal: ac.signal,
+          onProgress: (result, done, total) => emit({ event: 'branchCleanup', data: { id: key, result, done, total } }),
+        });
+        return { ...run, reportText: await readFile(run.report, 'utf8') };
+      } finally {
+        if (cleanups.get(key) === ac) cleanups.delete(key);
+      }
+    },
+    stopCleanBranches: async (id: string) => {
+      cleanups.get(String(id))?.abort();
     },
     stopBatch: async (id: string, repoId?: string | null) => {
       batches.stop(String(id), repoId == null ? undefined : String(repoId));

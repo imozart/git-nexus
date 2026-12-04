@@ -1,5 +1,6 @@
 import type { RepoGroupAction, RepoGroups } from '../repo-groups.js';
 import type { BatchAction, BatchDoneEvent, BatchItemEvent, BatchPlanItem } from '../batch-pure.js';
+import type { BranchCleanupEvent, CleanupList, CleanupOptions, CleanupRunDone, CleanupTarget } from '../branch-cleanup-pure.js';
 import type { HealthBrief, HealthInfo, HealthOption, HealthOptimized } from '../health-pure.js';
 import type { GroupsExport, GroupsImportPlan } from '../repo-groups-file.js';
 import type { AskpassRequest } from '../askpass-pure.js';
@@ -155,6 +156,12 @@ export interface GitNexusIPC {
   startBatch(repoIds: string[], action: BatchAction, id: string): Promise<void>;
   /** Tira da fila um repositório (ou todos os que não começaram). Quem está rodando termina, menos em analisar e otimizar, que param na hora sem estragar nada. */
   stopBatch(id: string, repoId?: string): Promise<void>;
+  /** Limpar branches (#297): a prévia. Soma as protegidas do `.gitnexus.json` às de `opts.protected`. Só lê, a não ser o `fetch --prune`, se pedido. */
+  listCleanableBranches(repoPath: string, opts: CleanupOptions): Promise<CleanupList>;
+  /** Apaga as escolhidas. Antes grava o relatório de restauração na pasta de dados. O andamento chega por `onBranchCleanup`. O `id` é de quem chama. */
+  cleanBranches(repoPath: string, targets: CleanupTarget[], base: string, id: string): Promise<CleanupRunDone>;
+  /** Para a limpeza `id`: a que já está sendo apagada termina, e o resto não é apagado. */
+  stopCleanBranches(id: string): Promise<void>;
   /** Quais repositórios do catálogo são worktrees do mesmo repositório. */
   getRepoFamilies(): Promise<RepoFamilies>;
   /** Grupos e favoritos do catálogo. */
@@ -319,6 +326,8 @@ export interface RepoPolicyInfo {
   /** Política efetiva do time (vazia se não houver arquivo). */
   commit: Partial<CommitPolicy>;
   secrets: SecretsConfig;
+  /** Branches que a limpeza nunca apaga (`branches.protected`), além das de sempre. */
+  branches: { protected: string[] };
   /** Problemas encontrados ao ler o arquivo (JSON inválido, campo desconhecido, regex inválida…). */
   errors: string[];
 }
@@ -1645,6 +1654,8 @@ export interface GitNexusApi extends GitNexusIPC {
   onSearchDone(cb: (e: SearchDone) => void): () => void;
   onBatchItem(cb: (e: BatchItemEvent) => void): () => void;
   onBatchDone(cb: (e: BatchDoneEvent) => void): () => void;
+  /** O andamento de uma limpeza de branches (`cleanBranches`). */
+  onBranchCleanup(cb: (e: BranchCleanupEvent) => void): () => void;
   /** Lotes e fim de uma busca na história (`startHistorySearch`). */
   onHistoryBatch(cb: (e: HistoryBatchEvent) => void): () => void;
   onHistoryDone(cb: (e: HistoryDone) => void): () => void;

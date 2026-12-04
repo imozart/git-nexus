@@ -35,6 +35,61 @@ export interface CleanupTarget {
   reason: CleanupReason;
 }
 
+export interface CleanupOptions {
+  /** A base: `origin/main`, `main`… Sem ela, o app acha a principal (`origin/HEAD`, main, master, develop). */
+  base?: string;
+  scope: 'local' | 'remote' | 'both';
+  /** O remoto das remotas (um por vez). Sem ele: `origin`, ou o único. */
+  remote?: string;
+  /** Também as que entraram por squash ou rebase (comparando o conteúdo). */
+  includeSquashed: boolean;
+  /** Padrões a mais para proteger (do `.gitnexus.json` e os que a pessoa escolheu). */
+  protected?: readonly string[];
+  /** Antes, `git fetch --prune` no remoto: atualiza as remotas e acha as locais cujo upstream sumiu. */
+  prune?: boolean;
+}
+
+export interface CleanupList {
+  base: string;
+  remote: string | null;
+  /** Todas as branches do escopo, inclusive as que não dá para apagar (a tela mostra o motivo). */
+  branches: CleanupCandidate[];
+  /** O `fetch --prune` falhou (sem rede, sem senha): a lista é a de antes dele. */
+  pruneError?: string;
+}
+
+export type CleanupState = 'deleted' | 'refused' | 'changed' | 'failed' | 'stopped';
+
+export interface CleanupItemResult {
+  target: CleanupTarget;
+  state: CleanupState;
+  message: string;
+}
+
+export interface CleanupRun {
+  /** Onde o relatório de restauração foi gravado (antes da primeira exclusão). */
+  report: string;
+  results: CleanupItemResult[];
+}
+
+export interface BranchRestoreResult {
+  target: Pick<CleanupTarget, 'kind' | 'name' | 'remote' | 'sha'>;
+  ok: boolean;
+  message: string;
+}
+
+/** O andamento da limpeza, uma branch por vez (evento do worker para a tela). */
+export interface BranchCleanupEvent {
+  id: string;
+  result: CleanupItemResult;
+  done: number;
+  total: number;
+}
+/** O que a tela recebe no fim: o resultado e o texto do relatório (para salvar uma cópia). */
+export interface CleanupRunDone extends CleanupRun {
+  reportText: string;
+}
+
 /** Sempre protegidas, em qualquer repositório. */
 export const DEFAULT_PROTECTED: readonly string[] = ['main', 'master', 'develop', 'development', 'release/*', 'hotfix/*'];
 /** Limite de padrões vindos do `.gitnexus.json` ou da pessoa. */

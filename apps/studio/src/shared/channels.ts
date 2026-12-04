@@ -1,4 +1,4 @@
-import type { AskpassRequest, BatchDoneEvent, BatchItemEvent, GitCommandEvent, GitNexusApi, GitProgressEvent, HistoryBatchEvent, HistoryDone, SearchBatchEvent, SearchDone, SearchIndexInfo } from '@git-nexus/git-core/pure';
+import type { AskpassRequest, BatchDoneEvent, BatchItemEvent, BranchCleanupEvent, GitCommandEvent, GitNexusApi, GitProgressEvent, HistoryBatchEvent, HistoryDone, SearchBatchEvent, SearchDone, SearchIndexInfo } from '@git-nexus/git-core/pure';
 
 /** Métodos executados no UtilityProcess (trabalho pesado de Git / disco). */
 export const WORKER_METHODS = [
@@ -7,6 +7,9 @@ export const WORKER_METHODS = [
   'addRepositoryPath',
   'getHealth',
   'getHealthOverview',
+  'listCleanableBranches',
+  'cleanBranches',
+  'stopCleanBranches',
   'analyzeHealth',
   'findBigFiles',
   'setHealthOption',
@@ -175,6 +178,8 @@ export type UtilityEvent =
   /** Ações em lote: o andamento de um repositório e o fim do lote. */
   | { event: 'batchItem'; data: BatchItemEvent }
   | { event: 'batchDone'; data: BatchDoneEvent }
+  /** Limpar branches: o andamento, uma branch por vez. */
+  | { event: 'branchCleanup'; data: BranchCleanupEvent }
   /** O git/ssh pediu uma credencial: o processo principal repassa à interface, que mostra o diálogo. */
   | { event: 'askpass'; data: AskpassRequest }
   /** Exceção não tratada dentro do worker: o processo principal a registra no log do app. */

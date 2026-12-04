@@ -294,6 +294,7 @@ function globalCommands(): Command[] {
       { id: 'tools.hosting', title: t('cmd.hosting'), group: toolsGroup, keywords: 'github gitlab pr mr pipeline criar create', when: inRepo, run: () => ws.openTools(repo, 'hosting') },
       { id: 'tools.version', title: t('cmd.version'), group: toolsGroup, keywords: 'release tag semver notas próxima notes', when: inRepo, run: () => ws.openTools(repo, 'version') },
       { id: 'tools.rebase', title: t('cmd.rebase'), group: toolsGroup, keywords: 'squash reordenar reword fixup drop reescrever reorder', when: inRepo, run: () => ws.openTools(repo, 'rebase') },
+      { id: 'tools.cleanup', title: t('cmd.cleanup'), group: toolsGroup, keywords: 'limpar apagar excluir branches mergeadas prune delete merged clean', when: inRepo, run: () => ws.openTools(repo, 'cleanup') },
       { id: 'tools.file', title: t('cmd.file'), group: toolsGroup, keywords: 'autoria anotar history', when: inRepo, run: () => ws.openTools(repo, 'file') },
     );
   }

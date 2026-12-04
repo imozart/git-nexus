@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { AskpassRequest, BatchDoneEvent, BatchItemEvent, CommitPolicy, ConventionalCommitInput, GitCommandEvent, GitInstallProgress, GitNexusApi, GitProgressEvent, HistoryBatchEvent, HistoryDone, SearchBatchEvent, SearchDone, SearchIndexInfo, UpdateProgress } from '@git-nexus/git-core/pure';
+import type { AskpassRequest, BatchDoneEvent, BatchItemEvent, BranchCleanupEvent, CommitPolicy, ConventionalCommitInput, GitCommandEvent, GitInstallProgress, GitNexusApi, GitProgressEvent, HistoryBatchEvent, HistoryDone, SearchBatchEvent, SearchDone, SearchIndexInfo, UpdateProgress } from '@git-nexus/git-core/pure';
 import { validateCommitMessage } from '@git-nexus/governance-policy';
 import { MAIN_METHODS, WORKER_METHODS, channel } from '../shared/channels';
 import { titleBarModeFromArgv } from '../shared/title-bar';
@@ -74,6 +74,12 @@ const api = {
     const handler = (_e: unknown, p: BatchDoneEvent) => cb(p);
     ipcRenderer.on(channel('batchDone'), handler);
     return () => ipcRenderer.removeListener(channel('batchDone'), handler);
+  },
+  // Evento: andamento de uma limpeza de branches (`cleanBranches`).
+  onBranchCleanup: (cb: (e: BranchCleanupEvent) => void) => {
+    const handler = (_e: unknown, p: BranchCleanupEvent) => cb(p);
+    ipcRenderer.on(channel('branchCleanup'), handler);
+    return () => ipcRenderer.removeListener(channel('branchCleanup'), handler);
   },
   // Evento: o git/ssh precisa de uma credencial (usuário, senha, token, frase-senha): a interface mostra o diálogo.
   onAskpassRequest: (cb: (r: AskpassRequest) => void) => {
