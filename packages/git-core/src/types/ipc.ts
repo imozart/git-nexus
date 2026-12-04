@@ -1,6 +1,6 @@
 import type { RepoGroupAction, RepoGroups } from '../repo-groups.js';
 import type { BatchAction, BatchDoneEvent, BatchItemEvent, BatchPlanItem } from '../batch-pure.js';
-import type { HealthInfo, HealthOptimized } from '../health-pure.js';
+import type { HealthInfo, HealthOption, HealthOptimized } from '../health-pure.js';
 import type { GroupsExport, GroupsImportPlan } from '../repo-groups-file.js';
 import type { AskpassRequest } from '../askpass-pure.js';
 import type { HistoryFilter } from '../history-filter.js';
@@ -141,6 +141,8 @@ export interface GitNexusIPC {
   analyzeHealth(repoPath: string): Promise<HealthInfo>;
   /** Procura os maiores arquivos de toda a história (só lê) e devolve a medida com eles. */
   findBigFiles(repoPath: string): Promise<HealthInfo>;
+  /** Liga ou desliga uma opção do Git neste repositório e devolve a medida com as dicas atualizadas. */
+  setHealthOption(repoPath: string, option: HealthOption, on: boolean): Promise<HealthInfo>;
   /** Compacta com `git gc`, sem apagar nada nem mexer na história, e mede de novo. */
   optimizeRepo(repoPath: string): Promise<HealthOptimized>;
   /** Para a medida ou a otimização em andamento. */

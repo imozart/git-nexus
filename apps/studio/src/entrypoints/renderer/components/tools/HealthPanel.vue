@@ -2,7 +2,7 @@
 // Saúde do repositório (#310): quanto ele ocupa e o botão de otimizar. Abrir o painel só mostra a última medida; medir e otimizar são sempre um clique da pessoa.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { GnBadge, GnButton, GnTooltip } from '@git-nexus/ui-kit';
-import { HUGE_BYTES, MANY_OBJECTS, filterRepoCommand, isLfsCandidate, type BigFile, type HealthInfo, type RepositoryMeta } from '@git-nexus/git-core/pure';
+import { HUGE_BYTES, MANY_OBJECTS, filterRepoCommand, isLfsCandidate, type BigFile, type HealthInfo, type HealthOption, type HealthTip, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { formatBytes } from '../../format-bytes';
 import { dateLocale, t, type MessageKey } from '../../i18n';
@@ -13,14 +13,15 @@ const props = defineProps<{ repo: RepositoryMeta }>();
 
 const info = ref<HealthInfo | null>(null);
 const loaded = ref(false);
-type Doing = 'analyze' | 'optimize' | 'big';
+type Doing = 'analyze' | 'optimize' | 'big' | 'option';
 const doing = ref<'' | Doing>('');
-const DOING: Record<Doing, MessageKey> = { analyze: 'health.analyzing', optimize: 'health.optimizing', big: 'health.big.searching' };
+const DOING: Record<Doing, MessageKey> = { analyze: 'health.analyzing', optimize: 'health.optimizing', big: 'health.big.searching', option: 'health.tips.changing' };
 const stopping = ref(false);
 const error = ref('');
 const done = ref('');
 const asking = ref(false);
 const askingBig = ref(false);
+const askingMaintenance = ref(false);
 const seconds = ref(0);
 
 const size = (n: number): string => formatBytes(n, dateLocale.value);
@@ -91,6 +92,43 @@ const optimize = (): Promise<void> => {
     done.value = saved > 0 ? t('health.saved', { size: size(saved), before: size(r.before), after: size(r.after) }) : joined ? t('health.joined', { n: num(joined), before: size(r.before), after: size(r.after) }) : t('health.nothing', { size: size(r.after) });
   });
 };
+// --- boas práticas ---
+/** O comando que completa uma cópia incompleta: só para copiar. */
+const COMMANDS: Partial<Record<HealthTip['id'], string>> = { shallow: 'git fetch --unshallow', partial: 'git fetch --refetch --no-filter' };
+const isOption = (x: HealthTip): x is Extract<HealthTip, { on: boolean }> => 'on' in x;
+const OPTION_TEXT: Record<HealthOption, { title: MessageKey; text: MessageKey }> = {
+  fsmonitor: { title: 'health.tips.fsmonitor', text: 'health.tips.fsmonitorText' },
+  untrackedCache: { title: 'health.tips.untracked', text: 'health.tips.untrackedText' },
+  maintenance: { title: 'health.tips.maintenance', text: 'health.tips.maintenanceText' },
+};
+function tipText(x: HealthTip): { title: string; text: string } {
+  switch (x.id) {
+    case 'built':
+      return { title: t('health.tips.built', { n: x.n }), text: t('health.tips.builtText', { sample: x.sample }) };
+    case 'ignore':
+      return { title: t('health.tips.ignore'), text: t('health.tips.ignoreText', { sample: x.sample }) };
+    case 'shallow':
+      return { title: t('health.tips.shallow'), text: t('health.tips.shallowText') };
+    case 'partial':
+      return { title: t('health.tips.partial'), text: t('health.tips.partialText') };
+    default:
+      return { title: t(OPTION_TEXT[x.id].title), text: t(x.custom ? 'health.tips.custom' : OPTION_TEXT[x.id].text) };
+  }
+}
+/** Os avisos vêm primeiro; as opções, depois. */
+const tipRows = computed(() => [...(info.value?.tips ?? [])].sort((a, b) => Number(isOption(a)) - Number(isOption(b))).map((tip) => ({ tip, ...tipText(tip), option: isOption(tip) ? tip : null, command: COMMANDS[tip.id] })));
+const setOption = (option: HealthOption, on: boolean): Promise<void> => {
+  askingMaintenance.value = false;
+  return run('option', async (path) => {
+    const h = await api.setHealthOption(path, option, on);
+    if (path === props.repo.path) info.value = h;
+  });
+};
+function toggleOption(option: HealthOption, on: boolean): void {
+  if (option === 'maintenance' && on) askingMaintenance.value = true;
+  else void setOption(option, on);
+}
+
 // --- os maiores arquivos da história ---
 const objects = computed(() => (info.value ? info.value.loose + info.value.packed : 0));
 /** Estimativa grosseira, só para a pessoa decidir: perto de um minuto por milhão de objetos. */
@@ -161,6 +199,23 @@ onBeforeUnmount(() => clearInterval(timer));
         <ul v-if="advice.length"><li v-for="a in advice" :key="a">{{ a }}</li></ul>
       </div>
 
+      <template v-if="info.tips">
+        <div class="hp__sec"><h3>{{ t('health.tips.title') }}</h3></div>
+        <ul class="hp__tips" data-testid="health-tips">
+          <li v-for="r in tipRows" :key="r.tip.id" :data-tip="r.tip.id">
+            <div class="hp__tip">
+              <strong>{{ r.title }}</strong>
+              <span>{{ r.text }}</span>
+              <span v-if="r.command" class="hp__cmd"><code>{{ r.command }}</code> <GnButton size="sm" variant="ghost" @click="copyCommand(r.command)">{{ t('health.big.copy') }}</GnButton></span>
+            </div>
+            <GnBadge v-if="r.option" :tone="r.option.on ? 'success' : 'neutral'">{{ t(r.option.on ? 'health.tips.on' : 'health.tips.off') }}</GnBadge>
+            <GnBadge v-else tone="warn">{{ t('health.tips.warn') }}</GnBadge>
+            <GnButton v-if="r.option && !r.option.custom" size="sm" :disabled="!!doing" :aria-label="t(r.option.on ? 'health.tips.turnOffOf' : 'health.tips.turnOnOf', { name: r.title })" data-testid="health-option" @click="toggleOption(r.option.id, !r.option.on)">{{ t(r.option.on ? 'health.tips.turnOff' : 'health.tips.turnOn') }}</GnButton>
+          </li>
+        </ul>
+      </template>
+      <p v-else class="hp__muted" data-testid="health-tips-old">{{ t('health.tips.old') }}</p>
+
       <div class="hp__sec">
         <h3>{{ t('health.big.title') }}</h3>
         <GnButton size="sm" :disabled="!!doing" data-testid="health-big" @click="askBig">{{ t(info.big ? 'health.big.again' : 'health.big.find') }}</GnButton>
@@ -200,6 +255,7 @@ onBeforeUnmount(() => clearInterval(timer));
       </template>
     </template>
 
+    <ConfirmDialog v-if="askingMaintenance" :title="t('health.tips.askTitle')" :lines="[t('health.tips.askWhat'), t('health.tips.askWhere')]" :confirm-label="t('health.tips.turnOn')" @confirm="setOption('maintenance', true)" @cancel="askingMaintenance = false" />
     <ConfirmDialog v-if="askingBig" :title="t('health.big.askTitle')" :lines="[t('health.big.askText', { n: num(objects) }), t('health.big.askTime', { n: minutes })]" :confirm-label="t('health.big.find')" @confirm="findBig" @cancel="askingBig = false" />
     <ConfirmDialog v-if="asking" :title="t('health.ask.title')" :lines="[t('health.ask.what'), t('health.ask.safe'), t('health.ask.time')]" :confirm-label="t('health.optimize')" @confirm="optimize" @cancel="asking = false" />
   </section>
@@ -224,6 +280,12 @@ onBeforeUnmount(() => clearInterval(timer));
     dd { margin: 4px 0 0; display: grid; gap: 2px; strong { font-size: 18px; font-variant-numeric: tabular-nums; } span { font-size: 12px; color: var(--gn-muted); } }
   }
   &__sec { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 12px; h3 { margin: 0; font-size: 14px; } }
+  &__tips {
+    list-style: none; margin: 0; padding: 0; display: grid; gap: 6px;
+    li { display: flex; align-items: center; gap: 10px; padding: 8px 12px; background: var(--gn-surface-2); border: 1px solid var(--gn-border); border-radius: var(--gn-radius); }
+  }
+  &__tip { flex: 1; min-width: 0; display: grid; gap: 2px; font-size: 12.5px; overflow-wrap: anywhere; span { color: var(--gn-muted); font-size: 12px; } }
+  &__cmd code { font-family: var(--gn-mono); color: var(--gn-text); }
   &__scroll { overflow-x: auto; border: 1px solid var(--gn-border); border-radius: var(--gn-radius); }
   &__table {
     width: 100%; border-collapse: collapse; font-size: 12.5px;

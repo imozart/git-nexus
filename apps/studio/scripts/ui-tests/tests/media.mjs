@@ -748,6 +748,40 @@ scenes['saude-grandes'] = async () => {
   await frame('saude-grandes', 3);
 };
 
+// ---------- Saúde: dicas (#310) ----------
+scenes['saude-dicas'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  await openDemo('loja', (dir) => {
+    const r = mkRepo(DEMO, 'loja', { files: { 'frete.js': 'export const frete = 25;\n' }, branch: 'main' });
+    for (const k of ['core.untrackedCache', 'core.fsmonitor']) git(r, 'config', '--local', k, 'false');
+    mkdirSync(join(dir, 'web', 'node_modules', 'grafico'), { recursive: true });
+    for (let i = 0; i < 40; i++) writeFileSync(join(dir, 'web', 'node_modules', 'grafico', `parte-${i}.js`), `${i}\n`);
+    git(r, 'add', '-f', '.');
+    git(r, 'commit', '-qm', 'feat: gráfico');
+    return r;
+  });
+  await t.key('k', 2);
+  await t.until(`document.querySelector('.cp__input')`, 5000);
+  await t.ev(`(() => { const i = document.querySelector('.cp__input'); i.value = 'ferramentas'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await sleep(400);
+  await t.key('Enter');
+  await t.until(`document.querySelector('[data-tool="health"]')`, 10000);
+  await t.ev(`document.querySelector('[data-tool="health"]').click()`);
+  await t.until(`document.querySelector('[data-testid="health-analyze"]')?.disabled === false`, 10000);
+  await t.ev(`document.querySelector('[data-testid="health-analyze"]').click()`);
+  await t.until(`document.querySelector('[data-testid="health-tips"]')`, 30000);
+  await sleep(400);
+  await frame('saude-dicas', 1);
+  await t.ev(`document.querySelector('[data-tip="untrackedCache"] [data-testid="health-option"]').click()`);
+  await t.until(`/Desligar/.test(document.querySelector('[data-tip="untrackedCache"]').innerText)`, 15000);
+  await sleep(400);
+  await frame('saude-dicas', 2);
+  await t.ev(`document.querySelector('[data-tip="maintenance"] [data-testid="health-option"]').click()`);
+  await t.until(`document.querySelector('[role="alertdialog"]')`, 5000);
+  await frame('saude-dicas', 3);
+  await t.key('Escape');
+};
+
 // ---------- Progresso no ícone (#331): a opção e os comandos (a barra de tarefas do sistema não aparece na página) ----------
 scenes['progresso-icone'] = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);

@@ -3,6 +3,16 @@
 /** Por que vale a pena otimizar. */
 export type HealthReason = 'loose' | 'packs';
 
+/** O que dá para ligar e desligar pela tela. */
+export type HealthOption = 'fsmonitor' | 'untrackedCache' | 'maintenance';
+/** Uma boa prática: um aviso (com exemplo) ou uma opção ligada ou desligada. `custom`: a pessoa usa outro programa, e o app não mexe. */
+export type HealthTip =
+  | { id: 'built'; n: number; sample: string }
+  | { id: 'ignore'; sample: string }
+  | { id: 'shallow' }
+  | { id: 'partial' }
+  | { id: HealthOption; on: boolean; custom?: boolean };
+
 /** Um arquivo grande em algum ponto da história. */
 export interface BigFile {
   hash: string;
@@ -54,6 +64,8 @@ export interface HealthInfo {
   files: number;
   filesBytes: number;
   reasons: HealthReason[];
+  /** Boas práticas (as medidas feitas por uma versão anterior do app não têm). */
+  tips?: HealthTip[];
   /** Os maiores arquivos da história, se a pessoa já procurou. */
   big?: { at: number; files: BigFile[] };
 }

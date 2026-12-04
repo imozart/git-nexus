@@ -109,6 +109,7 @@ const messages: Partial<Record<MessageKey, string>> = {
   'health.err.stopped': 'Stopped.',
   'health.err.busy': 'An operation is in progress (merge, rebase…): finish it before optimizing.',
   'health.err.running': 'An analysis or optimization is already running in this repository.',
+  'health.err.option': 'Could not change this option.',
   'health.err.failed': 'Git could not optimize.',
   'groups.err.noName': 'Give the group a name.',
   'groups.err.longName': 'The group name can have up to {max} letters.',
