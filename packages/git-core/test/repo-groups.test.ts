@@ -102,6 +102,23 @@ describe('criar arrastando e desfazer (#385)', () => {
   });
 });
 
+describe('mudar a ordem arrastando (#385)', () => {
+  const four = (): RepoGroups => ({ version: 1, favorites: [], groups: ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id.toUpperCase(), repoIds: [] })) });
+  const order = (d: RepoGroups): string => d.groups.map((g) => g.id).join('');
+  it('põe o grupo em qualquer posição', () => {
+    expect(order(run(four(), { type: 'moveTo', id: 'a', index: 2 }))).toBe('bcad');
+    expect(order(run(four(), { type: 'moveTo', id: 'd', index: 0 }))).toBe('dabc');
+    expect(order(run(four(), { type: 'moveTo', id: 'b', index: 3 }))).toBe('acdb');
+  });
+  it('fora das pontas fica na ponta; a mesma posição não muda nada', () => {
+    expect(order(run(four(), { type: 'moveTo', id: 'a', index: 99 }))).toBe('bcda');
+    expect(order(run(four(), { type: 'moveTo', id: 'c', index: -5 }))).toBe('cabd');
+    const d = four();
+    expect(run(d, { type: 'moveTo', id: 'c', index: 2 })).toBe(d);
+  });
+  it('um grupo que não existe é recusado', () => expect(() => run(four(), { type: 'moveTo', id: 'z', index: 0 })).toThrow(/não existe mais/));
+});
+
 describe('nome com emoji (#385)', () => {
   const family = '👨‍👩‍👧';
   const flag = '🏳️‍🌈';

@@ -896,6 +896,63 @@ scenes['grupos-alca'] = async () => {
   await t.ev(`localStorage.removeItem('gitnexus.home')`);
 };
 
+// ---------- A dica de primeira vez, arrastar pelo teclado e mudar a ordem dos grupos (#385) ----------
+scenes['grupos-ordem'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  for (const r of await t.ev('window.gitNexus.getKnownRepositories()')) await t.ev(`window.gitNexus.removeRepository(${lit(r.id)})`);
+  for (const g of (await t.ev('window.gitNexus.getRepoGroups()')).groups) await t.ev(`window.gitNexus.changeRepoGroups({ type: 'delete', id: ${lit(g.id)} })`);
+  const base = join(DEMO, 'ordem');
+  rmSync(base, { recursive: true, force: true });
+  mkdirSync(base, { recursive: true });
+  for (const n of ['documentos', 'financeiro-api', 'financeiro-web', 'loja-app', 'loja-web', 'pagamentos']) await t.ev(`window.gitNexus.addRepositoryPath(${lit(mkRepo(base, n, { files: { 'leia-me.md': `# ${n}
+` }, branch: 'main' }))})`);
+  // a dica aparece só para quem ainda não a viu (a semente dos testes a esconde)
+  await t.ev(`localStorage.setItem('gitnexus.testGroupsTip', '1'); localStorage.removeItem('gitnexus.groupsTip'); localStorage.setItem('gitnexus.home', JSON.stringify({ sort: 'name', dir: 'asc', density: 'compact', view: 'all' }))`);
+  const home = async () => {
+    await reload();
+    await t.until(`document.querySelectorAll('li.repo').length >= 6`, 15000);
+    await t.until(`[...document.querySelectorAll('li.repo')].every((r) => !/carregando/i.test(r.textContent))`, 20000);
+    await sleep(400);
+  };
+  await home();
+  await frame('grupos-ordem', 1);
+  await t.ev(`document.querySelector('[data-testid="home-groups-tip-ok"]').click()`);
+  const ids = Object.fromEntries((await t.ev('window.gitNexus.getKnownRepositories()')).map((r) => [r.name, r.id]));
+  const change = (a) => t.ev(`window.gitNexus.changeRepoGroups(JSON.parse(${lit(JSON.stringify(a))}))`);
+  await change({ type: 'create', name: '💰 Financeiro', repoIds: [ids['financeiro-api'], ids['financeiro-web']] });
+  await change({ type: 'create', name: '🛒 Comercial', repoIds: [ids['loja-app'], ids['loja-web']] });
+  await change({ type: 'create', name: '📚 Documentação' });
+  await t.ev(`localStorage.setItem('gitnexus.home', JSON.stringify({ sort: 'name', dir: 'asc', density: 'compact', view: 'groups' }))`);
+  await home();
+  await frame('grupos-ordem', 2);
+  // pelo teclado: Espaço na alça pega, ↓ escolhe, Espaço solta
+  await t.ev(`document.querySelector('li.repo[data-repo="pagamentos"] [data-testid="home-grip"]').focus()`);
+  await t.key(' ');
+  await sleep(300);
+  await frame('grupos-ordem', 3);
+  await t.key(' ');
+  await sleep(700);
+  await frame('grupos-ordem', 4);
+  await t.ev('document.activeElement?.blur()');
+  // pela alça do título: arrasta o grupo para cima do primeiro
+  await t.ev(`(async () => {
+    window.__dt = new DataTransfer();
+    const src = document.querySelector('.sec[data-group="📚 Documentação"] [data-testid="home-group-grip"]');
+    const dst = document.querySelector('.sec[data-group="💰 Financeiro"]');
+    const r = dst.getBoundingClientRect();
+    window.__fire = (el, type) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: window.__dt, clientX: r.left + 60, clientY: r.top + 6 }));
+    window.__src = src; window.__dst = dst;
+    window.__fire(src, 'dragstart');
+    await new Promise((x) => setTimeout(x, 60));
+    window.__fire(dst, 'dragover');
+  })()`);
+  await frame('grupos-ordem', 5);
+  await t.ev(`(() => { window.__fire(window.__dst, 'drop'); window.__fire(window.__src, 'dragend'); })()`);
+  await sleep(700);
+  await frame('grupos-ordem', 6);
+  await t.ev(`localStorage.removeItem('gitnexus.home'); localStorage.removeItem('gitnexus.testGroupsTip'); localStorage.setItem('gitnexus.groupsTip', '1')`);
+};
+
 // ---------- Progresso no ícone (#331): a opção e os comandos (a barra de tarefas do sistema não aparece na página) ----------
 scenes['progresso-icone'] = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
