@@ -10,6 +10,8 @@ export const WORKER_METHODS = [
   'listCleanableBranches',
   'cleanBranches',
   'stopCleanBranches',
+  'listBranchCleanups',
+  'undoBranchCleanup',
   'analyzeHealth',
   'findBigFiles',
   'setHealthOption',

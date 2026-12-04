@@ -90,6 +90,34 @@ export interface CleanupRunDone extends CleanupRun {
   reportText: string;
 }
 
+/**
+ * Uma limpeza feita, como fica guardada ao lado do relatório (`<data>.json`): o que foi apagado, para o histórico de operações poder desfazer.
+ * `undone`: quando as locais e as remotas foram recriadas (cada parte só uma vez).
+ */
+export interface CleanupRecord {
+  id: string;
+  at: string;
+  base: string;
+  report: string;
+  deleted: CleanupTarget[];
+  undone: { local?: string; remote?: string };
+}
+
+const isTarget = (t: unknown): t is CleanupTarget => {
+  const o = t as Partial<CleanupTarget> | null;
+  return !!o && (o.kind === 'local' || o.kind === 'remote') && typeof o.name === 'string' && typeof o.sha === 'string' && /^[0-9a-f]{40,64}$/.test(o.sha) && (o.kind === 'local' || typeof o.remote === 'string') && (o.reason === 'merged' || o.reason === 'equivalent' || o.reason === 'gone');
+};
+
+/** Lê um registro guardado. Arquivo torto devolve `null` (o histórico só não mostra essa limpeza). */
+export function parseCleanupRecord(raw: unknown): CleanupRecord | null {
+  const o = raw as Partial<CleanupRecord> | null;
+  if (!o || typeof o.id !== 'string' || !/^[\w-]+$/.test(o.id) || typeof o.at !== 'string' || typeof o.base !== 'string' || typeof o.report !== 'string') return null;
+  if (!Array.isArray(o.deleted) || !o.deleted.every(isTarget) || !o.deleted.length) return null;
+  const u = (o.undone ?? {}) as Record<string, unknown>;
+  const undone = { ...(typeof u.local === 'string' ? { local: u.local } : {}), ...(typeof u.remote === 'string' ? { remote: u.remote } : {}) };
+  return { id: o.id, at: o.at, base: o.base, report: o.report, deleted: o.deleted.map((t) => ({ ...t })), undone };
+}
+
 /** Sempre protegidas, em qualquer repositório. */
 export const DEFAULT_PROTECTED: readonly string[] = ['main', 'master', 'develop', 'development', 'release/*', 'hotfix/*'];
 /** Limite de padrões vindos do `.gitnexus.json` ou da pessoa. */

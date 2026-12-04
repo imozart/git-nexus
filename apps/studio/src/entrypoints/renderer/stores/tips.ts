@@ -61,5 +61,24 @@ export const useTipsStore = defineStore('tips', () => {
     }
   }
 
-  return { current, dismissed, shownThisSession, offer, close, dismissForever, evaluate };
+  /** Quando cada repositório foi conferido por último: a dica de branches mergeadas não pergunta ao Git a cada mudança. */
+  const mergedChecked = new Map<string, number>();
+  /**
+   * Depois de um merge ou pull (#297): se ficaram branches locais já mergeadas e seguras para apagar, oferece limpar.
+   * No máximo uma conferência por minuto em cada repositório.
+   */
+  async function offerMerged(repo: RepositoryMeta, openCleanup: () => void, now = Date.now()): Promise<void> {
+    if (!canShowTip('branches-merged', dismissed.value, shownThisSession.value)) return;
+    if (now - (mergedChecked.get(repo.id) ?? 0) < 60_000) return;
+    mergedChecked.set(repo.id, now);
+    try {
+      const list = await api.listCleanableBranches(repo.path, { scope: 'local', includeSquashed: false });
+      const n = list.branches.filter((b) => b.reason === 'merged' && b.safe).length;
+      if (n) offer({ id: 'branches-merged', repoId: repo.id, text: 'tip.merged', vars: { n }, action: { label: 'tip.mergedOpen', run: openCleanup } });
+    } catch {
+      /* uma dica nunca atrapalha: sem a informação, não há dica */
+    }
+  }
+
+  return { current, dismissed, shownThisSession, offer, close, dismissForever, evaluate, offerMerged };
 });

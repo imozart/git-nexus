@@ -19,6 +19,7 @@ import { useSearchStore } from '../stores/search';
 import { maskForPath } from '../search-filters-core';
 import { useRepositoriesStore } from '../stores/repositories';
 import { useWorkspaceStore } from '../stores/workspace';
+import { useTipsStore } from '../stores/tips';
 import { diffMode } from '../diff-view-prefs';
 import BranchPicker from '../components/BranchPicker.vue';
 import SyncButton from '../components/SyncButton.vue';
@@ -33,6 +34,7 @@ import SideBySideDiff from '../components/SideBySideDiff.vue';
 
 const props = defineProps<{ repo: RepositoryMeta }>();
 const ws = useWorkspaceStore();
+const tips = useTipsStore();
 const search = useSearchStore();
 const fileEnc = useFileEncodingStore();
 const cmds = useCommandsStore();
@@ -471,6 +473,11 @@ onBeforeUnmount(() => clearTimeout(pathTimer));
 async function onBranchChanged(): Promise<void> {
   await refresh();
   ws.bump(props.repo.id);
+  // depois de um merge ou pull, branches que já entraram na base: a dica oferece limpar (#297)
+  void tips.offerMerged(props.repo, () => {
+    tips.close();
+    ws.openTools(props.repo, 'cleanup');
+  });
 }
 /** Merge, rebase ou pull parou por conflitos: o rebase em andamento tem a própria faixa; o merge vai para a tela de conflitos. */
 async function onBranchConflict(): Promise<void> {

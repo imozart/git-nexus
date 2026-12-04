@@ -1007,6 +1007,16 @@ scenes['limpar-branches'] = async () => {
   await t.until(`document.querySelector('[data-testid="cleanup-report"]')`, 30000);
   await sleep(500);
   await frame('limpar-branches', 4);
+  // o histórico de operações mostra a limpeza, e o Desfazer pergunta antes
+  await t.ev(`document.querySelector('[role="tab"][data-tool="ops"]').click()`);
+  await t.until(`document.querySelector('[data-testid="ops-cleanups"]')`, 10000);
+  await sleep(500);
+  await frame('limpar-branches', 5);
+  await t.ev(`document.querySelector('[data-testid="ops-cleanup-undo"]').click()`);
+  await t.until(`document.querySelector('[role="alertdialog"]')`, 5000);
+  await sleep(300);
+  await frame('limpar-branches', 6);
+  await t.key('Escape');
   return repo;
 };
 

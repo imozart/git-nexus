@@ -3,7 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileS
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import type { BranchCleanupEvent, CleanupCandidate, CleanupList, CleanupRunDone, CleanupTarget } from '@git-nexus/git-core/pure';
+import type { BranchCleanupEvent, BranchRestoreResult, CleanupCandidate, CleanupList, CleanupRecord, CleanupRunDone, CleanupTarget } from '@git-nexus/git-core/pure';
 import { createHandlers, type HandlerEvent } from '../src/worker/handlers';
 
 // Limpar branches (#297) pelo worker, com Git de verdade: a política do time protege, o andamento chega por evento e o relatório vai para a pasta de dados.
@@ -62,6 +62,26 @@ describe('pelo worker', () => {
     expect(readFileSync(run.report, 'utf8')).toBe(run.reportText);
     expect(run.reportText).toContain(`git branch feat/a ${chosen[0]!.sha}`);
   }, 30_000);
+  it('desfazer pelo histórico: primeiro as locais, depois (à parte) as remotas, no mesmo SHA; cada parte só uma vez', async () => {
+    const l = await list();
+    const chosen = [by(l, 'local', 'feat/a'), by(l, 'local', 'feat/b'), by(l, 'remote', 'feat/a')];
+    await h.cleanBranches(repo, chosen.map(target), l.base, 'limpa-3');
+    const records = (await h.listBranchCleanups(repo)) as CleanupRecord[];
+    expect(records).toHaveLength(1);
+    expect(records[0]!.deleted.map((d) => `${d.kind}:${d.name}`)).toEqual(['local:feat/a', 'local:feat/b', 'remote:feat/a']);
+    const back = (await h.undoBranchCleanup(repo, records[0]!.id, 'local')) as BranchRestoreResult[];
+    expect(back.map((r) => r.ok)).toEqual([true, true]);
+    expect([git(repo, 'rev-parse', 'feat/a'), git(repo, 'rev-parse', 'feat/b')]).toEqual([chosen[0]!.sha, chosen[1]!.sha]);
+    await expect(h.undoBranchCleanup(repo, records[0]!.id, 'local')).rejects.toThrow(/já foi desfeita/);
+    expect(git(repo, 'ls-remote', '--heads', 'origin', 'feat/a')).toBe('');
+    await h.undoBranchCleanup(repo, records[0]!.id, 'remote');
+    expect(git(repo, 'ls-remote', '--heads', 'origin', 'feat/a')).toContain(chosen[2]!.sha);
+    expect(((await h.listBranchCleanups(repo)) as CleanupRecord[])[0]!.undone).toEqual({ local: expect.any(String), remote: expect.any(String) });
+  }, 30_000);
+  it('id estranho ou que não existe: recusa sem tocar em nada', async () => {
+    await expect(h.undoBranchCleanup(repo, '../../fora', 'local')).rejects.toThrow(/Não achei esta limpeza/);
+    await expect(h.undoBranchCleanup(repo, '2026-01-01T00-00-00-000Z', 'local')).rejects.toThrow(/Não achei esta limpeza/);
+  });
   it('Parar: o relatório sai, e nada é apagado', async () => {
     const l = await list();
     const chosen = [by(l, 'local', 'feat/a'), by(l, 'remote', 'feat/a')].map(target);
@@ -70,6 +90,8 @@ describe('pelo worker', () => {
     const run = await pending;
     expect(run.results.map((r) => r.state)).toEqual(['stopped', 'stopped']);
     expect(existsSync(run.report)).toBe(true);
+    // nada foi apagado: não há o que desfazer, e o histórico não ganha uma linha vazia
+    expect(await h.listBranchCleanups(repo)).toEqual([]);
     expect(git(repo, 'branch', '--list', 'feat/a')).toContain('feat/a');
   }, 30_000);
 });

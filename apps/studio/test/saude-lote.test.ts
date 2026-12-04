@@ -50,7 +50,8 @@ beforeEach(async () => {
     for (let i = 0; i < 3; i++) commit(name, 'a.txt', `${name} ${i}\n`.repeat(200));
     await add(name);
   }
-});
+  // dois repositórios com três commits cada: na máquina Windows do CI isso já passou dos 10 s do padrão
+}, 60_000);
 afterEach(() => rmSync(base, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 }));
 
 describe('resumo da tela inicial', () => {

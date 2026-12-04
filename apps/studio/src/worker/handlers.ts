@@ -1,7 +1,7 @@
 // Handlers do processo utilitário (sem dependência do Electron: testáveis em Node puro).
 import { withOrigins } from './origin';
 import { createHash, randomUUID } from 'node:crypto';
-import { access, mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+import { access, mkdir, readdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { basename, join, resolve } from 'node:path';
 import {
   CommitRejectedError,
@@ -180,6 +180,10 @@ import {
   setMessageLocale,
   deleteBranches,
   listCleanableBranches,
+  parseCleanupRecord,
+  restoreBranches,
+  type BranchRestoreResult,
+  type CleanupRecord,
   type BranchCleanupEvent,
   type CleanupOptions,
   type CleanupRunDone,
@@ -228,6 +232,9 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
   const searches = new Map<string, AbortController>();
   /** Limpezas de branches em andamento (#297): `stopCleanBranches` para a que tem o id. */
   const cleanups = new Map<string, AbortController>();
+  /** A pasta dos relatórios e registros de limpeza de um repositório: o nome dele e um pedaço do hash do caminho, para dois "api" não se misturarem. */
+  const cleanupDir = (repoPath: string): string =>
+    join(dataDir, 'branch-cleanup', `${basename(repoPath).replace(/[^\w.-]+/g, '_').slice(0, 60) || 'repo'}-${createHash('sha1').update(resolve(repoPath)).digest('hex').slice(0, 8)}`);
   /** Buscas na história em andamento (fase 9 da #233): o mesmo id reiniciado ou `cancelSearch` encerram o `git log` de verdade. */
   const histories = new Map<string, AbortController>();
   /** Índices de busca persistentes (fase 10 da #233): um por repositório, na pasta de dados. As buscas os consultam; a construção corre em segundo plano neste worker. */
@@ -450,15 +457,19 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
       const ac = new AbortController();
       cleanups.set(key, ac);
       try {
-        // uma pasta por repositório (nome legível e um pedaço do hash do caminho, para dois "api" não se misturarem)
-        const folder = `${basename(repoPath).replace(/[^\w.-]+/g, '_').slice(0, 60) || 'repo'}-${createHash('sha1').update(resolve(repoPath)).digest('hex').slice(0, 8)}`;
         const stamp = new Date().toISOString().replace(/[:.]/g, '-');
         const run = await deleteBranches(repoPath, targets, {
-          reportPath: join(dataDir, 'branch-cleanup', folder, `${stamp}.md`),
+          reportPath: join(cleanupDir(repoPath), `${stamp}.md`),
           base: String(base),
           signal: ac.signal,
           onProgress: (result, done, total) => emit({ event: 'branchCleanup', data: { id: key, result, done, total } }),
         });
+        // o que foi apagado de fato fica guardado ao lado do relatório: é o que o histórico de operações desfaz
+        const deleted = run.results.filter((r) => r.state === 'deleted').map((r) => r.target);
+        if (deleted.length) {
+          const record: CleanupRecord = { id: stamp, at: new Date().toISOString(), base: String(base), report: run.report, deleted, undone: {} };
+          await writeFile(join(cleanupDir(repoPath), `${stamp}.json`), JSON.stringify(record, null, 2), 'utf8');
+        }
         return { ...run, reportText: await readFile(run.report, 'utf8') };
       } finally {
         if (cleanups.get(key) === ac) cleanups.delete(key);
@@ -467,6 +478,28 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
     stopCleanBranches: async (id: string) => {
       cleanups.get(String(id))?.abort();
     },
+    listBranchCleanups: async (repoPath: string): Promise<CleanupRecord[]> => {
+      const dir = cleanupDir(repoPath);
+      const names = await readdir(dir).catch(() => [] as string[]);
+      const out: CleanupRecord[] = [];
+      for (const n of names.filter((x) => x.endsWith('.json'))) {
+        const r = parseCleanupRecord(await readFile(join(dir, n), 'utf8').then(JSON.parse).catch(() => null));
+        if (r) out.push(r);
+      }
+      return out.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 20);
+    },
+    undoBranchCleanup: (repoPath: string, id: string, kind: 'local' | 'remote'): Promise<BranchRestoreResult[]> =>
+      serial(async () => {
+        if (!/^[\w-]+$/.test(String(id)) || (kind !== 'local' && kind !== 'remote')) throw new Error(tm('cleanup.undo.gone'));
+        const file = join(cleanupDir(repoPath), `${id}.json`);
+        const record = parseCleanupRecord(await readFile(file, 'utf8').then(JSON.parse).catch(() => null));
+        if (!record) throw new Error(tm('cleanup.undo.gone'));
+        if (record.undone[kind]) throw new Error(tm('cleanup.undo.already'));
+        const results = await restoreBranches(repoPath, record.deleted.filter((t) => t.kind === kind));
+        record.undone[kind] = new Date().toISOString();
+        await writeFile(file, JSON.stringify(record, null, 2), 'utf8');
+        return results;
+      }),
     stopBatch: async (id: string, repoId?: string | null) => {
       batches.stop(String(id), repoId == null ? undefined : String(repoId));
       const job = repoId == null ? healthBatches.get(String(id)) : undefined;
