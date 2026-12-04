@@ -953,6 +953,63 @@ scenes['grupos-ordem'] = async () => {
   await t.ev(`localStorage.removeItem('gitnexus.home'); localStorage.removeItem('gitnexus.testGroupsTip'); localStorage.setItem('gitnexus.groupsTip', '1')`);
 };
 
+// ---------- Limpar branches mergeadas (#297): prévia, confirmar digitando o número e o resultado ----------
+scenes['limpar-branches'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  const base = join(DEMO, 'limpeza');
+  rmSync(base, { recursive: true, force: true });
+  mkdirSync(base, { recursive: true });
+  const bare = join(base, 'remoto.git');
+  git(base, 'init', '-q', '--bare', '-b', 'main', bare);
+  const repo = await openDemo('loja-web', (dir) => {
+    const r = mkRepo(DEMO, 'loja-web', { files: { 'leia-me.md': '# loja-web\n' }, branch: 'main' });
+    git(r, 'remote', 'add', 'origin', bare);
+    git(r, 'push', '-q', '-u', 'origin', 'main');
+    git(r, 'remote', 'set-head', 'origin', 'main');
+    const branch = (name, how) => {
+      git(r, 'switch', '-q', '-c', name, 'main');
+      writeFileSync(join(r, `${name.replace(/\//g, '-')}.txt`), `${name}\n`);
+      git(r, 'add', '.');
+      git(r, 'commit', '-qm', `${name}: pronto`);
+      git(r, 'switch', '-q', 'main');
+      if (how === 'merge') git(r, 'merge', '-q', '--no-ff', '-m', `merge ${name}`, name);
+      if (how === 'squash') {
+        git(r, 'merge', '-q', '--squash', name);
+        git(r, 'commit', '-qm', `${name} (squash)`);
+      }
+    };
+    branch('feat/carrinho', 'merge');
+    branch('feat/frete', 'squash');
+    branch('fix/cupom', 'merge');
+    branch('release/2.0', 'merge');
+    branch('feat/checkout-novo');
+    git(r, 'push', '-q', 'origin', 'main', 'feat/carrinho', 'feat/frete', 'fix/cupom', 'feat/checkout-novo');
+    return r;
+  });
+  await pal('limpar branches');
+  await palRun();
+  await t.until(`document.querySelector('[data-testid="cleanup-panel"]')`, 10000);
+  await t.ev(`[...document.querySelectorAll('[data-testid="cleanup-scope"] .gn-seg__opt')].find((o) => o.textContent.trim() === 'As duas').click()`);
+  await sleep(300);
+  await frame('limpar-branches', 1);
+  await t.ev(`document.querySelector('[data-testid="cleanup-preview"]').click()`);
+  await t.until(`document.querySelector('[data-testid="cleanup-status"]')?.textContent.includes('Base:')`, 30000);
+  await sleep(400);
+  await t.ev(`document.querySelector('[data-testid="cleanup-safe"]').click()`);
+  await sleep(300);
+  await frame('limpar-branches', 2);
+  await t.ev(`document.querySelector('[data-testid="cleanup-delete"]').click()`);
+  await sleep(300);
+  await t.ev(`(() => { const i = document.querySelector('[data-testid="cleanup-typed"]'); i.value = String(document.querySelectorAll('[data-testid="cleanup-panel"] tbody tr[data-branch^="origin/"] input:checked').length); i.dispatchEvent(new Event('input', { bubbles: true })); i.focus(); })()`);
+  await sleep(300);
+  await frame('limpar-branches', 3);
+  await t.ev(`document.querySelector('[data-testid="cleanup-go"]').click()`);
+  await t.until(`document.querySelector('[data-testid="cleanup-report"]')`, 30000);
+  await sleep(500);
+  await frame('limpar-branches', 4);
+  return repo;
+};
+
 // ---------- Progresso no ícone (#331): a opção e os comandos (a barra de tarefas do sistema não aparece na página) ----------
 scenes['progresso-icone'] = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);

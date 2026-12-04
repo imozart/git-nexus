@@ -2,33 +2,10 @@
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { remoteEnv } from './askpass.js';
-import { DEFAULT_PROTECTED, blockOf, candidate, cleanupReport, type CleanupCandidate, type CleanupReason, type CleanupTarget } from './branch-cleanup-pure.js';
+import { DEFAULT_PROTECTED, blockOf, candidate, cleanupReport, type BranchRestoreResult, type CleanupCandidate, type CleanupItemResult, type CleanupList, type CleanupOptions, type CleanupReason, type CleanupRun, type CleanupTarget } from './branch-cleanup-pure.js';
 import { isSafeRef } from './branches.js';
 import { tm } from './messages.js';
 import { runGit } from './runner.js';
-
-export interface CleanupOptions {
-  /** A base: `origin/main`, `main`… Sem ela, o app acha a principal (`origin/HEAD`, main, master, develop). */
-  base?: string;
-  scope: 'local' | 'remote' | 'both';
-  /** O remoto das remotas (um por vez). Sem ele: `origin`, ou o único. */
-  remote?: string;
-  /** Também as que entraram por squash ou rebase (comparando o conteúdo). */
-  includeSquashed: boolean;
-  /** Padrões a mais para proteger (do `.gitnexus.json` e os que a pessoa escolheu). */
-  protected?: readonly string[];
-  /** Antes, `git fetch --prune` no remoto: atualiza as remotas e acha as locais cujo upstream sumiu. */
-  prune?: boolean;
-}
-
-export interface CleanupList {
-  base: string;
-  remote: string | null;
-  /** Todas as branches do escopo, inclusive as que não dá para apagar (a tela mostra o motivo). */
-  branches: CleanupCandidate[];
-  /** O `fetch --prune` falhou (sem rede, sem senha): a lista é a de antes dele. */
-  pruneError?: string;
-}
 
 const FS = '\x1f';
 const lines = (s: string): string[] => s.split('\n').map((l) => l.trim()).filter(Boolean);
@@ -162,18 +139,6 @@ export async function listCleanableBranches(repo: string, opts: CleanupOptions):
   return { base, remote, branches: out, ...(pruneError ? { pruneError } : {}) };
 }
 
-export type CleanupState = 'deleted' | 'refused' | 'changed' | 'failed' | 'stopped';
-export interface CleanupItemResult {
-  target: CleanupTarget;
-  state: CleanupState;
-  message: string;
-}
-export interface CleanupRun {
-  /** Onde o relatório de restauração foi gravado (antes da primeira exclusão). */
-  report: string;
-  results: CleanupItemResult[];
-}
-
 /** Quantas remotas por `git push --delete`. */
 const PUSH_BATCH = 20;
 
@@ -247,12 +212,6 @@ function pushResult(t: CleanupTarget, out: string): CleanupItemResult {
   if (/remote rejected|protected|declined/i.test(why)) return { target: t, state: 'refused', message: tm('cleanup.state.refusedRemote', { why: why.replace(/^\[remote rejected\]\s*/, '').replace(/^\((.*)\)$/, '$1') || '?' }) };
   const err = lines(out).find((l) => /^(fatal|error):/i.test(l))?.replace(/^(fatal|error):\s*/i, '');
   return { target: t, state: 'failed', message: err ?? (why || tm('cleanup.state.failed')) };
-}
-
-export interface BranchRestoreResult {
-  target: Pick<CleanupTarget, 'kind' | 'name' | 'remote' | 'sha'>;
-  ok: boolean;
-  message: string;
 }
 
 /** Recria as branches apagadas no mesmo SHA. A local que já existe (de novo) não é tocada; a remota só volta se não existir lá. */

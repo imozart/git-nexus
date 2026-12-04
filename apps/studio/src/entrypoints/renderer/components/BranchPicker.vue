@@ -190,6 +190,12 @@ function compareWith(b: { name: string }): void {
   open.value = false;
   ws.openCompare(props.repo, cur.value, b.name);
 }
+/** Limpar as branches mergeadas (#297): abre o painel em Ferramentas. */
+function openCleanup(): void {
+  fly.value = null;
+  open.value = false;
+  ws.openTools(props.repo, 'cleanup');
+}
 
 // ---------------------------------------------------------------- operações
 function finish(r: BranchActionResult): void {
@@ -417,6 +423,8 @@ onBeforeUnmount(() => {
             </button>
             <button type="button" class="bp__item" data-nav :disabled="!data" @click="startNew()"><GnIcon name="plus" /> {{ t('bp.new') }}</button>
             <button type="button" class="bp__item" data-nav :disabled="!data" @click="startRevision()"><GnIcon name="tag" /> {{ t('bp.revision') }}</button>
+            <!-- o menu já tem os botões crus que pode ter: este é um GnButton com a mesma cara de item -->
+            <GnButton variant="ghost" class="bp__item" data-nav data-testid="bp-cleanup" @click="openCleanup()"><GnIcon name="trash" /> {{ t('bp.cleanup') }}</GnButton>
             <template v-if="base">
               <p class="bp__baseinfo" data-testid="base-info">{{ t('bp.baseInfo', { base: base.base, ahead: base.ahead, behind: base.behind }) }}<GnTooltip :text="baseLine" /></p>
               <template v-if="base.behind > 0">
