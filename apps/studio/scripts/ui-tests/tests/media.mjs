@@ -395,7 +395,7 @@ scenes['grupos-arrastar'] = async () => {
   await t.until(`document.querySelectorAll('li.repo').length >= 5`, 15000);
   await t.until(`[...document.querySelectorAll('li.repo')].every((r) => !/carregando/i.test(r.textContent))`, 20000);
   await frame('grupos-arrastar', 1);
-  await t.ev(`(() => { window.__dt = new DataTransfer(); window.__fire = (s, type) => document.querySelector(s).dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: window.__dt })); window.__fire('li.repo[data-repo="app-celular"]', 'dragstart'); window.__fire('[data-group="Telas"]', 'dragover'); })()`);
+  await t.ev(`(() => { window.__dt = new DataTransfer(); window.__fire = (s, type) => document.querySelector(s).dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: window.__dt })); window.__fire('li.repo[data-repo="app-celular"] [data-testid="home-grip"]', 'dragstart'); window.__fire('[data-group="Telas"]', 'dragover'); })()`);
   await frame('grupos-arrastar', 2);
   await t.ev(`window.__fire('[data-group="Telas"]', 'drop')`);
   await t.until(`document.querySelector('[data-group="Telas"] li.repo[data-repo="app-celular"]')`, 5000);
@@ -837,6 +837,52 @@ scenes['saude-inicio'] = async () => {
   await t.ev(`document.querySelector('[data-testid="batch-close"]').click()`);
   await sleep(1200);
   await frame('saude-inicio', 5);
+  await t.ev(`localStorage.removeItem('gitnexus.home')`);
+};
+
+// ---------- Arrastar pela alça e criar grupos (#385) ----------
+scenes['grupos-alca'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  for (const r of await t.ev('window.gitNexus.getKnownRepositories()')) await t.ev(`window.gitNexus.removeRepository(${lit(r.id)})`);
+  for (const g of (await t.ev('window.gitNexus.getRepoGroups()')).groups) await t.ev(`window.gitNexus.changeRepoGroups({ type: 'delete', id: ${lit(g.id)} })`);
+  const base = join(DEMO, 'alca');
+  rmSync(base, { recursive: true, force: true });
+  mkdirSync(base, { recursive: true });
+  for (const n of ['financeiro-api', 'financeiro-web', 'loja-app', 'loja-web', 'pagamentos']) await t.ev(`window.gitNexus.addRepositoryPath(${lit(mkRepo(base, n, { files: { 'leia-me.md': `# ${n}
+` }, branch: 'main' }))})`);
+  await t.ev(`localStorage.setItem('gitnexus.home', JSON.stringify({ sort: 'name', dir: 'asc', density: 'compact', view: 'all' }))`);
+  await reload();
+  await t.until(`document.querySelectorAll('li.repo').length >= 5`, 15000);
+  await t.until(`[...document.querySelectorAll('li.repo')].every((r) => !/carregando/i.test(r.textContent))`, 20000);
+  const card = (n) => `document.querySelector('li.repo[data-repo="${n}"]')`;
+  // arrasta pela alça e para em cima, sem soltar (a tela mostra o que vai acontecer)
+  const hold = (n, to) => t.ev(`(async () => { window.__dt = new DataTransfer(); window.__fire = (el, type) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: window.__dt })); window.__src = ${card(n)}.querySelector('[data-testid="home-grip"]'); window.__fire(window.__src, 'dragstart'); await new Promise((r) => setTimeout(r, 60)); window.__dst = ${to}; window.__fire(window.__dst, 'dragover'); })()`);
+  const drop = () => t.ev(`(() => { window.__fire(window.__dst, 'drop'); window.__fire(window.__src, 'dragend'); })()`);
+  const name = async (text) => {
+    await t.until(`document.querySelector('[data-testid="groups-dialog"]')`, 5000);
+    await frame('grupos-alca', step++);
+    await t.send('Input.insertText', { text });
+    await t.key('Enter');
+    await sleep(600);
+  };
+  let step = 1;
+  await frame('grupos-alca', step++);
+  await hold('pagamentos', card('financeiro-api'));
+  await frame('grupos-alca', step++);
+  await drop();
+  await name('Sistema financeiro');
+  await frame('grupos-alca', step++);
+  await hold('loja-web', `document.querySelector('[data-testid="home-new-zone"]')`);
+  await t.ev(`document.querySelector('[data-testid="home-new-zone"]').scrollIntoView({ block: 'center' })`);
+  await frame('grupos-alca', step++);
+  await drop();
+  await name('Sistema comercial');
+  await hold('financeiro-web', `document.querySelector('.sec[aria-label="Sistema financeiro"]')`);
+  await frame('grupos-alca', step++);
+  await drop();
+  await sleep(600);
+  await t.ev('window.scrollTo(0, 0)');
+  await frame('grupos-alca', step++);
   await t.ev(`localStorage.removeItem('gitnexus.home')`);
 };
 

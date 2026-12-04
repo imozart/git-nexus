@@ -98,7 +98,7 @@ await t.ev(`[...document.querySelectorAll('[data-testid="home-view"] .gn-seg__op
 await t.until(`document.querySelector('[data-group="Viagem"] li.repo')`, 5000);
 await sleep(300);
 t.check('na visão de grupos também é um cartão só', (await cards('Viagem')) === 'tour' && (await data()).groups[0].repoIds.length === 3, await cards('Viagem'));
-await t.ev(`(() => { const dt = new DataTransfer(); const f = (s, type) => document.querySelector(s).dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt })); f('[data-group="Viagem"] li.repo', 'dragstart'); f('[data-section="none"]', 'dragover'); f('[data-section="none"]', 'drop'); })()`);
+await t.ev(`(() => { const dt = new DataTransfer(); const f = (s, type) => document.querySelector(s).dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt })); f('[data-group="Viagem"] li.repo [data-testid="home-grip"]', 'dragstart'); f('[data-section="none"]', 'dragover'); f('[data-section="none"]', 'drop'); })()`);
 await t.until(`!document.querySelector('[data-group="Viagem"] li.repo')`, 5000);
 t.check('arrastar o cartão leva as três pastas', (await data()).groups[0].repoIds.length === 0, await data());
 await t.ev(`document.querySelector('[data-testid="home-select"]').click()`);

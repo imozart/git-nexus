@@ -119,10 +119,13 @@ A tela inicial mostra, para cada repositório catalogado: **branch**, o **indica
 | Para fazer isto | Faça assim |
 |---|---|
 | marcar um favorito | clique na **estrela** do repositório |
-| criar um grupo | escolha a visão **Grupos** e clique em **Novo grupo…** |
+| criar um grupo arrastando | pegue um cartão pela alça **⠿** (à esquerda) e solte sobre outro: os dois viram um grupo |
+| criar um grupo com um só | arraste pela alça e solte em **＋ Novo grupo**, que aparece no fim da lista enquanto você arrasta |
+| criar um grupo pelo menu | escolha a visão **Grupos** e clique em **Novo grupo…** |
 | pôr um repositório em grupos | no menu **Mais ações** do repositório, clique em **Grupos…** e marque |
-| mover um repositório para um grupo | arraste-o até o grupo; com **Ctrl** (⌥ no macOS) ele fica nos dois |
+| mover um repositório para um grupo | arraste-o pela alça até o grupo; com **Ctrl** (⌥ no macOS) ele fica nos dois |
 | tirar de um grupo | arraste até **Sem grupo** ou desmarque em **Grupos…** |
+| desfazer o que arrastou | clique em **Desfazer** no aviso, logo depois de soltar |
 | mexer em vários de uma vez | clique em **Selecionar**, marque e use **Grupos…** ou arraste um deles |
 | renomear, mover ou excluir um grupo | use o menu ao lado do nome do grupo |
 | levar os grupos para outro computador | na visão **Grupos**, abra o menu **…** e clique em **Exportar grupos…** |
@@ -222,6 +225,20 @@ Tema claro: [a mesma sequência](media/interface/acoes-em-lote-claro.gif).
 ![Favoritos e grupos na tela inicial](media/interface/grupos-escuro.gif)
 
 Tema claro: [a mesma sequência](media/interface/grupos-claro.gif).
+
+Ao arrastar:
+
+- **Só a alça arrasta.** Clicar no resto do cartão continua abrindo o repositório.
+- **Antes de soltar, o destino diz o que vai acontecer:** "Soltar para criar um grupo com api", "Mover para Backend", "Tirar do grupo".
+- **Soltar sobre outro cartão** cria um grupo só onde os repositórios estão soltos (na visão **Todos** e em **Sem grupo**). Dentro de um grupo, soltar sobre um cartão põe no grupo.
+- **O grupo novo se chama "Novo grupo"** ("Novo grupo 2", se esse já existe). O nome já vem selecionado: digite e aperte **Enter**. **Esc** mantém o nome.
+- **Na visão Todos ou Favoritos**, criar um grupo leva para a visão **Grupos**, para você ver o resultado.
+- **Grupo recolhido:** pare em cima dele por 1 segundo, e ele abre.
+- **Esc** durante o arraste cancela.
+
+![Arrastar pela alça e criar grupos](media/interface/grupos-alca-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/grupos-alca-claro.gif).
 
 ![Arrastar para um grupo e selecionar vários](media/interface/grupos-arrastar-escuro.gif)
 

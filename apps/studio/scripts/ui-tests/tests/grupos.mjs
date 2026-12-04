@@ -150,7 +150,7 @@ await t.ev(`document.documentElement.dataset.theme = 'dark'`);
 // --- arrastar ---
 /** Arrasta um repositório de uma seção para outra (com os eventos do navegador) e devolve se o destino aceitou. */
 const drag = (repo, from, to, ctrl = false) => t.ev(`(async () => {
-  const src = document.querySelector('[aria-label="${from}"] li.repo[data-repo="${repo}"]');
+  const src = document.querySelector('[aria-label="${from}"] li.repo[data-repo="${repo}"] [data-testid="home-grip"]');
   const dst = document.querySelector('.sec[aria-label="${to}"]');
   const dt = new DataTransfer();
   const ev = (el, type) => { const e = new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt, ctrlKey: ${ctrl} }); el.dispatchEvent(e); return e.defaultPrevented; };
