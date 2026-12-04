@@ -224,6 +224,24 @@ Tema claro: [a mesma sequência](media/interface/lote-consultar-claro.gif).
 
 Tema claro: [a mesma sequência](media/interface/acoes-em-lote-claro.gif).
 
+#### Limpar branches de vários repositórios
+
+Apaga as branches que já entraram na base em todos os repositórios de um grupo, com uma prévia só.
+
+- **Onde abrir:** no menu **…** de um grupo, em **Limpar branches mergeadas…**. Também nas **Ações em lote** (vale para os repositórios do lote) e na paleta (Ctrl+K, "limpar branches mergeadas dos").
+- **Cada repositório usa as suas regras:** a sua base, as branches protegidas de sempre e as do `.gitnexus.json` dele.
+- **A prévia** tem uma seção por repositório e um resumo no topo: quantos repositórios, quantas branches locais e remotas dá para apagar, e quantas têm alerta.
+- **Nada vem marcado.** Use **Selecionar tudo seguro** (em todos) ou **Selecionar as seguras** (em um repositório só). Os filtros valem para todos: começo do nome, sem commit há N dias e só remotas.
+- **Para apagar no servidor,** digite o total de branches remotas.
+- **Um repositório com problema** (por exemplo, a pasta foi apagada) mostra o erro só nele. Os outros seguem.
+- **No mesmo servidor,** o app apaga num repositório por vez, para não estourar o limite de pedidos. Se o servidor pedir para esperar, o app avisa, espera e tenta de novo.
+- **Antes de apagar a primeira branch,** o app grava um relatório único do grupo. Para cada repositório, ele traz a pasta e o comando que traz cada branch de volta.
+- **Desfazer:** **Desfazer a limpeza inteira** recria as branches locais de todos os repositórios. Depois o app pergunta, à parte, se deve republicar as remotas. Cada repositório também ganha a sua linha em *Ferramentas → Operações*, com o seu próprio Desfazer.
+
+![Limpar branches de um grupo: o menu, a prévia, confirmar e o resultado](media/interface/limpeza-lote-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/limpeza-lote-claro.gif).
+
 #### Como fica na tela
 
 ![Favoritos e grupos na tela inicial](media/interface/grupos-escuro.gif)

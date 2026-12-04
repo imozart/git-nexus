@@ -10,6 +10,7 @@ import { chosen } from '../external-tools';
 import { useRepositoriesStore } from '../stores/repositories';
 import { HOME_TAB, useWorkspaceStore } from '../stores/workspace';
 import BatchDialog from '../components/BatchDialog.vue';
+import GroupCleanupDialog from '../components/GroupCleanupDialog.vue';
 import ChangelogDialog from '../components/ChangelogDialog.vue';
 import ComboBox from '../components/ComboBox.vue';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
@@ -738,6 +739,7 @@ function openBatch(): void {
 }
 const groupItems = computed<MenuItem[]>(() => [
   { id: 'batch', label: t('batch.menu'), disabled: !groupRepos(groupMenu.value?.group).length },
+  { id: 'cleanup', label: t('gc.menu'), disabled: !groupRepos(groupMenu.value?.group).length },
   { id: 'batchSep', separator: true },
   { id: 'rename', label: t('groups.rename') },
   { id: 'up', label: t('groups.up'), disabled: groupMenu.value?.index === 0 },
@@ -756,6 +758,7 @@ async function onGroupMenu(id: string): Promise<void> {
   groupMenu.value = null;
   if (!m) return;
   if (id === 'batch') store.batch = groupRepos(m.group);
+  else if (id === 'cleanup') store.cleanupGroup = { repos: groupRepos(m.group), group: m.group.name };
   else if (id === 'rename') await startEdit(m.group.id);
   else if (id === 'delete') removing.value = m.group;
   else await change({ type: 'move', id: m.group.id, by: id === 'up' ? -1 : 1 });
@@ -1044,6 +1047,7 @@ async function onMenu(id: string): Promise<void> {
     <ContextMenu v-if="wtMenu" focus-first :x="wtMenu.x" :y="wtMenu.y" :items="wtItems" @select="onWtMenu" @close="wtMenu = null" />
     <ContextMenu v-if="viewMenu" focus-first :x="viewMenu.x" :y="viewMenu.y" :items="viewItems" @select="onViewMenu" @close="viewMenu = null" />
     <BatchDialog v-if="store.batch" :repos="store.batch" @close="store.batch = null" />
+    <GroupCleanupDialog v-if="store.cleanupGroup" :repos="store.cleanupGroup.repos" :group="store.cleanupGroup.group" @close="store.cleanupGroup = null" />
     <RepoGroupsTransfer v-if="transfer" :mode="transfer" @close="transfer = null" />
     <ContextMenu v-if="emojiMenu" focus-first :grid="5" :x="emojiMenu.x" :y="emojiMenu.y" :items="emojiItems" @select="onEmoji" @close="onEmoji('')" />
     <RepoGroupsDialog v-if="dialog" :repos="dialog.repos" :group="dialog.group" @close="dialog = null" />

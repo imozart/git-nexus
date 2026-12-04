@@ -423,4 +423,5 @@ O mesmo arquivo trava a **tipografia** (bloco `tipografia`): `font-family` e `fo
 - **Limite de pedidos:** se o servidor recusa com "rate limit" ou 429 (`isRateLimited`, que também lê as linhas `remote:` da resposta), o app avisa, espera e tenta de novo uma vez.
 - **Histórico:** cada repositório ganha o seu registro, como na limpeza de um repositório só, com o seu Desfazer. O grupo guarda um registro que aponta para eles (`GroupCleanupRecord`). `undoGroupCleanup` desfaz as locais (ou as remotas) de todos; a parte que um repositório já desfez sozinho não conta como erro.
 - **Evento:** `groupCleanup`, com o repositório e o estado (`running`, `waiting`, `done`, `failed`, `stopped`) ou o resultado de uma branch.
-- **Testes:** `limpeza-lote.test.ts` (Git de verdade: quatro repositórios, cada um com o seu remoto bare, e um que sumiu).
+- **A tela:** `GroupCleanupDialog.vue`, aberta pelo menu do grupo, pelas Ações em lote e pela paleta (`store.cleanupGroup` guarda os repositórios e o nome que vai no relatório). Uma seção por repositório, o resumo no topo e nada marcado de início. Os textos de contagem usam rótulos ("locais 5 · remotas 5"), para não errar o plural.
+- **Testes:** `limpeza-lote.test.ts` (Git de verdade: quatro repositórios, cada um com o seu remoto bare, e um que sumiu) e `limpeza-lote.mjs` (a tela).

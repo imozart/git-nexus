@@ -211,6 +211,11 @@ function save(kind: 'md' | 'csv'): void {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
+/** Limpar branches mergeadas destes repositórios (#309): a janela própria, com prévia por repositório. */
+function openCleanup(): void {
+  store.cleanupGroup = { repos: targets.value, group: t('gc.selection') };
+  emit('close');
+}
 function close(): void {
   if (running.value) notice.value = t(isHealth.value ? 'batch.closeHintStop' : 'batch.closeHint');
   else emit('close');
@@ -270,6 +275,7 @@ function close(): void {
         <template v-if="step === 'choose'">
           <GnButton data-testid="batch-open-all" @click="askOpenAll">{{ t('batch.openAll') }}</GnButton>
           <GnButton data-testid="batch-copy" @click="copyPaths">{{ t('batch.copy') }}</GnButton>
+          <GnButton data-testid="batch-cleanup" @click="openCleanup">{{ t('gc.menu') }}</GnButton>
         </template>
         <span class="bt__grow" />
         <GnButton v-if="!running" data-testid="batch-close" @click="close">{{ t('home.close') }}</GnButton>
