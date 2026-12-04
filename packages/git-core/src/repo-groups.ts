@@ -48,6 +48,20 @@ const MAX_IDS = 2000;
 
 export const emptyRepoGroups = (): RepoGroups => ({ version: REPO_GROUPS_VERSION, favorites: [], groups: [] });
 
+let segmenter: Intl.Segmenter | null | undefined;
+/** Os caracteres que a pessoa vê: um emoji feito de várias partes (👨‍👩‍👧, 🏳️‍🌈, 👍🏽) conta como um. */
+function visible(s: string): string[] {
+  if (segmenter === undefined) segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null;
+  return segmenter ? Array.from(segmenter.segment(s), (x) => x.segment) : Array.from(s);
+}
+/** Quantos caracteres visíveis o nome tem. */
+export const nameLength = (s: string): number => visible(s).length;
+/** O nome com no máximo `max` caracteres visíveis: cortar nunca parte um emoji ao meio. */
+export function cutName(s: string, max = MAX_GROUP_NAME): string {
+  const parts = visible(s);
+  return parts.length > max ? parts.slice(0, Math.max(0, max)).join('') : s;
+}
+
 const ids = (v: unknown): string[] => (Array.isArray(v) ? [...new Set(v.filter((x): x is string => typeof x === 'string' && x !== ''))].slice(0, MAX_IDS) : []);
 const same = (a: string, b: string): boolean => a.toLocaleLowerCase() === b.toLocaleLowerCase();
 
@@ -57,7 +71,7 @@ export function parseRepoGroups(raw: unknown): { data: RepoGroups; newer: boolea
   const data = emptyRepoGroups();
   data.favorites = ids(o.favorites);
   for (const g of Array.isArray(o.groups) ? (o.groups as Partial<RepoGroup>[]) : []) {
-    const name = typeof g?.name === 'string' ? g.name.trim().slice(0, MAX_GROUP_NAME) : '';
+    const name = typeof g?.name === 'string' ? cutName(g.name.trim()).trim() : '';
     if (!name || typeof g.id !== 'string' || !g.id || data.groups.some((x) => x.id === g.id || same(x.name, name))) continue;
     if (data.groups.length >= MAX_REPO_GROUPS) break;
     data.groups.push({ id: g.id, name, repoIds: ids(g.repoIds) });
@@ -67,9 +81,9 @@ export function parseRepoGroups(raw: unknown): { data: RepoGroups; newer: boolea
 
 /** O nome limpo, ou o erro que a pessoa vê. `except`: o próprio grupo, ao renomear. */
 function cleanName(d: RepoGroups, input: unknown, except?: string): string {
-  const name = typeof input === 'string' ? input.trim().replace(/\s+/g, ' ') : '';
+  const name = typeof input === 'string' ? input.normalize('NFC').trim().replace(/\s+/g, ' ') : '';
   if (!name) throw new Error(tm('groups.err.noName'));
-  if (name.length > MAX_GROUP_NAME) throw new Error(tm('groups.err.longName', { max: MAX_GROUP_NAME }));
+  if (nameLength(name) > MAX_GROUP_NAME) throw new Error(tm('groups.err.longName', { max: MAX_GROUP_NAME }));
   if (d.groups.some((g) => g.id !== except && same(g.name, name))) throw new Error(tm('groups.err.sameName', { name }));
   return name;
 }
@@ -79,18 +93,18 @@ export function freeGroupName(d: RepoGroups, base: string): string {
   const clean = base.trim().replace(/\s+/g, ' ');
   for (let n = 1; ; n++) {
     const tail = n === 1 ? '' : ` ${n}`;
-    const name = clean.slice(0, MAX_GROUP_NAME - tail.length).trim() + tail;
+    const name = cutName(clean, MAX_GROUP_NAME - tail.length).trim() + tail;
     if (!d.groups.some((g) => same(g.name, name))) return name;
   }
 }
 
 /** O grupo que corresponde a um conjunto: o que já existe com o mesmo conteúdo, ou um nome livre ("Back", "Back (2)"…). */
 function groupForSet(d: RepoGroups, s: OldRepoSet): { found: boolean; name: string } {
-  const base = s.name.trim().replace(/\s+/g, ' ').slice(0, MAX_GROUP_NAME);
+  const base = cutName(s.name.trim().replace(/\s+/g, ' '));
   const want = new Set(s.ids);
   for (let n = 1; ; n++) {
     const tail = n === 1 ? '' : ` (${n})`;
-    const name = base.slice(0, MAX_GROUP_NAME - tail.length).trim() + tail;
+    const name = cutName(base, MAX_GROUP_NAME - tail.length).trim() + tail;
     const g = d.groups.find((x) => same(x.name, name));
     if (!g) return { found: false, name };
     if (g.repoIds.length === want.size && g.repoIds.every((x) => want.has(x))) return { found: true, name: g.name };

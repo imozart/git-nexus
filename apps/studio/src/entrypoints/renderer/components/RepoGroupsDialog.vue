@@ -1,14 +1,13 @@
 <script setup lang="ts">
 // Grupos do catálogo (#307). Dois usos: "Grupos de <repositório>", ou de vários (marcar em quais grupos ficam, e criar um) e "Novo grupo" / "Renomear grupo" (só o nome).
-import { computed, onMounted, ref } from 'vue';
+import { computed, ref } from 'vue';
 import { GnButton, GnDialog } from '@git-nexus/ui-kit';
-import { MAX_GROUP_NAME, type RepoGroup, type RepoGroupAction, type RepositoryMeta } from '@git-nexus/git-core/pure';
+import { type RepoGroup, type RepoGroupAction, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { errMsg } from '../api';
 import { t } from '../i18n';
 import { useRepositoriesStore } from '../stores/repositories';
 
-/** `fresh`: o grupo acabou de ser criado arrastando; o nome provisório já vem selecionado, e fechar o mantém. */
-const props = defineProps<{ repos?: RepositoryMeta[]; group?: RepoGroup; fresh?: boolean }>();
+const props = defineProps<{ repos?: RepositoryMeta[]; group?: RepoGroup }>();
 const emit = defineEmits<{ (e: 'close'): void }>();
 
 const store = useRepositoriesStore();
@@ -17,7 +16,7 @@ const busy = ref(false);
 const error = ref('');
 const ids = computed(() => (props.repos ?? []).map((r) => r.id));
 const heading = computed(() => {
-  if (!props.repos) return props.fresh ? t('groups.nameNew') : props.group ? t('groups.rename') : t('groups.new');
+  if (!props.repos) return props.group ? t('groups.rename') : t('groups.new');
   return props.repos.length === 1 ? t('groups.of', { name: props.repos[0]!.name }) : t('groups.ofMany', { n: props.repos.length });
 });
 /** Todos os repositórios, alguns ou nenhum estão neste grupo. */
@@ -25,12 +24,6 @@ const inGroup = (g: RepoGroup): 'all' | 'some' | 'none' => {
   const n = ids.value.filter((i) => g.repoIds.includes(i)).length;
   return n === 0 ? 'none' : n === ids.value.length ? 'all' : 'some';
 };
-
-const nameInput = ref<HTMLInputElement | null>(null);
-// o diálogo já pôs o foco no campo: é só digitar o nome
-onMounted(() => {
-  if (props.fresh) nameInput.value?.select();
-});
 
 async function run(action: RepoGroupAction): Promise<boolean> {
   busy.value = true;
@@ -70,13 +63,13 @@ async function submit(): Promise<void> {
       <form class="rg__form" @submit.prevent="submit">
         <label class="rg__field">
           <span>{{ repos ? t(repos.length === 1 ? 'groups.newHere' : 'groups.newHereMany') : t('groups.name') }}</span>
-          <input ref="nameInput" v-model="name" data-name data-testid="groups-name" :maxlength="MAX_GROUP_NAME" spellcheck="false" autocomplete="off" />
+          <input v-model="name" data-name data-testid="groups-name" spellcheck="false" autocomplete="off" />
         </label>
         <GnButton v-if="repos" type="submit" :disabled="busy || !name.trim()" data-testid="groups-create">{{ t('groups.create') }}</GnButton>
         <p v-if="error" class="rg__err" role="alert" data-testid="groups-error">{{ error }}</p>
         <div class="rg__btns">
-          <GnButton type="button" data-testid="groups-close" @click="emit('close')">{{ repos ? t('home.close') : fresh && group ? t('groups.keep', { name: group.name }) : t('dlg.cancel') }}</GnButton>
-          <GnButton v-if="!repos" type="submit" variant="primary" :disabled="busy || !name.trim()" data-testid="groups-create">{{ group ? t(fresh ? 'groups.save' : 'groups.renameGo') : t('groups.create') }}</GnButton>
+          <GnButton type="button" data-testid="groups-close" @click="emit('close')">{{ repos ? t('home.close') : t('dlg.cancel') }}</GnButton>
+          <GnButton v-if="!repos" type="submit" variant="primary" :disabled="busy || !name.trim()" data-testid="groups-create">{{ group ? t('groups.renameGo') : t('groups.create') }}</GnButton>
         </div>
       </form>
     </div>

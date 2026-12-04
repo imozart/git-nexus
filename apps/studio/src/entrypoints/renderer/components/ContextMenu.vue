@@ -13,8 +13,10 @@ export interface MenuItem {
  * `above`: o menu abre de dentro de um diálogo (acima dele, na camada dos diálogos).
  * `focusFirst`: menu aberto por um botão (não pelo botão direito): o foco vai para o primeiro item, e volta ao botão ao fechar. As setas, Home e End
  * percorrem os itens habilitados em qualquer menu em que o foco já esteja.
+ * `grid`: os itens ficam numa grade com esse número de colunas, em tamanho maior (a lista de emojis). As setas andam nas duas direções;
+ * separador e item desligado ocupam a linha inteira.
  */
-const props = defineProps<{ x: number; y: number; items: MenuItem[]; above?: boolean; focusFirst?: boolean }>();
+const props = defineProps<{ x: number; y: number; items: MenuItem[]; above?: boolean; focusFirst?: boolean; grid?: number }>();
 const emit = defineEmits<{ (e: 'select', id: string): void; (e: 'close'): void }>();
 
 const el = ref<HTMLDivElement>();
@@ -27,12 +29,20 @@ const enabled = () => [...(el.value?.querySelectorAll<HTMLButtonElement>('button
 const opener = document.activeElement as HTMLElement | null;
 function onKey(ev: KeyboardEvent) {
   if (ev.key === 'Escape') emit('close');
-  else if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(ev.key) && el.value?.contains(document.activeElement)) {
+  else if (['ArrowDown', 'ArrowUp', 'Home', 'End', ...(props.grid ? ['ArrowLeft', 'ArrowRight'] : [])].includes(ev.key) && el.value?.contains(document.activeElement)) {
     const list = enabled();
     if (!list.length) return;
     ev.preventDefault();
     const i = list.indexOf(document.activeElement as HTMLButtonElement);
-    const next = ev.key === 'Home' ? 0 : ev.key === 'End' ? list.length - 1 : ev.key === 'ArrowDown' ? (i + 1) % list.length : (i - 1 + list.length) % list.length;
+    // na grade, ↑ e ↓ pulam uma linha (sem passar das pontas); ← e → andam um
+    const step = props.grid && (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') ? props.grid : 1;
+    const fwd = ev.key === 'ArrowDown' || ev.key === 'ArrowRight';
+    const next =
+      ev.key === 'Home' ? 0
+      : ev.key === 'End' ? list.length - 1
+      : step > 1 ? Math.max(0, Math.min(list.length - 1, i + (fwd ? step : -step)))
+      : fwd ? (i + 1) % list.length
+      : (i - 1 + list.length) % list.length;
     list[next]!.focus();
   }
 }
@@ -62,13 +72,13 @@ onBeforeUnmount(() => {
 
 <template>
   <Teleport to="body">
-    <div ref="el" class="ctx" :class="{ 'ctx--above': above }" role="menu" :style="{ left: pos.left + 'px', top: pos.top + 'px' }" @contextmenu.prevent>
+    <div ref="el" class="ctx" :class="{ 'ctx--above': above, 'ctx--grid': grid }" role="menu" :style="{ left: pos.left + 'px', top: pos.top + 'px', ...(grid ? { gridTemplateColumns: `repeat(${grid}, auto)` } : {}) }" @contextmenu.prevent>
       <template v-for="(it, i) in items" :key="i">
         <div v-if="it.separator" class="ctx__sep" />
         <button
           v-else
           class="ctx__item"
-          :class="{ 'ctx__item--danger': it.danger }"
+          :class="{ 'ctx__item--danger': it.danger, 'ctx__item--wide': grid && it.disabled }"
           type="button"
           role="menuitem"
           :disabled="it.disabled"
@@ -108,6 +118,13 @@ onBeforeUnmount(() => {
     &:disabled { opacity: 0.4; cursor: default; }
     &--danger { color: var(--gn-danger); &:hover:not(:disabled) { background: var(--gn-danger); color: #fff; } }
   }
+}
+/* em grade (a lista de emojis): cada item é uma casa quadrada, com o símbolo maior */
+.ctx--grid {
+  display: grid; gap: 2px; min-width: 0;
+  .ctx__item { width: 36px; height: 36px; padding: 0; text-align: center; font-size: 20px; line-height: 36px; }
+  .ctx__item--wide { grid-column: 1 / -1; width: auto; height: auto; padding: 4px 8px; font-size: 12px; line-height: 1.4; text-align: left; }
+  .ctx__sep { grid-column: 1 / -1; }
 }
 /* aberto de dentro de um diálogo: acima dele (regra de camadas do GnDialog) */
 .ctx--above { z-index: calc(var(--gn-z-dialog) + 1); }

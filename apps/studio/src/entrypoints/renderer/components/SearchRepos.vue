@@ -78,7 +78,7 @@ async function saveGroup(): Promise<void> {
       </div>
       <span v-else class="sr__muted" data-testid="sr-groups-none">{{ t('groups.none') }}</span>
       <label class="sr__f">
-        <input v-model="groupName" class="sr__in sr__in--name" :placeholder="t('sw.mr.groupPh')" :aria-label="t('groups.name')" spellcheck="false" autocomplete="off" maxlength="60" data-testid="sr-group-name" @input="error = ''" @keydown.enter.prevent="saveGroup" />
+        <input v-model="groupName" class="sr__in sr__in--name" :placeholder="t('sw.mr.groupPh')" :aria-label="t('groups.name')" spellcheck="false" autocomplete="off" data-testid="sr-group-name" @input="error = ''" @keydown.enter.prevent="saveGroup" />
       </label>
       <GnButton size="sm" :disabled="!trimmed || !modelValue.length || saving" data-testid="sr-group-save" @click="saveGroup">{{ t(existing ? 'sw.mr.groupUpdate' : 'sw.mr.groupSave') }}</GnButton>
     </div>

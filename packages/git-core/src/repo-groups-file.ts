@@ -1,7 +1,7 @@
 // Exportar e importar grupos (#307): o arquivo e o casamento com os repositórios desta máquina, sem disco nem Git.
 // O arquivo NÃO leva caminho absoluto nem credencial: cada repositório vai pelo caminho dentro de uma pasta raiz e pelos endereços dos remotos, limpos.
 import { tm } from './messages.js';
-import { MAX_GROUP_NAME, MAX_REPO_GROUPS, type RepoGroups } from './repo-groups.js';
+import { MAX_REPO_GROUPS, cutName, type RepoGroups } from './repo-groups.js';
 
 export const GROUPS_FILE_VERSION = 1;
 export const MAX_GROUPS_FILE = 4_000_000;
@@ -131,7 +131,8 @@ export function parseGroupsFile(raw: string): GroupsFile {
   const places = (v: unknown): number[] => (Array.isArray(v) ? [...new Set(v.filter((n): n is number => Number.isInteger(n) && n >= 0 && n < repos.length))] : []);
   const groups: GroupsFile['groups'] = [];
   for (const g of (o.groups as Partial<GroupsFile['groups'][number]>[]).slice(0, MAX_REPO_GROUPS)) {
-    const name = text(g?.name, MAX_GROUP_NAME).replace(/\s+/g, ' ');
+    // corta por caracteres visíveis: um emoji no fim do nome não fica pela metade
+    const name = cutName(text(g?.name, 1000).replace(/\s+/g, ' ')).trim();
     if (name) groups.push({ name, repos: places(g.repos) });
   }
   return { app: 'gitnexus', kind: 'repo-groups', version: GROUPS_FILE_VERSION, repos, groups, favorites: places(o.favorites) };

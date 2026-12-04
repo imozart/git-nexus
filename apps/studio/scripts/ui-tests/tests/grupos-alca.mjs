@@ -1,5 +1,5 @@
-// Alça de arrastar e criar grupos arrastando (#385, parte 1): a alça ⠿ nos três modos da lista, soltar um cartão sobre outro, a área "＋ Novo grupo",
-// o aviso do que vai acontecer antes de soltar, o grupo recolhido que abre, Ctrl, Desfazer e o nome já aberto para editar. Eventos de arraste simulados.
+// Alça de arrastar e criar grupos arrastando (#385, partes 1 e 2): a alça ⠿ nos três modos da lista, soltar um cartão sobre outro, a área "＋ Novo grupo",
+// o aviso do que vai acontecer antes de soltar, o grupo recolhido que abre, Ctrl, Desfazer, e o nome trocado ali mesmo, com emoji. Eventos de arraste simulados.
 import { connect, lit, mkRepo, sleep, tmpRoot } from '../lib.mjs';
 
 const OUT = process.argv[2];
@@ -50,7 +50,9 @@ const drag = (repo, to, { drop = true, ctrl = false, wait = 80 } = {}) => t.ev(`
   return seen;
 })()`);
 const endDrag = (repo) => t.ev(`${grip(repo)}.dispatchEvent(new DragEvent('dragend', { bubbles: true, dataTransfer: window.__dt }))`);
-const dialogOpen = () => t.until(`document.querySelector('[data-testid="groups-dialog"]')`, 5000);
+/** O campo do nome, aberto no título do grupo. */
+const nameOpen = () => t.until(`document.activeElement?.dataset.testid === 'home-group-name'`, 5000);
+const field = () => t.ev(`(() => { const i = document.querySelector('[data-testid="home-group-name"]'); return i && { value: i.value, sel: [i.selectionStart, i.selectionEnd], focus: document.activeElement === i, group: i.closest('.sec').getAttribute('aria-label'), count: document.querySelector('[data-testid="home-group-count"]').textContent.trim(), over: document.querySelector('[data-testid="home-group-count"]').classList.contains('sec__count--over'), error: document.querySelector('[data-testid="home-group-error"]')?.textContent.trim() ?? '', invalid: i.getAttribute('aria-invalid') }; })()`);
 
 // --- a alça ---
 for (const d of ['comfortable', 'compact', 'table']) {
@@ -83,9 +85,9 @@ await sleep(200);
 t.check('Esc (fim do arraste sem soltar) não muda nada e limpa a tela', (await groups()).length === 0 && (await t.count('.repo--target, .repo--dragging, [data-testid="home-new-zone"]')) === 0);
 
 await drag('api', card('loja'));
-await dialogOpen();
-const dlg = await t.ev(`(() => { const i = document.querySelector('[data-testid="groups-name"]'); return { head: document.querySelector('[data-testid="groups-dialog"] h3').textContent.trim(), value: i.value, sel: [i.selectionStart, i.selectionEnd], focus: document.activeElement === i, keep: [...document.querySelectorAll('[data-testid="groups-dialog"] button')].map((b) => b.textContent.trim()).join('|') }; })()`);
-t.check('soltar sobre outro cartão cria "Novo grupo" com os dois e já abre o nome, selecionado', dlg.head === 'Nome do grupo novo' && dlg.value === 'Novo grupo' && dlg.sel[0] === 0 && dlg.sel[1] === 10 && dlg.focus && dlg.keep.includes('Manter “Novo grupo”'), dlg);
+await nameOpen();
+const dlg = await field();
+t.check('soltar sobre outro cartão cria "Novo grupo" com os dois e já abre o nome no título do grupo, selecionado', dlg?.value === 'Novo grupo' && dlg.sel[0] === 0 && dlg.sel[1] === 10 && dlg.focus && dlg.group === 'Novo grupo' && (await t.count('[data-testid="groups-dialog"]')) === 0, dlg);
 await t.shot('alca-nome-novo');
 await t.send('Input.insertText', { text: 'Financeiro' });
 await t.key('Enter');
@@ -98,7 +100,7 @@ t.check('Desfazer volta exatamente ao que era, e à visão Todos', (await groups
 
 // --- "＋ Novo grupo" e nome provisório ---
 await drag('api', card('loja'));
-await dialogOpen();
+await nameOpen();
 await t.key('Escape');
 await sleep(300);
 t.check('Esc mantém o nome provisório', (await groups()).join() === 'Novo grupo');
@@ -106,8 +108,8 @@ const zone = await drag('site', `document.querySelector('[data-testid="home-new-
 t.check('"＋ Novo grupo" aceita e diz o que vai acontecer', zone.ok && zone.hint === '＋ Novo grupo' && zone.sr.includes('Soltar para criar um grupo novo'), zone);
 await t.shot('alca-novo-grupo');
 await t.ev(`(async () => { const z = document.querySelector('[data-testid="home-new-zone"]'); z.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: window.__dt })); })()`);
-await dialogOpen();
-t.check('o segundo é "Novo grupo 2"', (await t.ev(`document.querySelector('[data-testid="groups-name"]').value`)) === 'Novo grupo 2');
+await nameOpen();
+t.check('o segundo é "Novo grupo 2"', (await field())?.value === 'Novo grupo 2');
 await t.key('Escape');
 await sleep(300);
 t.check('o grupo tem só o que foi arrastado', /Novo grupo 2:site/.test(await secs()), await secs());
@@ -124,7 +126,7 @@ const inGroupCard = await drag('site', `${sec('Novo grupo')}.querySelector('li.r
 t.check('dentro de um grupo, soltar sobre um cartão é soltar no grupo', inGroupCard.ok && inGroupCard.target === '' && inGroupCard.hint === 'Mover para Novo grupo', inGroupCard);
 await endDrag('site');
 const free = await drag('loja', `${sec('Sem grupo')}.querySelector('li.repo[data-repo="zelador"]')`);
-await dialogOpen();
+await nameOpen();
 await t.key('Escape');
 await sleep(300);
 t.check('arrastar de um grupo sobre um cartão sem grupo: grupo novo com os dois, e sai do de origem', free.target === 'zelador' && /Novo grupo:api \|/.test(await secs()) && /Novo grupo 3:loja,zelador/.test(await secs()), [free, await secs()]);
@@ -152,6 +154,78 @@ await t.ev(`document.querySelector('[data-testid="home-undo-btn"]').click()`);
 await sleep(500);
 t.check('Desfazer depois de outra mudança: não mexe e explica', JSON.stringify(await t.ev('window.gitNexus.getRepoGroups()')) === JSON.stringify(before) && /mudaram depois disso/.test((await t.text('.msg--error')) ?? ''), await t.text('.msg--error'));
 
+// --- parte 2: o nome ali mesmo, com emoji ---
+const head = (name) => `${sec(name)}.querySelector('.sec__head')`;
+const typeName = async (text) => {
+  await t.ev(`(() => { const i = document.querySelector('[data-testid="home-group-name"]'); i.select(); })()`);
+  await t.send('Input.insertText', { text });
+  await sleep(150);
+};
+const pencil = await t.ev(`(() => { const b = ${head('Novo grupo 2')}.querySelector('[data-testid="home-group-rename"]'); return { label: b.getAttribute('aria-label'), tip: b.dataset.tooltip ?? b.title }; })()`);
+t.check('o lápis ao lado do nome é um botão com nome', pencil.label === 'Renomear o grupo Novo grupo 2' && /clique duas vezes/.test(pencil.tip), pencil);
+await t.ev(`${head('Novo grupo 2')}.querySelector('[data-testid="home-group-rename"]').click()`);
+await nameOpen();
+t.check('o lápis abre o campo ali mesmo, com o nome selecionado e o contador', (await field()).value === 'Novo grupo 2' && (await field()).count === '12 de 60 · Enter salva, Esc cancela' && (await t.count('[data-testid="groups-dialog"]')) === 0, await field());
+await t.ev(`document.querySelector('[data-testid="home-group-name"]').setSelectionRange(0, 0)`);
+await t.ev(`document.querySelector('[data-testid="home-group-emoji"]').click()`);
+await t.until(`document.querySelector('.ctx__item')`, 5000);
+const emojis = await t.ev(`[...document.querySelectorAll('.ctx__item')].map((i) => i.textContent.trim())`);
+t.check('o botão de emoji abre uma lista curta, e lembra o atalho do sistema', emojis.slice(0, 10).join('') === '💰🛒📦🔧📱🌐🧪📚🚀⭐' && /Win \+ \./.test(emojis.at(-1)), emojis);
+await t.shot('nome-emoji-lista');
+await t.ev(`[...document.querySelectorAll('.ctx__item')].find((i) => i.textContent.trim() === '💰').click()`);
+await sleep(300);
+const withEmoji = await field();
+t.check('o emoji entra onde estava o cursor, com um espaço, e o foco volta ao campo', withEmoji.value === '💰 Novo grupo 2' && withEmoji.focus && withEmoji.sel[0] === 3, withEmoji);
+await t.key('Enter');
+await sleep(500);
+t.check('Enter salva o nome com emoji', (await groups()).includes('💰 Novo grupo 2') && !!(await t.ev(sec('💰 Novo grupo 2'))), await groups());
+
+await t.ev(`(() => { const b = ${head('💰 Novo grupo 2')}.querySelector('[data-testid="home-section"]'); b.dispatchEvent(new MouseEvent('dblclick', { bubbles: true })); })()`);
+await nameOpen();
+t.check('clicar duas vezes no nome também abre o campo', (await field()).value === '💰 Novo grupo 2');
+const family = '👨‍👩‍👧';
+await typeName(family.repeat(61));
+const long = await field();
+t.check('o contador conta caracteres visíveis: um emoji composto vale 1', long.count.startsWith('61 de 60') && long.over, long);
+await t.key('Enter');
+await sleep(500);
+const longErr = await field();
+t.check('passou do limite: o motivo aparece embaixo do campo, e nada é salvo', /até 60 caracteres \(um emoji conta como 1\)/.test(longErr.error) && longErr.invalid === 'true' && (await groups()).includes('💰 Novo grupo 2'), longErr);
+await t.shot('nome-emoji-erro');
+await typeName(family.repeat(60));
+await t.key('Enter');
+await sleep(500);
+t.check('60 emojis compostos cabem', (await groups()).includes(family.repeat(60)), await groups());
+await t.ev(`${head(family.repeat(60))}.querySelector('[data-testid="home-group-rename"]').click()`);
+await nameOpen();
+await typeName('   ');
+await t.key('Enter');
+await sleep(400);
+t.check('vazio: diz o motivo e não salva', (await field()).error === 'Dê um nome ao grupo.' && (await groups()).includes(family.repeat(60)), await field());
+await typeName('novo GRUPO');
+await t.key('Enter');
+await sleep(400);
+t.check('repetido (sem ligar para maiúsculas): diz o motivo e não salva', /Já existe um grupo chamado novo GRUPO/.test((await field()).error), await field());
+await t.key('Escape');
+await sleep(300);
+t.check('Esc cancela: o nome fica como era', (await groups()).includes(family.repeat(60)) && (await t.count('[data-testid="home-group-name"]')) === 0);
+await t.ev(`${head(family.repeat(60))}.querySelector('[data-testid="home-group-rename"]').click()`);
+await nameOpen();
+await typeName('🛒 Comercial');
+await t.ev(`document.querySelector('.conn__search').focus()`);
+await sleep(500);
+t.check('clicar fora salva', (await groups()).includes('🛒 Comercial') && (await t.count('[data-testid="home-group-name"]')) === 0, await groups());
+await t.ev(`${head('🛒 Comercial')}.querySelector('[data-testid="home-group-more"]').click()`);
+await t.until(`document.querySelector('.ctx__item')`, 5000);
+await t.ev(`[...document.querySelectorAll('.ctx__item')].find((i) => i.textContent.trim() === 'Renomear grupo').click()`);
+await nameOpen();
+t.check('Renomear no menu do grupo também abre o campo ali mesmo', (await field()).value === '🛒 Comercial' && (await t.count('[data-testid="groups-dialog"]')) === 0);
+await t.key('Escape');
+await sleep(200);
+const exported = await t.ev('window.gitNexus.exportRepoGroups(null)');
+const plan = await t.ev(`window.gitNexus.planRepoGroupsImport(${lit(JSON.stringify(exported.file))}, null)`);
+t.check('o emoji sai igual no arquivo exportado e volta igual ao importar', exported.file.groups.some((g) => g.name === '🛒 Comercial') && plan.file.groups.some((g) => g.name === '🛒 Comercial'), plan.file.groups.map((g) => g.name));
+
 // --- claro e inglês ---
 await t.ev(`document.documentElement.dataset.theme = 'light'`);
 await drag('loja', `${sec('Novo grupo')}.querySelector('li.repo[data-repo="api"]')`, { drop: false });
@@ -164,8 +238,23 @@ await sleep(800);
 const en2 = await drag('loja', `document.querySelector('[data-testid="home-new-zone"]')`, { drop: false });
 t.check('inglês: a dica e os avisos', (await t.ev(`${grip('api')}.dataset.tooltip`)) === 'Drag to group' && en2.hint === '＋ New group' && en2.sr.includes('Drop to create a new group'), en2);
 await t.shot('alca-ingles');
+await t.check('inglês: o lápis e o botão de emoji', (await t.ev(`document.querySelector('[data-testid="home-group-rename"]').getAttribute('aria-label')`)).startsWith('Rename group') && (await t.ev(`(() => { document.querySelector('[data-testid="home-group-rename"]').click(); return new Promise((r) => setTimeout(() => r(document.querySelector('[data-testid="home-group-emoji"]')?.getAttribute('aria-label')), 300)); })()`)) === 'Add an emoji');
+await t.key('Escape');
 await endDrag('loja');
-await t.ev(`localStorage.setItem('gitnexus.locale', 'pt-BR'); localStorage.removeItem('gitnexus.home'); document.documentElement.dataset.theme = 'dark'`);
+await t.ev(`localStorage.setItem('gitnexus.locale', 'pt-BR'); document.documentElement.dataset.theme = 'dark'`);
+
+// --- o nome com emoji na pesquisa em vários repositórios ---
+await t.ev('location.reload()');
+await ready();
+await t.ev(`${card('api')}.querySelector('.repo__btns button').click()`);
+await t.until(`document.querySelector('.rv__btns')`, 20000);
+await t.key('f', 2);
+await t.until(`document.querySelector('[data-testid="sw-repos-toggle"]')`, 8000);
+await t.ev(`document.querySelector('[data-testid="sw-repos-toggle"]').click()`);
+await t.until(`document.querySelector('[data-testid="sr-group"]')`, 8000);
+const inSearch = await t.ev(`[...document.querySelectorAll('[data-testid="sr-group"]')].map((b) => b.textContent.trim())`);
+t.check('na pesquisa em vários repositórios o grupo aparece com o emoji', inSearch.some((x) => x.startsWith('🛒 Comercial')), inSearch);
+await t.ev(`localStorage.removeItem('gitnexus.home')`);
 
 const appErrors = t.errors().filter((e) => !/favicon|Failed to fetch|ERR_CONNECTION|Failed to load resource/.test(String(e)));
 t.check('sem erros na página', appErrors.length === 0, appErrors);

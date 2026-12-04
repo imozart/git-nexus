@@ -32,6 +32,9 @@ export const ICONS = {
   terminal: ['M4 5h16a1 1 0 011 1v12a1 1 0 01-1 1H4a1 1 0 01-1-1V6a1 1 0 011-1z', 'M7 10l3 2-3 2M12 15h5'],
   code: ['M9 7l-5 5 5 5', 'M15 7l5 5-5 5'],
   copy: ['M9 9h11v11H9z', 'M5 15V5a1 1 0 011-1h10'],
+  pencil: ['M16.2 3.8a2.2 2.2 0 013.1 3.1L7.5 18.7 3.5 20.5l1.8-4z', 'M14.5 5.5l4 4'],
+  // o rosto com olhos de verdade (círculos), não traços sem tamanho
+  smile: ['M12 3a9 9 0 100 18 9 9 0 000-18z', 'M8.2 14.2c1 1.4 2.3 2.1 3.8 2.1s2.8-.7 3.8-2.1', 'M9 8.6a1.3 1.3 0 100 2.6 1.3 1.3 0 000-2.6z', 'M15 8.6a1.3 1.3 0 100 2.6 1.3 1.3 0 000-2.6z'],
   star: ['M12 3.5l2.6 5.4 5.9.8-4.3 4.1 1 5.9-5.2-2.8-5.2 2.8 1-5.9-4.3-4.1 5.9-.8z'],
   // pontos de verdade (um círculo de 5 na grade de 24, ou 2,5 px no ícone pequeno): um traço sem tamanho some na tela
   more: ['M5 10.4a1.6 1.6 0 100 3.2 1.6 1.6 0 000-3.2z', 'M12 10.4a1.6 1.6 0 100 3.2 1.6 1.6 0 000-3.2z', 'M19 10.4a1.6 1.6 0 100 3.2 1.6 1.6 0 000-3.2z'],

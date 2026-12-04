@@ -120,7 +120,7 @@ const messages: Partial<Record<MessageKey, string>> = {
   'health.err.option': 'Could not change this option.',
   'health.err.failed': 'Git could not optimize.',
   'groups.err.noName': 'Give the group a name.',
-  'groups.err.longName': 'The group name can have up to {max} letters.',
+  'groups.err.longName': 'The group name can have up to {max} characters (an emoji counts as 1).',
   'groups.err.sameName': 'There is already a group called {name}.',
   'groups.err.tooMany': 'The limit is {max} groups.',
   'groups.err.gone': 'This group no longer exists.',

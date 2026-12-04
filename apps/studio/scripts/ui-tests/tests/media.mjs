@@ -858,10 +858,20 @@ scenes['grupos-alca'] = async () => {
   // arrasta pela alça e para em cima, sem soltar (a tela mostra o que vai acontecer)
   const hold = (n, to) => t.ev(`(async () => { window.__dt = new DataTransfer(); window.__fire = (el, type) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: window.__dt })); window.__src = ${card(n)}.querySelector('[data-testid="home-grip"]'); window.__fire(window.__src, 'dragstart'); await new Promise((r) => setTimeout(r, 60)); window.__dst = ${to}; window.__fire(window.__dst, 'dragover'); })()`);
   const drop = () => t.ev(`(() => { window.__fire(window.__dst, 'drop'); window.__fire(window.__src, 'dragend'); })()`);
-  const name = async (text) => {
-    await t.until(`document.querySelector('[data-testid="groups-dialog"]')`, 5000);
+  // o nome abre no título do grupo, já selecionado; `emoji`: escolhe na lista do botão ao lado antes de digitar
+  const name = async (text, emoji) => {
+    await t.until(`document.activeElement?.dataset.testid === 'home-group-name'`, 5000);
     await frame('grupos-alca', step++);
+    if (emoji) {
+      await t.ev(`document.querySelector('[data-testid="home-group-emoji"]').click()`);
+      await t.until(`document.querySelector('.ctx__item')`, 5000);
+      await frame('grupos-alca', step++);
+      await t.ev(`[...document.querySelectorAll('.ctx__item')].find((i) => i.textContent.trim() === ${lit(emoji)}).click()`);
+      await sleep(300);
+      await t.ev(`(() => { const i = document.querySelector('[data-testid="home-group-name"]'); i.setSelectionRange(i.value.length, i.value.length); })()`);
+    }
     await t.send('Input.insertText', { text });
+    await frame('grupos-alca', step++);
     await t.key('Enter');
     await sleep(600);
   };
@@ -870,14 +880,14 @@ scenes['grupos-alca'] = async () => {
   await hold('pagamentos', card('financeiro-api'));
   await frame('grupos-alca', step++);
   await drop();
-  await name('Sistema financeiro');
+  await name('💰 Sistema financeiro');
   await frame('grupos-alca', step++);
   await hold('loja-web', `document.querySelector('[data-testid="home-new-zone"]')`);
   await t.ev(`document.querySelector('[data-testid="home-new-zone"]').scrollIntoView({ block: 'center' })`);
   await frame('grupos-alca', step++);
   await drop();
-  await name('Sistema comercial');
-  await hold('financeiro-web', `document.querySelector('.sec[aria-label="Sistema financeiro"]')`);
+  await name('Sistema comercial', '🛒');
+  await hold('financeiro-web', `document.querySelector('.sec[aria-label="💰 Sistema financeiro"]')`);
   await frame('grupos-alca', step++);
   await drop();
   await sleep(600);
