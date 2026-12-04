@@ -240,6 +240,7 @@ ipcMain.handle(
   needsGit((_e: unknown, repoPath: string, state: 'open' | 'merged' | 'closed') => hosting.listChangeRequests(String(repoPath), state === 'merged' || state === 'closed' ? state : 'open')),
 );
 ipcMain.handle(channel('getCiStatus'), needsGit((_e: unknown, repoPath: string, sha: string) => hosting.getCiStatus(String(repoPath), String(sha))));
+ipcMain.handle(channel('branchStatus'), needsGit((_e: unknown, repoPath: string, branch?: string) => hosting.branchStatus(String(repoPath), typeof branch === 'string' ? branch : undefined)));
 ipcMain.handle(channel('suggestChangeRequest'), needsGit((_e: unknown, repoPath: string, base: string, head?: string) => hosting.suggestChangeRequest(String(repoPath), String(base), head === undefined ? undefined : String(head))));
 ipcMain.handle(
   channel('createChangeRequest'),

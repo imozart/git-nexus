@@ -25,6 +25,9 @@ const messages = {
   'cherryPick.failed': 'Não foi possível aplicar os commits.',
   // PR/MR a partir de outra branch (hosting-service.ts)
   'hosting.noLocalBranch': 'A branch local "{branch}" não existe.',
+  // PR/MR e CI do branch atual (hosting-service.ts, #312)
+  'hosting.rateLimited': '{host} pediu para esperar (limite de pedidos). O app tenta de novo às {time}.',
+  'hosting.badBranch': 'Nome de branch inválido: {branch}',
   'search.badMask': 'Máscara de arquivo inválida: {mask}',
   'search.badRevision': 'Revisão inválida: {rev}',
   'search.noRevision': 'A revisão "{rev}" não existe neste repositório.',
