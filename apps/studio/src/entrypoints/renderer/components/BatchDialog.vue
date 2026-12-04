@@ -38,7 +38,7 @@ const rows = ref<Row[]>([]);
 const busy = ref(false);
 const error = ref('');
 const notice = ref('');
-const ACTION_KEYS: Record<BatchAction['type'], MessageKey> = { fetch: 'batch.action.fetch', pull: 'batch.action.pull', switch: 'batch.action.switch', branch: 'batch.action.branch', tag: 'batch.action.tag', pushTag: 'batch.action.pushTag', query: 'batch.action.query' };
+const ACTION_KEYS: Record<BatchAction['type'], MessageKey> = { fetch: 'batch.action.fetch', pull: 'batch.action.pull', switch: 'batch.action.switch', branch: 'batch.action.branch', tag: 'batch.action.tag', pushTag: 'batch.action.pushTag', analyze: 'batch.action.analyze', optimize: 'batch.action.optimize', query: 'batch.action.query' };
 const QUERY_KEYS: Record<BatchQuery, MessageKey> = { status: 'batch.query.status', log: 'batch.query.log', branches: 'batch.query.branches', describe: 'batch.query.describe' };
 const queryOptions = computed(() => BATCH_QUERIES.map((q) => ({ value: q, label: t(QUERY_KEYS[q]) })));
 const options = computed(() => BATCH_ACTIONS.map((a) => ({ value: a, label: t(ACTION_KEYS[a]) })));
@@ -59,7 +59,10 @@ const action = computed<BatchAction>(() => {
       return { type: type.value };
   }
 });
-const named = computed(() => type.value !== 'fetch' && type.value !== 'pull' && type.value !== 'query');
+const NAMED: BatchAction['type'][] = ['switch', 'branch', 'tag', 'pushTag'];
+const named = computed(() => NAMED.includes(type.value));
+/** Analisar e otimizar (#310): dá para parar também quem já está rodando. */
+const isHealth = computed(() => type.value === 'analyze' || type.value === 'optimize');
 const isTag = computed(() => type.value === 'tag' || type.value === 'pushTag');
 const nameLabel = computed(() => t(isTag.value ? 'batch.tag' : type.value === 'branch' ? 'batch.newBranch' : 'batch.branch'));
 const canPlan = computed(() => !busy.value && step.value !== 'run' && targets.value.length > 0 && (!named.value || !!name.value.trim()) && (type.value !== 'tag' || !!message.value.trim()));
@@ -138,9 +141,11 @@ function end(): void {
   icon?.end(count('failed') > 0);
   icon = null;
   void store.refreshSummaries();
+  if (isHealth.value) void store.loadHealth();
 }
 function stop(row?: Row): void {
   for (const r of row ? [row] : rows.value) if (r.state === 'waiting') r.state = 'stopped';
+  if (!row && isHealth.value && count('running')) notice.value = t('health.stopping');
   void started.then(() => api.stopBatch(batchId, row?.id)).catch((e) => (error.value = errMsg(e)));
 }
 let off: (() => void)[] = [];
@@ -207,7 +212,7 @@ function save(kind: 'md' | 'csv'): void {
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
 function close(): void {
-  if (running.value) notice.value = t('batch.closeHint');
+  if (running.value) notice.value = t(isHealth.value ? 'batch.closeHintStop' : 'batch.closeHint');
   else emit('close');
 }
 </script>
@@ -228,6 +233,7 @@ function close(): void {
         <GnButton type="submit" :variant="step === 'choose' ? 'primary' : undefined" :disabled="!canPlan" data-testid="batch-preview">{{ t('batch.preview') }}</GnButton>
       </form>
 
+      <p v-if="isHealth" class="bt__muted" data-testid="batch-about">{{ t(type === 'optimize' ? 'batch.about.optimize' : 'batch.about.analyze') }}</p>
       <p v-if="busy" class="bt__muted" role="status">{{ t('batch.planning') }}</p>
       <p v-if="error" class="bt__err" role="alert" data-testid="batch-error">{{ error }}</p>
       <p v-if="rows.length" class="bt__sum" role="status" aria-live="polite" data-testid="batch-status">{{ status }}</p>
@@ -267,7 +273,7 @@ function close(): void {
         </template>
         <span class="bt__grow" />
         <GnButton v-if="!running" data-testid="batch-close" @click="close">{{ t('home.close') }}</GnButton>
-        <GnButton v-if="running" variant="danger" :disabled="!count('waiting')" data-testid="batch-stop" @click="stop()">{{ t('batch.stop') }}</GnButton>
+        <GnButton v-if="running" variant="danger" :disabled="!count('waiting') && !(isHealth && count('running'))" data-testid="batch-stop" @click="stop()">{{ t(isHealth ? 'health.stop' : 'batch.stop') }}</GnButton>
         <GnButton v-if="step === 'plan'" variant="primary" :disabled="!toRun" data-testid="batch-run" @click="ask">{{ t('batch.run', { n: toRun }) }}</GnButton>
       </div>
     </div>

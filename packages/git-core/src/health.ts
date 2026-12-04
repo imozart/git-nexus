@@ -16,8 +16,12 @@ export const LOOSE_LIMIT = 2000;
 export const LOOSE_BYTES_LIMIT = 20 * 1024 * 1024;
 export const PACKS_LIMIT = 20;
 
-/** Parou porque a pessoa pediu ou porque passou do tempo. */
-export class HealthStopped extends Error {}
+/** Parou porque a pessoa pediu ou porque passou do tempo (`timeout`). */
+export class HealthStopped extends Error {
+  constructor(message: string, readonly timeout = false) {
+    super(message);
+  }
+}
 
 /** A saída de `git count-objects -v`: os tamanhos vêm em KiB. */
 export function parseCountObjects(text: string): Pick<HealthInfo, 'loose' | 'looseBytes' | 'packed' | 'packs' | 'packBytes' | 'garbageBytes'> {
@@ -36,7 +40,9 @@ export function healthReasons(h: Pick<HealthInfo, 'loose' | 'looseBytes' | 'pack
 }
 
 export const checkStopped = (signal: AbortSignal): void => {
-  if (signal.aborted) throw new HealthStopped(signal.reason === 'timeout' ? tm('health.err.timeout') : tm('health.err.stopped'));
+  if (!signal.aborted) return;
+  const timeout = signal.reason === 'timeout';
+  throw new HealthStopped(timeout ? tm('health.err.timeout') : tm('health.err.stopped'), timeout);
 };
 
 /** Quanto um arquivo ocupa no disco, pelo que o sistema informa (em muitos discos um arquivo pequeno gasta um bloco inteiro). */

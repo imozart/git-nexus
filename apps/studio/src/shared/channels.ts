@@ -6,6 +6,7 @@ export const WORKER_METHODS = [
   'getKnownRepositories',
   'addRepositoryPath',
   'getHealth',
+  'getHealthOverview',
   'analyzeHealth',
   'findBigFiles',
   'setHealthOption',

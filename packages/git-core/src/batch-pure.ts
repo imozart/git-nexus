@@ -11,9 +11,12 @@ export type BatchAction =
   | { type: 'tag'; tag: string; message: string; publish: boolean }
   /** Publica uma tag que já existe aqui. */
   | { type: 'pushTag'; tag: string }
+  /** Mede a saúde (só lê) ou compacta com `git gc`, sem apagar nada (#310). */
+  | { type: 'analyze' }
+  | { type: 'optimize' }
   /** Uma consulta de uma lista fechada: só lê. `count` vale para o `log`. */
   | { type: 'query'; query: BatchQuery; count: number };
-export const BATCH_ACTIONS: BatchAction['type'][] = ['fetch', 'pull', 'switch', 'branch', 'tag', 'pushTag', 'query'];
+export const BATCH_ACTIONS: BatchAction['type'][] = ['fetch', 'pull', 'switch', 'branch', 'tag', 'pushTag', 'analyze', 'optimize', 'query'];
 export type BatchQuery = 'status' | 'log' | 'branches' | 'describe';
 export const BATCH_QUERIES: BatchQuery[] = ['status', 'log', 'branches', 'describe'];
 export const MAX_QUERY_COUNT = 100;

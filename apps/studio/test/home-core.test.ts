@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { RepoSummary, RepositoryMeta } from '@git-nexus/git-core/pure';
-import { DEFAULT_HOME_PREFS, cardCount, filterRepos, homeRows, homeSections, needsAttention, nextSort, parseHomePrefs, rowTargets, sectionTotals, sortRepos, type HomeSummaries } from '../src/entrypoints/renderer/home-core';
+import type { HealthBrief, RepoSummary, RepositoryMeta } from '@git-nexus/git-core/pure';
+import { DEFAULT_HOME_PREFS, cardCount, familyHealth, filterRepos, homeRows, homeSections, needsAttention, nextSort, parseHomePrefs, rowTargets, sectionTotals, sortRepos, type HomeSummaries } from '../src/entrypoints/renderer/home-core';
 
 const meta = (id: string, name: string, lastOpenedAt = 0): RepositoryMeta => ({ id, name, path: `C:\\r\\${name}`, lastOpenedAt, isWsl: false }) as RepositoryMeta;
 const sum = (o: Partial<RepoSummary> = {}): RepoSummary => ({
@@ -74,6 +74,29 @@ describe('filtrar a lista da tela inicial', () => {
     expect(ids(filterRepos(repos, sums, [], 'ALF'))).toBe('2');
     expect(ids(filterRepos(repos, sums, [], 'c:\\r\\gama'))).toBe('4');
     expect(ids(filterRepos(repos, sums, ['behind'], 'alfa'))).toBe('');
+  });
+});
+
+describe('saúde na tela inicial (#310)', () => {
+  const h = (o: Partial<HealthBrief> = {}): HealthBrief => ({ at: 1, gitBytes: 0, looseBytes: 0, reasons: [], ...o });
+  const health = { '1': h({ gitBytes: 50, looseBytes: 40 }), '2': h({ gitBytes: 900, looseBytes: 1, reasons: ['packs'] }), '3': h({ gitBytes: 300, looseBytes: 30, reasons: ['loose'] }) };
+  it('ordena por tamanho e por quanto há para compactar; quem não foi analisado vai para o fim, em qualquer direção', () => {
+    expect(ids(sortRepos(repos, sums, 'size', 'desc', health))).toBe('23154');
+    expect(ids(sortRepos(repos, sums, 'size', 'asc', health))).toBe('13254');
+    // quem o app recomenda vem antes, mesmo com menos objetos soltos
+    expect(ids(sortRepos(repos, sums, 'gain', 'desc', health))).toBe('32154');
+    expect(ids(sortRepos(repos, sums, 'size', 'desc'))).toBe('23541'); // ninguém analisado: pelo nome
+  });
+  it('"vale otimizar" só mostra quem foi analisado e tem motivo', () => {
+    expect(ids(filterRepos(repos, sums, ['optimize'], '', health))).toBe('23');
+    expect(filterRepos(repos, sums, ['optimize'], '')).toEqual([]);
+  });
+  it('worktrees do mesmo repositório usam a medida mais nova', () => {
+    const families = { '1': { key: 'k', main: true }, '2': { key: 'k', main: false } };
+    const f = familyHealth({ '1': h({ at: 5, gitBytes: 10 }), '2': h({ at: 9, gitBytes: 3 }), '3': h({ gitBytes: 7 }) }, families);
+    expect([f['1']!.gitBytes, f['2']!.gitBytes, f['3']!.gitBytes]).toEqual([3, 3, 7]);
+    expect(Object.keys(familyHealth({ '2': h() }, families)).sort()).toEqual(['1', '2']);
+    expect(familyHealth({}, families)).toEqual({});
   });
 });
 

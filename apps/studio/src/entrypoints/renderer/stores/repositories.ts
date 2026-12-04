@@ -5,7 +5,7 @@ import { api, errMsg } from '../api';
 import { t } from '../i18n';
 import { clearSavedSets, savedSets, saveSets } from '../multi-search-core';
 import { startTaskbarTask } from '../taskbar';
-import { cardCount, filterRepos, homeSections, needsAttention as summaryNeedsAttention, nextSort, parseHomePrefs, sortRepos, type HomeDensity, type HomeFilter, type HomeSort, type HomeView } from '../home-core';
+import { cardCount, familyHealth, filterRepos, homeSections, needsAttention as summaryNeedsAttention, nextSort, parseHomePrefs, sortRepos, type HomeDensity, type HomeFilter, type HomeHealth, type HomeSort, type HomeView } from '../home-core';
 
 const HOME_PREFS_KEY = 'gitnexus.home';
 /** Quantos repositórios havia da última vez: é quanto espaço a lista reserva enquanto o catálogo carrega. */
@@ -57,7 +57,14 @@ export const useRepositoriesStore = defineStore('repositories', () => {
   }
 
   /** A lista como aparece: filtrada e ordenada. */
-  const filtered = computed(() => sortRepos(filterRepos(repos.value, summaries.value, filters.value, query.value), summaries.value, sort.value, dir.value));
+  const filtered = computed(() => sortRepos(filterRepos(repos.value, summaries.value, filters.value, query.value, health.value), summaries.value, sort.value, dir.value, health.value));
+
+  // --- saúde (#310): só a última medida guardada; nada é calculado aqui ---
+  const measured = ref<HomeHealth>({});
+  const health = computed(() => familyHealth(measured.value, families.value));
+  async function loadHealth(): Promise<void> {
+    measured.value = await api.getHealthOverview().catch(() => measured.value);
+  }
 
   // --- grupos e favoritos (o worker guarda; a interface mostra o que ele devolve) ---
   const groups = ref<RepoGroups>(emptyRepoGroups());
@@ -103,7 +110,7 @@ export const useRepositoriesStore = defineStore('repositories', () => {
   async function load(): Promise<void> {
     try {
       const wait = new Promise<void>((done) => setTimeout(done, FAMILIES_WAIT));
-      const [list] = await Promise.all([api.getKnownRepositories(), loadGroups().catch(() => undefined), Promise.race([loadFamilies(), wait])]);
+      const [list] = await Promise.all([api.getKnownRepositories(), loadGroups().catch(() => undefined), loadHealth(), Promise.race([loadFamilies(), wait])]);
       repos.value = list;
     } catch (e) {
       loadFailed.value = true;
@@ -244,5 +251,5 @@ export const useRepositoriesStore = defineStore('repositories', () => {
     await load();
   }
 
-  return { groups, view, collapsed, sections, isFavorite, changeGroups, loadGroups, toggleSection, families, opened, toggleFamily, loaded, loadFailed, expected, createDialog, batch, summaries, working, progress, report, sort, dir, density, filters, setSort, toggleFilter, needsAttention, refreshSummaries, fetchAll, pullSafe, syncOne, repos, query, busy, message, filtered, load, scanRoots, scanPaths, addRepository, addPath, remove, touch };
+  return { health, loadHealth, groups, view, collapsed, sections, isFavorite, changeGroups, loadGroups, toggleSection, families, opened, toggleFamily, loaded, loadFailed, expected, createDialog, batch, summaries, working, progress, report, sort, dir, density, filters, setSort, toggleFilter, needsAttention, refreshSummaries, fetchAll, pullSafe, syncOne, repos, query, busy, message, filtered, load, scanRoots, scanPaths, addRepository, addPath, remove, touch };
 });

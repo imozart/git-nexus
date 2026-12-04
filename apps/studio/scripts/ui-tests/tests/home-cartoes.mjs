@@ -153,7 +153,7 @@ await t.until(`[...document.querySelectorAll('li.repo')].every((r) => !/carregan
 const sorted = async () => (await order()).split(',').sort().join(',');
 await filter('behind');
 t.check('"Atrás do remoto" deixa só o repositório atrás e o contador acompanha', (await sorted()) === 'hc-atras' && (await t.text('[data-testid="home-count"]')) === 'Mostrando 1 de 6', [await order(), await t.text('[data-testid="home-count"]')]);
-t.check('o filtro ligado tem aria-pressed=true e os outros false', (await t.ev(`[...document.querySelectorAll('[data-filter]')].map((b) => b.getAttribute('aria-pressed')).join()`)) === 'false,true,false,false');
+t.check('o filtro ligado tem aria-pressed=true e os outros false', (await t.ev(`[...document.querySelectorAll('[data-filter]')].map((b) => b.getAttribute('aria-pressed')).join()`)) === 'false,true,false,false,false');
 await filter('behind');
 await filter('no-upstream');
 t.check('"Sem upstream" deixa só os três repositórios sem remoto', (await sorted()) === 'hc-conflito,hc-removivel,hc-solto', await order());

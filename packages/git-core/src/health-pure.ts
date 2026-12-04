@@ -70,6 +70,10 @@ export interface HealthInfo {
   big?: { at: number; files: BigFile[] };
 }
 
+/** O que a tela inicial mostra da última medida. */
+export type HealthBrief = Pick<HealthInfo, 'at' | 'gitBytes' | 'looseBytes' | 'reasons'>;
+export const healthBrief = ({ at, gitBytes, looseBytes, reasons }: HealthInfo): HealthBrief => ({ at, gitBytes, looseBytes, reasons });
+
 export interface HealthOptimized {
   before: number;
   after: number;

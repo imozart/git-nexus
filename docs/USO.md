@@ -93,9 +93,9 @@ Cada repositório é um **cartão** em três linhas: nome, branch e selos (alter
 
 ![Modo tabela](media/interface/inicio-tabela-escuro.png)
 
-**Ordem.** Última abertura (padrão), nome, branch, mais alterações, **mais atrasado** (mais commits a receber) e última atividade (data do último commit). O botão ao lado inverte a direção. Quem ainda não tem dados (carregando ou com erro) fica no fim, em qualquer ordem, para a lista não pular enquanto os resumos chegam.
+**Ordem.** Última abertura (padrão), nome, branch, mais alterações, **mais atrasado** (mais commits a receber), última atividade (data do último commit), **tamanho do .git** e **mais a compactar** (veja [Saúde do repositório](#saúde-do-repositório)). O botão ao lado inverte a direção. Quem ainda não tem dados (carregando ou com erro) fica no fim, em qualquer ordem, para a lista não pular enquanto os resumos chegam.
 
-**Filtros** (valem juntos, e o contador "Mostrando N de M" diz o resultado): **Só com pendências** (alterações, commits para enviar ou receber, remota apagada), **Atrás do remoto**, **Sem upstream** e **Com conflito**. A busca por nome ou caminho continua.
+**Filtros** (valem juntos, e o contador "Mostrando N de M" diz o resultado): **Só com pendências** (alterações, commits para enviar ou receber, remota apagada), **Atrás do remoto**, **Sem upstream**, **Com conflito** e **Vale otimizar**. A busca por nome ou caminho continua.
 
 **Catálogo vazio.** Sem nenhum repositório, a tela explica as quatro formas de começar, cada uma com o botão: adicionar uma pasta que já é repositório, clonar de um endereço, varrer uma pasta raiz e importar grupos.
 
@@ -177,6 +177,8 @@ Faça a mesma coisa em vários repositórios de uma vez. Clique em **Ações em 
 | **Criar branch** | cria a partir da base (ou da branch atual) e vai para ela | os mesmos casos; quem já tem a branch ou não tem a base |
 | **Criar tag** | cria uma tag com mensagem no commit atual | quem já tem a tag, não tem commits ou está no meio de uma operação |
 | **Publicar uma tag** | envia uma tag que já existe aqui | quem não tem a tag ou não tem remoto |
+| **Analisar a saúde** | mede quanto cada um ocupa; só lê | — |
+| **Otimizar** | roda o `git gc`, um por vez; nada é apagado | quem já está compacto ou está no meio de uma operação; o segundo worktree do mesmo repositório |
 | **Consultar** | mostra a situação, os últimos commits, as branches ou a versão; só lê | em commits e versão, quem não tem commits |
 
 Uma pasta que não está disponível sempre fica de fora.
@@ -184,7 +186,7 @@ Uma pasta que não está disponível sempre fica de fora.
 1. **Em quem vale:** nos repositórios selecionados. Sem seleção, em todos os que a lista mostra (a busca e os filtros valem).
 2. **Prévia:** mostra o que cada um vai fazer e por que alguém fica de fora. Nada muda.
 3. **Execução:** até 4 por vez. A falha de um não para os outros.
-4. **Parar:** **Parar os da fila** tira quem ainda não começou. Quem já começou termina, para não ficar pela metade.
+4. **Parar:** **Parar os da fila** tira quem ainda não começou. Quem já começou termina, para não ficar pela metade. Em **Analisar** e **Otimizar**, **Parar** interrompe também quem está rodando, sem estragar o repositório.
 5. **Relatório:** salve em **Markdown** ou **CSV**, ou use **Repetir** para tentar só os que falharam. Confira antes de enviar a alguém: ele traz o caminho das pastas.
 
 **Publicar.** **Criar branch** e **Criar tag** têm a opção **Publicar também**.
@@ -462,6 +464,23 @@ Tema claro: [a mesma sequência](media/interface/saude-dicas-claro.gif).
 ![Arquivos grandes](media/interface/saude-grandes-escuro.gif)
 
 Tema claro: [a mesma sequência](media/interface/saude-grandes-claro.gif).
+
+**Todos os repositórios de uma vez.** Na tela inicial:
+
+| Onde | O que mostra |
+|---|---|
+| ordem **Tamanho do .git** ou **Mais a compactar** | o tamanho de cada um, ou **não analisado** |
+| filtro **Vale otimizar** | só quem o app recomenda compactar |
+| selo **vale otimizar** no cartão | abre a saúde daquele repositório |
+
+- **Nada é medido sozinho:** a tela usa a última medida. Quem nunca foi analisado aparece como **não analisado** e fica no fim da lista.
+- **Para medir ou otimizar vários:** use **Ações em lote → Analisar a saúde** ou **Otimizar**.
+- **Worktrees do mesmo repositório** dividem a pasta `.git`: o lote compacta uma vez só.
+- **Arquivos muito pequenos:** juntos num pacote, às vezes ocupam um pouco mais. O Git fica mais rápido mesmo assim, e o relatório diz isso.
+
+![Saúde na tela inicial](media/interface/saude-inicio-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/saude-inicio-claro.gif).
 
 ![Saúde do repositório](media/interface/saude-escuro.gif)
 
