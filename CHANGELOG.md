@@ -4,6 +4,39 @@ Tudo o que mudou no GitNexus, por versão. As versões seguem o [SemVer](https:/
 
 Este arquivo é **gerado a partir dos commits (Conventional Commits)** a cada release estável, no mesmo commit `chore(release)` que grava a versão: não é preciso editá-lo à mão. Cada versão lista **todos** os commits entre a estável anterior e ela, agrupados por tipo (novidades, correções, testes, CI…); só o commit de registro da própria release fica de fora. Os pacotes para baixar estão em cada [release](https://github.com/imozart/git-nexus/releases).
 
+## [1.32.0] - 2026-12-04
+
+### ✨ Novidades
+
+- **studio:** janela para limpar branches de vários repositórios ([`a6dd1de`](https://github.com/imozart/git-nexus/commit/a6dd1de5220ea3cfea1c64ea7da10a83a33c296e))
+- **studio:** limpar branches de um grupo de repositórios (núcleo) ([`e832e3e`](https://github.com/imozart/git-nexus/commit/e832e3ec9407cc848718c78ddd00ac800e8b1ebe))
+- **studio:** desfazer a limpeza de branches e dica depois de merge ou pull ([`967f78f`](https://github.com/imozart/git-nexus/commit/967f78f7d9c07ba6a82780f28449423a9a596ebe))
+- **studio:** painel "Limpar branches" com prévia, confirmação e relatório ([`9717d7c`](https://github.com/imozart/git-nexus/commit/9717d7c3499672e6404c343f588a56d247e70e89))
+- **git-core:** achar, apagar e restaurar branches mergeadas ([`2902936`](https://github.com/imozart/git-nexus/commit/2902936965f1bb9926b85102fb9ee753262356bb))
+- **studio:** arrastar pelo teclado, mudar a ordem dos grupos e dica de primeira vez ([`a38095e`](https://github.com/imozart/git-nexus/commit/a38095e90cb890b6b27e1a81f1ef017441274e35))
+- **studio:** trocar o nome do grupo ali mesmo, com emoji ([`2a2d9b6`](https://github.com/imozart/git-nexus/commit/2a2d9b636b056e17aa094655557ace549f5940e1))
+- **studio:** arrastar cartões pela alça e criar grupos arrastando ([`2447d57`](https://github.com/imozart/git-nexus/commit/2447d57bd36fb7c3477851d37c7d96bd73eb4fd9))
+- **studio:** saúde de vários repositórios na tela inicial e em lote ([`628d70b`](https://github.com/imozart/git-nexus/commit/628d70b6476ee0938737c099d20e40251520526b))
+- **studio:** dicas na saúde do repositório ([`b16588e`](https://github.com/imozart/git-nexus/commit/b16588e1acaad8338a21d107ebc6805179311ca1))
+- **studio:** mostrar os maiores arquivos da história do repositório ([`c0130c3`](https://github.com/imozart/git-nexus/commit/c0130c3fe7aad6d18749a1f30654c038864e4ef6))
+- **studio:** saúde do repositório, com tamanhos e otimização ([`f5ea3c8`](https://github.com/imozart/git-nexus/commit/f5ea3c878436dd2bf9537fb3cd13e9dff842c0bd))
+- **studio:** consultar vários repositórios e senha única por lote ([`93c9308`](https://github.com/imozart/git-nexus/commit/93c93088ab37d7d1ccf39ff9f9480d277cf68687))
+- **studio:** criar e publicar branch e tag em vários repositórios ([`617f7a3`](https://github.com/imozart/git-nexus/commit/617f7a387ccb9381ff6f229bb108b18059891809))
+- **studio:** ações em lote nos repositórios, com prévia e relatório ([`d6ec1b4`](https://github.com/imozart/git-nexus/commit/d6ec1b45d227914802aea6c3c19eccfbf4f1b925))
+- **studio:** worktrees do mesmo repositório num cartão só ([`a3473ec`](https://github.com/imozart/git-nexus/commit/a3473ec4bad0015b6c66c96ab7215469f9e7b426))
+
+### 🐛 Correções
+
+- **git-core:** barra invertida no relatório e teste do rebase estável ([`01c43d7`](https://github.com/imozart/git-nexus/commit/01c43d794039077475c11bb8a422076e62063a0f))
+- **ui-kit:** ícone Mais ações aparece nos botões pequenos ([`1bbd5db`](https://github.com/imozart/git-nexus/commit/1bbd5db528783ea6ceb19339ef5e22a28b88b9e7))
+- **git-core:** relatório do lote não trava com muitos espaços ([`26d1b78`](https://github.com/imozart/git-nexus/commit/26d1b7889e401df1c87b3002cf99f44023fbe851))
+- **git-core:** barra invertida no relatório do lote não quebra a tabela ([`35c083b`](https://github.com/imozart/git-nexus/commit/35c083bf2e013cdf082eaead9f258f52d37dd590))
+
+### 🧪 Testes
+
+- **studio:** mais tempo para preparar o teste de saúde em lote ([`e2f1d69`](https://github.com/imozart/git-nexus/commit/e2f1d69e93bd4ebb5249ee69b8adf34e7a2fedd3))
+- **studio:** dica do atalho de emoji conforme o sistema ([`3c76fa6`](https://github.com/imozart/git-nexus/commit/3c76fa6bf61e169b33e5dbfb0cc84106440d9728))
+
 ## [1.31.0] - 2026-12-03
 
 ### ✨ Novidades
@@ -684,6 +717,7 @@ Este arquivo é **gerado a partir dos commits (Conventional Commits)** a cada re
 
 - Initial commit ([`3836781`](https://github.com/imozart/git-nexus/commit/3836781649b234584ffc6d07731856ed0a7d186a))
 
+[1.32.0]: https://github.com/imozart/git-nexus/compare/v1.31.0...v1.32.0
 [1.31.0]: https://github.com/imozart/git-nexus/compare/v1.30.0...v1.31.0
 [1.30.0]: https://github.com/imozart/git-nexus/compare/v1.29.1...v1.30.0
 [1.29.1]: https://github.com/imozart/git-nexus/compare/v1.29.0...v1.29.1
