@@ -14,6 +14,7 @@ export * from './progress.js';
 export * from './clone-pure.js';
 export * from './repo-groups.js';
 export * from './repo-groups-file.js';
+export * from './branch-cleanup-pure.js';
 export * from './format-bytes.js';
 export * from './health-pure.js';
 export * from './batch-pure.js';

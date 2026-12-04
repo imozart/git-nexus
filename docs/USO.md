@@ -425,12 +425,14 @@ Um arquivo `.gitnexus.json` na raiz do repositório define as regras de commit d
     "ticketPattern": "PROJ-\\d+",
     "ticketFromBranch": true
   },
-  "secrets": { "mode": "block", "ignorePaths": ["test/fixtures/**"], "maxFileSizeMb": 5 }
+  "secrets": { "mode": "block", "ignorePaths": ["test/fixtures/**"], "maxFileSizeMb": 5 },
+  "branches": { "protected": ["producao", "cliente/*"] }
 }
 ```
 
 - **Todos os campos são opcionais.** Campo inválido é ignorado e o problema aparece no formulário de commit.
 - **Ticket e tipo pela branch:** em `feature/PROJ-123-login` o ticket `PROJ-123` e o tipo `feat` já vêm preenchidos (o `Refs:` sai na mensagem). Editar o ticket à mão desliga o automático.
+- **Branches protegidas:** `branches.protected` lista as branches que a limpeza de branches nunca apaga. O `*` vale qualquer trecho (`cliente/*` protege `cliente/acme` e `cliente/acme/2026`). Elas se somam às que são sempre protegidas: `main`, `master`, `develop`, `development`, `release/*` e `hotfix/*`.
 - **Scanner de segredos:** antes de cada commit examina só as linhas *adicionadas* em stage e acusa chaves (AWS, GitHub, GitLab, Slack, Google, Stripe, npm), chaves privadas, JWT, senhas em URL ou atribuídas no código, arquivos sensíveis (`.env`, `*.pem`, `id_rsa`…) e arquivos grandes. O segredo nunca é exibido por inteiro. `mode`: `warn` (avisa e permite "Commitar mesmo assim", padrão), `block` (impede o commit) ou `off`. Falso positivo: comentário `gitnexus:allow-secret` na linha ou o caminho em `ignorePaths`.
 
 ## Ferramentas (aba por repositório)

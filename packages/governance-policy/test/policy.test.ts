@@ -160,3 +160,21 @@ describe('parseCommitMessage (inverso do formatCommitMessage)', () => {
     expect(parseCommitMessage('  fix(ui): botão\r\n\r\ncorpo\r\n').input).toEqual({ type: 'fix', scope: 'ui', subject: 'botão', body: 'corpo' });
   });
 });
+
+describe('branches protegidas no .gitnexus.json (#297)', () => {
+  it('lê a lista, sem repetir', () => {
+    const p = parseRepoConfig(JSON.stringify({ branches: { protected: ['producao', 'release/*', 'producao'] } }));
+    expect([p.branches.protected, p.errors]).toEqual([['producao', 'release/*'], []]);
+  });
+  it('sem o campo, a lista vem vazia', () => expect(parseRepoConfig('{}').branches.protected).toEqual([]));
+  it.each([
+    [{ branches: 'x' }, '"branches" deve ser um objeto.'],
+    [{ branches: { protected: 'main' } }, '"branches.protected" deve ser uma lista'],
+    [{ branches: { protected: ['com espaço'] } }, '"branches.protected" deve ser uma lista'],
+    [{ branches: { protected: Array.from({ length: 101 }, (_, i) => `b${i}`) } }, 'até 100 nomes'],
+  ])('%j é recusado, e nada é protegido por engano', (cfg, msg) => {
+    const p = parseRepoConfig(JSON.stringify(cfg));
+    expect(p.branches.protected).toEqual([]);
+    expect(p.errors.join(' ')).toContain(msg);
+  });
+});
