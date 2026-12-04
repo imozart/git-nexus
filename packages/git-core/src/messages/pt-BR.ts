@@ -124,7 +124,7 @@ const messages = {
   'health.err.option': 'Não deu para mudar esta opção.',
   'health.err.failed': 'O Git não conseguiu otimizar.',
   'groups.err.noName': 'Dê um nome ao grupo.',
-  'groups.err.longName': 'O nome do grupo pode ter até {max} letras.',
+  'groups.err.longName': 'O nome do grupo pode ter até {max} caracteres (um emoji conta como 1).',
   'groups.err.sameName': 'Já existe um grupo chamado {name}.',
   'groups.err.tooMany': 'O limite é de {max} grupos.',
   'groups.err.gone': 'Este grupo não existe mais.',

@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { GnBadge, GnButton, GnIcon, GnIconButton, GnSegmented, GnSkeleton, GnTooltip } from '@git-nexus/ui-kit';
-import { formatBytes, freeGroupName, syncState, type HealthBrief, type RepoGroup, type RepoGroupAction, type RepoGroups, type RepoSummary, type RepositoryMeta } from '@git-nexus/git-core/pure';
+import { MAX_GROUP_NAME, formatBytes, freeGroupName, nameLength, syncState, type HealthBrief, type RepoGroup, type RepoGroupAction, type RepoGroups, type RepoSummary, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { HOME_DENSITIES, HOME_FILTERS, HOME_SORTS, HOME_VIEWS, changesOf, defaultDir, homeRows, rowTargets, sectionTotals, type HomeDensity, type HomeFilter, type HomeRow, type HomeSection, type HomeSort, type HomeView } from '../home-core';
 import { dateLocale, t, type MessageKey } from '../i18n';
@@ -219,7 +219,7 @@ async function onWtMenu(id: string): Promise<void> {
 const wtChanged = (w: HomeRow): number => (w.open ? 0 : (w.members ?? []).slice(1).filter((r) => { const s = sum(r); return !!s && changesOf(s) + s.conflicted > 0; }).length);
 const wtTip = (w: HomeRow): string => [t('home.wt.tip'), wtChanged(w) ? t('home.wt.changed', { n: wtChanged(w) }) : ''].filter(Boolean).join(' ');
 /** Diálogo de grupos aberto: de um repositório, de um grupo (renomear) ou de um grupo novo. */
-const dialog = ref<{ repos?: RepositoryMeta[]; group?: RepoGroup; fresh?: boolean } | null>(null);
+const dialog = ref<{ repos?: RepositoryMeta[]; group?: RepoGroup } | null>(null);
 
 // --- selecionar vários: um clique no cartão marca em vez de abrir ---
 const selecting = ref(false);
@@ -358,7 +358,7 @@ async function dropNew(e: DragEvent, target: string[]): Promise<void> {
   store.view = 'groups';
   undoable(before, t('groups.created', { group: action.name, n: action.repoIds?.length ?? 0 }), view, !!g);
   if (g && undo.value) undo.value.created = { id: g.id, n: action.repoIds?.length ?? 0 };
-  if (g) dialog.value = { group: g, fresh: true };
+  if (g) await startEdit(g.id, true);
 }
 
 // --- desfazer o último arraste ---
@@ -372,7 +372,7 @@ function armUndo(): void {
   clearTimeout(undoTimer);
   undoTimer = setTimeout(() => (undo.value = null), UNDO_MS);
 }
-/** `wait`: o nome do grupo novo está aberto; o tempo de Desfazer só começa quando o diálogo fecha. */
+/** `wait`: o nome do grupo novo está aberto; o tempo de Desfazer só começa quando a pessoa termina o nome. */
 function undoable(before: RepoGroups, text: string, view: HomeView = store.view, wait = false): void {
   store.message = null;
   undo.value = { text, before, after: snap(), view };
@@ -387,16 +387,97 @@ async function runUndo(): Promise<void> {
   store.view = u.view;
   store.message = { kind: 'info', text: t('home.undone') };
 }
-/** O nome do grupo novo foi trocado (ou mantido): Desfazer volta também o nome. */
-function closeDialog(): void {
+
+// --- nome do grupo ali mesmo: clique duplo no nome, o lápis ou Renomear no menu do grupo ---
+const EMOJIS = ['💰', '🛒', '📦', '🔧', '📱', '🌐', '🧪', '📚', '🚀', '⭐'];
+const editingId = ref<string | null>(null);
+const editText = ref('');
+const editError = ref('');
+/** O grupo acabou de ser criado arrastando: ao terminar o nome, o Desfazer passa a valer também para ele. */
+let editFresh = false;
+let saving = false;
+let nameInput: HTMLInputElement | null = null;
+const setNameInput = (el: unknown): void => {
+  nameInput = el instanceof HTMLInputElement ? el : null;
+};
+/** Caracteres visíveis: um emoji conta como 1. */
+const nameCount = computed(() => nameLength(editText.value.trim()));
+async function startEdit(id: string, fresh = false): Promise<void> {
+  const g = store.groups.groups.find((x) => x.id === id);
+  if (!g) return;
+  editingId.value = id;
+  editText.value = g.name;
+  editError.value = '';
+  editFresh = fresh;
+  await nextTick();
+  nameInput?.scrollIntoView({ block: 'nearest' });
+  nameInput?.focus();
+  nameInput?.select();
+}
+/** Fecha o campo. O nome do grupo novo entra no Desfazer, e o aviso passa a dizer o nome dado. */
+function finishEdit(): void {
+  editingId.value = null;
+  emojiMenu.value = null;
   const u = undo.value;
-  if (dialog.value?.fresh && u) {
+  if (editFresh && u) {
     u.after = snap();
     const g = u.created && store.groups.groups.find((x) => x.id === u.created!.id);
     if (g) u.text = t('groups.created', { group: g.name, n: u.created!.n });
     armUndo();
   }
-  dialog.value = null;
+  editFresh = false;
+}
+/** Enter ou clicar fora: grava. Nome vazio, repetido ou longo demais não grava, e o motivo aparece embaixo do campo. */
+async function saveName(): Promise<void> {
+  const id = editingId.value;
+  if (!id || saving) return;
+  if (store.groups.groups.find((g) => g.id === id)?.name === editText.value.trim()) return finishEdit();
+  saving = true;
+  try {
+    await store.changeGroups({ type: 'rename', id, name: editText.value });
+    finishEdit();
+  } catch (e) {
+    editError.value = errMsg(e);
+    nameInput?.focus();
+  } finally {
+    saving = false;
+  }
+}
+/** O foco saiu do campo e do botão de emoji (e a lista de emojis não está aberta): grava, como clicar fora. */
+function onEditFocusOut(e: FocusEvent): void {
+  if (emojiMenu.value || saving) return;
+  const to = e.relatedTarget as Node | null;
+  if (to && (e.currentTarget as HTMLElement).contains(to)) return;
+  void saveName();
+}
+const emojiMenu = ref<{ x: number; y: number } | null>(null);
+/** O atalho do sistema para os outros emojis (no Linux não há um só). */
+const emojiKeys = computed(() => (/Windows/i.test(navigator.userAgent) ? t('groups.emoji.keysWin') : /Mac OS/i.test(navigator.userAgent) ? t('groups.emoji.keysMac') : ''));
+const emojiItems = computed<MenuItem[]>(() => [
+  ...EMOJIS.map((e) => ({ id: e, label: e })),
+  ...(emojiKeys.value ? [{ id: 'sep', separator: true }, { id: 'more', label: t('groups.emoji.more', { keys: emojiKeys.value }), disabled: true }] : []),
+]);
+function openEmoji(e: MouseEvent): void {
+  const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+  emojiMenu.value = { x: r.left, y: r.bottom + 4 };
+}
+/** Põe o emoji onde está o cursor (no lugar do que está selecionado), seguido de um espaço (o que sobrar no fim sai ao salvar). */
+async function onEmoji(id: string): Promise<void> {
+  emojiMenu.value = null;
+  let caret = -1;
+  if (EMOJIS.includes(id)) {
+    const v = editText.value;
+    const from = nameInput?.selectionStart ?? v.length;
+    const to = nameInput?.selectionEnd ?? from;
+    const after = v.slice(to);
+    const add = id + (after.startsWith(' ') ? '' : ' ');
+    editText.value = v.slice(0, from) + add + after;
+    editError.value = '';
+    caret = from + add.length;
+  }
+  await nextTick();
+  nameInput?.focus();
+  if (caret >= 0) nameInput?.setSelectionRange(caret, caret);
 }
 onBeforeUnmount(() => {
   clearTimeout(undoTimer);
@@ -445,7 +526,7 @@ async function onGroupMenu(id: string): Promise<void> {
   groupMenu.value = null;
   if (!m) return;
   if (id === 'batch') store.batch = groupRepos(m.group);
-  else if (id === 'rename') dialog.value = { group: m.group };
+  else if (id === 'rename') await startEdit(m.group.id);
   else if (id === 'delete') removing.value = m.group;
   else await change({ type: 'move', id: m.group.id, by: id === 'up' ? -1 : 1 });
 }
@@ -629,10 +710,20 @@ async function onMenu(id: string): Promise<void> {
       <template v-else>
       <component :is="titled ? 'section' : 'div'" v-for="p in parts" :key="p.key" class="sec" :class="{ 'sec--over': over === p.key }" :aria-label="titled ? sectionName(p) : undefined" :data-section="p.key" :data-group="p.group?.name" @dragover="onDragOver($event, p)" @dragleave="onDragLeave($event, p.key)" @drop="onDrop($event, p)">
       <span v-if="over === p.key" class="sec__hint" aria-hidden="true">{{ overText }}</span>
-      <header v-if="titled" class="sec__head">
-        <GnButton size="sm" variant="ghost" class="sec__toggle" :aria-expanded="p.open" data-testid="home-section" @click="store.toggleSection(p.key)"><GnIcon :name="p.open ? 'chevron-down' : 'chevron-right'" /> <strong>{{ sectionName(p) }}</strong></GnButton>
+      <header v-if="titled" class="sec__head" :class="{ 'sec__head--err': p.group && editingId === p.group.id && editError }">
+        <form v-if="p.group && editingId === p.group.id" class="sec__edit" data-testid="home-group-edit" @submit.prevent="saveName" @focusout="onEditFocusOut" @keydown.esc.prevent.stop="finishEdit">
+          <input :ref="setNameInput" v-model="editText" class="sec__input" :aria-label="t('groups.name')" :aria-invalid="!!editError" :aria-describedby="editError ? 'home-group-err' : 'home-group-count'" spellcheck="false" autocomplete="off" data-testid="home-group-name" @input="editError = ''" />
+          <GnIconButton icon="smile" :label="t('groups.emoji.pick')" aria-haspopup="menu" data-testid="home-group-emoji" @mousedown.prevent @click="openEmoji" />
+          <span id="home-group-count" class="muted sec__count" :class="{ 'sec__count--over': nameCount > MAX_GROUP_NAME }" data-testid="home-group-count">{{ t('groups.nameCount', { n: nameCount, max: MAX_GROUP_NAME }) }}</span>
+        </form>
+        <template v-else>
+          <GnButton size="sm" variant="ghost" class="sec__toggle" :aria-expanded="p.open" data-testid="home-section" @click="store.toggleSection(p.key)" @dblclick="p.group && startEdit(p.group.id)"><GnIcon :name="p.open ? 'chevron-down' : 'chevron-right'" /> <strong>{{ sectionName(p) }}</strong></GnButton>
+          <GnIconButton v-if="p.group" icon="pencil" class="sec__pencil" :label="t('groups.renameOf', { name: p.group.name })" :title="t('groups.renameTip')" data-testid="home-group-rename" @click="startEdit(p.group.id)" />
+        </template>
         <span class="muted sec__sum" data-testid="home-section-sum">{{ sectionText(p) }}</span>
         <GnIconButton v-if="p.group" icon="more" :label="t('groups.more', { name: p.group.name })" data-testid="home-group-more" @click="openGroupMenu($event, p)" />
+        <!-- na linha de baixo: o resumo e o menu continuam ao lado do campo -->
+        <p v-if="p.group && editingId === p.group.id && editError" id="home-group-err" class="sec__err" role="alert" data-testid="home-group-error">{{ editError }}</p>
       </header>
       <p v-if="p.open && p.group && !p.repos.length" class="muted sec__empty">{{ t('groups.empty') }}</p>
       <ul v-if="p.open && p.repos.length" class="conn__list" :class="`conn__list--${store.density}`" :aria-label="titled ? sectionName(p) : t('home.title')" :aria-busy="listBusy" data-testid="home-list">
@@ -718,7 +809,8 @@ async function onMenu(id: string): Promise<void> {
     <ContextMenu v-if="viewMenu" focus-first :x="viewMenu.x" :y="viewMenu.y" :items="viewItems" @select="onViewMenu" @close="viewMenu = null" />
     <BatchDialog v-if="store.batch" :repos="store.batch" @close="store.batch = null" />
     <RepoGroupsTransfer v-if="transfer" :mode="transfer" @close="transfer = null" />
-    <RepoGroupsDialog v-if="dialog" :repos="dialog.repos" :group="dialog.group" :fresh="dialog.fresh" @close="closeDialog" />
+    <ContextMenu v-if="emojiMenu" focus-first :grid="5" :x="emojiMenu.x" :y="emojiMenu.y" :items="emojiItems" @select="onEmoji" @close="onEmoji('')" />
+    <RepoGroupsDialog v-if="dialog" :repos="dialog.repos" :group="dialog.group" @close="dialog = null" />
     <ConfirmDialog v-if="removing" :title="t('groups.deleteTitle', { name: removing.name })" :lines="[t('groups.deleteText')]" :confirm-label="t('groups.delete')" danger @confirm="removeGroup" @cancel="removing = null" />
     <ContextMenu v-if="menu" focus-first :x="menu.x" :y="menu.y" :items="menuItems" @select="onMenu" @close="menu = null" />
     <ChangelogDialog v-if="showChangelog" @close="showChangelog = false" />
@@ -751,10 +843,21 @@ async function onMenu(id: string): Promise<void> {
 }
 .sec {
   & + & { margin-top: 14px; }
-  &__head { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; min-width: 0; }
+  &__head { display: flex; align-items: center; gap: 4px 8px; margin-bottom: 6px; min-width: 0; }
+  // só quando há um erro no nome: ele desce para a linha de baixo (sem isso, um nome longo cortaria com reticências)
+  &__head--err { flex-wrap: wrap; }
   &__toggle { min-width: 0; padding-left: 2px; strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
   &__sum { font-size: 12px; white-space: nowrap; }
   &__empty { padding: 4px 8px 8px; font-size: 12px; }
+  // o lápis: discreto, forte ao passar o mouse no título ou com o foco nele
+  &__pencil { opacity: 0.5; }
+  &__head:hover &__pencil, &__pencil:focus-visible { opacity: 1; }
+  // o nome sendo trocado, no lugar do título
+  &__edit { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; min-width: 0; }
+  &__input { width: min(340px, 60vw); font-weight: 600; }
+  &__count { font-size: 11px; white-space: nowrap; margin-right: 10px; }
+  &__count--over { color: var(--gn-danger); }
+  &__err { flex: 1 0 100%; margin: 0; font-size: 12px; color: var(--gn-danger); }
   // onde o repositório arrastado vai cair, e o que acontece se soltar ali
   &--over { position: relative; &::after { content: ''; position: absolute; inset: 0; border: 2px dashed var(--gn-accent); border-radius: var(--gn-radius); pointer-events: none; } }
   &__hint { position: absolute; top: 4px; right: 44px; z-index: 2; padding: 2px 8px; border-radius: var(--gn-radius); background: var(--gn-accent); color: var(--gn-on-accent, #fff); font-size: 12px; pointer-events: none; }

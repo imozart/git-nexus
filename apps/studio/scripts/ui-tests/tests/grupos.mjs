@@ -114,10 +114,11 @@ await groupMenu('Front', 'Mover para cima');
 await sleep(300);
 t.check('mover troca a ordem dos grupos', (await secs()).filter((s) => /Backend|Front/.test(s.name)).map((s) => s.name).join() === 'Front,Backend');
 await groupMenu('Front', 'Renomear grupo');
-await t.until(`document.querySelector('[data-testid="groups-dialog"]')`, 5000);
-t.check('renomear abre com o nome atual', (await t.ev(`document.querySelector('[data-testid="groups-name"]').value`)) === 'Front');
-await type('Loja e site');
-await create();
+await t.until(`document.activeElement?.dataset.testid === 'home-group-name'`, 5000);
+t.check('renomear abre o nome ali mesmo, com o nome atual', (await t.ev(`document.querySelector('[data-testid="home-group-name"]').value`)) === 'Front');
+await t.ev(`(() => { const e = document.querySelector('[data-testid="home-group-name"]'); e.value = 'Loja e site'; e.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+await t.key('Enter');
+await sleep(400);
 t.check('renomear troca o título', !!by(await secs(), 'Loja e site'));
 
 // --- recolher, buscar, filtrar ---

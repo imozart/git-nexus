@@ -127,7 +127,9 @@ A tela inicial mostra, para cada repositório catalogado: **branch**, o **indica
 | tirar de um grupo | arraste até **Sem grupo** ou desmarque em **Grupos…** |
 | desfazer o que arrastou | clique em **Desfazer** no aviso, logo depois de soltar |
 | mexer em vários de uma vez | clique em **Selecionar**, marque e use **Grupos…** ou arraste um deles |
-| renomear, mover ou excluir um grupo | use o menu ao lado do nome do grupo |
+| renomear um grupo | clique duas vezes no nome, ou no lápis ao lado dele; o campo abre ali mesmo |
+| pôr um emoji no nome | com o campo aberto, clique no botão de emoji ao lado (ou use o do sistema: **Win + .** no Windows) |
+| mover ou excluir um grupo | use o menu ao lado do nome do grupo |
 | levar os grupos para outro computador | na visão **Grupos**, abra o menu **…** e clique em **Exportar grupos…** |
 | trazer grupos de um arquivo | no mesmo menu, **Importar grupos…** (com o catálogo vazio, o botão fica na tela inicial) |
 | esconder uma parte da lista | clique no nome dela |
@@ -231,10 +233,17 @@ Ao arrastar:
 - **Só a alça arrasta.** Clicar no resto do cartão continua abrindo o repositório.
 - **Antes de soltar, o destino diz o que vai acontecer:** "Soltar para criar um grupo com api", "Mover para Backend", "Tirar do grupo".
 - **Soltar sobre outro cartão** cria um grupo só onde os repositórios estão soltos (na visão **Todos** e em **Sem grupo**). Dentro de um grupo, soltar sobre um cartão põe no grupo.
-- **O grupo novo se chama "Novo grupo"** ("Novo grupo 2", se esse já existe). O nome já vem selecionado: digite e aperte **Enter**. **Esc** mantém o nome.
+- **O grupo novo se chama "Novo grupo"** ("Novo grupo 2", se esse já existe). O campo do nome já abre no título do grupo, com o nome selecionado: digite e aperte **Enter**. **Esc** mantém o nome.
 - **Na visão Todos ou Favoritos**, criar um grupo leva para a visão **Grupos**, para você ver o resultado.
 - **Grupo recolhido:** pare em cima dele por 1 segundo, e ele abre.
 - **Esc** durante o arraste cancela.
+
+Ao trocar o nome:
+
+- **Enter** salva, **Esc** cancela, e clicar fora salva.
+- **Emoji e acentos valem:** "💰 Sistema financeiro", "🛒 Comercial". O emoji entra onde está o cursor.
+- **O limite é de 60 caracteres visíveis.** Um emoji conta como 1, mesmo os feitos de várias partes (👨‍👩‍👧, 👍🏽). O contador ao lado do campo mostra quantos já foram.
+- **Nome vazio, repetido ou longo demais não é salvo.** O motivo aparece embaixo do campo.
 
 ![Arrastar pela alça e criar grupos](media/interface/grupos-alca-escuro.gif)
 

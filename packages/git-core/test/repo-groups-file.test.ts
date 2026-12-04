@@ -1,6 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_REPO_GROUPS, applyRepoGroupAction, buildGroupsFile, commonRoot, emptyRepoGroups, matchGroupsFile, parseGroupsFile, pathInside, remoteKey, type GroupsFile, type LocalRepo, type RepoGroups } from '../src/index.js';
 
+describe('nome com emoji no arquivo (#385)', () => {
+  it('sai e volta igual, e um nome longo demais é cortado sem partir o emoji', () => {
+    const family = '👨‍👩‍👧';
+    const file = parseGroupsFile(JSON.stringify({ app: 'gitnexus', kind: 'repo-groups', version: 1, repos: [{ name: 'api', remotes: [] }], groups: [{ name: '💰 Sistema financeiro', repos: [0] }, { name: '🛒'.repeat(59) + family + 'x', repos: [] }], favorites: [] }));
+    expect(file.groups.map((g) => g.name)).toEqual(['💰 Sistema financeiro', '🛒'.repeat(59) + family]);
+  });
+});
+
 describe('remoteKey', () => {
   it.each([
     'https://github.com/Dono/Api.git',

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_GROUP_NAME, MAX_REPO_GROUPS, applyRepoGroupAction, dropFromRepoGroups, emptyRepoGroups, freeGroupName, parseRepoGroups, setsNotInGroups, type RepoGroupAction, type RepoGroups } from '../src/index.js';
+import { MAX_GROUP_NAME, MAX_REPO_GROUPS, applyRepoGroupAction, cutName, dropFromRepoGroups, emptyRepoGroups, freeGroupName, nameLength, parseRepoGroups, setsNotInGroups, type RepoGroupAction, type RepoGroups } from '../src/index.js';
 
 const run = (d: RepoGroups, ...list: RepoGroupAction[]): RepoGroups => list.reduce((s, a, i) => applyRepoGroupAction(s, a, () => `g${s.groups.length + i}`), d);
 const two = (): RepoGroups => ({ version: 1, favorites: ['a'], groups: [{ id: 'x', name: 'Backend', repoIds: ['a', 'b'] }, { id: 'y', name: 'Front', repoIds: ['c'] }] });
@@ -99,6 +99,41 @@ describe('criar arrastando e desfazer (#385)', () => {
   });
   it('desfazer com lixo não quebra o arquivo', () => {
     expect(run(two(), { type: 'restore', data: { groups: 'x' } as never, expect: two() })).toEqual(emptyRepoGroups());
+  });
+});
+
+describe('nome com emoji (#385)', () => {
+  const family = '👨‍👩‍👧';
+  const flag = '🏳️‍🌈';
+  const thumb = '👍🏽';
+  it('um emoji conta como 1, mesmo feito de várias partes', () => {
+    expect([family, flag, thumb, '💰', 'é', 'é'].map(nameLength)).toEqual([1, 1, 1, 1, 1, 1]);
+    expect(nameLength('💰 Sistema financeiro')).toBe(20);
+  });
+  it('cortar nunca parte um emoji ao meio', () => {
+    expect(cutName(`ab${family}${flag}`, 3)).toBe(`ab${family}`);
+    expect(cutName(thumb.repeat(5), 2)).toBe(thumb.repeat(2));
+    expect(cutName('curto', 60)).toBe('curto');
+  });
+  it('o limite é em caracteres visíveis: 60 emojis compostos cabem, 61 não', () => {
+    const ok = family.repeat(MAX_GROUP_NAME);
+    expect(ok.length).toBeGreaterThan(MAX_GROUP_NAME * 5);
+    expect(run(emptyRepoGroups(), { type: 'create', name: ok }).groups[0]!.name).toBe(ok);
+    expect(() => run(emptyRepoGroups(), { type: 'create', name: ok + '💰' })).toThrow(/até 60 caracteres/);
+  });
+  it('renomear com emoji e acentos; o mesmo nome escrito de outro jeito (é composto) conta como repetido', () => {
+    const d = run(two(), { type: 'rename', id: 'x', name: '  💰   Sistema   financeiro ' });
+    expect(d.groups[0]!.name).toBe('💰 Sistema financeiro');
+    const accents = run(two(), { type: 'rename', id: 'y', name: 'Café' });
+    expect(() => run(accents, { type: 'rename', id: 'x', name: 'Café' })).toThrow(/Já existe/);
+  });
+  it('arquivo gravado com nome longo demais: corta sem partir o emoji', () => {
+    const name = 'x'.repeat(MAX_GROUP_NAME - 1) + family + 'resto';
+    expect(parseRepoGroups({ version: 1, groups: [{ id: 'a', name, repoIds: [] }] }).data.groups[0]!.name).toBe('x'.repeat(MAX_GROUP_NAME - 1) + family);
+  });
+  it('nome livre a partir de um nome com emoji no limite', () => {
+    const name = '🚀'.repeat(MAX_GROUP_NAME);
+    expect(freeGroupName(run(emptyRepoGroups(), { type: 'create', name }), name)).toBe(`${'🚀'.repeat(MAX_GROUP_NAME - 2)} 2`);
   });
 });
 
