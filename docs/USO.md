@@ -126,10 +126,12 @@ A tela inicial mostra, para cada repositório catalogado: **branch**, o **indica
 | mover um repositório para um grupo | arraste-o pela alça até o grupo; com **Ctrl** (⌥ no macOS) ele fica nos dois |
 | tirar de um grupo | arraste até **Sem grupo** ou desmarque em **Grupos…** |
 | desfazer o que arrastou | clique em **Desfazer** no aviso, logo depois de soltar |
+| arrastar pelo teclado | vá até a alça com **Tab** e aperte **Espaço**; as setas escolhem o destino, **Espaço** solta, **Esc** cancela |
+| mudar a ordem dos grupos | arraste a alça ao lado do nome do grupo; pelo teclado, **↑** e **↓** nessa alça |
 | mexer em vários de uma vez | clique em **Selecionar**, marque e use **Grupos…** ou arraste um deles |
 | renomear um grupo | clique duas vezes no nome, ou no lápis ao lado dele; o campo abre ali mesmo |
 | pôr um emoji no nome | com o campo aberto, clique no botão de emoji ao lado (ou use o do sistema: **Win + .** no Windows) |
-| mover ou excluir um grupo | use o menu ao lado do nome do grupo |
+| excluir um grupo | use o menu ao lado do nome do grupo |
 | levar os grupos para outro computador | na visão **Grupos**, abra o menu **…** e clique em **Exportar grupos…** |
 | trazer grupos de um arquivo | no mesmo menu, **Importar grupos…** (com o catálogo vazio, o botão fica na tela inicial) |
 | esconder uma parte da lista | clique no nome dela |
@@ -237,6 +239,15 @@ Ao arrastar:
 - **Na visão Todos ou Favoritos**, criar um grupo leva para a visão **Grupos**, para você ver o resultado.
 - **Grupo recolhido:** pare em cima dele por 1 segundo, e ele abre.
 - **Esc** durante o arraste cancela.
+- **Grupo vazio** mostra uma moldura tracejada: é só soltar ali.
+- **Primeira vez:** com 3 repositórios ou mais e nenhum grupo, uma dica no topo da lista explica como criar um grupo arrastando. Depois de **Entendi** (ou do primeiro grupo), ela não volta.
+
+Pelo teclado:
+
+1. Vá até a alça do repositório com **Tab**.
+2. Aperte **Espaço** para pegar.
+3. Use as setas para escolher o destino. O leitor de tela diz cada um, por exemplo: "api: Mover para Backend (2 de 4)".
+4. Aperte **Espaço** ou **Enter** para soltar, ou **Esc** para cancelar.
 
 Ao trocar o nome:
 
@@ -244,6 +255,10 @@ Ao trocar o nome:
 - **Emoji e acentos valem:** "💰 Sistema financeiro", "🛒 Comercial". O emoji entra onde está o cursor.
 - **O limite é de 60 caracteres visíveis.** Um emoji conta como 1, mesmo os feitos de várias partes (👨‍👩‍👧, 👍🏽). O contador ao lado do campo mostra quantos já foram.
 - **Nome vazio, repetido ou longo demais não é salvo.** O motivo aparece embaixo do campo.
+
+![A dica de primeira vez, arrastar pelo teclado e mudar a ordem dos grupos](media/interface/grupos-ordem-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/grupos-ordem-claro.gif).
 
 ![Arrastar pela alça e criar grupos](media/interface/grupos-alca-escuro.gif)
 

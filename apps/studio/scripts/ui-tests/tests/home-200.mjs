@@ -81,6 +81,33 @@ t.check('20 grupos: as seções aparecem todas e a lista rola a mais de 30 quadr
 const busca = await t.ev(`new Promise((res) => { const i = document.querySelector('.conn__search'); i.value = 'repo-17'; const t0 = performance.now(); i.dispatchEvent(new Event('input', { bubbles: true })); const poll = () => (document.querySelectorAll('li.repo').length === 10 ? res(performance.now() - t0) : performance.now() - t0 > 5000 ? res(5000) : setTimeout(poll, 0)); poll(); })`);
 medidas.buscaVinteGruposMs = Math.round(busca);
 t.check('20 grupos: a busca responde (meta: 100 ms; folga para máquina lenta e CI: 400 ms)', busca < 400, Math.round(busca));
+// arrastar (#385): pegar um repositório pela alça e passar por 60 destinos (grupos e cartões); cada passo é o tempo até o próximo quadro já com o destino marcado
+await t.ev(`(() => { const i = document.querySelector('.conn__search'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+await t.until(`document.querySelectorAll('li.repo').length === ${N}`, 10000);
+await sleep(800);
+const arraste = await t.ev(`(async () => {
+  const dt = new DataTransfer();
+  const fire = (el, type) => el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, dataTransfer: dt }));
+  const src = document.querySelector('li.repo [data-testid="home-grip"]');
+  fire(src, 'dragstart');
+  await new Promise((r) => setTimeout(r, 50));
+  const secs = [...document.querySelectorAll('.sec[data-group]')];
+  const steps = [];
+  for (let i = 0; i < 60; i++) {
+    const s = secs[(i * 7) % secs.length];
+    const target = i % 2 ? s : s.querySelectorAll('li.repo')[i % 3] ?? s;
+    const t0 = performance.now();
+    fire(target, 'dragover');
+    await new Promise((r) => requestAnimationFrame(r));
+    steps.push(performance.now() - t0);
+  }
+  const marked = !!document.querySelector('.conn').dataset.over;
+  fire(src, 'dragend');
+  return { steps, marked };
+})()`);
+const passos = arraste.steps.slice(2);
+medidas.arrastarVinteGrupos = { p95PassoMs: Math.round(p95(passos)), piorPassoMs: Math.round(Math.max(0, ...passos)), passos: passos.length };
+t.check('20 grupos: arrastar sobre 60 destinos acompanha o mouse (meta: um quadro, 16 ms; folga para máquina lenta e CI: p95 abaixo de 100 ms)', arraste.marked && passos.length > 50 && p95(passos) < 100, medidas.arrastarVinteGrupos);
 await t.ev(`localStorage.removeItem('gitnexus.home')`);
 await t.shot('home-200');
 writeFileSync(join(OUT, 'medidas-home-200.json'), JSON.stringify(medidas, null, 2));

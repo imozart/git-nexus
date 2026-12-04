@@ -29,6 +29,8 @@ export type RepoGroupAction =
   | { type: 'rename'; id: string; name: string }
   | { type: 'delete'; id: string }
   | { type: 'move'; id: string; by: -1 | 1 }
+  /** Põe o grupo na posição `index` (contada depois de tirá-lo de onde está): arrastar o título. */
+  | { type: 'moveTo'; id: string; index: number }
   | { type: 'assign'; id: string; repoIds: string[]; on: boolean }
   /** Troca o conteúdo do grupo. */
   | { type: 'replace'; id: string; repoIds: string[] }
@@ -150,6 +152,14 @@ export function applyRepoGroupAction(d: RepoGroups, a: RepoGroupAction, newId: (
       if (j < 0 || j >= d.groups.length) return d;
       const groups = [...d.groups];
       [groups[i], groups[j]] = [groups[j]!, groups[i]!];
+      return { ...d, groups };
+    }
+    case 'moveTo': {
+      const i = at(a.id);
+      const j = Math.max(0, Math.min(d.groups.length - 1, Math.trunc(Number(a.index) || 0)));
+      if (i === j) return d;
+      const groups = d.groups.filter((_, k) => k !== i);
+      groups.splice(j, 0, d.groups[i]!);
       return { ...d, groups };
     }
     case 'assign': {

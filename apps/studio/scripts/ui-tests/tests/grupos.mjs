@@ -158,7 +158,7 @@ const drag = (repo, from, to, ctrl = false) => t.ev(`(async () => {
   ev(src, 'dragstart');
   const ok = ev(dst, 'dragover');
   await new Promise((r) => setTimeout(r, 60));
-  const marked = dst.classList.contains('sec--over');
+  const marked = document.querySelector('.conn').dataset.over === dst.dataset.section;
   if (ok) ev(dst, 'drop');
   ev(src, 'dragend');
   await new Promise((r) => setTimeout(r, 400));

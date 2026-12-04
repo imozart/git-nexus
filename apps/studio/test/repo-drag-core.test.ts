@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RepositoryMeta } from '@git-nexus/git-core/pure';
-import { cardMakesGroup, dropAction, newGroupAction, readDrag } from '../src/entrypoints/renderer/repo-drag-core';
+import { cardMakesGroup, dropAction, dropTargets, groupMoveIndex, newGroupAction, readDrag } from '../src/entrypoints/renderer/repo-drag-core';
 import type { HomeSection } from '../src/entrypoints/renderer/home-core';
 
 const repo = (id: string) => ({ id }) as RepositoryMeta;
@@ -38,6 +38,33 @@ describe('criar um grupo arrastando (#385)', () => {
   it('em "Novo grupo": só o que foi arrastado', () => expect(newGroupAction({ ids: ['a', 'c'] }, 'N', false)).toEqual({ type: 'create', name: 'N', repoIds: ['a', 'c'] }));
   it('sobre ele mesmo (ou sobre um dos selecionados que vão junto) não faz nada', () => {
     expect(newGroupAction({ ids: ['a', 'b'] }, 'N', false, ['b'])).toBeNull();
+  });
+});
+
+describe('arrastar pelo teclado: os destinos (#385)', () => {
+  const card = (id: string) => ({ id, name: id, ids: [id] });
+  it('na ordem da tela, só os que fazem algo, e "Novo grupo" por último', () => {
+    const list = dropTargets({ ids: ['a'], from: 'x' }, [
+      { section: sec('favorites', 'f'), cards: [card('f')] },
+      { section: group('x'), cards: [card('a'), card('b')] },
+      { section: group('y'), cards: [card('c')] },
+      { section: sec('ungrouped', 'u', 'v'), cards: [card('u'), card('v')] },
+    ]);
+    expect(list.map((t) => t.key)).toEqual(['favorites', 'g:y', 'ungrouped', 'card:u', 'card:v', 'new']);
+  });
+  it('na visão Todos: só os cartões (e nunca ele mesmo)', () => {
+    const list = dropTargets({ ids: ['a'] }, [{ section: sec('rest', 'a', 'b'), cards: [card('a'), card('b')] }]);
+    expect(list).toEqual([{ kind: 'card', key: 'card:b', name: 'b', ids: ['b'] }, { kind: 'new', key: 'new' }]);
+  });
+});
+
+describe('mudar a ordem dos grupos: a posição final (#385)', () => {
+  const order = ['a', 'b', 'c', 'd'];
+  it('antes ou depois do grupo de baixo, contando que ele sai de onde estava', () => {
+    expect([groupMoveIndex(order, 'a', 'c', false), groupMoveIndex(order, 'a', 'c', true), groupMoveIndex(order, 'd', 'a', false), groupMoveIndex(order, 'd', 'b', true)]).toEqual([1, 2, 0, 2]);
+  });
+  it('soltar onde já está, ou sobre ele mesmo, não muda nada', () => {
+    expect([groupMoveIndex(order, 'b', 'c', false), groupMoveIndex(order, 'b', 'a', true), groupMoveIndex(order, 'b', 'b', true), groupMoveIndex(order, 'z', 'a', true)]).toEqual([null, null, null, null]);
   });
 });
 
