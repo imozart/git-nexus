@@ -199,3 +199,103 @@ export function cleanupReport(targets: readonly CleanupTarget[], info: { repo: s
     '',
   ].join('\n');
 }
+
+// --- limpeza em grupo (#309): vários repositórios, cada um com a sua base e as suas proteções ---
+
+/** A prévia de um repositório do grupo: a lista, ou o motivo de não ter lista (pasta sumiu, não é repositório…). */
+export interface GroupCleanupRepo {
+  repoId: string;
+  name: string;
+  path: string;
+  list?: CleanupList;
+  error?: string;
+}
+/** O que apagar num repositório do grupo. */
+export interface GroupCleanupItem {
+  repoId: string;
+  base: string;
+  targets: CleanupTarget[];
+}
+/** O andamento da limpeza em grupo: uma branch apagada (`result`) ou uma mudança no repositório (`state`). */
+export interface GroupCleanupEvent {
+  id: string;
+  repoId: string;
+  result?: CleanupItemResult;
+  /** `waiting`: o servidor pediu para esperar (limite de pedidos); o app espera e tenta de novo uma vez. */
+  state?: 'running' | 'done' | 'failed' | 'stopped' | 'waiting';
+  message?: string;
+}
+export interface GroupCleanupRepoResult {
+  repoId: string;
+  name: string;
+  results: CleanupItemResult[];
+  error?: string;
+}
+export interface GroupCleanupRun {
+  /** O relatório único do grupo, gravado antes da primeira exclusão. */
+  report: string;
+  reportText: string;
+  repos: GroupCleanupRepoResult[];
+}
+/** Uma limpeza de grupo feita: aponta para o registro de cada repositório (cada um com o seu Desfazer). */
+export interface GroupCleanupRecord {
+  id: string;
+  at: string;
+  group: string;
+  report: string;
+  repos: { repoId: string; name: string; path: string; record: string }[];
+}
+
+/** Desfazer a limpeza de um grupo: o que voltou em cada repositório (ou por que não deu). */
+export interface GroupUndoResult {
+  repoId: string;
+  name: string;
+  results: BranchRestoreResult[];
+  error?: string;
+}
+
+/** Lê um registro de limpeza de grupo. Arquivo torto devolve `null`. */
+export function parseGroupCleanupRecord(raw: unknown): GroupCleanupRecord | null {
+  const o = raw as Partial<GroupCleanupRecord> | null;
+  if (!o || typeof o.id !== 'string' || !/^[\w-]+$/.test(o.id) || typeof o.at !== 'string' || typeof o.group !== 'string' || typeof o.report !== 'string' || !Array.isArray(o.repos)) return null;
+  const repos = o.repos.filter(
+    (r): r is GroupCleanupRecord['repos'][number] => !!r && typeof r.repoId === 'string' && typeof r.name === 'string' && typeof r.path === 'string' && typeof r.record === 'string' && /^[\w-]+$/.test(r.record),
+  );
+  return repos.length ? { id: o.id, at: o.at, group: o.group, report: o.report, repos } : null;
+}
+
+/** O servidor de um endereço de remoto (`github.com`), para não apagar em dois repositórios do mesmo servidor ao mesmo tempo. Sem servidor: o próprio texto. */
+export function remoteHost(url: string): string {
+  const u = url.trim();
+  // "servidor:caminho" (scp) precisa de pelo menos duas letras antes do ":": "C:\pasta" é um disco do Windows, não um servidor
+  const m = /^[a-z][\w+.-]*:\/\/(?:[^@/]*@)?([^/:?#]+)/i.exec(u) ?? /^(?:[^@/\s]+@)?([^/:\s\\]{2,}):(?![/\\])/.exec(u);
+  return (m?.[1] ?? u).toLowerCase();
+}
+
+/** O servidor pediu para esperar (limite de pedidos)? */
+export const isRateLimited = (text: string): boolean => /rate limit|too many requests|\b429\b|secondary rate/i.test(text);
+
+/** O relatório único do grupo, por repositório: a pasta (os comandos rodam dentro dela), e por branch o SHA e o comando de restauração. */
+export function groupCleanupReport(repos: readonly { name: string; path: string; base: string; targets: readonly CleanupTarget[] }[], info: { group: string; at: Date }): string {
+  const total = repos.reduce((n, r) => n + r.targets.length, 0);
+  return [
+    `# ${tm('cleanup.group.reportTitle', { group: info.group })}`,
+    '',
+    `- ${tm('cleanup.report.when')}: ${info.at.toISOString()}`,
+    `- ${tm('cleanup.group.reportCount', { repos: repos.length, branches: total })}`,
+    '',
+    tm('cleanup.group.howTo'),
+    ...repos.flatMap((r) => [
+      '',
+      `## ${cell(r.name)}`,
+      '',
+      `- ${tm('cleanup.group.folder')}: \`${r.path}\``,
+      `- ${tm('cleanup.report.base')}: \`${r.base}\``,
+      '',
+      `| ${tm('cleanup.report.col.branch')} | ${tm('cleanup.report.col.reason')} | SHA | ${tm('cleanup.report.col.restore')} |`,
+      '|---|---|---|---|',
+      ...r.targets.map((t) => `| ${cell(t.kind === 'local' ? t.name : `${t.remote}/${t.name}`)} | ${cell(reasonText(t.reason))} | \`${t.sha}\` | \`${cell(restoreCommand(t))}\` |`),
+    ]),
+    '',
+  ].join('\n');
+}

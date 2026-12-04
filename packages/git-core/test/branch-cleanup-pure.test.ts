@@ -1,5 +1,39 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PROTECTED, blockOf, candidate, cleanupReport, isValidPattern, matchesPattern, parseCleanupRecord, restoreCommand } from '../src/index.js';
+import { DEFAULT_PROTECTED, blockOf, candidate, cleanupReport, groupCleanupReport, isRateLimited, isValidPattern, matchesPattern, parseCleanupRecord, parseGroupCleanupRecord, remoteHost, restoreCommand } from '../src/index.js';
+
+describe('limpeza em grupo (#309): o servidor, o limite de pedidos e o relatório único', () => {
+  it.each([
+    ['https://github.com/dono/api.git', 'github.com'],
+    ['https://token@GitLab.Empresa.com:8443/g/api', 'gitlab.empresa.com'],
+    ['ssh://git@git.exemplo.com:2222/time/api.git', 'git.exemplo.com'],
+    ['git@github.com:dono/api.git', 'github.com'],
+    ['C:\\repos\\remoto.git', 'c:\\repos\\remoto.git'],
+    ['/srv/git/api.git', '/srv/git/api.git'],
+  ])('%s fica no servidor %s', (url, host) => expect(remoteHost(url)).toBe(host));
+  it('o servidor pediu para esperar', () => {
+    expect(['API rate limit exceeded', 'The requested URL returned error: 429', 'Too Many Requests', 'secondary rate limit'].every(isRateLimited)).toBe(true);
+    expect(['protected branch', 'pre-receive hook declined', 'error 4290 no disco'].some(isRateLimited)).toBe(false);
+  });
+  it('o relatório único tem uma seção por repositório, com a pasta e os comandos', () => {
+    const sha = 'd'.repeat(40);
+    const md = groupCleanupReport(
+      [
+        { name: 'api', path: 'C:/r/api', base: 'origin/main', targets: [{ kind: 'local', name: 'feat/a', sha, reason: 'merged' }] },
+        { name: 'loja', path: 'C:/r/loja', base: 'origin/main', targets: [{ kind: 'remote', name: 'feat/b', remote: 'origin', sha, reason: 'equivalent' }] },
+      ],
+      { group: 'Backend', at: new Date('2026-12-04T10:00:00Z') },
+    );
+    expect(md).toContain('# Limpeza de branches do grupo Backend: como restaurar');
+    expect(md).toContain('Repositórios: 2. Branches: 2.');
+    expect(md).toMatch(/## api\n\n- Pasta: `C:\/r\/api`/);
+    expect(md).toContain(`\`git push origin ${sha}:refs/heads/feat/b\``);
+  });
+  it('o registro do grupo: lê o que serve e recusa o torto', () => {
+    const ok = { id: 'x1', at: 'a', group: 'Backend', report: 'r.md', repos: [{ repoId: '1', name: 'api', path: 'C:/r/api', record: 'x1' }, { repoId: '2', name: 'x', path: 'p', record: '../fora' }] };
+    expect(parseGroupCleanupRecord(ok)?.repos.map((r) => r.name)).toEqual(['api']);
+    expect([parseGroupCleanupRecord(null), parseGroupCleanupRecord({ ...ok, id: '../x' }), parseGroupCleanupRecord({ ...ok, repos: [] })]).toEqual([null, null, null]);
+  });
+});
 
 describe('o registro de uma limpeza (para desfazer)', () => {
   const sha = 'c'.repeat(40);

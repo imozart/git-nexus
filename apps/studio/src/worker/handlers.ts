@@ -181,7 +181,18 @@ import {
   deleteBranches,
   listCleanableBranches,
   parseCleanupRecord,
+  parseGroupCleanupRecord,
+  groupCleanupReport,
+  isRateLimited,
+  remoteHost,
   restoreBranches,
+  type GroupCleanupEvent,
+  type GroupCleanupItem,
+  type GroupCleanupRecord,
+  type GroupCleanupRepo,
+  type GroupCleanupRepoResult,
+  type GroupCleanupRun,
+  type GroupUndoResult,
   type BranchRestoreResult,
   type CleanupRecord,
   type BranchCleanupEvent,
@@ -225,9 +236,10 @@ export type HandlerEvent =
   | { event: 'searchIndex'; data: SearchIndexInfo }
   | { event: 'batchItem'; data: BatchItemEvent }
   | { event: 'batchDone'; data: BatchDoneEvent }
-  | { event: 'branchCleanup'; data: BranchCleanupEvent };
+  | { event: 'branchCleanup'; data: BranchCleanupEvent }
+  | { event: 'groupCleanup'; data: GroupCleanupEvent };
 
-export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void = () => undefined, opts: { indexRule?: Partial<IndexRule> } = {}): Record<WorkerMethod, (...args: any[]) => Promise<unknown>> {
+export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void = () => undefined, opts: { indexRule?: Partial<IndexRule>; rateWaitMs?: number } = {}): Record<WorkerMethod, (...args: any[]) => Promise<unknown>> {
   /** Buscas em andamento: `cancelSearch` e uma busca nova com o mesmo id encerram o processo do git de verdade. */
   const searches = new Map<string, AbortController>();
   /** Limpezas de branches em andamento (#297): `stopCleanBranches` para a que tem o id. */
@@ -235,6 +247,33 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
   /** A pasta dos relatórios e registros de limpeza de um repositório: o nome dele e um pedaço do hash do caminho, para dois "api" não se misturarem. */
   const cleanupDir = (repoPath: string): string =>
     join(dataDir, 'branch-cleanup', `${basename(repoPath).replace(/[^\w.-]+/g, '_').slice(0, 60) || 'repo'}-${createHash('sha1').update(resolve(repoPath)).digest('hex').slice(0, 8)}`);
+  /** Guarda, ao lado do relatório, o que foi apagado de fato: é o que o histórico de operações desfaz. Nada apagado: nada guardado. */
+  async function saveCleanupRecord(repoPath: string, stamp: string, base: string, report: string, results: readonly { state: string; target: CleanupTarget }[]): Promise<boolean> {
+    const deleted = results.filter((r) => r.state === 'deleted').map((r) => r.target);
+    if (!deleted.length) return false;
+    const record: CleanupRecord = { id: stamp, at: new Date().toISOString(), base, report, deleted, undone: {} };
+    await mkdir(cleanupDir(repoPath), { recursive: true });
+    await writeFile(join(cleanupDir(repoPath), `${stamp}.json`), JSON.stringify(record, null, 2), 'utf8');
+    return true;
+  }
+  /** Desfaz uma parte (locais ou remotas) de uma limpeza guardada. Cada parte só uma vez. */
+  async function undoRecord(repoPath: string, id: string, kind: 'local' | 'remote'): Promise<BranchRestoreResult[]> {
+    if (!/^[\w-]+$/.test(id) || (kind !== 'local' && kind !== 'remote')) throw new Error(tm('cleanup.undo.gone'));
+    const file = join(cleanupDir(repoPath), `${id}.json`);
+    const record = parseCleanupRecord(await readFile(file, 'utf8').then(JSON.parse).catch(() => null));
+    if (!record) throw new Error(tm('cleanup.undo.gone'));
+    if (record.undone[kind]) throw new Error(tm('cleanup.undo.already'));
+    const results = await restoreBranches(repoPath, record.deleted.filter((t) => t.kind === kind));
+    record.undone[kind] = new Date().toISOString();
+    await writeFile(file, JSON.stringify(record, null, 2), 'utf8');
+    return results;
+  }
+  /** Limpezas de grupo em andamento (#309): `stopGroupCleanup` para a que tem o id. */
+  const groupCleanups = new Map<string, AbortController>();
+  /** A pasta dos relatórios de um grupo. */
+  const groupDir = (group: string): string => join(dataDir, 'branch-cleanup', `grupo-${group.replace(/[^\w.-]+/g, '_').slice(0, 60) || 'grupo'}`);
+  /** Quanto esperar quando o servidor pede (limite de pedidos). Os testes usam pouco. */
+  const rateWaitMs = opts.rateWaitMs ?? 60_000;
   /** Buscas na história em andamento (fase 9 da #233): o mesmo id reiniciado ou `cancelSearch` encerram o `git log` de verdade. */
   const histories = new Map<string, AbortController>();
   /** Índices de busca persistentes (fase 10 da #233): um por repositório, na pasta de dados. As buscas os consultam; a construção corre em segundo plano neste worker. */
@@ -464,12 +503,7 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
           signal: ac.signal,
           onProgress: (result, done, total) => emit({ event: 'branchCleanup', data: { id: key, result, done, total } }),
         });
-        // o que foi apagado de fato fica guardado ao lado do relatório: é o que o histórico de operações desfaz
-        const deleted = run.results.filter((r) => r.state === 'deleted').map((r) => r.target);
-        if (deleted.length) {
-          const record: CleanupRecord = { id: stamp, at: new Date().toISOString(), base: String(base), report: run.report, deleted, undone: {} };
-          await writeFile(join(cleanupDir(repoPath), `${stamp}.json`), JSON.stringify(record, null, 2), 'utf8');
-        }
+        await saveCleanupRecord(repoPath, stamp, String(base), run.report, run.results);
         return { ...run, reportText: await readFile(run.report, 'utf8') };
       } finally {
         if (cleanups.get(key) === ac) cleanups.delete(key);
@@ -488,17 +522,165 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
       }
       return out.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 20);
     },
-    undoBranchCleanup: (repoPath: string, id: string, kind: 'local' | 'remote'): Promise<BranchRestoreResult[]> =>
+    undoBranchCleanup: (repoPath: string, id: string, kind: 'local' | 'remote'): Promise<BranchRestoreResult[]> => serial(() => undoRecord(repoPath, String(id), kind)),
+    // --- limpeza em grupo (#309): cada repositório com a sua base e as suas proteções ---
+    planGroupCleanup: async (repoIds: string[], opts: Omit<CleanupOptions, 'base' | 'remote'>): Promise<GroupCleanupRepo[]> => {
+      const repos = await fromCatalog(repoIds);
+      const out: GroupCleanupRepo[] = [];
+      const extra = Array.isArray(opts?.protected) ? opts.protected : [];
+      let i = 0;
+      const worker = async (): Promise<void> => {
+        while (i < repos.length) {
+          const at = i++;
+          const r = repos[at]!;
+          try {
+            await access(r.path).catch(() => {
+              throw new Error(tm('cleanup.group.missing'));
+            });
+            const team = (await readRepoPolicy(r.path)).branches.protected;
+            const ask = (scope: CleanupOptions['scope']) => listCleanableBranches(r.path, { scope, includeSquashed: !!opts?.includeSquashed, prune: !!opts?.prune, protected: [...team, ...extra] });
+            // "as duas" num repositório sem remoto: vale só a parte local
+            const list = await ask(opts?.scope ?? 'local').catch((e: unknown) => (opts?.scope === 'both' ? ask('local') : Promise.reject(e)));
+            out[at] = { repoId: r.id, name: r.name, path: r.path, list };
+          } catch (e) {
+            out[at] = { repoId: r.id, name: r.name, path: r.path, error: e instanceof Error ? e.message : String(e) };
+          }
+        }
+      };
+      await Promise.all(Array.from({ length: Math.min(3, repos.length) }, worker));
+      return out;
+    },
+    cleanGroupBranches: async (items: GroupCleanupItem[], group: string, id: string): Promise<GroupCleanupRun> => {
+      const key = String(id);
+      groupCleanups.get(key)?.abort();
+      const ac = new AbortController();
+      groupCleanups.set(key, ac);
+      try {
+        const catalog = new Map((await loadRepos()).map((r) => [r.id, r]));
+        const list = (Array.isArray(items) ? items : []).flatMap((it) => {
+          const repo = catalog.get(String(it?.repoId));
+          return repo && Array.isArray(it.targets) && it.targets.length ? [{ repo, base: String(it.base ?? ''), targets: it.targets }] : [];
+        });
+        const name = String(group ?? '').trim() || 'grupo';
+        const stamp = new Date().toISOString().replace(/[:.]/g, '-');
+        // o relatório único sai antes da primeira exclusão, com todos os repositórios
+        await mkdir(groupDir(name), { recursive: true });
+        const report = join(groupDir(name), `${stamp}.md`);
+        await writeFile(report, groupCleanupReport(list.map((x) => ({ name: x.repo.name, path: x.repo.path, base: x.base, targets: x.targets })), { group: name, at: new Date() }), 'utf8');
+        // o servidor de cada um que apaga remotas: dois do mesmo servidor nunca ao mesmo tempo
+        const hosts = new Map<string, string>();
+        for (const x of list) {
+          const remote = x.targets.find((t) => t.kind === 'remote')?.remote;
+          if (!remote) continue;
+          const url = await runGit(x.repo.path, ['remote', 'get-url', remote], { check: false }).catch(() => null);
+          hosts.set(x.repo.id, remoteHost(url?.stdout.trim() || remote));
+        }
+        const results: GroupCleanupRepoResult[] = list.map((x) => ({ repoId: x.repo.id, name: x.repo.name, results: [] }));
+        const records: GroupCleanupRecord['repos'] = [];
+        const runOne = async (x: (typeof list)[number], out: GroupCleanupRepoResult): Promise<void> => {
+          const ev = (e: Omit<GroupCleanupEvent, 'id' | 'repoId'>): void => emit({ event: 'groupCleanup', data: { id: key, repoId: x.repo.id, ...e } });
+          if (ac.signal.aborted) {
+            out.results = x.targets.map((t) => ({ target: t, state: 'stopped' as const, message: tm('cleanup.state.stopped') }));
+            ev({ state: 'stopped' });
+            return;
+          }
+          ev({ state: 'running' });
+          try {
+            await access(x.repo.path).catch(() => {
+              throw new Error(tm('cleanup.group.missing'));
+            });
+            const del = (targets: CleanupTarget[], suffix: string) =>
+              deleteBranches(x.repo.path, targets, { reportPath: join(cleanupDir(x.repo.path), `${stamp}${suffix}.md`), base: x.base, signal: ac.signal, onProgress: (result) => ev({ result }) });
+            let all = (await del(x.targets, '')).results;
+            // o servidor pediu para esperar: espera e tenta de novo, uma vez, só as que ele recusou por isso
+            const limited = all.filter((r) => r.target.kind === 'remote' && (r.state === 'failed' || r.state === 'refused') && isRateLimited(r.message));
+            if (limited.length && !ac.signal.aborted) {
+              ev({ state: 'waiting', message: tm('cleanup.group.waiting') });
+              await new Promise<void>((res) => {
+                const tmr = setTimeout(res, rateWaitMs);
+                ac.signal.addEventListener('abort', () => (clearTimeout(tmr), res()), { once: true });
+              });
+              if (!ac.signal.aborted) {
+                const again = (await del(limited.map((r) => r.target), '-2')).results;
+                all = all.map((r) => again.find((a) => a.target.kind === r.target.kind && a.target.name === r.target.name) ?? r);
+              }
+            }
+            out.results = all;
+            if (await saveCleanupRecord(x.repo.path, stamp, x.base, report, all)) records.push({ repoId: x.repo.id, name: x.repo.name, path: x.repo.path, record: stamp });
+            ev({ state: all.some((r) => r.state === 'failed') ? 'failed' : all.some((r) => r.state === 'stopped') ? 'stopped' : 'done' });
+          } catch (e) {
+            out.error = e instanceof Error ? e.message : String(e);
+            out.results = x.targets.map((t) => ({ target: t, state: 'failed' as const, message: out.error! }));
+            ev({ state: 'failed', message: out.error });
+          }
+        };
+        // até dois repositórios ao mesmo tempo, nunca dois que apagam no mesmo servidor (os limites do provedor)
+        await new Promise<void>((done) => {
+          const pending = list.map((_, k) => k);
+          const busy = new Set<string>();
+          let active = 0;
+          const pump = (): void => {
+            if (!pending.length && !active) return done();
+            for (let k = 0; k < pending.length && active < 2; ) {
+              const at = pending[k]!;
+              const host = hosts.get(list[at]!.repo.id);
+              if (host && busy.has(host)) {
+                k++;
+                continue;
+              }
+              pending.splice(k, 1);
+              active++;
+              if (host) busy.add(host);
+              void runOne(list[at]!, results[at]!).finally(() => {
+                active--;
+                if (host) busy.delete(host);
+                pump();
+              });
+            }
+          };
+          pump();
+        });
+        if (records.length) {
+          const rec: GroupCleanupRecord = { id: stamp, at: new Date().toISOString(), group: name, report, repos: records };
+          await writeFile(join(groupDir(name), `${stamp}.json`), JSON.stringify(rec, null, 2), 'utf8');
+        }
+        return { report, reportText: await readFile(report, 'utf8'), repos: results };
+      } finally {
+        if (groupCleanups.get(key) === ac) groupCleanups.delete(key);
+      }
+    },
+    stopGroupCleanup: async (id: string) => {
+      groupCleanups.get(String(id))?.abort();
+    },
+    /** As limpezas de grupo feitas (as 20 mais novas), de todos os grupos. */
+    listGroupCleanups: async (): Promise<GroupCleanupRecord[]> => {
+      const root = join(dataDir, 'branch-cleanup');
+      const dirs = (await readdir(root).catch(() => [] as string[])).filter((d) => d.startsWith('grupo-'));
+      const out: GroupCleanupRecord[] = [];
+      for (const d of dirs)
+        for (const n of (await readdir(join(root, d)).catch(() => [] as string[])).filter((x) => x.endsWith('.json'))) {
+          const r = parseGroupCleanupRecord(await readFile(join(root, d, n), 'utf8').then(JSON.parse).catch(() => null));
+          if (r) out.push(r);
+        }
+      return out.sort((a, b) => b.at.localeCompare(a.at)).slice(0, 20);
+    },
+    /** Desfaz a limpeza inteira do grupo: em cada repositório, a parte pedida que ainda não foi desfeita. A falha de um não para os outros. */
+    undoGroupCleanup: (id: string, group: string, kind: 'local' | 'remote'): Promise<GroupUndoResult[]> =>
       serial(async () => {
-        if (!/^[\w-]+$/.test(String(id)) || (kind !== 'local' && kind !== 'remote')) throw new Error(tm('cleanup.undo.gone'));
-        const file = join(cleanupDir(repoPath), `${id}.json`);
-        const record = parseCleanupRecord(await readFile(file, 'utf8').then(JSON.parse).catch(() => null));
-        if (!record) throw new Error(tm('cleanup.undo.gone'));
-        if (record.undone[kind]) throw new Error(tm('cleanup.undo.already'));
-        const results = await restoreBranches(repoPath, record.deleted.filter((t) => t.kind === kind));
-        record.undone[kind] = new Date().toISOString();
-        await writeFile(file, JSON.stringify(record, null, 2), 'utf8');
-        return results;
+        if (!/^[\w-]+$/.test(String(id))) throw new Error(tm('cleanup.undo.groupGone'));
+        const rec = parseGroupCleanupRecord(await readFile(join(groupDir(String(group ?? '').trim() || 'grupo'), `${id}.json`), 'utf8').then(JSON.parse).catch(() => null));
+        if (!rec) throw new Error(tm('cleanup.undo.groupGone'));
+        const out: GroupUndoResult[] = [];
+        for (const r of rec.repos) {
+          try {
+            out.push({ repoId: r.repoId, name: r.name, results: await undoRecord(r.path, r.record, kind) });
+          } catch (e) {
+            // a parte já desfeita (pelo histórico do próprio repositório) não é erro
+            const msg = e instanceof Error ? e.message : String(e);
+            out.push({ repoId: r.repoId, name: r.name, results: [], ...(msg === tm('cleanup.undo.already') ? {} : { error: msg }) });
+          }
+        }
+        return out;
       }),
     stopBatch: async (id: string, repoId?: string | null) => {
       batches.stop(String(id), repoId == null ? undefined : String(repoId));

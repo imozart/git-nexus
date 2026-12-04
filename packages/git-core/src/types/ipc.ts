@@ -1,6 +1,6 @@
 import type { RepoGroupAction, RepoGroups } from '../repo-groups.js';
 import type { BatchAction, BatchDoneEvent, BatchItemEvent, BatchPlanItem } from '../batch-pure.js';
-import type { BranchCleanupEvent, BranchRestoreResult, CleanupList, CleanupOptions, CleanupRecord, CleanupRunDone, CleanupTarget } from '../branch-cleanup-pure.js';
+import type { BranchCleanupEvent, BranchRestoreResult, CleanupList, CleanupOptions, CleanupRecord, CleanupRunDone, CleanupTarget, GroupCleanupEvent, GroupCleanupItem, GroupCleanupRecord, GroupCleanupRepo, GroupCleanupRun, GroupUndoResult } from '../branch-cleanup-pure.js';
 import type { HealthBrief, HealthInfo, HealthOption, HealthOptimized } from '../health-pure.js';
 import type { GroupsExport, GroupsImportPlan } from '../repo-groups-file.js';
 import type { AskpassRequest } from '../askpass-pure.js';
@@ -166,6 +166,19 @@ export interface GitNexusIPC {
   listBranchCleanups(repoPath: string): Promise<CleanupRecord[]>;
   /** Desfaz uma limpeza: recria as locais (`local`) ou republica as remotas (`remote`), no mesmo SHA. Cada parte só uma vez. */
   undoBranchCleanup(repoPath: string, id: string, kind: 'local' | 'remote'): Promise<BranchRestoreResult[]>;
+  /** Limpeza em grupo (#309): a prévia de cada repositório, com a base e as protegidas de cada um. Um repositório com problema não para os outros. */
+  planGroupCleanup(repoIds: string[], opts: Omit<CleanupOptions, 'base' | 'remote'>): Promise<GroupCleanupRepo[]>;
+  /**
+   * Apaga as escolhidas em cada repositório. Antes grava o relatório único do grupo. Até dois repositórios ao mesmo tempo, nunca dois do mesmo
+   * servidor. O andamento chega por `onGroupCleanup`. Cada repositório ganha a sua entrada no histórico de operações.
+   */
+  cleanGroupBranches(items: GroupCleanupItem[], group: string, id: string): Promise<GroupCleanupRun>;
+  /** Para a limpeza em grupo `id`: o que já começou num repositório termina, e o resto não é apagado. */
+  stopGroupCleanup(id: string): Promise<void>;
+  /** As limpezas de grupo feitas (as 20 mais novas). */
+  listGroupCleanups(): Promise<GroupCleanupRecord[]>;
+  /** Desfaz a limpeza inteira de um grupo: as locais (`local`) ou as remotas (`remote`) de todos os repositórios. */
+  undoGroupCleanup(id: string, group: string, kind: 'local' | 'remote'): Promise<GroupUndoResult[]>;
   /** Quais repositórios do catálogo são worktrees do mesmo repositório. */
   getRepoFamilies(): Promise<RepoFamilies>;
   /** Grupos e favoritos do catálogo. */
@@ -1660,6 +1673,8 @@ export interface GitNexusApi extends GitNexusIPC {
   onBatchDone(cb: (e: BatchDoneEvent) => void): () => void;
   /** O andamento de uma limpeza de branches (`cleanBranches`). */
   onBranchCleanup(cb: (e: BranchCleanupEvent) => void): () => void;
+  /** O andamento de uma limpeza em grupo (`cleanGroupBranches`). */
+  onGroupCleanup(cb: (e: GroupCleanupEvent) => void): () => void;
   /** Lotes e fim de uma busca na história (`startHistorySearch`). */
   onHistoryBatch(cb: (e: HistoryBatchEvent) => void): () => void;
   onHistoryDone(cb: (e: HistoryDone) => void): () => void;

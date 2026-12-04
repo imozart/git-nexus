@@ -209,7 +209,11 @@ function pushResult(t: CleanupTarget, out: string): CleanupItemResult {
   if (line?.startsWith('-')) return { target: t, state: 'deleted', message: tm('cleanup.state.deleted') };
   const why = line?.split('\t')[2] ?? '';
   if (/stale info|fetch first/i.test(why)) return { target: t, state: 'changed', message: tm('cleanup.state.changedRemote') };
-  if (/remote rejected|protected|declined/i.test(why)) return { target: t, state: 'refused', message: tm('cleanup.state.refusedRemote', { why: why.replace(/^\[remote rejected\]\s*/, '').replace(/^\((.*)\)$/, '$1') || '?' }) };
+  if (/remote rejected|protected|declined/i.test(why)) {
+    // o servidor explica a recusa nas linhas "remote: …" (branch protegida, limite de pedidos): isso diz mais que o código do Git
+    const says = lines(out).filter((l) => /^remote:/i.test(l)).map((l) => l.replace(/^remote:\s*/i, '')).filter((l) => l && !/^To /.test(l)).join(' ').slice(0, 300);
+    return { target: t, state: 'refused', message: tm('cleanup.state.refusedRemote', { why: says || why.replace(/^\[remote rejected\]\s*/, '').replace(/^\((.*)\)$/, '$1') || '?' }) };
+  }
   const err = lines(out).find((l) => /^(fatal|error):/i.test(l))?.replace(/^(fatal|error):\s*/i, '');
   return { target: t, state: 'failed', message: err ?? (why || tm('cleanup.state.failed')) };
 }
