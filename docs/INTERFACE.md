@@ -415,3 +415,12 @@ O mesmo arquivo trava a **tipografia** (bloco `tipografia`): `font-family` e `fo
 - **Desfazer:** o Git não registra a exclusão de uma branch no reflog do HEAD, então o histórico de operações não a veria. Ao lado de cada relatório, o worker grava `<data>.json` (`CleanupRecord`) só com as branches apagadas de fato. `listBranchCleanups` lê esses arquivos e `undoBranchCleanup` chama `restoreBranches`. As locais e as remotas são duas partes, cada uma desfeita uma vez só. As remotas são sempre uma pergunta à parte (`OperationsPanel.vue`).
 - **A dica depois de merge ou pull:** `RepoView.onBranchChanged` chama `tips.offerMerged`, que conta as branches locais mergeadas e seguras (`listCleanableBranches`, sem squash) e no máximo uma vez por minuto em cada repositório. A regra de "uma dica por sessão" é a mesma das outras (`tips-core.ts`).
 - **Testes:** `branch-cleanup-pure.test.ts` e `branches-limpeza.test.ts` (git-core, Git de verdade com remoto bare), `branches-limpeza-worker.test.ts` (o worker, o evento e a pasta do relatório) e `branches-limpeza.mjs` (a tela).
+
+### Limpeza em grupo (#309)
+
+- **Reaproveita a de um repositório:** `planGroupCleanup` chama `listCleanableBranches` em cada repositório, com a base e o `.gitnexus.json` de cada um. Um repositório com problema (pasta apagada, sem remoto) vira um erro só dele.
+- **Ordem:** `cleanGroupBranches` grava primeiro o relatório único do grupo (`<pasta de dados>/branch-cleanup/grupo-<nome>/<data>.md`, `groupCleanupReport`). Depois roda até dois repositórios ao mesmo tempo, mas nunca dois que apagam no mesmo servidor (`remoteHost` do endereço de busca do remoto).
+- **Limite de pedidos:** se o servidor recusa com "rate limit" ou 429 (`isRateLimited`, que também lê as linhas `remote:` da resposta), o app avisa, espera e tenta de novo uma vez.
+- **Histórico:** cada repositório ganha o seu registro, como na limpeza de um repositório só, com o seu Desfazer. O grupo guarda um registro que aponta para eles (`GroupCleanupRecord`). `undoGroupCleanup` desfaz as locais (ou as remotas) de todos; a parte que um repositório já desfez sozinho não conta como erro.
+- **Evento:** `groupCleanup`, com o repositório e o estado (`running`, `waiting`, `done`, `failed`, `stopped`) ou o resultado de uma branch.
+- **Testes:** `limpeza-lote.test.ts` (Git de verdade: quatro repositórios, cada um com o seu remoto bare, e um que sumiu).
