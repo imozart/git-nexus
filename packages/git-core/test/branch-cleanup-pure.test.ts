@@ -73,4 +73,11 @@ describe('restaurar', () => {
     expect(md).toContain(`| origin/feat/b\\|c |`);
     expect(md.split('\n').filter((l) => l.startsWith('| ')).length).toBe(3);
   });
+  it('a barra invertida também é protegida: "\\|" no nome não abre uma coluna nova', () => {
+    const md = cleanupReport([{ kind: 'local', name: 'a\\|b', sha, reason: 'merged' }], { repo: 'r', base: 'main', at: new Date(0) });
+    const row = md.split('\n').find((l) => l.startsWith('| a'))!;
+    // a\|b vira a\\\|b: a barra dobrada e o | protegido; sobram as 5 barras de coluna da linha
+    expect(row.startsWith('| a\\\\\\|b |')).toBe(true);
+    expect(row.replace(/\\./g, '').split('|').length - 1).toBe(5);
+  });
 });

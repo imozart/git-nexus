@@ -58,7 +58,10 @@ beforeAll(() => {
   git(repo, 'merge', '-q', '--squash', 'feat/squash');
   git(repo, 'commit', '-q', '-m', 'squash feat/squash');
   branch('feat/rebase', 'r1.txt', 'r2.txt');
+  // a main anda antes: sem isso, numa máquina rápida a cópia sai no mesmo segundo e é o MESMO commit (mesmo SHA), e a branch fica "mergeada"
+  commit('base-anda.txt', 'outra coisa\n');
   git(repo, 'cherry-pick', 'main..feat/rebase');
+  expect(git(repo, 'rev-parse', 'main')).not.toBe(git(repo, 'rev-parse', 'feat/rebase'));
   branch('feat/aberta', 'x.txt');
   branch('release/1.0', 'rel.txt');
   git(repo, 'merge', '-q', '--no-ff', '-m', 'merge release', 'release/1.0');

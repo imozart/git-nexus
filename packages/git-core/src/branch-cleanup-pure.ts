@@ -94,8 +94,8 @@ export function restoreCommand(t: Pick<CleanupTarget, 'kind' | 'name' | 'remote'
 
 export const reasonText = (r: CleanupReason): string => (r === 'merged' ? tm('cleanup.reason.merged') : r === 'equivalent' ? tm('cleanup.reason.equivalent') : tm('cleanup.reason.gone'));
 
-/** `|` e quebras de linha estragariam a tabela em markdown. */
-const cell = (s: string): string => s.replace(/\|/g, '\\|').replace(/[\r\n]+/g, ' ');
+/** `|` e quebras de linha estragariam a tabela em markdown. A barra invertida vem antes: senão `\|` viraria `\\|`, e o `|` escaparia. */
+const cell = (s: string): string => s.replace(/\\/g, '\\\\').replace(/\|/g, '\\|').replace(/[\r\n]+/g, ' ');
 
 /** O relatório de restauração, em markdown: gravado ANTES da primeira exclusão. */
 export function cleanupReport(targets: readonly CleanupTarget[], info: { repo: string; base: string; at: Date }): string {
