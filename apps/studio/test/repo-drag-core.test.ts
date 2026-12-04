@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { RepositoryMeta } from '@git-nexus/git-core/pure';
-import { dropAction, readDrag } from '../src/entrypoints/renderer/repo-drag-core';
+import { cardMakesGroup, dropAction, newGroupAction, readDrag } from '../src/entrypoints/renderer/repo-drag-core';
 import type { HomeSection } from '../src/entrypoints/renderer/home-core';
 
 const repo = (id: string) => ({ id }) as RepositoryMeta;
@@ -24,6 +24,21 @@ describe('dropAction', () => {
     expect(dropAction({ ids: ['a'] }, sec('favorites', 'a'), false)).toBeNull();
   });
   it('em "Outros repositórios" não faz nada', () => expect(dropAction({ ids: ['a'] }, sec('rest'), false)).toBeNull());
+});
+
+describe('criar um grupo arrastando (#385)', () => {
+  it('sobre outro cartão só onde os repositórios estão soltos', () => {
+    expect((['rest', 'ungrouped', 'favorites', 'group'] as const).map(cardMakesGroup)).toEqual([true, true, false, false]);
+  });
+  it('sobre outro cartão: os dois no grupo novo; de um grupo, sai de lá; com Ctrl fica nos dois', () => {
+    expect(newGroupAction({ ids: ['a'] }, 'Novo grupo', false, ['b', 'b2'])).toEqual({ type: 'create', name: 'Novo grupo', repoIds: ['a', 'b', 'b2'] });
+    expect(newGroupAction({ ids: ['a'], from: 'x' }, 'N', false, ['b'])).toEqual({ type: 'create', name: 'N', repoIds: ['a', 'b'], from: 'x' });
+    expect(newGroupAction({ ids: ['a'], from: 'x' }, 'N', true, ['b'])).toEqual({ type: 'create', name: 'N', repoIds: ['a', 'b'] });
+  });
+  it('em "Novo grupo": só o que foi arrastado', () => expect(newGroupAction({ ids: ['a', 'c'] }, 'N', false)).toEqual({ type: 'create', name: 'N', repoIds: ['a', 'c'] }));
+  it('sobre ele mesmo (ou sobre um dos selecionados que vão junto) não faz nada', () => {
+    expect(newGroupAction({ ids: ['a', 'b'] }, 'N', false, ['b'])).toBeNull();
+  });
 });
 
 describe('readDrag', () => {

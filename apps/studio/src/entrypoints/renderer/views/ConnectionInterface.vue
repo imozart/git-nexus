@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { GnBadge, GnButton, GnIcon, GnIconButton, GnSegmented, GnSkeleton, GnTooltip } from '@git-nexus/ui-kit';
-import { formatBytes, syncState, type HealthBrief, type RepoGroup, type RepoGroupAction, type RepoSummary, type RepositoryMeta } from '@git-nexus/git-core/pure';
+import { formatBytes, freeGroupName, syncState, type HealthBrief, type RepoGroup, type RepoGroupAction, type RepoGroups, type RepoSummary, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { HOME_DENSITIES, HOME_FILTERS, HOME_SORTS, HOME_VIEWS, changesOf, defaultDir, homeRows, rowTargets, sectionTotals, type HomeDensity, type HomeFilter, type HomeRow, type HomeSection, type HomeSort, type HomeView } from '../home-core';
 import { dateLocale, t, type MessageKey } from '../i18n';
@@ -17,7 +17,7 @@ import ContextMenu, { type MenuItem } from '../components/ContextMenu.vue';
 import RepoCreateDialog from '../components/RepoCreateDialog.vue';
 import RepoGroupsDialog from '../components/RepoGroupsDialog.vue';
 import RepoGroupsTransfer from '../components/RepoGroupsTransfer.vue';
-import { REPO_DRAG_TYPE, dropAction, readDrag, type RepoDrag } from '../repo-drag-core';
+import { REPO_DRAG_TYPE, cardMakesGroup, dropAction, newGroupAction, readDrag, type RepoDrag } from '../repo-drag-core';
 import SyncIndicator from '../components/SyncIndicator.vue';
 
 const store = useRepositoriesStore();
@@ -219,7 +219,7 @@ async function onWtMenu(id: string): Promise<void> {
 const wtChanged = (w: HomeRow): number => (w.open ? 0 : (w.members ?? []).slice(1).filter((r) => { const s = sum(r); return !!s && changesOf(s) + s.conflicted > 0; }).length);
 const wtTip = (w: HomeRow): string => [t('home.wt.tip'), wtChanged(w) ? t('home.wt.changed', { n: wtChanged(w) }) : ''].filter(Boolean).join(' ');
 /** Diálogo de grupos aberto: de um repositório, de um grupo (renomear) ou de um grupo novo. */
-const dialog = ref<{ repos?: RepositoryMeta[]; group?: RepoGroup } | null>(null);
+const dialog = ref<{ repos?: RepositoryMeta[]; group?: RepoGroup; fresh?: boolean } | null>(null);
 
 // --- selecionar vários: um clique no cartão marca em vez de abrir ---
 const selecting = ref(false);
@@ -244,40 +244,164 @@ const selectAll = (): void => {
 };
 const onCard = (w: HomeRow): unknown => (selecting.value ? toggleSelected(w) : open(w.repo));
 
-// --- arrastar para um grupo (pelo teclado: Grupos… no menu do repositório) ---
-const dragging = ref<RepoDrag | null>(null);
+// --- arrastar pela alça ⠿ (#385): para um grupo, sobre outro cartão (cria um grupo) ou em "Novo grupo". Pelo teclado: Grupos… no menu do repositório ---
+/** O que está sendo arrastado (fora do Vue: o dragover vem logo depois do dragstart). */
+let current: RepoDrag | null = null;
+/** Os cartões que estão sendo arrastados: ficam transparentes, e a área "Novo grupo" aparece. */
+const dragIds = ref<string[]>([]);
+/** Onde vai cair: a chave da seção, `card:<id>` ou `new`. E o que acontece se soltar ali. */
 const over = ref<string | null>(null);
+const overText = ref('');
+const ghost = ref<HTMLElement | null>(null);
+let openTimer: ReturnType<typeof setTimeout> | undefined;
 function onDragStart(e: DragEvent, w: HomeRow, s: HomeSection): void {
   const many = selecting.value && selected.value.includes(w.repo.id) && picked.value.length > 1;
-  dragging.value = { ids: (many ? picked.value : rowTargets(w)).map((x) => x.id), from: s.group?.id };
-  e.dataTransfer?.setData(REPO_DRAG_TYPE, JSON.stringify(dragging.value));
+  const d: RepoDrag = { ids: (many ? picked.value : rowTargets(w)).map((x) => x.id), from: s.group?.id };
+  current = d;
+  e.dataTransfer?.setData(REPO_DRAG_TYPE, JSON.stringify(d));
   if (e.dataTransfer) e.dataTransfer.effectAllowed = 'copyMove';
+  // a cópia pequena que segue o mouse: "api" ou "3 repositórios"
+  if (ghost.value && e.dataTransfer) {
+    ghost.value.textContent = many ? t('home.sec.total', { n: d.ids.length }) : w.repo.name;
+    e.dataTransfer.setDragImage(ghost.value, 12, 12);
+  }
+  // a tela muda só depois: mexer nela durante o dragstart pode cancelar o arraste no Chromium
+  setTimeout(() => {
+    if (current === d) dragIds.value = d.ids;
+  });
+}
+function leave(): void {
+  over.value = null;
+  clearTimeout(openTimer);
+  openTimer = undefined;
 }
 function onDragEnd(): void {
-  dragging.value = null;
-  over.value = null;
+  current = null;
+  dragIds.value = [];
+  leave();
 }
 /** Com Ctrl (⌥ no macOS) o repositório fica também no grupo de onde saiu. */
 const keeps = (e: DragEvent): boolean => e.ctrlKey || e.altKey;
-function onDragOver(e: DragEvent, s: HomeSection): void {
-  if (!dragging.value || !dropAction(dragging.value, s, keeps(e))) return;
+function mark(e: DragEvent, key: string, text: string): void {
   e.preventDefault();
   if (e.dataTransfer) e.dataTransfer.dropEffect = keeps(e) ? 'copy' : 'move';
-  over.value = s.key;
+  if (over.value !== key) leave();
+  over.value = key;
+  overText.value = text;
 }
-function onDragLeave(e: DragEvent, s: HomeSection): void {
-  if (over.value === s.key && !(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) over.value = null;
+/** O que acontece ao soltar na seção, dito antes de soltar. */
+function sectionHint(s: HomeSection, keep: boolean): string {
+  if (s.kind === 'favorites') return t('home.drop.star');
+  if (s.kind === 'ungrouped') return t('home.drop.out');
+  return t(current?.from && !keep ? 'home.drop.move' : 'home.drop.add', { group: sectionName(s) });
 }
+function onDragOver(e: DragEvent, s: HomeSection): void {
+  if (!current || !dropAction(current, s, keeps(e))) return;
+  mark(e, s.key, sectionHint(s, keeps(e)));
+  // grupo recolhido: parar em cima dele por 1 segundo o abre
+  if (titled.value && store.collapsed.includes(s.key) && !openTimer) {
+    openTimer = setTimeout(() => {
+      openTimer = undefined;
+      if (over.value === s.key && store.collapsed.includes(s.key)) store.toggleSection(s.key);
+    }, 1000);
+  }
+}
+function onDragLeave(e: DragEvent, key: string): void {
+  if (over.value === key && !(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node | null)) leave();
+}
+/** Mostra o que mudou e oferece Desfazer. */
 async function onDrop(e: DragEvent, s: HomeSection): Promise<void> {
-  const d = dragging.value && readDrag(e.dataTransfer?.getData(REPO_DRAG_TYPE), store.repos);
+  const d = current && readDrag(e.dataTransfer?.getData(REPO_DRAG_TYPE), store.repos);
   const actions = d && dropAction(d, s, keeps(e));
   onDragEnd();
   if (!d || !actions) return;
   e.preventDefault();
-  const name = d.ids.length === 1 ? (store.repos.find((r) => r.id === d.ids[0])?.name ?? '') : t('home.sec.total', { n: d.ids.length });
+  const before = snap();
   for (const a of actions) if (!(await change(a))) return;
-  store.message = { kind: 'info', text: s.kind === 'ungrouped' ? t('groups.dropped.out', { name }) : t('groups.dropped.in', { name, group: sectionName(s) }) };
+  const name = d.ids.length === 1 ? (store.repos.find((r) => r.id === d.ids[0])?.name ?? '') : t('home.sec.total', { n: d.ids.length });
+  undoable(before, s.kind === 'ungrouped' ? t('groups.dropped.out', { name }) : t('groups.dropped.in', { name, group: sectionName(s) }));
 }
+/** O cartão de baixo, se soltar ali cria um grupo com os dois. */
+const cardTarget = (w: HomeRow, s: HomeSection): string[] | null => {
+  const target = rowTargets(w).map((r) => r.id);
+  return current && cardMakesGroup(s.kind) && newGroupAction(current, '', false, target) ? target : null;
+};
+function onCardOver(e: DragEvent, w: HomeRow, s: HomeSection): void {
+  if (!cardTarget(w, s)) return; // vale a seção
+  e.stopPropagation();
+  mark(e, `card:${w.repo.id}`, t('home.drop.card', { name: w.repo.name }));
+}
+async function onCardDrop(e: DragEvent, w: HomeRow, s: HomeSection): Promise<void> {
+  const target = cardTarget(w, s);
+  if (!target) return;
+  e.preventDefault();
+  e.stopPropagation();
+  await dropNew(e, target);
+}
+function onNewOver(e: DragEvent): void {
+  if (current) mark(e, 'new', t('home.drop.newHint'));
+}
+async function onNewDrop(e: DragEvent): Promise<void> {
+  e.preventDefault();
+  await dropNew(e, []);
+}
+/** Um grupo novo com o que foi arrastado (e o cartão de baixo): mostra a visão Grupos e já abre o nome para editar. */
+async function dropNew(e: DragEvent, target: string[]): Promise<void> {
+  const d = current && readDrag(e.dataTransfer?.getData(REPO_DRAG_TYPE), store.repos);
+  const keep = keeps(e);
+  onDragEnd();
+  const before = snap();
+  const action = d && newGroupAction(d, freeGroupName(before, t('groups.new')), keep, target);
+  if (!action || action.type !== 'create' || !(await change(action))) return;
+  const g = store.groups.groups.find((x) => !before.groups.some((b) => b.id === x.id));
+  const view = store.view;
+  store.view = 'groups';
+  undoable(before, t('groups.created', { group: action.name, n: action.repoIds?.length ?? 0 }), view, !!g);
+  if (g && undo.value) undo.value.created = { id: g.id, n: action.repoIds?.length ?? 0 };
+  if (g) dialog.value = { group: g, fresh: true };
+}
+
+// --- desfazer o último arraste ---
+/** Uma cópia simples (o estado do Pinia é reativo, e o IPC não aceita esse tipo de objeto). */
+const snap = (): RepoGroups => JSON.parse(JSON.stringify(store.groups)) as RepoGroups;
+/** `created`: o grupo novo, para o aviso dizer o nome que a pessoa deu. */
+const undo = ref<{ text: string; before: RepoGroups; after: RepoGroups; view: HomeView; created?: { id: string; n: number } } | null>(null);
+let undoTimer: ReturnType<typeof setTimeout> | undefined;
+const UNDO_MS = 10_000;
+function armUndo(): void {
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(() => (undo.value = null), UNDO_MS);
+}
+/** `wait`: o nome do grupo novo está aberto; o tempo de Desfazer só começa quando o diálogo fecha. */
+function undoable(before: RepoGroups, text: string, view: HomeView = store.view, wait = false): void {
+  store.message = null;
+  undo.value = { text, before, after: snap(), view };
+  if (wait) clearTimeout(undoTimer);
+  else armUndo();
+}
+async function runUndo(): Promise<void> {
+  const u = undo.value;
+  undo.value = null;
+  clearTimeout(undoTimer);
+  if (!u || !(await change({ type: 'restore', data: u.before, expect: u.after }))) return;
+  store.view = u.view;
+  store.message = { kind: 'info', text: t('home.undone') };
+}
+/** O nome do grupo novo foi trocado (ou mantido): Desfazer volta também o nome. */
+function closeDialog(): void {
+  const u = undo.value;
+  if (dialog.value?.fresh && u) {
+    u.after = snap();
+    const g = u.created && store.groups.groups.find((x) => x.id === u.created!.id);
+    if (g) u.text = t('groups.created', { group: g.name, n: u.created!.n });
+    armUndo();
+  }
+  dialog.value = null;
+}
+onBeforeUnmount(() => {
+  clearTimeout(undoTimer);
+  clearTimeout(openTimer);
+});
 const removing = ref<RepoGroup | null>(null);
 /** Exportar ou importar grupos. */
 const transfer = ref<'export' | 'import' | null>(null);
@@ -439,6 +563,10 @@ async function onMenu(id: string): Promise<void> {
 
     <p v-if="store.busy" class="muted">{{ t('home.busy') }}</p>
     <p v-if="store.message" :class="['msg', `msg--${store.message.kind}`]">{{ store.message.text }}</p>
+    <div v-if="undo" class="msg msg--info msg--undo" role="status" data-testid="home-undo">
+      <span>{{ undo.text }}</span>
+      <GnButton size="sm" data-testid="home-undo-btn" @click="runUndo">{{ t('home.undo') }}</GnButton>
+    </div>
 
     <!-- catálogo vazio: as formas de começar (também é a porta do primeiro uso guiado) -->
     <section v-if="store.loaded && !store.repos.length && !store.busy" class="start" data-testid="home-start" :aria-label="t('home.empty')">
@@ -485,6 +613,7 @@ async function onMenu(id: string): Promise<void> {
       <!-- os mesmos cartões, sem dados: o CSS de cada densidade dá a altura -->
       <div v-if="catalogLoading" class="conn__list" :class="`conn__list--${store.density}`" aria-hidden="true" data-testid="home-skeleton">
         <div v-for="i in store.expected" :key="i" class="repo">
+          <span class="repo__grip" />
           <div class="repo__main">
             <div class="repo__c repo__c--name"><strong class="repo__skname"><GnSkeleton width="100%" /></strong></div>
             <div class="repo__c repo__c--branch"><GnBadge class="repo__skbadge" aria-hidden="true">&nbsp;</GnBadge></div>
@@ -498,7 +627,8 @@ async function onMenu(id: string): Promise<void> {
         </div>
       </div>
       <template v-else>
-      <component :is="titled ? 'section' : 'div'" v-for="p in parts" :key="p.key" class="sec" :class="{ 'sec--over': over === p.key }" :aria-label="titled ? sectionName(p) : undefined" :data-section="p.key" :data-group="p.group?.name" @dragover="onDragOver($event, p)" @dragleave="onDragLeave($event, p)" @drop="onDrop($event, p)">
+      <component :is="titled ? 'section' : 'div'" v-for="p in parts" :key="p.key" class="sec" :class="{ 'sec--over': over === p.key }" :aria-label="titled ? sectionName(p) : undefined" :data-section="p.key" :data-group="p.group?.name" @dragover="onDragOver($event, p)" @dragleave="onDragLeave($event, p.key)" @drop="onDrop($event, p)">
+      <span v-if="over === p.key" class="sec__hint" aria-hidden="true">{{ overText }}</span>
       <header v-if="titled" class="sec__head">
         <GnButton size="sm" variant="ghost" class="sec__toggle" :aria-expanded="p.open" data-testid="home-section" @click="store.toggleSection(p.key)"><GnIcon :name="p.open ? 'chevron-down' : 'chevron-right'" /> <strong>{{ sectionName(p) }}</strong></GnButton>
         <span class="muted sec__sum" data-testid="home-section-sum">{{ sectionText(p) }}</span>
@@ -506,8 +636,21 @@ async function onMenu(id: string): Promise<void> {
       </header>
       <p v-if="p.open && p.group && !p.repos.length" class="muted sec__empty">{{ t('groups.empty') }}</p>
       <ul v-if="p.open && p.repos.length" class="conn__list" :class="`conn__list--${store.density}`" :aria-label="titled ? sectionName(p) : t('home.title')" :aria-busy="listBusy" data-testid="home-list">
-        <li v-for="w in p.rows" :key="w.repo.id" class="repo" :class="{ 'repo--picked': selecting && isPicked(w), 'repo--child': w.child }" :data-repo="w.repo.name" :draggable="titled" @dragstart="onDragStart($event, w, p)" @dragend="onDragEnd" @dblclick="selecting || open(w.repo)">
+        <li
+          v-for="w in p.rows"
+          :key="w.repo.id"
+          class="repo"
+          :class="{ 'repo--picked': selecting && isPicked(w), 'repo--child': w.child, 'repo--dragging': rowTargets(w).some((x) => dragIds.includes(x.id)), 'repo--target': over === `card:${w.repo.id}` }"
+          :data-repo="w.repo.name"
+          @dblclick="selecting || open(w.repo)"
+          @dragover="onCardOver($event, w, p)"
+          @dragleave="onDragLeave($event, `card:${w.repo.id}`)"
+          @drop="onCardDrop($event, w, p)"
+        >
           <template v-for="r in [w.repo]" :key="r.id">
+          <!-- só a alça arrasta: o resto do cartão continua abrindo o repositório (pelo teclado: Grupos… no menu) -->
+          <span class="repo__grip" draggable="true" aria-hidden="true" data-testid="home-grip" @dragstart="onDragStart($event, w, p)" @dragend="onDragEnd" @click.stop @dblclick.stop>⠿<GnTooltip :text="t('home.drag.tip')" /></span>
+          <span v-if="over === `card:${w.repo.id}`" class="repo__hint" aria-hidden="true">{{ overText }}</span>
           <input v-if="selecting" type="checkbox" class="repo__pick" :checked="isPicked(w)" :indeterminate="isPartly(w)" :aria-label="t('home.pickOne', { name: r.name })" @change="toggleSelected(w)" />
           <div class="repo__main" @click="onCard(w)">
             <div class="repo__c repo__c--name">
@@ -565,14 +708,17 @@ async function onMenu(id: string): Promise<void> {
         </li>
       </ul>
       </component>
+      <div v-if="dragIds.length" class="newzone" :class="{ 'newzone--over': over === 'new' }" data-testid="home-new-zone" @dragover="onNewOver" @dragleave="onDragLeave($event, 'new')" @drop="onNewDrop">{{ t('home.drop.new') }}</div>
       </template>
     </div>
+    <span class="gn-sr" role="status">{{ over ? overText : '' }}</span>
+    <div ref="ghost" class="ghost" aria-hidden="true" />
     <ContextMenu v-if="groupMenu" focus-first :x="groupMenu.x" :y="groupMenu.y" :items="groupItems" @select="onGroupMenu" @close="groupMenu = null" />
     <ContextMenu v-if="wtMenu" focus-first :x="wtMenu.x" :y="wtMenu.y" :items="wtItems" @select="onWtMenu" @close="wtMenu = null" />
     <ContextMenu v-if="viewMenu" focus-first :x="viewMenu.x" :y="viewMenu.y" :items="viewItems" @select="onViewMenu" @close="viewMenu = null" />
     <BatchDialog v-if="store.batch" :repos="store.batch" @close="store.batch = null" />
     <RepoGroupsTransfer v-if="transfer" :mode="transfer" @close="transfer = null" />
-    <RepoGroupsDialog v-if="dialog" :repos="dialog.repos" :group="dialog.group" @close="dialog = null" />
+    <RepoGroupsDialog v-if="dialog" :repos="dialog.repos" :group="dialog.group" :fresh="dialog.fresh" @close="closeDialog" />
     <ConfirmDialog v-if="removing" :title="t('groups.deleteTitle', { name: removing.name })" :lines="[t('groups.deleteText')]" :confirm-label="t('groups.delete')" danger @confirm="removeGroup" @cancel="removing = null" />
     <ContextMenu v-if="menu" focus-first :x="menu.x" :y="menu.y" :items="menuItems" @select="onMenu" @close="menu = null" />
     <ChangelogDialog v-if="showChangelog" @close="showChangelog = false" />
@@ -609,9 +755,18 @@ async function onMenu(id: string): Promise<void> {
   &__toggle { min-width: 0; padding-left: 2px; strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
   &__sum { font-size: 12px; white-space: nowrap; }
   &__empty { padding: 4px 8px 8px; font-size: 12px; }
-  // onde o repositório arrastado vai cair
+  // onde o repositório arrastado vai cair, e o que acontece se soltar ali
   &--over { position: relative; &::after { content: ''; position: absolute; inset: 0; border: 2px dashed var(--gn-accent); border-radius: var(--gn-radius); pointer-events: none; } }
+  &__hint { position: absolute; top: 4px; right: 44px; z-index: 2; padding: 2px 8px; border-radius: var(--gn-radius); background: var(--gn-accent); color: var(--gn-on-accent, #fff); font-size: 12px; pointer-events: none; }
 }
+// aparece só enquanto arrasta: soltar aqui cria um grupo
+.newzone {
+  margin-top: 14px; padding: 14px; text-align: center; color: var(--gn-muted);
+  border: 2px dashed var(--gn-border); border-radius: var(--gn-radius);
+  &--over { border-color: var(--gn-accent); color: var(--gn-text); background: color-mix(in srgb, var(--gn-accent) 10%, transparent); }
+}
+// a cópia pequena que segue o mouse: fora da tela, só serve de imagem para o arraste
+.ghost { position: fixed; top: -100px; left: 0; padding: 4px 10px; border-radius: var(--gn-radius); background: var(--gn-surface-2); border: 1px solid var(--gn-accent); color: var(--gn-text); font-size: 12px; white-space: nowrap; pointer-events: none; }
 .muted { color: var(--gn-muted); margin: 0; }
 .state-err { color: var(--gn-danger); font-size: 12px; }
 .report {
@@ -628,6 +783,7 @@ async function onMenu(id: string): Promise<void> {
   margin: 0 0 10px;
   white-space: pre-wrap;
   &--info { background: rgba(79, 181, 106, 0.12); color: var(--gn-success); }
+  &--undo { display: flex; align-items: center; gap: 10px; }
   &--error { background: rgba(239, 106, 98, 0.12); color: var(--gn-danger); }
 }
 
@@ -662,6 +818,18 @@ async function onMenu(id: string): Promise<void> {
   &--picked { border-color: var(--gn-accent); }
   // um worktree à mostra, abaixo do cartão do repositório dele
   &--child { margin-left: 22px; }
+  // a alça ⠿: discreta, forte ao passar o mouse; só ela arrasta
+  &__grip {
+    flex: none; align-self: stretch; display: inline-flex; align-items: center; justify-content: center; width: 16px; margin: -4px -2px -4px -6px;
+    border-radius: 4px; color: var(--gn-muted); opacity: 0.45; cursor: grab; user-select: none; font-size: 14px; line-height: 1;
+    &:hover { opacity: 1; color: var(--gn-text); background: color-mix(in srgb, var(--gn-muted) 18%, transparent); }
+    &:active { cursor: grabbing; }
+  }
+  &:hover &__grip { opacity: 0.8; }
+  &--dragging { opacity: 0.4; }
+  // soltar aqui cria um grupo com os dois (a sombra por dentro: o cartão corta o que passa da borda)
+  &--target { position: relative; box-shadow: inset 0 0 0 2px var(--gn-accent); }
+  &__hint { position: absolute; top: 50%; right: 12px; transform: translateY(-50%); z-index: 2; padding: 2px 8px; border-radius: var(--gn-radius); background: var(--gn-accent); color: var(--gn-on-accent, #fff); font-size: 12px; pointer-events: none; }
   &__wt { flex-shrink: 0; gap: 4px; font-weight: 400; }
   &__btns { display: flex; flex-shrink: 0; gap: 6px; }
   &__btns--skel { visibility: hidden; }
@@ -708,15 +876,16 @@ async function onMenu(id: string): Promise<void> {
 // tabela: colunas alinhadas, com cabeçalho que ordena. Em janela estreita rola na horizontal em vez de espremer.
 $cols: minmax(150px, 1.2fr) minmax(100px, 0.8fr) minmax(210px, 1.5fr) minmax(70px, 0.5fr) minmax(170px, 1.6fr) minmax(100px, 0.6fr);
 .conn__thead {
-  display: grid; grid-template-columns: $cols 284px; align-items: center; gap: 0 10px; min-width: 1154px;
-  padding: 0 15px; margin-bottom: 4px; font-size: 12px; color: var(--gn-muted);
+  display: grid; grid-template-columns: $cols 284px; align-items: center; gap: 0 10px; min-width: 1172px;
+  // a alça ocupa 8 px, mais o espaço de 10 px: o cabeçalho começa 18 px depois, para as colunas ficarem alinhadas
+  padding: 0 15px 0 33px; margin-bottom: 4px; font-size: 12px; color: var(--gn-muted);
   // o cabeçalho é texto que se clica, não uma fileira de botões com moldura
   .th { text-align: left; justify-content: flex-start; padding: 2px 0; border: none; background: none; color: var(--gn-muted); font-size: 12px; min-width: 0; }
   button.th:hover:not(:disabled) { background: none; color: var(--gn-text); }
   .th__arrow { margin-left: 4px; font-size: 9px; color: var(--gn-accent); }
 }
 .conn__list--table {
-  gap: 2px; min-width: 1154px;
+  gap: 2px; min-width: 1172px;
   .repo { padding: 6px 14px; gap: 10px; contain-intrinsic-size: auto 42px; }
   .repo__main { display: grid; grid-template-columns: $cols; align-items: center; gap: 0 10px; }
   .repo__btns { flex: 0 0 284px; }

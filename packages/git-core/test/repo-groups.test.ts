@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { MAX_GROUP_NAME, MAX_REPO_GROUPS, applyRepoGroupAction, dropFromRepoGroups, emptyRepoGroups, parseRepoGroups, setsNotInGroups, type RepoGroupAction, type RepoGroups } from '../src/index.js';
+import { MAX_GROUP_NAME, MAX_REPO_GROUPS, applyRepoGroupAction, dropFromRepoGroups, emptyRepoGroups, freeGroupName, parseRepoGroups, setsNotInGroups, type RepoGroupAction, type RepoGroups } from '../src/index.js';
 
 const run = (d: RepoGroups, ...list: RepoGroupAction[]): RepoGroups => list.reduce((s, a, i) => applyRepoGroupAction(s, a, () => `g${s.groups.length + i}`), d);
 const two = (): RepoGroups => ({ version: 1, favorites: ['a'], groups: [{ id: 'x', name: 'Backend', repoIds: ['a', 'b'] }, { id: 'y', name: 'Front', repoIds: ['c'] }] });
@@ -72,6 +72,34 @@ it('sair do catálogo tira o repositório dos favoritos e dos grupos', () => {
 it('replace troca o conteúdo do grupo', () => {
   expect(run(two(), { type: 'replace', id: 'x', repoIds: ['c', 'c', 'd'] }).groups[0]).toEqual({ id: 'x', name: 'Backend', repoIds: ['c', 'd'] });
   expect(() => run(two(), { type: 'replace', id: 'sumiu', repoIds: [] })).toThrow();
+});
+
+describe('criar arrastando e desfazer (#385)', () => {
+  it('criar com origem tira os repositórios de lá, numa mudança só', () => {
+    const d = run(two(), { type: 'create', name: 'Novo grupo', repoIds: ['b', 'z'], from: 'x' });
+    expect(d.groups.map((g) => `${g.name}:${g.repoIds.join('')}`)).toEqual(['Backend:a', 'Front:c', 'Novo grupo:bz']);
+  });
+  it('origem que sumiu ou nome repetido: nada muda', () => {
+    expect(() => run(two(), { type: 'create', name: 'Novo', repoIds: ['b'], from: 'sumiu' })).toThrow(/não existe mais/);
+    expect(() => run(two(), { type: 'create', name: 'front', repoIds: ['b'], from: 'x' })).toThrow(/Já existe/);
+  });
+  it('nome livre: "Novo grupo", "Novo grupo 2"… sem ligar para maiúsculas, e sem passar do limite', () => {
+    const d = run(emptyRepoGroups(), { type: 'create', name: 'novo GRUPO' }, { type: 'create', name: 'Novo grupo 2' });
+    expect([freeGroupName(emptyRepoGroups(), '  Novo   grupo '), freeGroupName(d, 'Novo grupo')]).toEqual(['Novo grupo', 'Novo grupo 3']);
+    const long = 'x'.repeat(MAX_GROUP_NAME);
+    const taken = run(emptyRepoGroups(), { type: 'create', name: long });
+    expect(freeGroupName(taken, long)).toBe(`${'x'.repeat(MAX_GROUP_NAME - 2)} 2`);
+  });
+  it('desfazer volta ao estado anterior exato, mas só se nada mudou depois', () => {
+    const before = two();
+    const after = run(before, { type: 'create', name: 'Novo grupo', repoIds: ['b'], from: 'x' }, { type: 'favorite', repoId: 'c', on: true });
+    expect(run(after, { type: 'restore', data: before, expect: after })).toEqual(before);
+    const later = run(after, { type: 'rename', id: 'x', name: 'Back' });
+    expect(() => run(later, { type: 'restore', data: before, expect: after })).toThrow(/mudaram depois/);
+  });
+  it('desfazer com lixo não quebra o arquivo', () => {
+    expect(run(two(), { type: 'restore', data: { groups: 'x' } as never, expect: two() })).toEqual(emptyRepoGroups());
+  });
 });
 
 describe('conjuntos da pesquisa viram grupos', () => {

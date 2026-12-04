@@ -128,6 +128,7 @@ const messages = {
   'groups.err.sameName': 'Já existe um grupo chamado {name}.',
   'groups.err.tooMany': 'O limite é de {max} grupos.',
   'groups.err.gone': 'Este grupo não existe mais.',
+  'groups.err.changed': 'Os grupos mudaram depois disso. Não dá mais para desfazer.',
   'groups.err.notGroupsFile': 'Este arquivo não é uma exportação de grupos do GitNexus.',
   'groups.err.newerFile': 'O arquivo é de uma versão mais nova do GitNexus. Atualize o app para importá-lo.',
   'groups.err.newer': 'Os grupos foram gravados por uma versão mais nova do GitNexus. Atualize o app para mudá-los.',

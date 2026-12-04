@@ -124,6 +124,7 @@ const messages: Partial<Record<MessageKey, string>> = {
   'groups.err.sameName': 'There is already a group called {name}.',
   'groups.err.tooMany': 'The limit is {max} groups.',
   'groups.err.gone': 'This group no longer exists.',
+  'groups.err.changed': 'The groups changed after that. It can no longer be undone.',
   'groups.err.notGroupsFile': 'This file is not a GitNexus groups export.',
   'groups.err.newerFile': 'The file is from a newer GitNexus. Update the app to import it.',
   'groups.err.newer': 'The groups were saved by a newer GitNexus. Update the app to change them.',

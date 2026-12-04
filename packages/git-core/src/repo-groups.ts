@@ -24,7 +24,8 @@ export interface OldRepoSet {
 
 export type RepoGroupAction =
   | { type: 'favorite'; repoId: string; on: boolean }
-  | { type: 'create'; name: string; repoIds?: string[] }
+  /** `from`: os repositórios saem deste grupo, na mesma gravação (arrastar de um grupo e soltar sobre outro cartão). */
+  | { type: 'create'; name: string; repoIds?: string[]; from?: string }
   | { type: 'rename'; id: string; name: string }
   | { type: 'delete'; id: string }
   | { type: 'move'; id: string; by: -1 | 1 }
@@ -36,7 +37,9 @@ export type RepoGroupAction =
   /** Junta grupos importados aos que existem (pelo nome) e soma os favoritos. Tudo ou nada. */
   | { type: 'merge'; groups: { name: string; repoIds: string[] }[]; favorites: string[] }
   /** Tira de `from` e põe em `to`, numa mudança só. Sem `from` só põe; sem `to` só tira. */
-  | { type: 'transfer'; repoIds: string[]; from?: string; to?: string };
+  | { type: 'transfer'; repoIds: string[]; from?: string; to?: string }
+  /** Desfazer: volta a `data`, só se o que está guardado ainda é `expect` (nada mudou depois). */
+  | { type: 'restore'; data: RepoGroups; expect: RepoGroups };
 
 export const REPO_GROUPS_VERSION = 1;
 export const MAX_REPO_GROUPS = 50;
@@ -71,6 +74,16 @@ function cleanName(d: RepoGroups, input: unknown, except?: string): string {
   return name;
 }
 
+/** Um nome que nenhum grupo usa: "Novo grupo", "Novo grupo 2"… */
+export function freeGroupName(d: RepoGroups, base: string): string {
+  const clean = base.trim().replace(/\s+/g, ' ');
+  for (let n = 1; ; n++) {
+    const tail = n === 1 ? '' : ` ${n}`;
+    const name = clean.slice(0, MAX_GROUP_NAME - tail.length).trim() + tail;
+    if (!d.groups.some((g) => same(g.name, name))) return name;
+  }
+}
+
 /** O grupo que corresponde a um conjunto: o que já existe com o mesmo conteúdo, ou um nome livre ("Back", "Back (2)"…). */
 function groupForSet(d: RepoGroups, s: OldRepoSet): { found: boolean; name: string } {
   const base = s.name.trim().replace(/\s+/g, ' ').slice(0, MAX_GROUP_NAME);
@@ -103,9 +116,13 @@ export function applyRepoGroupAction(d: RepoGroups, a: RepoGroupAction, newId: (
   switch (a.type) {
     case 'favorite':
       return { ...d, favorites: a.on ? ids([...d.favorites, a.repoId]) : d.favorites.filter((x) => x !== a.repoId) };
-    case 'create':
+    case 'create': {
       if (d.groups.length >= MAX_REPO_GROUPS) throw new Error(tm('groups.err.tooMany', { max: MAX_REPO_GROUPS }));
-      return { ...d, groups: [...d.groups, { id: newId(), name: cleanName(d, a.name), repoIds: ids(a.repoIds) }] };
+      const name = cleanName(d, a.name);
+      const list = ids(a.repoIds);
+      const out = a.from !== undefined ? applyRepoGroupAction(d, { type: 'assign', id: a.from, repoIds: list, on: false }, newId) : d;
+      return { ...out, groups: [...out.groups, { id: newId(), name, repoIds: list }] };
+    }
     case 'rename': {
       const name = cleanName(d, a.name, a.id);
       return edit(a.id, (g) => ({ ...g, name }));
@@ -151,6 +168,11 @@ export function applyRepoGroupAction(d: RepoGroups, a: RepoGroupAction, newId: (
       if (a.to !== undefined) out = applyRepoGroupAction(out, { type: 'assign', id: a.to, repoIds: a.repoIds, on: true }, newId);
       if (a.from !== undefined && a.from !== a.to) out = applyRepoGroupAction(out, { type: 'assign', id: a.from, repoIds: a.repoIds, on: false }, newId);
       return out;
+    }
+    case 'restore': {
+      const canon = (x: unknown): string => JSON.stringify(parseRepoGroups(x).data);
+      if (canon(a.expect) !== canon(d)) throw new Error(tm('groups.err.changed'));
+      return parseRepoGroups(a.data).data;
     }
     default:
       throw new Error(tm('groups.err.gone'));
