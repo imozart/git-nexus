@@ -6,6 +6,7 @@ import { classifyRemoteFailure } from './askpass-pure.js';
 import { BATCH_QUERIES, MAX_QUERY_COUNT, type BatchAction, type BatchPlan } from './batch-pure.js';
 import { explain, isSafeRef } from './branches.js';
 import { formatGitCommand, redactSecrets } from './git-command.js';
+import { OPTIMIZE_ARGS, parseCountObjects } from './health.js';
 import { tm } from './messages.js';
 import { operationInProgress } from './operations.js';
 import { parseSummary } from './repo-status.js';
@@ -46,6 +47,8 @@ export async function checkBatchAction(a: BatchAction): Promise<void> {
   switch (a?.type) {
     case 'fetch':
     case 'pull':
+    case 'analyze':
+    case 'optimize':
       return;
     case 'switch':
       return branch(a.branch);
@@ -156,6 +159,12 @@ async function planQuery(path: string, a: Extract<BatchAction, { type: 'query' }
   return go(tm('batch.plan.query'), tm('batch.done.query'), QUERY_ARGS[a.query](a.count));
 }
 
+async function planOptimize(path: string): Promise<Plan> {
+  const h = parseCountObjects((await runGit(path, ['count-objects', '-v'], { check: false })).stdout);
+  if (!h.loose && h.packs <= 1) return skip(tm('batch.skip.compact'));
+  return go(tm('batch.plan.optimize', { loose: h.loose, packs: h.packs }), '', OPTIMIZE_ARGS);
+}
+
 async function plan(path: string, a: BatchAction): Promise<Plan> {
   if (!(await access(path).then(() => true, () => false))) return skip(tm('batch.skip.unavailable'));
   const status = await runGit(path, ['status', '--porcelain=v2', '--branch', '-z'], { check: false });
@@ -166,10 +175,13 @@ async function plan(path: string, a: BatchAction): Promise<Plan> {
   }
   if (a.type === 'pushTag') return planPushTag(path, a.tag);
   if (a.type === 'query') return planQuery(path, a);
+  if (a.type === 'analyze') return go(tm('batch.plan.analyze'), '');
   const s = parseSummary(status.stdout);
   if (await operationInProgress(path)) return skip(tm('batch.skip.busy'));
   // a tag marca um commit: alterações pendentes não entram nela nem são tocadas
   if (a.type === 'tag') return planTag(path, a);
+  // compactar não toca nos arquivos: alterações pendentes ficam como estão
+  if (a.type === 'optimize') return planOptimize(path);
   if (s.conflicted) return skip(tm('batch.skip.conflicts'));
   if (s.staged + s.unstaged) return skip(tm('batch.skip.dirty'));
   if (a.type === 'switch') return planSwitch(path, a.branch, s.detached ? '' : s.branch);
@@ -198,7 +210,7 @@ export interface BatchOutcome {
 }
 
 /** Confere de novo (o repositório pode ter mudado desde a prévia) e roda. Com `session`, uma credencial é pedida à pessoa uma vez por lote; sem ela, falha e diz. */
-export async function runBatchOne(path: string, a: BatchAction, session?: AskpassSession): Promise<BatchOutcome> {
+export async function runBatchOne(path: string, a: Exclude<BatchAction, { type: 'analyze' | 'optimize' }>, session?: AskpassSession): Promise<BatchOutcome> {
   const p = await plan(path, a);
   if (!p.run) return { state: 'skipped', text: p.text, commands: [] };
   const commands: string[] = [];

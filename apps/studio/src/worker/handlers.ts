@@ -152,6 +152,9 @@ import {
   commonGitDir,
   planBatch,
   runBatchOne,
+  HealthStopped,
+  formatBytes,
+  getMessageLocale,
   type AskpassSession,
   type BatchAction,
   type HealthOption,
@@ -227,10 +230,36 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
     emit,
   });
   const health = createHealthStore(dataDir);
+  /** Lotes de analisar e otimizar (#310) em andamento: ao contrário dos outros, dá para parar quem já está rodando. */
+  const healthBatches = new Map<string, { stopped: boolean; paths: Set<string> }>();
+  async function runHealthBatch(path: string, action: Extract<BatchAction, { type: 'analyze' | 'optimize' }>, id: string): Promise<Pick<BatchItemEvent, 'state' | 'text' | 'commands'>> {
+    const job = healthBatches.get(id);
+    const p = await planBatch(path, action);
+    if (job?.stopped) return { state: 'stopped' };
+    if (!p.run) return { state: 'skipped', text: p.text, commands: [] };
+    const size = (n: number): string => formatBytes(n, getMessageLocale());
+    try {
+      job?.paths.add(path);
+      if (action.type === 'optimize') {
+        const r = await health.optimize(path);
+        const values = { before: size(r.before), after: size(r.after) };
+        // com muitos arquivos pequenos o pacote pode ocupar um pouco mais: o ganho é de velocidade
+        return { state: 'ok', text: r.after < r.before ? tm('batch.done.optimize', values) : tm('batch.done.joined', values), commands: p.commands };
+      }
+      const h = await health.analyze(path);
+      const values = { size: size(h.gitBytes) };
+      return { state: 'ok', text: h.reasons.length ? tm('batch.done.worth', values) : tm('batch.done.analyze', values), commands: [] };
+    } catch (e) {
+      if (e instanceof HealthStopped && !e.timeout) return { state: 'stopped', text: e.message, commands: p.commands };
+      throw e;
+    } finally {
+      job?.paths.delete(path);
+    }
+  }
   /** Ações em lote (#308). */
   /** As credenciais digitadas num lote valem só para ele, e só na memória. */
   const batchSessions = new Map<string, AskpassSession>();
-  const batches = createBatchRunner<BatchAction>({ run: (path, action, id) => runBatchOne(path, action, batchSessions.get(id)), lockKey: async (path) => (await commonGitDir(path))?.dir ?? path, emit });
+  const batches = createBatchRunner<BatchAction>({ run: (path, action, id) => (action.type === 'analyze' || action.type === 'optimize' ? runHealthBatch(path, action, id) : runBatchOne(path, action, batchSessions.get(id))), lockKey: async (path) => (await commonGitDir(path))?.dir ?? path, emit });
   const storeFile = join(dataDir, 'repositories.json');
   /** Cópias de segurança das substituições em vários arquivos: uma pasta por lote, na pasta de dados (o id vem da interface, então só aceita o formato esperado). */
   const replacedDir = (id: string): string => {
@@ -351,6 +380,7 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
     getKnownRepositories: async () => sorted(await loadRepos()),
     addRepositoryPath: register,
     getHealth: (repoPath: string) => health.get(String(repoPath)),
+    getHealthOverview: async () => health.overview(await loadRepos()),
     analyzeHealth: (repoPath: string) => health.analyze(String(repoPath)),
     findBigFiles: (repoPath: string) => health.bigFiles(String(repoPath)),
     setHealthOption: (repoPath: string, option: HealthOption, on: boolean) => health.option(String(repoPath), option, on === true),
@@ -369,6 +399,17 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
         }
       };
       await Promise.all(Array.from({ length: defaultConcurrency() }, worker));
+      if (action.type !== 'optimize') return out;
+      // worktrees dividem o mesmo `.git`: compactar um já compacta todos
+      const seen = new Map<string, string>();
+      for (const [k, p] of out.entries()) {
+        if (!p.run) continue;
+        const r = repos[k]!;
+        const key = (await commonGitDir(r.path).catch(() => null))?.dir ?? r.path;
+        const name = seen.get(key);
+        if (name === undefined) seen.set(key, r.name);
+        else out[k] = { repoId: r.id, run: false, text: tm('batch.skip.sameRepo', { name }), commands: [] };
+      }
       return out;
     },
     startBatch: async (repoIds: string[], action: BatchAction, id: string) => {
@@ -377,16 +418,26 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
       const key = String(id);
       const session = batchSessions.has(key) ? undefined : getActiveAskpass()?.session();
       if (session) batchSessions.set(key, session);
+      const isHealth = action.type === 'analyze' || action.type === 'optimize';
+      if (isHealth && !healthBatches.has(key)) healthBatches.set(key, { stopped: false, paths: new Set() });
       void batches
-        .start(repos, action, key)
+        // compactar já usa o processador todo: um por vez
+        .start(repos, action, key, action.type === 'optimize' ? 1 : action.type === 'analyze' ? 2 : undefined)
         .catch(() => undefined)
         .finally(() => {
+          if (isHealth) healthBatches.delete(key);
           if (!session) return;
           session.close();
           batchSessions.delete(key);
         });
     },
-    stopBatch: async (id: string, repoId?: string | null) => batches.stop(String(id), repoId == null ? undefined : String(repoId)),
+    stopBatch: async (id: string, repoId?: string | null) => {
+      batches.stop(String(id), repoId == null ? undefined : String(repoId));
+      const job = repoId == null ? healthBatches.get(String(id)) : undefined;
+      if (!job) return;
+      job.stopped = true;
+      for (const path of job.paths) health.stop(path);
+    },
     getRepoFamilies: async () => repoFamilies(await loadRepos()),
     getRepoGroups: () => serial(async () => (await loadGroups()).data),
     changeRepoGroups: (action: RepoGroupAction) =>

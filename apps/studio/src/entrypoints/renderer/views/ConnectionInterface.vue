@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { GnBadge, GnButton, GnIcon, GnIconButton, GnSegmented, GnSkeleton, GnTooltip } from '@git-nexus/ui-kit';
-import { syncState, type RepoGroup, type RepoGroupAction, type RepoSummary, type RepositoryMeta } from '@git-nexus/git-core/pure';
+import { formatBytes, syncState, type HealthBrief, type RepoGroup, type RepoGroupAction, type RepoSummary, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { HOME_DENSITIES, HOME_FILTERS, HOME_SORTS, HOME_VIEWS, changesOf, defaultDir, homeRows, rowTargets, sectionTotals, type HomeDensity, type HomeFilter, type HomeRow, type HomeSection, type HomeSort, type HomeView } from '../home-core';
 import { dateLocale, t, type MessageKey } from '../i18n';
 import { agoText, lastFetchText } from '../sync';
 import { chosen } from '../external-tools';
 import { useRepositoriesStore } from '../stores/repositories';
-import { useWorkspaceStore } from '../stores/workspace';
+import { HOME_TAB, useWorkspaceStore } from '../stores/workspace';
 import BatchDialog from '../components/BatchDialog.vue';
 import ChangelogDialog from '../components/ChangelogDialog.vue';
 import ComboBox from '../components/ComboBox.vue';
@@ -26,6 +26,8 @@ const manualPath = ref('');
 const showChangelog = ref(false);
 
 onMounted(() => store.load());
+// voltou de um repositório: pode ter analisado ou otimizado lá
+watch(() => ws.activeId, (id) => { if (id === HOME_TAB) void store.loadHealth(); });
 
 async function open(repo: RepositoryMeta): Promise<void> {
   ws.openRepo(repo);
@@ -78,6 +80,16 @@ const fmt = (ts: number) => (ts ? new Date(ts).toLocaleString(dateLocale.value) 
 const footText = (r: RepositoryMeta): string => [lastFetchText(sum(r)), fmt(r.lastOpenedAt)].filter(Boolean).join(' · ');
 const commitTip = (s: RepoSummary): string => (s.lastCommit ? `${s.lastCommit.subject}\n${s.lastCommit.author} · ${new Date(s.lastCommit.date).toLocaleString(dateLocale.value)}` : '');
 
+// --- saúde (#310): a última medida de cada um ---
+const health = (r: RepositoryMeta): HealthBrief | undefined => store.health[r.id];
+/** O tamanho só aparece quando a lista está ordenada por ele: no dia a dia o cartão fica como sempre foi. */
+const showSize = computed(() => store.sort === 'size' || store.sort === 'gain');
+const healthTip = (h: HealthBrief): string => t('home.health.tip', { size: formatBytes(h.gitBytes, dateLocale.value), loose: formatBytes(h.looseBytes, dateLocale.value), when: new Date(h.at).toLocaleString(dateLocale.value) });
+async function openHealth(r: RepositoryMeta): Promise<void> {
+  ws.openTools(r, 'health');
+  await store.touch(r.id);
+}
+
 // --- ordem, filtros e densidade ----------------------------------------------------------------------------------------------------------------
 const SORT_KEYS: Record<HomeSort, MessageKey> = {
   opened: 'home.sort.opened',
@@ -86,12 +98,15 @@ const SORT_KEYS: Record<HomeSort, MessageKey> = {
   changes: 'home.sort.changes',
   behind: 'home.sort.behind',
   activity: 'home.sort.activity',
+  size: 'home.sort.size',
+  gain: 'home.sort.gain',
 };
 const FILTER_KEYS: Record<HomeFilter, MessageKey> = {
   pending: 'home.onlyPending',
   behind: 'home.f.behind',
   'no-upstream': 'home.f.noUpstream',
   conflict: 'home.f.conflict',
+  optimize: 'home.f.optimize',
 };
 const DENSITY_KEYS: Record<HomeDensity, MessageKey> = { comfortable: 'home.density.comfortable', compact: 'home.density.compact', table: 'home.density.table' };
 const sortOptions = computed(() => HOME_SORTS.map((s) => ({ value: s, label: t(SORT_KEYS[s]) })));
@@ -515,6 +530,11 @@ async function onMenu(id: string): Promise<void> {
               </template>
               <span v-else-if="sumError(r)" class="state-err">{{ t('home.noStatus') }}<GnTooltip :text="sumError(r)" /></span>
               <template v-else><span class="gn-sr">{{ t('home.loadingStatus') }}</span><GnBadge class="repo__skbadge" aria-hidden="true">&nbsp;</GnBadge></template>
+              <template v-if="showSize">
+                <GnBadge v-if="health(r)" tone="neutral" data-testid="home-size">{{ formatBytes(health(r)!.gitBytes, dateLocale) }}<GnTooltip :text="healthTip(health(r)!)" /></GnBadge>
+                <span v-else class="muted repo__none" data-testid="home-no-size">{{ t('home.health.none') }}<GnTooltip :text="t('home.health.noneTip')" /></span>
+              </template>
+              <GnButton v-if="health(r)?.reasons.length" size="sm" class="repo__wt" :aria-label="t('home.health.open', { name: r.name })" :aria-description="healthTip(health(r)!)" data-testid="home-health" @click.stop="openHealth(r)" @dblclick.stop>{{ t('home.health.worth') }}<GnTooltip :text="healthTip(health(r)!)" /></GnButton>
               <span v-if="store.working[r.id]" class="muted">{{ store.working[r.id] === 'fetch' ? t('home.fetching') : t('home.updating') }}</span>
             </div>
             <div class="repo__c repo__c--commit" data-testid="home-commit">
@@ -645,6 +665,7 @@ async function onMenu(id: string): Promise<void> {
   &__wt { flex-shrink: 0; gap: 4px; font-weight: 400; }
   &__btns { display: flex; flex-shrink: 0; gap: 6px; }
   &__btns--skel { visibility: hidden; }
+  &__none { font-size: 12px; white-space: nowrap; }
   &__star--on { color: var(--gn-warn); :deep(svg) { fill: currentColor; } }
   &__path .gn-skel { direction: ltr; }
   &__skname { display: inline-block; width: 120px; }

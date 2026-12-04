@@ -782,6 +782,64 @@ scenes['saude-dicas'] = async () => {
   await t.key('Escape');
 };
 
+// ---------- Saúde de vários repositórios na tela inicial (#310) ----------
+scenes['saude-inicio'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  for (const r of await t.ev('window.gitNexus.getKnownRepositories()')) await t.ev(`window.gitNexus.removeRepository(${lit(r.id)})`);
+  for (const g of (await t.ev('window.gitNexus.getRepoGroups()')).groups) await t.ev(`window.gitNexus.changeRepoGroups({ type: 'delete', id: ${lit(g.id)} })`);
+  const base = join(DEMO, 'saudei');
+  rmSync(base, { recursive: true, force: true });
+  mkdirSync(base, { recursive: true });
+  const make = (n, versions, items) => {
+    const r = mkRepo(base, n, { files: { 'leia-me.md': `# ${n}\n` }, branch: 'main' });
+    git(r, 'config', 'gc.auto', '0');
+    for (let i = 0; i < items; i++) writeFileSync(join(r, `item-${i}.txt`), `item ${i}\n`);
+    const text = Array.from({ length: 30000 }, () => `${Math.random()}\n`).join('');
+    for (let i = 0; i < versions; i++) {
+      writeFileSync(join(r, 'catalogo.csv'), `versão ${i}\n${text}`);
+      git(r, 'add', '.');
+      git(r, 'commit', '-qm', `feat: catálogo ${i}`);
+    }
+    return r;
+  };
+  for (const [n, v, items] of [['loja-web', 12, 2100], ['api-pedidos', 3, 0], ['documentos', 1, 0]]) await t.ev(`window.gitNexus.addRepositoryPath(${lit(make(n, v, items))})`);
+  await t.ev(`localStorage.setItem('gitnexus.home', JSON.stringify({ sort: 'size', density: 'compact', view: 'all' }))`);
+  const home = async () => {
+    await reload();
+    await t.until(`document.querySelectorAll('li.repo').length >= 3`, 15000);
+    await t.until(`[...document.querySelectorAll('li.repo')].every((r) => !/carregando/i.test(r.textContent))`, 20000);
+    await sleep(400);
+  };
+  const batch = async (label) => {
+    await t.ev(`document.querySelector('[data-testid="home-batch"]').click()`);
+    await t.until(`document.querySelector('[data-testid="batch"]')`, 5000);
+    await t.ev(`document.querySelector('.bt .cbx__btn').click()`);
+    await t.until(`document.querySelector('.cbx__opt')`, 5000);
+    await t.ev(`[...document.querySelectorAll('.cbx__opt')].find((o) => o.textContent.trim() === ${lit(label)}).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))`);
+    await sleep(300);
+    await t.ev(`document.querySelector('[data-testid="batch-preview"]').click()`);
+    await t.until(`document.querySelector('[data-testid="batch-run"]')`, 20000);
+    await t.ev(`document.querySelector('[data-testid="batch-run"]').click()`);
+    await t.until(`document.querySelector('[data-testid="batch-md"]')`, 120000);
+    await sleep(500);
+  };
+  await home();
+  await frame('saude-inicio', 1);
+  await batch('Analisar a saúde');
+  await frame('saude-inicio', 2);
+  await t.ev(`document.querySelector('[data-testid="batch-close"]').click()`);
+  // um repositório que entrou depois: "não analisado"
+  await t.ev(`window.gitNexus.addRepositoryPath(${lit(make('app-celular', 1, 0))})`);
+  await home();
+  await frame('saude-inicio', 3);
+  await batch('Otimizar');
+  await frame('saude-inicio', 4);
+  await t.ev(`document.querySelector('[data-testid="batch-close"]').click()`);
+  await sleep(1200);
+  await frame('saude-inicio', 5);
+  await t.ev(`localStorage.removeItem('gitnexus.home')`);
+};
+
 // ---------- Progresso no ícone (#331): a opção e os comandos (a barra de tarefas do sistema não aparece na página) ----------
 scenes['progresso-icone'] = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);

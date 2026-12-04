@@ -4,10 +4,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { LOOSE_LIMIT, OPTIMIZE_ARGS, PACKS_LIMIT, healthReasons, onGitCommand, optimizeRepo, parseCountObjects } from '@git-nexus/git-core';
-import type { HealthInfo, HealthOptimized } from '@git-nexus/git-core/pure';
+import { formatBytes, type HealthInfo, type HealthOptimized } from '@git-nexus/git-core/pure';
 import { createHandlers } from '../src/worker/handlers';
 import { createHealthStore } from '../src/worker/health-store';
-import { formatBytes } from '../src/entrypoints/renderer/format-bytes';
 
 // Saúde do repositório com git de verdade (#310).
 let base: string;

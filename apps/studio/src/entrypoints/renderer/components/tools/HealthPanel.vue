@@ -2,9 +2,8 @@
 // Saúde do repositório (#310): quanto ele ocupa e o botão de otimizar. Abrir o painel só mostra a última medida; medir e otimizar são sempre um clique da pessoa.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { GnBadge, GnButton, GnTooltip } from '@git-nexus/ui-kit';
-import { HUGE_BYTES, MANY_OBJECTS, filterRepoCommand, isLfsCandidate, type BigFile, type HealthInfo, type HealthOption, type HealthTip, type RepositoryMeta } from '@git-nexus/git-core/pure';
+import { HUGE_BYTES, MANY_OBJECTS, filterRepoCommand, formatBytes, isLfsCandidate, type BigFile, type HealthInfo, type HealthOption, type HealthTip, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
-import { formatBytes } from '../../format-bytes';
 import { dateLocale, t, type MessageKey } from '../../i18n';
 import { startTaskbarTask } from '../../taskbar';
 import ConfirmDialog from '../ConfirmDialog.vue';

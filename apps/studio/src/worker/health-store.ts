@@ -3,7 +3,7 @@
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { BIG_FILES_TIMEOUT_MS, HEALTH_TIMEOUT_MS, analyzeHealth, checkHealthTips, findBigFiles, optimizeRepo, setHealthOption, tm } from '@git-nexus/git-core';
-import type { HealthInfo, HealthOption, HealthOptimized } from '@git-nexus/git-core/pure';
+import { healthBrief, type HealthBrief, type HealthInfo, type HealthOption, type HealthOptimized, type RepositoryMeta } from '@git-nexus/git-core/pure';
 
 const MAX_ENTRIES = 500;
 
@@ -65,6 +65,11 @@ export function createHealthStore(dataDir: string, timeoutMs = HEALTH_TIMEOUT_MS
 
   return {
     get,
+    /** A última medida de cada um, por id. Quem nunca foi medido não vem. */
+    overview: async (repos: readonly Pick<RepositoryMeta, 'id' | 'path'>[]): Promise<Record<string, HealthBrief>> => {
+      const all = await serial(read);
+      return Object.fromEntries(repos.flatMap((r) => (Object.hasOwn(all, r.path) ? [[r.id, healthBrief(all[r.path]!)]] : [])));
+    },
     analyze: (path: string): Promise<HealthInfo> => only(path, (ctl) => measure(path, ctl)),
     option: (path: string, option: HealthOption, on: boolean): Promise<HealthInfo> =>
       only(path, async (ctl) => {

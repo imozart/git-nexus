@@ -1,22 +1,24 @@
 // Tela inicial (#286): ordenar e filtrar a lista de repositórios, e lembrar a escolha (sem Vue, para testar).
-import type { RepoFamilies, RepoGroups, RepoSummary, RepositoryMeta } from '@git-nexus/git-core/pure';
+import type { HealthBrief, RepoFamilies, RepoGroups, RepoSummary, RepositoryMeta } from '@git-nexus/git-core/pure';
 
 /** Estado de um repositório na lista: o resumo, ou o erro de quem não pôde ser lido, ou nada ainda (carregando). */
 export type HomeSummary = RepoSummary | { error: string } | undefined;
 export type HomeSummaries = Record<string, HomeSummary>;
+/** A última medida da saúde de cada repositório (#310). Quem não está aqui nunca foi analisado, e a tela diz isso. */
+export type HomeHealth = Record<string, HealthBrief>;
 
-export type HomeSort = 'opened' | 'name' | 'branch' | 'changes' | 'behind' | 'activity';
+export type HomeSort = 'opened' | 'name' | 'branch' | 'changes' | 'behind' | 'activity' | 'size' | 'gain';
 export type HomeDir = 'asc' | 'desc';
 export type HomeDensity = 'comfortable' | 'compact' | 'table';
-export type HomeFilter = 'pending' | 'behind' | 'no-upstream' | 'conflict';
+export type HomeFilter = 'pending' | 'behind' | 'no-upstream' | 'conflict' | 'optimize';
 
 /** Como a lista se divide: tudo junto, por grupo ou só os favoritos. */
 export type HomeView = 'all' | 'groups' | 'favorites';
 export const HOME_VIEWS: HomeView[] = ['all', 'groups', 'favorites'];
 
-export const HOME_SORTS: HomeSort[] = ['opened', 'name', 'branch', 'changes', 'behind', 'activity'];
+export const HOME_SORTS: HomeSort[] = ['opened', 'name', 'branch', 'changes', 'behind', 'activity', 'size', 'gain'];
 export const HOME_DENSITIES: HomeDensity[] = ['comfortable', 'compact', 'table'];
-export const HOME_FILTERS: HomeFilter[] = ['pending', 'behind', 'no-upstream', 'conflict'];
+export const HOME_FILTERS: HomeFilter[] = ['pending', 'behind', 'no-upstream', 'conflict', 'optimize'];
 
 /** A direção natural de cada ordenação: nomes de A a Z; o resto, o maior (ou mais recente) primeiro. */
 export const defaultDir = (s: HomeSort): HomeDir => (s === 'name' || s === 'branch' ? 'asc' : 'desc');
@@ -31,7 +33,7 @@ export function needsAttention(s: HomeSummary): boolean {
 }
 
 /** O repositório passa neste filtro? Os filtros que dependem do resumo (todos menos "pendências") excluem quem ainda não o tem. */
-export function matchesFilter(f: HomeFilter, s: HomeSummary): boolean {
+export function matchesFilter(f: HomeFilter, s: HomeSummary, h?: HealthBrief): boolean {
   switch (f) {
     case 'pending':
       return needsAttention(s);
@@ -41,28 +43,52 @@ export function matchesFilter(f: HomeFilter, s: HomeSummary): boolean {
       return ok(s) && !s.upstream && !s.detached;
     case 'conflict':
       return ok(s) && s.conflicted > 0;
+    case 'optimize':
+      return !!h?.reasons.length;
   }
 }
 
 /** Busca por nome ou caminho, mais os filtros ligados (todos precisam valer: "atrás do remoto" E "com conflito"). */
-export function filterRepos(repos: RepositoryMeta[], sums: HomeSummaries, filters: readonly HomeFilter[], query: string): RepositoryMeta[] {
+export function filterRepos(repos: RepositoryMeta[], sums: HomeSummaries, filters: readonly HomeFilter[], query: string, health: HomeHealth = {}): RepositoryMeta[] {
   const q = query.trim().toLowerCase();
-  return repos.filter((r) => (!q || r.name.toLowerCase().includes(q) || r.path.toLowerCase().includes(q)) && filters.every((f) => matchesFilter(f, sums[r.id])));
+  return repos.filter((r) => (!q || r.name.toLowerCase().includes(q) || r.path.toLowerCase().includes(q)) && filters.every((f) => matchesFilter(f, sums[r.id], health[r.id])));
 }
 
 /** Quando o repositório teve atividade: a data do último commit (0 se ainda não se sabe). */
 const activityOf = (s: HomeSummary): number => (ok(s) ? (s.lastCommit?.date ?? 0) : 0);
 
+/** Worktrees do mesmo repositório dividem o `.git`: vale a medida mais nova entre eles. */
+export function familyHealth(health: HomeHealth, families: RepoFamilies): HomeHealth {
+  const newest = new Map<string, HealthBrief>();
+  for (const [id, h] of Object.entries(health)) {
+    const key = families[id]?.key;
+    if (key && h.at > (newest.get(key)?.at ?? -1)) newest.set(key, h);
+  }
+  const out = { ...health };
+  for (const [id, f] of Object.entries(families)) {
+    const h = newest.get(f.key);
+    if (h) out[id] = h;
+  }
+  return out;
+}
+/** Quanto há para ganhar: quem o app recomenda otimizar vem antes; entre eles, quem tem mais objetos soltos (em bytes). */
+const gainOf = (h: HealthBrief): number => (h.reasons.length ? 2 ** 50 : 0) + h.looseBytes;
+
 /**
  * Ordena sem alterar a lista recebida. O que ainda não tem dado (resumo carregando ou com erro) vai sempre para o fim, em qualquer direção,
  * para a lista não "pular" enquanto os resumos chegam em lotes; empate desempata pelo nome, para a ordem ser estável.
  */
-export function sortRepos(repos: RepositoryMeta[], sums: HomeSummaries, sort: HomeSort, dir: HomeDir): RepositoryMeta[] {
+export function sortRepos(repos: RepositoryMeta[], sums: HomeSummaries, sort: HomeSort, dir: HomeDir, health: HomeHealth = {}): RepositoryMeta[] {
   const sign = dir === 'asc' ? 1 : -1;
   const byName = (a: RepositoryMeta, b: RepositoryMeta) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }) || a.path.localeCompare(b.path);
   const num = (r: RepositoryMeta): number | null => {
     const s = sums[r.id];
+    const h = health[r.id];
     switch (sort) {
+      case 'size':
+        return h ? h.gitBytes : null;
+      case 'gain':
+        return h ? gainOf(h) : null;
       case 'opened':
         return r.lastOpenedAt;
       case 'changes':

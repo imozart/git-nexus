@@ -1,6 +1,6 @@
 import type { RepoGroupAction, RepoGroups } from '../repo-groups.js';
 import type { BatchAction, BatchDoneEvent, BatchItemEvent, BatchPlanItem } from '../batch-pure.js';
-import type { HealthInfo, HealthOption, HealthOptimized } from '../health-pure.js';
+import type { HealthBrief, HealthInfo, HealthOption, HealthOptimized } from '../health-pure.js';
 import type { GroupsExport, GroupsImportPlan } from '../repo-groups-file.js';
 import type { AskpassRequest } from '../askpass-pure.js';
 import type { HistoryFilter } from '../history-filter.js';
@@ -137,6 +137,8 @@ export interface GitNexusIPC {
   addRepositoryPath(path: string): Promise<RepositoryMeta>;
   /** A última medida da saúde do repositório, ou null se nunca foi feita. Não roda o Git. */
   getHealth(repoPath: string): Promise<HealthInfo | null>;
+  /** A última medida de cada repositório do catálogo (por id); quem nunca foi medido não vem. Não roda o Git. */
+  getHealthOverview(): Promise<Record<string, HealthBrief>>;
   /** Mede tamanhos, objetos e commits (só lê). */
   analyzeHealth(repoPath: string): Promise<HealthInfo>;
   /** Procura os maiores arquivos de toda a história (só lê) e devolve a medida com eles. */
@@ -151,7 +153,7 @@ export interface GitNexusIPC {
   planBatch(repoIds: string[], action: BatchAction): Promise<BatchPlanItem[]>;
   /** Roda o lote e devolve na hora; o andamento chega por `onBatchItem` e o fim por `onBatchDone`. O `id` é de quem chama. */
   startBatch(repoIds: string[], action: BatchAction, id: string): Promise<void>;
-  /** Tira da fila um repositório (ou todos os que não começaram). Quem está rodando termina. */
+  /** Tira da fila um repositório (ou todos os que não começaram). Quem está rodando termina, menos em analisar e otimizar, que param na hora sem estragar nada. */
   stopBatch(id: string, repoId?: string): Promise<void>;
   /** Quais repositórios do catálogo são worktrees do mesmo repositório. */
   getRepoFamilies(): Promise<RepoFamilies>;
