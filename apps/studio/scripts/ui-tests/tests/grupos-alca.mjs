@@ -170,7 +170,10 @@ await t.ev(`document.querySelector('[data-testid="home-group-name"]').setSelecti
 await t.ev(`document.querySelector('[data-testid="home-group-emoji"]').click()`);
 await t.until(`document.querySelector('.ctx__item')`, 5000);
 const emojis = await t.ev(`[...document.querySelectorAll('.ctx__item')].map((i) => i.textContent.trim())`);
-t.check('o botão de emoji abre uma lista curta, e lembra o atalho do sistema', emojis.slice(0, 10).join('') === '💰🛒📦🔧📱🌐🧪📚🚀⭐' && /Win \+ \./.test(emojis.at(-1)), emojis);
+// a dica do atalho depende do sistema: Win + . no Windows, Ctrl + ⌘ + Espaço no macOS, e nenhuma no Linux (onde o GitHub roda os testes)
+const ua = await t.ev('navigator.userAgent');
+const hint = /Windows/i.test(ua) ? /^Outros emojis: Win \+ \.$/ : /Mac OS/i.test(ua) ? /^Outros emojis: Ctrl \+ ⌘ \+ Espaço$/ : null;
+t.check('o botão de emoji abre uma lista curta, e lembra o atalho do sistema (se houver um)', emojis.slice(0, 10).join('') === '💰🛒📦🔧📱🌐🧪📚🚀⭐' && (hint ? emojis.length === 11 && hint.test(emojis[10]) : emojis.length === 10), { emojis, ua });
 await t.shot('nome-emoji-lista');
 await t.ev(`[...document.querySelectorAll('.ctx__item')].find((i) => i.textContent.trim() === '💰').click()`);
 await sleep(300);
