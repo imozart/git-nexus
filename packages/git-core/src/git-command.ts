@@ -41,7 +41,7 @@ function split(args: readonly string[]): { sub: string; rest: string[] } {
 const ALWAYS_READ = new Set([
   'status', 'log', 'diff', 'show', 'rev-parse', 'rev-list', 'for-each-ref', 'ls-files', 'ls-tree', 'ls-remote', 'cat-file', 'blame',
   'describe', 'shortlog', 'merge-base', 'name-rev', 'grep', 'check-ignore', 'count-objects', 'var', 'version', 'diff-tree', 'diff-index',
-  'diff-files', 'show-ref', 'cherry', 'whatchanged', 'verify-commit', 'verify-tag', 'fsck', 'help', 'check-attr', 'range-diff', 'for-each-repo',
+  'diff-files', 'show-ref', 'cherry', 'patch-id', 'whatchanged', 'verify-commit', 'verify-tag', 'fsck', 'help', 'check-attr', 'range-diff', 'for-each-repo',
 ]);
 
 const positional = (rest: readonly string[]) => rest.filter((a) => !a.startsWith('-'));

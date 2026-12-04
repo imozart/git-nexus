@@ -1,4 +1,4 @@
-import { getMessageLocale, type CommitPolicy, type ConventionalCommitInput, type ConventionalCommitType, type MessageLocale, type SecretsConfig } from '@git-nexus/git-core/pure';
+import { MAX_PROTECTED, getMessageLocale, isValidPattern, tm, type CommitPolicy, type ConventionalCommitInput, type ConventionalCommitType, type MessageLocale, type SecretsConfig } from '@git-nexus/git-core/pure';
 
 /** Texto no idioma pedido (padrão: o idioma atual do processo). */
 const tl = (loc: MessageLocale, pt: string, en: string): string => (loc === 'en' ? en : pt);
@@ -160,11 +160,24 @@ export const DEFAULT_SECRETS: SecretsConfig = { mode: 'warn', ignorePaths: [], m
 export interface ParsedRepoConfig {
   commit: Partial<CommitPolicy>;
   secrets: SecretsConfig;
+  /** `protected`: branches que a limpeza nunca apaga, além das de sempre (main, master, develop, release/*…). `*` vale qualquer trecho. */
+  branches: { protected: string[] };
   errors: string[];
 }
 
 const isObj = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
 const isStrArr = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) => typeof x === 'string');
+
+/** `branches.protected`: os padrões que a limpeza de branches nunca apaga. Fica fora de `parseRepoConfig`, onde `tm` é a forma antiga. */
+function parseBranches(b: unknown, out: ParsedRepoConfig): void {
+  if (!isObj(b)) {
+    out.errors.push(tm('policy.branches.object'));
+    return;
+  }
+  if (b.protected === undefined) return;
+  if (isStrArr(b.protected) && b.protected.length <= MAX_PROTECTED && b.protected.every(isValidPattern)) out.branches.protected = [...new Set(b.protected)];
+  else out.errors.push(tm('policy.branches.protected', { max: MAX_PROTECTED }));
+}
 
 /**
  * Lê e valida o texto de um `.gitnexus.json`. Nunca lança: campos inválidos são ignorados e
@@ -172,7 +185,7 @@ const isStrArr = (v: unknown): v is string[] => Array.isArray(v) && v.every((x) 
  */
 export function parseRepoConfig(text: string): ParsedRepoConfig {
   const tm = (pt: string, en: string) => tl(getMessageLocale(), pt, en);
-  const out: ParsedRepoConfig = { commit: {}, secrets: { ...DEFAULT_SECRETS, ignorePaths: [] }, errors: [] };
+  const out: ParsedRepoConfig = { commit: {}, secrets: { ...DEFAULT_SECRETS, ignorePaths: [] }, branches: { protected: [] }, errors: [] };
   let raw: unknown;
   try {
     raw = JSON.parse(text);
@@ -239,7 +252,9 @@ export function parseRepoConfig(text: string): ParsedRepoConfig {
     }
   }
 
-  for (const k of Object.keys(raw)) if (!['commit', 'secrets', '$schema'].includes(k)) out.errors.push(tm(`Campo desconhecido: "${k}".`, `Unknown field: "${k}".`));
+  if (raw.branches !== undefined) parseBranches(raw.branches, out);
+
+  for (const k of Object.keys(raw)) if (!['commit', 'secrets', 'branches', '$schema'].includes(k)) out.errors.push(tm(`Campo desconhecido: "${k}".`, `Unknown field: "${k}".`));
   return out;
 }
 

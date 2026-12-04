@@ -20,6 +20,8 @@ export * from './repo-status.js';
 export * from './history-filter.js';
 export * from './rebase.js';
 export * from './branches.js';
+export * from './branch-cleanup-pure.js';
+export * from './branch-cleanup.js';
 export * from './commit-ops.js';
 export { ensureCommitGraph, resetCommitGraphMemo } from './commit-graph.js';
 export * from './tags.js';
