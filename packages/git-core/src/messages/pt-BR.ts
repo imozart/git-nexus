@@ -157,6 +157,8 @@ const messages = {
   'cleanup.state.failed': 'não foi possível apagar',
   'cleanup.restore.ok': 'restaurada',
   'cleanup.restore.exists': 'já existe uma branch com esse nome',
+  'cleanup.undo.gone': 'Não achei esta limpeza no histórico.',
+  'cleanup.undo.already': 'Esta parte da limpeza já foi desfeita.',
   'policy.branches.object': '"branches" deve ser um objeto.',
   'policy.branches.protected': '"branches.protected" deve ser uma lista de até {max} nomes de branch, sem espaços (o * vale qualquer trecho).',
   'groups.err.notGroupsFile': 'Este arquivo não é uma exportação de grupos do GitNexus.',

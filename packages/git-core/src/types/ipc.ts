@@ -1,6 +1,6 @@
 import type { RepoGroupAction, RepoGroups } from '../repo-groups.js';
 import type { BatchAction, BatchDoneEvent, BatchItemEvent, BatchPlanItem } from '../batch-pure.js';
-import type { BranchCleanupEvent, CleanupList, CleanupOptions, CleanupRunDone, CleanupTarget } from '../branch-cleanup-pure.js';
+import type { BranchCleanupEvent, BranchRestoreResult, CleanupList, CleanupOptions, CleanupRecord, CleanupRunDone, CleanupTarget } from '../branch-cleanup-pure.js';
 import type { HealthBrief, HealthInfo, HealthOption, HealthOptimized } from '../health-pure.js';
 import type { GroupsExport, GroupsImportPlan } from '../repo-groups-file.js';
 import type { AskpassRequest } from '../askpass-pure.js';
@@ -162,6 +162,10 @@ export interface GitNexusIPC {
   cleanBranches(repoPath: string, targets: CleanupTarget[], base: string, id: string): Promise<CleanupRunDone>;
   /** Para a limpeza `id`: a que já está sendo apagada termina, e o resto não é apagado. */
   stopCleanBranches(id: string): Promise<void>;
+  /** As limpezas feitas neste repositório (as 20 mais novas), para o histórico de operações. */
+  listBranchCleanups(repoPath: string): Promise<CleanupRecord[]>;
+  /** Desfaz uma limpeza: recria as locais (`local`) ou republica as remotas (`remote`), no mesmo SHA. Cada parte só uma vez. */
+  undoBranchCleanup(repoPath: string, id: string, kind: 'local' | 'remote'): Promise<BranchRestoreResult[]>;
   /** Quais repositórios do catálogo são worktrees do mesmo repositório. */
   getRepoFamilies(): Promise<RepoFamilies>;
   /** Grupos e favoritos do catálogo. */

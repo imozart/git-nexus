@@ -153,6 +153,8 @@ const messages: Partial<Record<MessageKey, string>> = {
   'cleanup.state.failed': 'could not delete',
   'cleanup.restore.ok': 'restored',
   'cleanup.restore.exists': 'a branch with this name already exists',
+  'cleanup.undo.gone': 'Could not find this cleanup in the history.',
+  'cleanup.undo.already': 'This part of the cleanup was already undone.',
   'policy.branches.object': '"branches" must be an object.',
   'policy.branches.protected': '"branches.protected" must be a list of up to {max} branch names, without spaces (* matches anything).',
   'groups.err.notGroupsFile': 'This file is not a GitNexus groups export.',

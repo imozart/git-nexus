@@ -63,9 +63,35 @@ const pick = (name) => t.ev(`${row(name)}.querySelector('input').click()`);
 const branches = () => git(repo, 'branch', '--format=%(refname:short)').split('\n').filter(Boolean).sort();
 const onServer = () => git(root, `--git-dir=${bare}`, 'branch', '--format=%(refname:short)').split('\n').filter(Boolean).sort();
 
-// --- abrir pela paleta ---
+// os commits de antes, para conferir que o "Desfazer" traz cada branch de volta igual
+const shaOf = (ref) => git(repo, 'rev-parse', ref).trim();
+/** O commit da branch no servidor, ou vazio se ela não existe lá. */
+const remoteShaOf = (name) => {
+  try {
+    return git(root, `--git-dir=${bare}`, 'rev-parse', '--verify', '-q', `refs/heads/${name}`).trim();
+  } catch {
+    return '';
+  }
+};
+const before0 = { login: shaOf('feat/login'), squash: shaOf('feat/squash'), rlogin: remoteShaOf('feat/login'), rsquash: remoteShaOf('feat/squash') };
+
+// --- a dica: depois de atualizar a branch (pull), o app oferece limpar as que já estão mergeadas ---
+await t.ev(`localStorage.removeItem('gitnexus.tipsDismissed')`);
 await t.ev(`document.querySelector('li.repo .repo__btns button').click()`);
 await t.until(`document.querySelector('.rv__btns')`, 20000);
+await t.until(`document.querySelector('.bp__btn')`, 10000);
+await t.ev(`document.querySelector('.bp__btn').click()`);
+// o botão fica desligado enquanto o seletor carrega as branches
+await t.until(`[...document.querySelectorAll('.bp__item')].some((b) => b.textContent.includes('Atualizar a branch atual') && !b.disabled)`, 15000);
+await t.ev(`[...document.querySelectorAll('.bp__item')].find((b) => b.textContent.includes('Atualizar a branch atual')).click()`);
+await t.until(`document.querySelector('[data-testid="tip"]')`, 20000);
+const tipText = await t.text('[data-testid="tip"]');
+t.check('depois de atualizar a branch, a dica diz quantas branches já estão mergeadas (as seguras) e oferece limpar', /Este repositório tem 2 branches já mergeadas\. Quer limpar\?/.test(tipText ?? '') && /Limpar branches/.test(tipText ?? ''), tipText);
+await t.shot('limpeza-dica');
+await click('tip-action', 600);
+t.check('o botão da dica abre o painel e fecha a dica', !!(await t.ev(q('cleanup-panel'))) && !(await t.ev(q('tip'))));
+
+// --- abrir pela paleta ---
 await t.key('k', 2);
 await t.until(`document.querySelector('.cp__input')`, 5000);
 await t.ev(`(() => { const i = document.querySelector('.cp__input'); i.value = 'limpar branches'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
@@ -148,9 +174,39 @@ const done2 = await t.ev(`[...document.querySelectorAll('[data-testid="cleanup-p
 t.check('as remotas somem do servidor; a local não mergeada é recusada pelo Git, e o motivo aparece', JSON.stringify(done2.map((d) => d.replace(/\s+/g, ' '))) === JSON.stringify(['feat/sumiu:Recusada o Git recusou: ela tem commits que não estão em outra branch', 'origin/feat/login:Apagada', 'origin/feat/squash:Apagada']), done2);
 t.check('no servidor ficaram as que não foram escolhidas', JSON.stringify(onServer()) === JSON.stringify(['cliente/acme', 'feat/aberta', 'main']) && branches().includes('feat/sumiu'), [onServer(), branches()]);
 
+// --- desfazer pelo histórico de operações: primeiro as locais, depois (à parte) as remotas ---
+await t.ev(`document.querySelector('[role="tab"][data-tool="ops"]').click()`);
+await t.until(q('ops-cleanups'), 10000);
+await sleep(400);
+const entries = await t.ev(`[...document.querySelectorAll('[data-testid="ops-cleanup"]')].map((e) => e.querySelector('.op__text').textContent.trim())`);
+t.check('o histórico mostra as duas limpezas, a mais nova primeiro', JSON.stringify(entries) === JSON.stringify(['Limpeza de branches: 2 branches remotas em origin', 'Limpeza de branches: 2 branches locais']), entries);
+const confirmDlg = async () => {
+  await t.until(`document.querySelector('[role="alertdialog"]')`, 5000);
+  const txt = await t.text('[role="alertdialog"]');
+  await t.ev(`document.querySelector('[role="alertdialog"] button:not([data-cancel])').click()`);
+  await sleep(900);
+  return txt;
+};
+await t.ev(`document.querySelectorAll('[data-testid="ops-cleanup"]')[1].querySelector('[data-testid="ops-cleanup-undo"]').click()`);
+const askLocal = await confirmDlg();
+await t.until(`/voltaram/.test(document.querySelector('.ops .ok')?.textContent ?? '')`, 20000);
+t.check('desfazer a limpeza das locais: pergunta antes, com os nomes', /Recriar as branches locais\?/.test(askLocal ?? '') && /feat\/login, feat\/squash/.test(askLocal ?? ''), askLocal);
+t.check('as locais voltam no mesmo commit', shaOf('feat/login') === before0.login && shaOf('feat/squash') === before0.squash && /2 branches voltaram/.test((await t.text('.ops .ok')) ?? ''), await t.text('.ops .ok'));
+t.check('a linha fica como desfeita', /Desfeita/.test((await t.ev(`document.querySelectorAll('[data-testid="ops-cleanup"]')[1].innerText`)) ?? ''));
+await t.ev(`document.querySelectorAll('[data-testid="ops-cleanup"]')[0].querySelector('[data-testid="ops-cleanup-undo"]').click()`);
+await t.until(`document.querySelector('[role="alertdialog"]')`, 5000);
+await t.shot('limpeza-desfazer');
+const askRemote = await confirmDlg();
+// enviar ao servidor demora: espera as duas voltarem (no máximo 20 s), em vez de um tempo fixo
+for (let i = 0; i < 80 && !(remoteShaOf('feat/login') && remoteShaOf('feat/squash')); i++) await sleep(250);
+t.check('as remotas são uma pergunta à parte, que avisa que todo mundo volta a vê-las', /Republicar as branches remotas\?/.test(askRemote ?? '') && /Todo mundo que usa o remoto volta a vê-las/.test(askRemote ?? ''), askRemote);
+t.check('as remotas voltam ao servidor no mesmo commit', remoteShaOf('feat/login') === before0.rlogin && remoteShaOf('feat/squash') === before0.rsquash, { server: onServer(), ok: await t.text('.ops .ok'), err: await t.text('.ops .err') });
+
 // --- tema claro, a entrada no seletor de branch e inglês ---
+await t.ev(`document.querySelector('[role="tab"][data-tool="cleanup"]').click()`);
+await t.until(q('cleanup-panel'), 5000);
 await t.ev(`document.documentElement.dataset.theme = 'light'`);
-await click('cleanup-new');
+await click('cleanup-preview');
 await t.until(`${q('cleanup-status')}?.textContent.includes('Base:')`, 30000);
 await sleep(400);
 await t.shot('limpeza-claro');

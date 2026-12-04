@@ -1,5 +1,21 @@
 import { describe, expect, it } from 'vitest';
-import { DEFAULT_PROTECTED, blockOf, candidate, cleanupReport, isValidPattern, matchesPattern, restoreCommand } from '../src/index.js';
+import { DEFAULT_PROTECTED, blockOf, candidate, cleanupReport, isValidPattern, matchesPattern, parseCleanupRecord, restoreCommand } from '../src/index.js';
+
+describe('o registro de uma limpeza (para desfazer)', () => {
+  const sha = 'c'.repeat(40);
+  const ok = { id: '2026-12-04T10-00-00-000Z', at: '2026-12-04T10:00:00.000Z', base: 'origin/main', report: 'r.md', deleted: [{ kind: 'local', name: 'feat/a', sha, reason: 'merged' }, { kind: 'remote', name: 'feat/a', remote: 'origin', sha, reason: 'merged' }], undone: { local: '2026-12-04T11:00:00.000Z', outro: 1 } };
+  it('lê o que foi gravado (e ignora campo estranho)', () => {
+    expect(parseCleanupRecord(JSON.parse(JSON.stringify(ok)))).toEqual({ ...ok, undone: { local: '2026-12-04T11:00:00.000Z' } });
+  });
+  it.each([
+    [null],
+    [{ ...ok, id: '../fora' }],
+    [{ ...ok, deleted: [] }],
+    [{ ...ok, deleted: [{ kind: 'local', name: 'x', sha: 'HEAD', reason: 'merged' }] }],
+    [{ ...ok, deleted: [{ kind: 'remote', name: 'x', sha, reason: 'merged' }] }],
+    [{ ...ok, at: 1 }],
+  ])('arquivo torto não vira registro: %j', (raw) => expect(parseCleanupRecord(raw)).toBeNull());
+});
 
 // Limpar branches (#297): as regras, sem Git.
 describe('padrões de proteção', () => {

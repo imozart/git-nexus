@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import { GnBadge, GnButton, GnTooltip } from '@git-nexus/ui-kit';
-import type { GitOperation, OperationKind, RepositoryMeta } from '@git-nexus/git-core/pure';
+import type { CleanupRecord, GitOperation, OperationKind, RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { dateLocale, t } from '../../i18n';
@@ -34,6 +34,7 @@ async function load(): Promise<void> {
   error.value = '';
   try {
     ops.value = await api.getOperations(props.repo.path, 80);
+    cleanups.value = await api.listBranchCleanups(props.repo.path).catch(() => []);
   } catch (e) {
     error.value = errMsg(e);
   } finally {
@@ -70,6 +71,56 @@ async function run(): Promise<void> {
   await load();
 }
 
+// --- limpezas de branches (#297): o Git não registra no reflog, então o app guarda cada uma e mostra aqui ---
+const cleanups = ref<CleanupRecord[]>([]);
+/** A pergunta aberta: recriar as locais ou republicar as remotas (as remotas são sempre uma pergunta à parte: voltam para todo mundo). */
+const asking = ref<{ rec: CleanupRecord; kind: 'local' | 'remote' } | null>(null);
+const countOf = (r: CleanupRecord, kind: 'local' | 'remote'): number => r.deleted.filter((d) => d.kind === kind).length;
+const remoteOf = (r: CleanupRecord): string => r.deleted.find((d) => d.kind === 'remote')?.remote ?? '';
+/** "2 branches locais e 1 branch remota em origin" */
+const cleanupText = (r: CleanupRecord): string =>
+  [countOf(r, 'local') ? t('cleanup.confirm.locals', { n: countOf(r, 'local') }) : '', countOf(r, 'remote') ? t('cleanup.confirm.remotes', { n: countOf(r, 'remote'), remote: remoteOf(r) }) : '']
+    .filter(Boolean)
+    .join(t('cleanup.and'));
+/** O que falta desfazer: nada, só as remotas, ou tudo. */
+const pending = (r: CleanupRecord): 'none' | 'remote' | 'all' => {
+  const local = countOf(r, 'local') > 0 && !r.undone.local;
+  const remote = countOf(r, 'remote') > 0 && !r.undone.remote;
+  return !local && !remote ? 'none' : !local ? 'remote' : 'all';
+};
+function startUndo(r: CleanupRecord): void {
+  asking.value = { rec: r, kind: pending(r) === 'remote' ? 'remote' : 'local' };
+}
+/** Os nomes que voltam (os 10 primeiros). */
+const namesOf = (r: CleanupRecord, kind: 'local' | 'remote'): string => {
+  const names = r.deleted.filter((d) => d.kind === kind).map((d) => d.name);
+  return names.slice(0, 10).join(', ') + (names.length > 10 ? ` ${t('ops.cleanup.more', { n: names.length - 10 })}` : '');
+};
+const askLines = computed(() => {
+  const a = asking.value;
+  if (!a) return [];
+  const n = countOf(a.rec, a.kind);
+  return [a.kind === 'local' ? t('ops.cleanup.askLocal.text', { n }) : t('ops.cleanup.askRemote.text', { n, remote: remoteOf(a.rec) }), namesOf(a.rec, a.kind)];
+});
+async function undoCleanup(): Promise<void> {
+  const a = asking.value;
+  asking.value = null;
+  if (!a) return;
+  error.value = '';
+  done.value = '';
+  try {
+    const res = await api.undoBranchCleanup(props.repo.path, a.rec.id, a.kind);
+    const bad = res.filter((r) => !r.ok);
+    done.value = [t('ops.cleanup.done', { n: res.length - bad.length }), bad.length ? t('ops.cleanup.notBack', { list: bad.map((b) => `${b.target.name} (${b.message})`).join('; ') }) : ''].filter(Boolean).join(' ');
+    ws.bump(props.repo.id);
+    // depois das locais, se a limpeza apagou remotas, pergunta à parte
+    if (a.kind === 'local' && countOf(a.rec, 'remote') && !a.rec.undone.remote) asking.value = { rec: a.rec, kind: 'remote' };
+  } catch (e) {
+    error.value = errMsg(e);
+  }
+  await load();
+}
+
 const when = (s: number) => new Date(s * 1000).toLocaleString(dateLocale.value);
 onMounted(load);
 watch(() => ws.versions[props.repo.id], load);
@@ -88,6 +139,22 @@ watch(() => ws.versions[props.repo.id], load);
     <p v-if="error" class="err">{{ error }}</p>
     <p v-if="done" class="ok">✔ {{ done }}</p>
     <p v-if="!ops.length && !loading && !error" class="muted empty">{{ t('ops.empty') }}</p>
+
+    <section v-if="cleanups.length" class="ops__cleanups" :aria-label="t('ops.cleanup.title')" data-testid="ops-cleanups">
+      <h3>{{ t('ops.cleanup.title') }}</h3>
+      <ul>
+        <li v-for="c in cleanups" :key="c.id" class="op" data-testid="ops-cleanup">
+          <span class="op__icon">✂</span>
+          <div class="op__main">
+            <div class="op__sum"><span class="op__text">{{ t('ops.cleanup.item', { what: cleanupText(c) }) }}</span></div>
+            <div class="op__meta muted">{{ new Date(c.at).toLocaleString(dateLocale) }}</div>
+          </div>
+          <GnBadge v-if="pending(c) === 'none'" tone="success">{{ t('ops.cleanup.undone') }}</GnBadge>
+          <GnBadge v-else-if="pending(c) === 'remote' && c.undone.local" tone="neutral">{{ t('ops.cleanup.localsBack') }}</GnBadge>
+          <GnButton v-if="pending(c) !== 'none'" size="sm" data-testid="ops-cleanup-undo" @click="startUndo(c)">{{ t(pending(c) === 'remote' ? 'ops.cleanup.undoRemote' : 'rv.undo') }}</GnButton>
+        </li>
+      </ul>
+    </section>
 
     <div ref="root" class="ops__split" :class="{ 'ops__split--two': split && selected }" data-testid="ops-split">
     <ol class="ops__list">
@@ -140,6 +207,15 @@ watch(() => ws.versions[props.repo.id], load);
       @confirm="run"
       @cancel="confirm = null"
     />
+    <ConfirmDialog
+      v-if="asking"
+      :title="t(asking.kind === 'local' ? 'ops.cleanup.askLocal.title' : 'ops.cleanup.askRemote.title')"
+      :lines="askLines"
+      :confirm-label="t(asking.kind === 'local' ? 'ops.cleanup.askLocal.go' : 'ops.cleanup.askRemote.go')"
+      :danger="asking.kind === 'remote'"
+      @confirm="undoCleanup"
+      @cancel="asking = null"
+    />
   </div>
 </template>
 
@@ -148,6 +224,7 @@ watch(() => ws.versions[props.repo.id], load);
   padding: 16px 22px;
   &__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; h2 { margin: 0 0 4px; font-size: 16px; } p { margin: 0; max-width: 720px; } }
   &__split { margin-top: 14px; }
+  &__cleanups { margin-top: 14px; h3 { margin: 0 0 6px; font-size: 13px; } ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } }
   &__split--two { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
   &__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; min-width: 0; }
   &__detail { position: sticky; top: 12px; max-height: calc(100vh - 140px); overflow: auto; }

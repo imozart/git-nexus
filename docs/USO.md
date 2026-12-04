@@ -469,6 +469,8 @@ Tema claro: [simples](media/interface/ferramentas-simples-claro.png), [1100 px](
   4. **Leia o resultado.** Antes de apagar a primeira, o app grava um **relatório de restauração** com o comando que traz cada branch de volta (`git branch <nome> <sha>`, ou `git push origin <sha>:refs/heads/<nome>` para as remotas). Use *Salvar uma cópia do relatório…* para guardá-lo onde quiser.
   - **Nunca aparecem para apagar:** a branch atual, a base, a principal do remoto, a que está aberta em outro worktree, `main`, `master`, `develop`, `development`, `release/*`, `hotfix/*`, as do campo `branches.protected` do `.gitnexus.json` e as que você marcou com **Sempre proteger** (lembradas por repositório).
   - **O Git também protege:** uma branch local que não está mergeada é recusada (`git branch -d`). Se alguém mudou uma branch no servidor depois da prévia, ela não é apagada.
+  - **Desfazer:** cada limpeza aparece em *Ferramentas → Operações*, em **Limpezas de branches**. **Desfazer** recria as branches locais no mesmo commit. Se a limpeza apagou branches no servidor, o app pergunta à parte se deve republicá-las, porque elas voltam para todo mundo.
+  - **Dica:** depois de um merge ou de um pull, se o repositório ficou com branches já mergeadas, uma faixa discreta oferece limpar. Ela segue a regra das outras dicas: no máximo uma por vez que o app abre, e **Não mostrar mais** vale para sempre.
 
   ![Limpar branches: prévia, confirmar e o resultado](media/interface/limpar-branches-escuro.gif)
 
