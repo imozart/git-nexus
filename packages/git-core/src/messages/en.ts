@@ -221,6 +221,10 @@ const messages: Partial<Record<MessageKey, string>> = {
   'mergeTool.notText': 'Only a text conflict opens in the external merge tool.',
   'git.err.unavailable': 'Git is not installed on this computer.',
   'git.err.logHint': 'Details in the log: ',
+  'preview.badRequest': 'Invalid preview request.',
+  'preview.unknownRev': 'Unknown revision: {rev}',
+  'preview.rootCommit': 'Commit {sha} has no parent: the preview does not cover the first commit of the repository.',
+  'preview.exit': 'git merge-tree exited with code {code}',
 };
 
 export default messages;

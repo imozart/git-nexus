@@ -438,6 +438,30 @@ O mesmo arquivo trava a **tipografia** (bloco `tipografia`): `font-family` e `fo
 - **Sem a tela de Integrações:** a issue pedia uma explicação em Configurações › Integrações quando não há conta. Essa tela ainda não existe; por enquanto, a conta é conectada em Ferramentas › PRs / MRs e CI.
 - **Testes:** `hosting-branch-status.test.ts` (o serviço contra um GitHub e um GitLab simulados, contando os pedidos, e o agendador com relógio falso), `hosting-selo.test.ts` (o texto de cada estado) e `hosting-selo.mjs` (a tela, com um GitHub simulado dentro do teste).
 
+## Previsão de conflito (#298)
+
+- **O núcleo:** `git-core/conflict-preview.ts`, com `predictConflicts(repo, pedido, { signal, timeoutMs })`. A função nunca lança: o que der errado volta como `unavailable`, com o motivo.
+  - **Merge:** um `git merge-tree --write-tree -z <nosso> <alvo>` (Git 2.38+). Antes, `merge-base --is-ancestor` diz se não há nada a integrar.
+  - **Rebase e cherry-pick:** um `merge-tree --merge-base=<pai> <atual> <commit>` por commit (Git 2.40+), passando a árvore de um passo para o seguinte. Para no primeiro conflito e diz em qual commit foi. O rebase usa a mesma lista que o `git rebase` reaplica (`log --right-only --cherry-pick --no-merges`).
+  - **A saída:** `conflict-preview-pure.ts` lê a saída do `merge-tree` (árvore, estágios e mensagens). O tipo de cada conflito vem da mensagem; sem a versão da base, o arquivo é "criado dos dois lados".
+  - **Cache:** fica guardado por par de commits (até 64 resultados). Se um dos lados muda, o SHA muda e a conta é refeita.
+  - **Limites:** 30 segundos e cancelável. No worker, uma previsão por vez por repositório: a nova cancela a anterior.
+  - **O pedido da tela é conferido** (`parsePreviewRequest`): uma revisão nunca começa com "-".
+- **No Log do Git:** o `merge-tree --write-tree` conta como consulta. O código 1 do `merge-tree` ("vai conflitar") e do `merge-base --is-ancestor` ("não está contido") é resposta, não erro.
+- **A tela:**
+  - `ConflictForecast.vue` vai dentro do `ConfirmDialog`, que ganhou um espaço extra.
+  - O selo fica numa região `role="status"`, e o foco continua em Cancelar.
+  - `conflict-forecast-core.ts` diz a cor, o ícone e o texto.
+  - A previsão está no merge e no rebase do `BranchPicker` (o merge ganhou confirmação) e no cherry-pick do `GraphView` e do `ComparePanel`.
+- **Fora desta entrega:**
+  - abrir o diff de um arquivo previsto;
+  - o indicador "conflita com a base" no cabeçalho e no grafo;
+  - a previsão no "Pull com rebase".
+- **Testes:**
+  - `merge-previsao.test.ts`, com Git de verdade: o próprio Git faz o merge, o rebase e o cherry-pick depois, e o teste compara os arquivos em conflito. Também confere que nada mudou no status nem nas referências, e mede 20 mil arquivos.
+  - `previsao-selo.test.ts`, para o texto do selo.
+  - `merge-previsao.mjs`, para a tela.
+
 ## Avisos de PR e CI (#313)
 
 - **A regra:** `ci-alerts-core.ts` (puro, sem Vue nem Electron).

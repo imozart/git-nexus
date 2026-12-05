@@ -47,6 +47,9 @@ describe('o que é "minha ação"', () => {
     expect(isError(ev(5, { code: -1, origin: 'user' }))).toBe(false); // cancelado
     expect(isError(ev(6, { code: -1, origin: 'user', output: 'spawn git ENOENT' }))).toBe(true); // o git nem iniciou
     expect(isError(ev(7, { code: 0 }))).toBe(false);
+    expect(isError(ev(8, { code: 1, command: 'git merge-tree --write-tree -z a b' }))).toBe(false); // a previsão achou conflito: é a resposta
+    expect(isError(ev(9, { code: 128, command: 'git merge-tree --write-tree -z a b', output: 'fatal: x' }))).toBe(true);
+    expect(isError(ev(10, { code: 1, command: 'git merge-base --is-ancestor a b' }))).toBe(false); // "não está contido" é a resposta
   });
 });
 

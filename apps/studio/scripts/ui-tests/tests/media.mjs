@@ -1028,6 +1028,56 @@ scenes['selo-pr'] = async () => {
   server.close();
 };
 
+// ---------- Previsão de conflito (#298): o rebase que vai conflitar no 2º commit, o merge com conflito e o merge limpo ----------
+scenes.previsao = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  const repo = await openDemo('relatorios', () => {
+    const r = mkRepo(DEMO, 'relatorios', { files: { 'src/vendas.ts': 'export const meta = 100;\nexport const moeda = "BRL";\n' }, branch: 'main' });
+    const save = (file, text, msg) => {
+      mkdirSync(join(r, file, '..'), { recursive: true });
+      writeFileSync(join(r, file), text);
+      git(r, 'add', '-A');
+      git(r, 'commit', '-q', '-m', msg);
+    };
+    git(r, 'branch', 'docs/leia-me');
+    git(r, 'branch', 'feat/relatorio-mensal');
+    save('src/vendas.ts', 'export const meta = 120;\nexport const moeda = "BRL";\n', 'ajusta a meta de vendas');
+    git(r, 'switch', '-q', 'docs/leia-me');
+    save('LEIA-ME.md', '# relatórios\n', 'docs: leia-me');
+    git(r, 'switch', '-q', 'feat/relatorio-mensal');
+    save('src/mensal.ts', 'export const mensal = true;\n', 'relatório mensal: estrutura');
+    save('src/vendas.ts', 'export const meta = 150;\nexport const moeda = "BRL";\n', 'relatório mensal: nova meta');
+    save('src/grafico.ts', 'export const grafico = "barras";\n', 'relatório mensal: gráfico');
+    return r;
+  });
+  void repo;
+  const choose = async (name, start) => {
+    await t.ev(`document.querySelector('.bp__btn').click()`);
+    await t.until(`document.querySelector('.bp__search input')`, 8000);
+    await t.ev(`(() => { const i = document.querySelector('.bp__search input'); i.value = ${lit(name)}; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    const row = `[...document.querySelectorAll('.bp__row')].find((x) => x.innerText.trim() === ${lit(name)})`;
+    await t.until(row, 8000);
+    await t.ev(`${row}.click()`);
+    await t.until(`document.querySelector('.bp__fly')`, 5000);
+    await t.ev(`[...document.querySelectorAll('.bp__fitem')].find((x) => x.textContent.trim().startsWith(${lit(start)})).click()`);
+    await t.until(`document.querySelector('[data-testid="forecast"]')?.dataset.state !== 'loading'`, 30000);
+    await sleep(500);
+  };
+  const cancel = async () => {
+    await t.ev(`document.querySelector('[role="alertdialog"] [data-cancel]').click()`);
+    await sleep(500);
+  };
+  await choose('main', "Rebase de 'feat/relatorio-mensal' sobre 'main'");
+  await frame('previsao', 1);
+  await cancel();
+  await choose('main', "Merge de 'main' em 'feat/relatorio-mensal'");
+  await frame('previsao', 2);
+  await cancel();
+  await choose('docs/leia-me', "Merge de 'docs/leia-me' em 'feat/relatorio-mensal'");
+  await frame('previsao', 3);
+  await cancel();
+};
+
 // ---------- Avisos de PR e CI (#313): ligar nas Configurações, o ponto vermelho na aba quando a CI falha, o ponto visto da tela inicial e o clique na notificação ----------
 // A notificação do sistema não aparece na captura (é do sistema operacional): o harness registra o pedido e simula o clique.
 scenes['avisos-pr'] = async () => {

@@ -69,6 +69,9 @@ export function isReadOnlyGit(args: readonly string[]): boolean {
       return ['ls-files', 'status', 'version', 'env', 'locks'].includes(positional(rest)[0] ?? '') || positional(rest).length === 0;
     case 'submodule':
       return positional(rest).length === 0 || positional(rest)[0] === 'status';
+    // a previsão de conflito (#298): só grava objetos soltos sem referência; índice, arquivos e branches ficam como estão
+    case 'merge-tree':
+      return rest.includes('--write-tree');
     case 'symbolic-ref':
       return positional(rest).length <= 1 && !rest.includes('-d');
     default:

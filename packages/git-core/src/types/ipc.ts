@@ -93,6 +93,41 @@ export interface ConventionalCommitInput {
  */
 export type ConflictKind = 'text' | 'both-added' | 'deleted' | 'both-deleted' | 'binary' | 'lfs' | 'mode' | 'submodule';
 
+/** Previsão de conflito (#298): o que integrar. O lado "nosso" é o HEAD, a não ser que `ours` diga outro (comparação de dois branches). */
+export type ConflictPreviewRequest =
+  | { op: 'merge'; target: string; ours?: string }
+  | { op: 'rebase'; onto: string }
+  | { op: 'cherry-pick'; commits: string[] };
+
+/** O tipo do conflito previsto, lido das mensagens do `git merge-tree`. */
+export type PreviewConflictKind = 'content' | 'both-added' | 'modify-delete' | 'rename' | 'binary' | 'submodule' | 'other';
+
+export interface PreviewConflictFile {
+  path: string;
+  kind: PreviewConflictKind;
+  /** Os blobs de cada lado, quando existem (para mostrar o diff sem tocar no repositório). */
+  base?: string;
+  ours?: string;
+  theirs?: string;
+}
+
+/** Em rebase e cherry-pick: o commit em que o primeiro conflito aparece. */
+export interface PreviewStep {
+  /** 1 = o primeiro commit aplicado. */
+  index: number;
+  total: number;
+  sha: string;
+  subject: string;
+}
+
+/** Por que não deu para prever. Nunca é um "talvez": ou o Git respondeu, ou o app diz o motivo. */
+export type PreviewUnavailable = 'old-git' | 'unrelated' | 'timeout' | 'aborted' | 'error';
+
+export type ConflictPreview =
+  | { state: 'clean'; op: ConflictPreviewRequest['op']; /** Nada a integrar (já contido, ou nenhum commit para aplicar). */ nothing?: boolean; /** Commits simulados (rebase e cherry-pick). */ steps?: number }
+  | { state: 'conflict'; op: ConflictPreviewRequest['op']; files: PreviewConflictFile[]; step?: PreviewStep }
+  | { state: 'unavailable'; op: ConflictPreviewRequest['op']; reason: PreviewUnavailable; /** Versão mínima do Git, quando `reason` é `old-git`. */ needs?: string; message?: string };
+
 /** O que um lado do conflito guarda (um estágio do índice). Só entra nos tipos que não são texto. */
 export interface ConflictSide {
   /** Modo do Git: `100644`, `100755`, `120000` (link simbólico) ou `160000` (submódulo). */
@@ -158,6 +193,13 @@ export interface GitNexusIPC {
   stopBatch(id: string, repoId?: string): Promise<void>;
   /** Limpar branches (#297): a prévia. Soma as protegidas do `.gitnexus.json` às de `opts.protected`. Só lê, a não ser o `fetch --prune`, se pedido. */
   listCleanableBranches(repoPath: string, opts: CleanupOptions): Promise<CleanupList>;
+  /**
+   * Previsão de conflito (#298): calcula o merge em memória (`git merge-tree --write-tree`), sem tocar no índice, no diretório de trabalho
+   * nem nas referências. Rebase e cherry-pick são simulados commit a commit. Uma previsão por vez por repositório: a nova cancela a anterior.
+   */
+  predictConflicts(repoPath: string, req: ConflictPreviewRequest): Promise<ConflictPreview>;
+  /** Cancela a previsão em andamento do repositório (volta `unavailable` com `aborted`). */
+  stopPredictConflicts(repoPath: string): Promise<void>;
   /** Apaga as escolhidas. Antes grava o relatório de restauração na pasta de dados. O andamento chega por `onBranchCleanup`. O `id` é de quem chama. */
   cleanBranches(repoPath: string, targets: CleanupTarget[], base: string, id: string): Promise<CleanupRunDone>;
   /** Para a limpeza `id`: a que já está sendo apagada termina, e o resto não é apagado. */

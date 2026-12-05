@@ -22,6 +22,8 @@ export * from './rebase.js';
 export * from './branches.js';
 export * from './branch-cleanup-pure.js';
 export * from './branch-cleanup.js';
+export * from './conflict-preview-pure.js';
+export * from './conflict-preview.js';
 export * from './commit-ops.js';
 export { ensureCommitGraph, resetCommitGraphMemo } from './commit-graph.js';
 export * from './tags.js';
