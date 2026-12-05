@@ -23,6 +23,7 @@ import { useTipsStore } from '../stores/tips';
 import { diffMode } from '../diff-view-prefs';
 import BranchPicker from '../components/BranchPicker.vue';
 import SyncButton from '../components/SyncButton.vue';
+import PrBadge from '../components/PrBadge.vue';
 import ChangesTree from '../components/ChangesTree.vue';
 import CommitForm from '../components/CommitForm.vue';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
@@ -45,6 +46,7 @@ const sync = ref<RepoSummary | null>(null);
 /** A branch atual em relação à base do remoto (origin/main); null quando não se aplica. */
 const base = ref<BaseComparison | null>(null);
 const syncBtn = ref<InstanceType<typeof SyncButton> | null>(null);
+const prBadge = ref<InstanceType<typeof PrBadge> | null>(null);
 const rebase = ref<RebaseState | null>(null);
 const entries = ref<FileEntry[]>([]);
 const conflicted = ref<string[]>([]);
@@ -473,6 +475,8 @@ onBeforeUnmount(() => clearTimeout(pathTimer));
 async function onBranchChanged(): Promise<void> {
   await refresh();
   ws.bump(props.repo.id);
+  // depois de trocar de branch, de um push ou de um pull: o PR e a CI podem ter mudado (#312)
+  void prBadge.value?.refresh();
   // depois de um merge ou pull, branches que já entraram na base: a dica oferece limpar (#297)
   void tips.offerMerged(props.repo, () => {
     tips.close();
@@ -718,6 +722,7 @@ watch(() => ws.versions[props.repo.id], () => void refresh());
           <strong>{{ repo.name }}</strong>
           <BranchPicker :repo="repo" :branch="branch" :sync="sync" :base="base" @changed="onBranchChanged" @notice="showNotice($event)" @conflict="onBranchConflict" />
           <SyncButton ref="syncBtn" :repo="repo" :sync="sync" :base="base" @changed="onBranchChanged" @notice="showNotice($event)" @conflict="onBranchConflict" />
+          <PrBadge ref="prBadge" :repo="repo" :branch="branch" />
           <GnBadge v-if="repo.isWsl">WSL2</GnBadge>
         </div>
         <!-- ações do repositório: ícone + texto (o texto some visualmente abaixo de 1100 px e o grupo vira o menu "mais" abaixo de 800 px) -->
