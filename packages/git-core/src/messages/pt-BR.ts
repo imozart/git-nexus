@@ -176,6 +176,7 @@ const messages = {
   'groups.err.newer': 'Os grupos foram gravados por uma versão mais nova do GitNexus. Atualize o app para mudá-los.',
   'window.err.material': 'Pedido de material da janela inválido.',
   'window.err.taskbar': 'Andamento da barra de tarefas inválido.',
+  'window.err.attention': 'Contador de avisos inválido.',
   // instalação do Git (git-install.ts)
   'git.err.cancelled': 'Instalação cancelada.',
   'git.err.tooBig': 'O arquivo é grande demais.',

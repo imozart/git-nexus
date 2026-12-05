@@ -304,7 +304,8 @@ export class HostingService {
   }
 
   private status(c: Ctx & { kind: ProviderKind }, branch: string, remoteSha: string, pr: BranchPr | null, ci: CiStatus): BranchStatus {
-    return { kind: c.kind, branch, published: !!remoteSha || !!pr, pr, ci, checkedAt: this.now() };
+    const ciSha = pr?.sha || remoteSha;
+    return { kind: c.kind, branch, published: !!remoteSha || !!pr, pr, ci, ...(ciSha ? { ciSha } : {}), checkedAt: this.now() };
   }
 
   private async githubCi(c: Ctx & { kind: ProviderKind }, token: string, sha: string): Promise<CiStatus> {

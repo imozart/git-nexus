@@ -1,5 +1,5 @@
 import { contextBridge, ipcRenderer } from 'electron';
-import type { AskpassRequest, BatchDoneEvent, BatchItemEvent, BranchCleanupEvent, GroupCleanupEvent, CommitPolicy, ConventionalCommitInput, GitCommandEvent, GitInstallProgress, GitNexusApi, GitProgressEvent, HistoryBatchEvent, HistoryDone, SearchBatchEvent, SearchDone, SearchIndexInfo, UpdateProgress } from '@git-nexus/git-core/pure';
+import type { AskpassRequest, BatchDoneEvent, BatchItemEvent, BranchCleanupEvent, GroupCleanupEvent, CommitPolicy, ConventionalCommitInput, GitCommandEvent, GitInstallProgress, GitNexusApi, GitProgressEvent, HistoryBatchEvent, HistoryDone, NotifyAction, SearchBatchEvent, SearchDone, SearchIndexInfo, UpdateProgress } from '@git-nexus/git-core/pure';
 import { validateCommitMessage } from '@git-nexus/governance-policy';
 import { MAIN_METHODS, WORKER_METHODS, channel } from '../shared/channels';
 import { titleBarModeFromArgv } from '../shared/title-bar';
@@ -92,6 +92,12 @@ const api = {
     const handler = (_e: unknown, r: AskpassRequest) => cb(r);
     ipcRenderer.on(channel('askpass'), handler);
     return () => ipcRenderer.removeListener(channel('askpass'), handler);
+  },
+  // Evento: a pessoa clicou numa notificação com ação (#313): abrir o repositório e o selo de PR/CI.
+  onNotificationClick: (cb: (a: NotifyAction) => void) => {
+    const handler = (_e: unknown, a: NotifyAction) => cb(a);
+    ipcRenderer.on(channel('notificationClick'), handler);
+    return () => ipcRenderer.removeListener(channel('notificationClick'), handler);
   },
   // Síncrono e sem I/O: o linter roda direto no preload para feedback em tempo de digitação.
   validateCommitMessage: (input: ConventionalCommitInput, policy?: CommitPolicy, locale?: 'pt-BR' | 'en') =>
