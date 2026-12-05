@@ -4,6 +4,19 @@ Tudo o que mudou no GitNexus, por versão. As versões seguem o [SemVer](https:/
 
 Este arquivo é **gerado a partir dos commits (Conventional Commits)** a cada release estável, no mesmo commit `chore(release)` que grava a versão: não é preciso editá-lo à mão. Cada versão lista **todos** os commits entre a estável anterior e ela, agrupados por tipo (novidades, correções, testes, CI…); só o commit de registro da própria release fica de fora. Os pacotes para baixar estão em cada [release](https://github.com/imozart/git-nexus/releases).
 
+## [1.33.0] - 2026-12-05
+
+### ✨ Novidades
+
+- **studio:** avisos de PR e CI na tela: configurações, ponto na aba, modo silencioso e clique ([`aa09021`](https://github.com/imozart/git-nexus/commit/aa0902186b4ddc0826c5d16a60ce1eaaca60dbed))
+- **studio:** regra dos avisos de PR e CI, clique que abre o repositório e contador no ícone (núcleo) ([`a05b15a`](https://github.com/imozart/git-nexus/commit/a05b15a0c928ce010bc2243682b609afcbc37b79))
+- **studio:** selo de PR/MR e CI do branch atual no cabeçalho do repositório ([`15c0a37`](https://github.com/imozart/git-nexus/commit/15c0a37b13d96449c94d6f247b2f35ca6a29fe0a))
+- **studio:** PR/MR e CI do branch atual, sem gastar o limite do provedor (núcleo) ([`6a1e43a`](https://github.com/imozart/git-nexus/commit/6a1e43a7e7e27a161645f810b17796055096ac96))
+
+### 📦 Build e dependências
+
+- **deps:** Bump minimatch from 11.0.8 to 11.0.10 ([`19ab5a1`](https://github.com/imozart/git-nexus/commit/19ab5a1e271b1b6a33eea361da1963af7bb8bfd2))
+
 ## [1.32.0] - 2026-12-04
 
 ### ✨ Novidades
@@ -717,6 +730,7 @@ Este arquivo é **gerado a partir dos commits (Conventional Commits)** a cada re
 
 - Initial commit ([`3836781`](https://github.com/imozart/git-nexus/commit/3836781649b234584ffc6d07731856ed0a7d186a))
 
+[1.33.0]: https://github.com/imozart/git-nexus/compare/v1.32.0...v1.33.0
 [1.32.0]: https://github.com/imozart/git-nexus/compare/v1.31.0...v1.32.0
 [1.31.0]: https://github.com/imozart/git-nexus/compare/v1.30.0...v1.31.0
 [1.30.0]: https://github.com/imozart/git-nexus/compare/v1.29.1...v1.30.0
