@@ -2,6 +2,7 @@
 // Selo de PR/MR e CI do branch atual, no cabeçalho do repositório (#312). Clicar abre os detalhes: revisores, checks, conversas abertas,
 // conflito e as ações (abrir no navegador, atualizar, copiar o link, criar o PR/MR, ver no painel). Sem integração (sem token, host
 // desconhecido) não aparece nada e nenhum pedido sai. As consultas seguem o agendador educado (`branch-poller.ts`).
+// Cada leitura também vai para os avisos de PR e CI (#313): com avisos ligados para o repositório, as consultas continuam com a janela em segundo plano.
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
 import { GnButton, GnDialog, GnIcon } from '@git-nexus/ui-kit';
 import type { BranchStatusResult, RepositoryMeta } from '@git-nexus/git-core/pure';
@@ -9,11 +10,16 @@ import { BranchPoller } from '../../../shared/branch-poller';
 import { api, errMsg } from '../api';
 import { t } from '../i18n';
 import { CI_KEY, REVIEW_KEY, badgeView, hhmm, isHot, prLabel, sameStatus, shortDuration, type BadgePart } from '../pr-badge-core';
+import { useCiAlertsStore } from '../stores/ci-alerts';
+import { useSettingsStore } from '../stores/settings';
 import { useWorkspaceStore } from '../stores/workspace';
+import ComboBox from './ComboBox.vue';
 import ChangeRequestDialog from './ChangeRequestDialog.vue';
 
 const props = defineProps<{ repo: RepositoryMeta; branch: string }>();
 const ws = useWorkspaceStore();
+const alerts = useCiAlertsStore();
+const settings = useSettingsStore();
 
 const result = ref<BranchStatusResult | null>(null);
 const loading = ref(false);
@@ -44,16 +50,19 @@ function start(): void {
         loading.value = false;
       }
     },
-    (r) => (result.value = r),
+    (r) => {
+      result.value = r;
+      alerts.report(props.repo, r);
+    },
     { same: sameStatus, hot: isHot, retryAt: (r) => (r.state === 'error' ? r.retryAt : undefined) },
   );
   poller.setVisible(visible());
   void poller.start();
 }
 
-// em segundo plano não consulta: janela minimizada ou sem foco, ou outra aba/visão na frente
+// em segundo plano não consulta (janela minimizada ou sem foco, ou outra aba/visão na frente), a não ser que o repositório receba avisos
 let focused = typeof document.hasFocus === 'function' ? document.hasFocus() || document.visibilityState === 'visible' : true;
-const visible = () => document.visibilityState === 'visible' && focused && ws.isViewActive(props.repo.id, 'repo');
+const visible = () => (document.visibilityState === 'visible' && focused && ws.isViewActive(props.repo.id, 'repo')) || alerts.watching(props.repo.id);
 const sync = () => poller?.setVisible(visible());
 const onBlur = () => {
   focused = false;
@@ -64,6 +73,7 @@ const onFocus = () => {
   sync();
 };
 watch(() => ws.isViewActive(props.repo.id, 'repo'), sync);
+watch(() => alerts.watching(props.repo.id), sync);
 
 /** Atualizar agora: troca de branch, depois de um push, o botão "Atualizar". */
 function refresh(): Promise<void> {
@@ -86,6 +96,7 @@ onMounted(() => {
 });
 onBeforeUnmount(() => {
   poller?.stop();
+  alerts.forget(props.repo.id);
   document.removeEventListener('visibilitychange', sync);
   window.removeEventListener('blur', onBlur);
   window.removeEventListener('focus', onFocus);
@@ -137,6 +148,41 @@ function toPanel(): void {
 }
 function onCreated(): void {
   void refresh();
+}
+
+// clique na notificação (#313): abre os detalhes assim que o selo tiver o que mostrar
+const wantOpen = ref(false);
+watch(
+  () => alerts.badgeRequest,
+  (req) => {
+    if (req?.repoId !== props.repo.id) return;
+    wantOpen.value = true;
+    void refresh();
+  },
+);
+watch([wantOpen, view], ([w, v]) => {
+  if (w && v) {
+    wantOpen.value = false;
+    open.value = true;
+  }
+});
+
+// avisos deste repositório: seguir o padrão, sempre ou nunca
+const repoAlert = computed(() => {
+  const v = alerts.prefs.repos[props.repo.id];
+  return v === undefined ? 'default' : v ? 'on' : 'off';
+});
+const repoAlertOptions = computed(() => [
+  { value: 'default', label: t('prb.d.alertsDefault') },
+  { value: 'on', label: t('prb.d.alertsOn') },
+  { value: 'off', label: t('prb.d.alertsOff') },
+]);
+function setRepoAlert(v: string): void {
+  alerts.setRepo(props.repo.id, v === 'default' ? null : v === 'on');
+}
+function alertSetup(): void {
+  open.value = false;
+  settings.open('alerts', 'alerts-on');
 }
 </script>
 
@@ -206,6 +252,15 @@ function onCreated(): void {
         <p class="prd__muted" data-testid="prd-checked">{{ t('prb.d.checkedAt', { time: hhmm(status.checkedAt) }) }}</p>
       </template>
 
+      <div class="prd__alerts" data-testid="prd-alerts">
+        <span>{{ t('prb.d.alerts') }}</span>
+        <ComboBox v-if="alerts.prefs.enabled" class="prd__combo" :options="repoAlertOptions" :model-value="repoAlert" :aria-label="t('prb.d.alerts')" data-testid="prd-alerts-repo" @update:model-value="setRepoAlert($event as string)" />
+        <template v-else>
+          <span class="prd__muted">{{ t('prb.d.alertsOffAll') }}</span>
+          <GnButton size="sm" variant="ghost" data-testid="prd-alerts-setup" @click="alertSetup">{{ t('prb.d.alertsSetup') }}</GnButton>
+        </template>
+      </div>
+
       <p class="prd__note" role="status" data-testid="prd-note">{{ note }}</p>
       <div class="prd__btns">
         <GnButton v-if="status?.pr" data-first data-testid="prd-open" @click="openUrl(status.pr.url)"><GnIcon name="external" />{{ t('prb.d.openBrowser') }}</GnButton>
@@ -250,6 +305,8 @@ function onCreated(): void {
   &__muted { color: var(--gn-muted); font-size: 12px; margin: 0; }
   &__note { margin: 0; min-height: 1em; font-size: 12px; color: var(--gn-success); }
   &__btns { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  &__alerts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; padding-top: 8px; border-top: 1px solid var(--gn-border); }
+  &__combo { min-width: 180px; }
   &__spacer { flex: 1; }
 }
 </style>

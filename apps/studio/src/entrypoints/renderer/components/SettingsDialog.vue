@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Central de Configurações: menu lateral por seção (Geral, Aparência, Git, Conflitos, Atalhos, Avançado), busca ("assinar", "e-mail", "tema escuro" levam ao campo
+// Central de Configurações: menu lateral por seção (Geral, Aparência, Git, Conflitos, Busca, Ferramentas, Avisos, Atalhos, Avançado), busca ("assinar", "e-mail", "tema escuro" levam ao campo
 // certo, em pt-BR e en) e abertura direta numa seção ou campo (`settings.open('git', 'git-sign')`), que é como o resto do app aponta para cá. Os campos leem e
 // escrevem nos MESMOS estados dos controles de antes (seletor de idioma da barra, caixa do seletor de branch, comandos da paleta): nada é duplicado. A mudança vale
 // na hora e fica guardada; não há "Salvar" nem "Cancelar". O menu é um `tablist` vertical (setas, Home e End; só a seção ativa entra na ordem do Tab).
@@ -11,6 +11,7 @@ import { t } from '../i18n';
 import { SETTINGS_SECTIONS, searchSettings, type SettingMeta, type SettingsSection } from '../settings-core';
 import { useSettingsStore } from '../stores/settings';
 import SettingsAdvanced from './settings/SettingsAdvanced.vue';
+import SettingsAlerts from './settings/SettingsAlerts.vue';
 import SettingsAppearance from './settings/SettingsAppearance.vue';
 import SettingsConflicts from './settings/SettingsConflicts.vue';
 import SettingsGeneral from './settings/SettingsGeneral.vue';
@@ -114,6 +115,7 @@ const open = (m: SettingMeta): Promise<void> => go(m.section, m.id);
           <SettingsConflicts v-else-if="section === 'conflicts'" />
           <SettingsSearch v-else-if="section === 'search'" />
           <SettingsTools v-else-if="section === 'tools'" />
+          <SettingsAlerts v-else-if="section === 'alerts'" />
           <SettingsShortcuts v-else-if="section === 'shortcuts'" />
           <SettingsAdvanced v-else />
         </div>

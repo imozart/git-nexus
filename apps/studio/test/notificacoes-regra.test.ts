@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { BranchPr, BranchStatus } from '@git-nexus/git-core/pure';
-import { AlertThrottle, DEFAULT_ALERT_PREFS, alertAllowed, alertNotice, detectAlerts, parseAlertPrefs, quietUntilFor, repoAlertsOn, suppressedBy, type CiAlert } from '../src/entrypoints/renderer/ci-alerts-core';
+import { ALERT_KINDS, ALERT_SETTING, ALERT_TAB, ALERT_TONE, AlertThrottle, DEFAULT_ALERT_PREFS, alertAllowed, alertNotice, detectAlerts, parseAlertPrefs, parseQuietUntil, quietUntilFor, repoAlertsOn, suppressedBy, worstAlert, type CiAlert } from '../src/entrypoints/renderer/ci-alerts-core';
 import { attentionMode, dotBitmap, parseAttentionInput, parseNotifyInput } from '../src/shared/notify';
 
 // Avisos de PR e CI (#313): quando avisar, quando ficar quieto e o que a notificação diz. Sem tela, sem Electron.
@@ -225,5 +225,38 @@ describe('o que o processo principal aceita', () => {
 
   it('onde o contador aparece em cada sistema', () => {
     expect([attentionMode('win32'), attentionMode('darwin'), attentionMode('linux'), attentionMode('aix')]).toEqual(['overlay', 'badge', 'badge', 'none']);
+  });
+});
+
+describe('o ponto na aba e o modo silencioso guardado', () => {
+  it('com vários avisos não vistos, a aba mostra o mais urgente', () => {
+    expect(worstAlert([])).toBeNull();
+    expect(worstAlert(['merged', 'approved'])).toBe('approved');
+    expect(worstAlert(['ciPassed', 'ciFailed', 'comment'])).toBe('ciFailed');
+    expect(worstAlert(['closed', 'changes'])).toBe('changes');
+  });
+
+  it('a cor do ponto: vermelho pede ação, verde é boa notícia', () => {
+    expect(ALERT_TONE.ciFailed).toBe('danger');
+    expect(ALERT_TONE.changes).toBe('danger');
+    expect(ALERT_TONE.ciPassed).toBe('success');
+    expect(ALERT_TONE.merged).toBe('success');
+    expect(ALERT_TONE.comment).toBe('accent');
+  });
+
+  it('todo tipo de aviso tem texto na aba e nas Configurações', () => {
+    for (const k of ALERT_KINDS) {
+      expect(ALERT_TAB[k]).toMatch(/^alert\.tab\./);
+      expect(ALERT_SETTING[k]).toMatch(/^settings\.alerts\.kind\./);
+    }
+  });
+
+  it('o modo silencioso guardado só vale se a hora ainda não passou', () => {
+    const now = 1_000_000;
+    expect(parseQuietUntil(null, now)).toBeNull();
+    expect(parseQuietUntil('', now)).toBeNull();
+    expect(parseQuietUntil('abc', now)).toBeNull();
+    expect(parseQuietUntil(String(now - 1), now)).toBeNull();
+    expect(parseQuietUntil(String(now + 60_000), now)).toBe(now + 60_000);
   });
 });

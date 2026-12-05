@@ -4,7 +4,7 @@ import type { MessageKey } from './i18n';
 
 // ---- seções e busca ---------------------------------------------------------------------------------------------------------------------------------------------
 
-export const SETTINGS_SECTIONS = ['general', 'appearance', 'git', 'conflicts', 'search', 'tools', 'shortcuts', 'advanced'] as const;
+export const SETTINGS_SECTIONS = ['general', 'appearance', 'git', 'conflicts', 'search', 'tools', 'alerts', 'shortcuts', 'advanced'] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 export interface SettingMeta {
@@ -55,6 +55,11 @@ export const SETTINGS_INDEX: readonly SettingMeta[] = [
   { id: 'tool-editor', section: 'tools', label: 'settings.tools.editor', keywords: 'editor externo vscode code intellij sublime notepad comando programa abrir external ide command open' },
   { id: 'tool-terminal', section: 'tools', label: 'settings.tools.terminal', keywords: 'terminal externo console prompt powershell bash comando programa abrir external shell command open' },
   { id: 'tool-merge', section: 'tools', label: 'settings.tools.merge', keywords: 'mesclador externo merge conflito kdiff3 meld winmerge p4merge beyond compare vscode comando mergetool external merge tool command' },
+  { id: 'alerts-on', section: 'alerts', label: 'settings.alerts.on', keywords: 'avisos notificação notificações ci pr mr pipeline falhou passou aprovado mesclado alerts notifications failed passed approved merged' },
+  { id: 'alerts-kinds', section: 'alerts', label: 'settings.alerts.kinds', keywords: 'avisos tipos ci falhou passou aprovado mudanças mesclado fechado conversa comentário alerts kinds failed passed approved changes merged closed comment' },
+  { id: 'alerts-quiet', section: 'alerts', label: 'settings.alerts.quiet', keywords: 'silencioso silenciar silêncio pausar não perturbe avisos quiet mute pause do not disturb alerts' },
+  { id: 'alerts-groups', section: 'alerts', label: 'settings.alerts.groups', keywords: 'avisos grupos repositórios alerts groups repositories' },
+  { id: 'alerts-repos', section: 'alerts', label: 'settings.alerts.repos', keywords: 'avisos exceções repositório sempre nunca alerts exceptions repository always never' },
   { id: 'shortcuts', section: 'shortcuts', label: 'settings.sec.shortcuts', keywords: 'atalhos teclado teclas remapear comandos shortcuts keyboard keys remap hotkeys keybindings' },
   { id: 'data-folder', section: 'advanced', label: 'settings.adv.data', keywords: 'pasta dados armazenamento data folder storage userdata' },
   { id: 'gitlog-max', section: 'advanced', label: 'settings.adv.logMax', keywords: 'log git comandos histórico limite guardados commands history limit console' },
@@ -127,7 +132,7 @@ const PREFIX = 'gitnexus.';
  * de propósito: não são configuração e não devem viajar para outra máquina.
  */
 export const PREF_KEYS: readonly string[] = [
-  'autoFetch', 'autoFetchMinutes', 'collapseUnchanged', 'commitPolicy', 'confirmOff', 'density', 'diffMode', 'diffSource', 'diffWords', 'fontCode', 'fontUi', 'gitLogFilter', 'gitLogMask', 'gitLogMax', 'ligatures', 'locale', 'mergeView.ignoreSpace',
+  'autoFetch', 'autoFetchMinutes', 'ciAlerts', 'collapseUnchanged', 'commitPolicy', 'confirmOff', 'density', 'diffMode', 'diffSource', 'diffWords', 'fontCode', 'fontUi', 'gitLogFilter', 'gitLogMask', 'gitLogMax', 'ligatures', 'locale', 'mergeView.ignoreSpace',
   'mergeView.invisibles', 'mergeView.sideBySide', 'motion', 'newConflictResolver', 'notifications', 'searchIndexDefaults', 'shortcuts', 'showCommitPanel', 'showConflictList', 'showFilesPanel',
   'showGitLog', 'startIn', 'taskbarProgress', 'theme', 'toolEditor', 'toolMerge', 'toolTerminal', 'updateChannel', 'updateCheck', 'windowMaterial', 'zoom',
 ].map((k) => PREFIX + k);

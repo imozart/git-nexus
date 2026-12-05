@@ -6,7 +6,9 @@ import { t } from './i18n';
 import EncodingMenu from './components/EncodingMenu.vue';
 import LanguagePicker from './components/LanguagePicker.vue';
 import ThemePicker from './components/ThemePicker.vue';
+import { ALERT_TAB, ALERT_TONE } from './ci-alerts-core';
 import { useAppErrorsStore } from './stores/app-errors';
+import { useCiAlertsStore } from './stores/ci-alerts';
 import { useFileEncodingStore } from './stores/file-encoding';
 import { useCommandsStore, shortcutLabel } from './stores/commands';
 import { useSettingsStore } from './stores/settings';
@@ -27,6 +29,7 @@ const settings = useSettingsStore();
 const upd = useUpdateStore();
 const fileEnc = useFileEncodingStore();
 const appErrors = useAppErrorsStore();
+const alerts = useCiAlertsStore();
 
 const mb = (bytes: number) => (bytes / 1048576).toFixed(1);
 
@@ -62,11 +65,17 @@ const conflictBadge = (tab: { repo?: { id: string }; view?: string }): string =>
   return n > 0 && tab.view !== 'merge' ? ` · ${t('ops.tabBadge', { n })}` : '';
 };
 
+/** O ponto de aviso de PR e CI ainda não visto (#313): a cor e o que ele diz em palavras. */
+const alertDot = (repoId: string): Pick<GnTab, 'dot' | 'dotLabel'> => {
+  const k = alerts.tabAlert(repoId);
+  return k ? { dot: ALERT_TONE[k], dotLabel: t('alert.tabAria', { what: t(ALERT_TAB[k]) }) } : {};
+};
+
 const tabs = computed<GnTab[]>(() =>
   ws.tabs.map((tab) =>
     tab.kind === 'home'
       ? { id: tab.id, title: t('tab.home') }
-      : { id: tab.id, title: tab.repo?.name ?? '?', subtitle: LABEL.value[tab.view ?? 'repo'] + conflictBadge(tab), closable: true },
+      : { id: tab.id, title: tab.repo?.name ?? '?', subtitle: LABEL.value[tab.view ?? 'repo'] + conflictBadge(tab), closable: true, ...alertDot(tab.repo?.id ?? '') },
   ),
 );
 </script>
@@ -130,6 +139,7 @@ const tabs = computed<GnTab[]>(() =>
       <span class="upd__sp" />
       <GnButton size="sm" variant="ghost" data-testid="app-error-close" @click="appErrors.dismiss()">{{ t('err.dismiss') }}</GnButton>
     </div>
+    <span class="core__live" role="status" aria-live="polite" data-testid="alert-live">{{ alerts.announce }}</span>
     <div class="core__panes">
       <!-- v-show: mantém o estado (editor, seleção, rascunho do commit) ao alternar entre abas -->
       <section v-for="t in ws.tabs" v-show="t.id === ws.activeId" :key="t.id" class="core__pane">
@@ -178,6 +188,7 @@ const tabs = computed<GnTab[]>(() =>
   &__gear.gn-btn { align-self: center; flex: none; width: 31px; height: 31px; margin: 0 10px 0 -4px; padding: 0; color: var(--gn-muted); background: var(--gn-surface); border: 1px solid var(--gn-border); border-radius: var(--gn-radius); &:hover:not(:disabled) { color: var(--gn-text); border-color: var(--gn-accent); background: var(--gn-surface); } }
   &__cmd { margin: 6px 10px; padding: 0 10px; display: inline-flex; align-items: center; gap: 8px; font: inherit; font-size: 12px; color: var(--gn-muted); background: var(--gn-surface); border: 1px solid var(--gn-border); border-radius: var(--gn-radius); cursor: pointer; &:hover { color: var(--gn-text); border-color: var(--gn-accent); } kbd { font-family: var(--gn-mono); font-size: 11px; } }
   &__panes { flex: 1; min-height: 0; background: var(--gn-surface); }
+  &__live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   &__pane { height: 100%; overflow: auto; }
   &__repo { display: flex; flex-direction: column; height: 100%; }
   &__views { position: relative; flex: 1; min-height: 0; overflow: hidden; }
