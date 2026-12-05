@@ -425,3 +425,15 @@ O mesmo arquivo trava a **tipografia** (bloco `tipografia`): `font-family` e `fo
 - **Evento:** `groupCleanup`, com o repositório e o estado (`running`, `waiting`, `done`, `failed`, `stopped`) ou o resultado de uma branch.
 - **A tela:** `GroupCleanupDialog.vue`, aberta pelo menu do grupo, pelas Ações em lote e pela paleta (`store.cleanupGroup` guarda os repositórios e o nome que vai no relatório). Uma seção por repositório, o resumo no topo e nada marcado de início. Os textos de contagem usam rótulos ("locais 5 · remotas 5"), para não errar o plural.
 - **Testes:** `limpeza-lote.test.ts` (Git de verdade: quatro repositórios, cada um com o seu remoto bare, e um que sumiu) e `limpeza-lote.mjs` (a tela).
+
+## Selo de PR e CI no cabeçalho (#312)
+
+- **Onde fica:** `PrBadge.vue`, dentro da identidade do cabeçalho (`RepoView.vue`), depois do botão de sincronizar.
+- **De onde vem o estado:** `branchStatus` no `HostingService` (processo principal, com o token guardado). A resposta é sempre um resultado, nunca uma exceção: `off` (sem integração, e nenhum pedido sai), `ok` ou `error` com o motivo (`offline`, `auth`, `forbidden`, `notFound`, `rateLimited`, `other`) e, no limite, `retryAt`.
+- **Do estado para o texto:** `pr-badge-core.ts` (puro). Ele devolve o nível (`none`, `open`, `problem`, `closed`, `error`), o tom, o ícone e as partes do texto. O selo junta as partes com " · "; o nome acessível junta com ", " e começa com "Pull request 42" (ou "Merge request 12"). A cor e o ícone só reforçam: o estado sempre está escrito.
+- **Quando consulta:** `BranchPoller` (`shared/branch-poller.ts`). Começa com 3 min e dobra até 15 min quando nada muda; volta para 3 min quando algo muda, quando a CI está rodando ou quando a pessoa pede "Atualizar". Fica parado com a janela escondida ou sem foco, ou com outra aba na frente (`ws.isViewActive`). `RepoView.onBranchChanged` pede uma consulta depois de trocar de branch, de um push ou de um pull.
+- **Economia:** as respostas ficam guardadas com o `ETag`, e a próxima consulta manda `If-None-Match`. No GitHub, uma resposta 304 não conta no limite. As conversas não resolvidas (GraphQL no GitHub, `discussions` no GitLab) só são consultadas de novo quando o PR muda. Depois de um 429, ou de um 403 com `x-ratelimit-remaining: 0`, nenhum pedido sai para aquele host antes da hora.
+- **Detalhes:** um `GnDialog` (prende o foco e o devolve ao selo). Ele é aberto pelo clique ou pelo Enter no selo.
+- **Região viva:** `aria-live="polite"` fora do botão. Ela anuncia o estado só quando ele muda, não na primeira leitura.
+- **Sem a tela de Integrações:** a issue pedia uma explicação em Configurações › Integrações quando não há conta. Essa tela ainda não existe; por enquanto, a conta é conectada em Ferramentas › PRs / MRs e CI.
+- **Testes:** `hosting-branch-status.test.ts` (o serviço contra um GitHub e um GitLab simulados, contando os pedidos, e o agendador com relógio falso), `hosting-selo.test.ts` (o texto de cada estado) e `hosting-selo.mjs` (a tela, com um GitHub simulado dentro do teste).

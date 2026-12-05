@@ -8,6 +8,7 @@
 // Janela 1320x760, pt-BR, tema escuro, fonte padrão. Cada quadro vira <cena>-<n>.png em GN_MEDIA_OUT; os GIFs são apresentações desses quadros (3 a 5, de 1,5 a 3 s cada),
 // montadas com `apps/studio/scripts/ui-tests/montar-gifs.py` (Pillow). Veja docs/DESENVOLVIMENTO.md.
 import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { connect, git, mkRepo, sleep } from '../lib.mjs';
@@ -951,6 +952,80 @@ scenes['grupos-ordem'] = async () => {
   await sleep(700);
   await frame('grupos-ordem', 6);
   await t.ev(`localStorage.removeItem('gitnexus.home'); localStorage.removeItem('gitnexus.testGroupsTip'); localStorage.setItem('gitnexus.groupsTip', '1')`);
+};
+
+// ---------- Selo de PR e CI no cabeçalho (#312): CI rodando, os detalhes, CI falhou com mudanças pedidas, CI passou e aprovado ----------
+// Um GitHub simulado (servidor local) responde pelo remoto do repositório de demonstração; nada sai para a internet.
+scenes['selo-pr'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  const SHA = 'e'.repeat(40);
+  const st = { reviews: [], runs: [] };
+  let host = '';
+  const pull = () => ({ number: 42, title: 'feat: relatório de vendas por região', user: { login: 'ana' }, state: 'open', draft: false, head: { ref: 'feat/relatorio-vendas', sha: SHA }, base: { ref: 'main' }, html_url: `http://${host}/time/painel/pull/42`, created_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-04T10:00:00Z', mergeable: true, mergeable_state: 'clean', requested_reviewers: st.reviews.length ? [] : [{ login: 'bruno' }] });
+  const server = createServer((req, res) => {
+    req.resume();
+    req.on('end', () => {
+      const u = req.url;
+      const send = (d) => {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(d));
+      };
+      if (u === '/api/v3/user') return send({ login: 'ana' });
+      if (u.startsWith('/api/v3/repos/time/painel/pulls?')) return send([pull()]);
+      if (/\/pulls\/42\/reviews/.test(u)) return send(st.reviews);
+      if (/\/pulls\/42$/.test(u)) return send(pull());
+      if (u.includes('/check-runs')) return send({ check_runs: st.runs });
+      if (u.endsWith('/status')) return send({ statuses: [] });
+      if (u === '/api/graphql') return send({ data: { repository: { pullRequest: { reviewThreads: { nodes: [{ isResolved: false }] } } } } });
+      res.writeHead(404);
+      res.end('{}');
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  host = `127.0.0.1:${server.address().port}`;
+  const ago = (s) => new Date(Date.now() - s * 1000).toISOString();
+  st.runs = [
+    { name: 'build', status: 'completed', conclusion: 'success', started_at: ago(400), completed_at: ago(250) },
+    { name: 'testes', status: 'in_progress', conclusion: null, started_at: ago(200) },
+    { name: 'lint', status: 'completed', conclusion: 'success', started_at: ago(400), completed_at: ago(362) },
+  ];
+  const repo = await openDemo('painel', () => {
+    const r = mkRepo(DEMO, 'painel', { files: { 'leia-me.md': '# painel\n' }, branch: 'main' });
+    git(r, 'remote', 'add', 'origin', `http://${host}/time/painel.git`);
+    git(r, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+    git(r, 'switch', '-q', '-c', 'feat/relatorio-vendas');
+    git(r, 'update-ref', 'refs/remotes/origin/feat/relatorio-vendas', 'HEAD');
+    return r;
+  });
+  await t.ev(`window.gitNexus.hostingSaveToken(${lit(repo)}, 'tok-demo', 'github')`);
+  await reload();
+  await t.ev(`[...document.querySelectorAll('li.repo')].find((x) => x.querySelector('strong')?.textContent.trim() === 'painel').querySelector('.repo__btns button').click()`);
+  await t.until(`document.querySelector('[data-testid="prb"]')`, 20000);
+  await sleep(600);
+  await frame('selo-pr', 1);
+  const open = async () => {
+    await t.ev(`(() => { const b = document.querySelector('.core__pane:not([style*="display: none"]) [data-testid="prb"]'); b.focus(); b.click(); })()`);
+    await t.until(`document.querySelector('[data-testid="prd"]')`, 5000);
+    await sleep(400);
+  };
+  const refresh = async () => {
+    await t.ev(`document.querySelector('[data-testid="prd-refresh"]').click()`);
+    await t.until(`/Atualizado/.test(document.querySelector('[data-testid="prd-note"]')?.textContent ?? '')`, 15000);
+    await t.ev(`document.querySelector('[data-testid="prd-close"]').click()`);
+    await sleep(600);
+  };
+  await open();
+  await frame('selo-pr', 2);
+  st.reviews = [{ user: { login: 'bruno' }, state: 'CHANGES_REQUESTED' }];
+  st.runs = [st.runs[0], { name: 'testes', status: 'completed', conclusion: 'failure', started_at: ago(200), completed_at: ago(20) }, st.runs[2]];
+  await refresh();
+  await frame('selo-pr', 3);
+  await open();
+  st.reviews = [{ user: { login: 'bruno' }, state: 'APPROVED' }];
+  st.runs = st.runs.map((r) => ({ ...r, status: 'completed', conclusion: 'success' }));
+  await refresh();
+  await frame('selo-pr', 4);
+  server.close();
 };
 
 // ---------- Limpar branches de um grupo (#309): o menu do grupo, a prévia por repositório, confirmar e o resultado ----------

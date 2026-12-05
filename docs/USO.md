@@ -81,6 +81,33 @@ Em janela estreita o cabeçalho se adapta sem quebrar: abaixo de **1100 px** os 
 
 ![Em janela estreita, o menu "Mais ações"](media/interface/cabecalho-760.png)
 
+### PR e CI do branch atual
+
+Com uma conta do GitHub ou do GitLab conectada (Ferramentas › PRs / MRs e CI), o cabeçalho mostra um **selo** ao lado do branch. Ele diz em palavras como está o PR (ou MR) do branch em que você trabalha.
+
+- **Sem PR:** "Sem PR", e o resultado da CI do último commit publicado, se houver.
+- **PR aberto:** o número e o estado. Por exemplo, "PR #42 · CI passou · aprovado".
+- **PR com problema:** fica vermelho quando a CI falhou, quando alguém pediu mudanças ou quando há conflito com a base.
+- **Erro:** diz o motivo em texto. Por exemplo, "token expirado, conecte de novo" ou "Limite do provedor: tenta de novo às 14:32".
+
+**Clique no selo** para ver os detalhes:
+- o autor, o branch de destino, se há conflito e quantas conversas de revisão estão abertas;
+- cada revisor e o que ele disse;
+- cada check da CI, com o estado, quanto tempo levou e o botão **Ver log**.
+
+Nos detalhes também ficam as ações: **Abrir no navegador**, **Atualizar**, **Copiar link**, **Criar PR** (quando ainda não há um) e **Ver no painel** (abre Ferramentas › PRs / MRs e CI).
+
+**Quando o app consulta:**
+- ao abrir o repositório, ao trocar de branch e depois de um push ou pull;
+- a cada 3 minutos; se nada mudou, espera mais, até 15 minutos;
+- nunca com a janela minimizada, sem foco ou em outra aba.
+
+O app guarda as respostas e pergunta ao provedor só "mudou?", para não gastar o limite de pedidos. Se o provedor pede para esperar, o app espera até a hora que ele deu. Sem conta conectada, o selo não aparece e nada é enviado. O app não pede nenhuma permissão nova: usa o mesmo token, só para leitura.
+
+![O selo de PR e CI: CI rodando, os detalhes, CI falhou e CI passou com aprovação](media/interface/selo-pr-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/selo-pr-claro.gif).
+
 ## Painel de repositórios
 
 ![A tela inicial: um cartão por repositório, com o último commit, as setas de sincronização, o stash e o conflito](media/interface/inicio-confortavel-escuro.png)
