@@ -108,6 +108,39 @@ O app guarda as respostas e pergunta ao provedor só "mudou?", para não gastar 
 
 Tema claro: [a mesma sequência](media/interface/selo-pr-claro.gif).
 
+### Avisos de PR e CI
+
+O app pode **avisar quando o PR ou a CI do branch mudar**, para você não ficar olhando a CI até ela terminar. Os avisos começam **desligados**. Para ligar, vá em **Configurações › Avisos de PR e CI**. Ao ligar, chega um aviso de exemplo; é nessa hora que o sistema pode pedir permissão para mostrar notificações.
+
+**O que avisa** (cada tipo pode ser desligado):
+- a CI falhou;
+- a CI passou (por padrão, só depois de uma falha);
+- o PR foi aprovado, ou pediram mudanças;
+- o PR foi mesclado ou fechado;
+- apareceu uma conversa nova no PR.
+
+**Onde o aviso aparece:**
+- **Notificação do sistema**, com o repositório, o branch e o número do PR, por exemplo "CI falhou: api" e "Branch feat/x · PR #42". Clicar nela abre o repositório e os detalhes do selo.
+- **Ponto na aba** do repositório: vermelho quando pede ação (CI falhou, mudanças pedidas), verde para boa notícia, azul para o resto. O leitor de tela ouve o aviso uma vez.
+- **Número no ícone do app** (no Windows, um ponto vermelho sobre o ícone da barra de tarefas).
+
+O ponto e o número somem quando você abre o repositório com a janela à frente.
+
+**Quando o app fica quieto:**
+- Cada mudança avisa **uma vez só**. Uma consulta que não mudou nada não avisa.
+- Se você já está vendo o repositório (janela à frente, na aba dele), não chega notificação: o selo já mostra.
+- No máximo **um aviso por minuto**. O que chega nesse minuto sai junto, num aviso só.
+- **Modo silencioso:** 30 min, 2 h ou até as 8 h do dia seguinte, nas Configurações ou na paleta (Ctrl+K, "silenciar"). Ele pausa as notificações; o ponto na aba continua aparecendo.
+- O "Não perturbar" do sistema também vale.
+
+**De quais repositórios:** só dos que estão abertos em abas, e só com o app aberto. Com os avisos ligados, o selo continua consultando o provedor mesmo com a janela em segundo plano (com a mesma economia de sempre). Nas Configurações, dá para desmarcar um **grupo** inteiro. Para um repositório só, abra os detalhes do selo e escolha **sempre avisar** ou **nunca avisar**; o repositório vale mais que o grupo.
+
+O aviso nunca leva o título do PR nem o texto de um comentário. Nada é enviado a lugar nenhum além do provedor que você já conectou.
+
+![Avisos de PR e CI: ligar nas Configurações, o ponto na aba e o clique na notificação](media/interface/avisos-pr-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/avisos-pr-claro.gif).
+
 ## Painel de repositórios
 
 ![A tela inicial: um cartão por repositório, com o último commit, as setas de sincronização, o stash e o conflito](media/interface/inicio-confortavel-escuro.png)

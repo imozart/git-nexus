@@ -437,3 +437,24 @@ O mesmo arquivo trava a **tipografia** (bloco `tipografia`): `font-family` e `fo
 - **Região viva:** `aria-live="polite"` fora do botão. Ela anuncia o estado só quando ele muda, não na primeira leitura.
 - **Sem a tela de Integrações:** a issue pedia uma explicação em Configurações › Integrações quando não há conta. Essa tela ainda não existe; por enquanto, a conta é conectada em Ferramentas › PRs / MRs e CI.
 - **Testes:** `hosting-branch-status.test.ts` (o serviço contra um GitHub e um GitLab simulados, contando os pedidos, e o agendador com relógio falso), `hosting-selo.test.ts` (o texto de cada estado) e `hosting-selo.mjs` (a tela, com um GitHub simulado dentro do teste).
+
+## Avisos de PR e CI (#313)
+
+- **A regra:** `ci-alerts-core.ts` (puro, sem Vue nem Electron).
+  - `detectAlerts` compara duas leituras do mesmo branch. A primeira leitura e a troca de branch só servem de ponto de partida.
+  - `alertAllowed` aplica as preferências: o repositório decide antes do grupo.
+  - `suppressedBy` cuida do modo silencioso e de "a pessoa já está vendo".
+  - `AlertThrottle` manda no máximo um aviso por minuto, e cada mudança (a `key`) uma vez só.
+  - `alertNotice` monta o texto, sem nada que veio do provedor.
+  - `worstAlert` e `ALERT_TONE` dão o ponto da aba.
+- **Quem liga tudo:** o store `stores/ci-alerts.ts`.
+  - Guarda as preferências em `gitnexus.ciAlerts` (entra na exportação das Configurações) e o modo silencioso em `gitnexus.ciAlertsQuiet`.
+  - Recebe cada leitura do `PrBadge` (`report`) e guarda os avisos não vistos por repositório.
+  - Pede `api.notify` (com `action` para o clique) e `api.setAttention` (o número no ícone).
+  - É criado no `App.vue`: é lá que `onNotificationClick` é recebido. O clique abre o repositório e pede ao selo para abrir os detalhes (`badgeRequest`).
+- **Segundo plano:** com avisos para o repositório (`watching`), o `PrBadge` não pausa as consultas quando a janela perde o foco. O agendador e a economia de pedidos são os mesmos do selo.
+- **Ponto na aba:** `GnTab` ganhou `dot` (`danger`, `success`, `accent`) e `dotLabel`. O ponto é `aria-hidden`; o texto ("Aviso não visto: CI falhou") entra no nome da aba, escondido da tela. Cada aviso novo vai para uma região viva educada no `CoreInterface`.
+- **Configurações:** a seção **Avisos de PR e CI** (`SettingsAlerts.vue`): ligar, tipos, modo silencioso, grupos e a lista de exceções por repositório. A exceção é criada nos detalhes do selo. Ligar manda um aviso de exemplo: é aí que o sistema pede permissão, nunca antes.
+- **Paleta:** "silenciar por 30 min / 2 h / até amanhã" (só com os avisos ligados) e "voltar a avisar" (só em silêncio).
+- **Fora desta entrega:** a issue pedia também o escopo "meus PRs" e "todos os branches do repositório". Hoje o app acompanha só o branch atual de cada repositório aberto.
+- **Testes:** `notificacoes-regra.test.ts` (a regra, com relógio falso) e `notificacoes.mjs` (a tela, com um GitHub simulado: desligado por padrão, ligar, um aviso por mudança, o minuto de espera, o ponto, o modo silencioso e o clique).

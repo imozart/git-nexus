@@ -5,6 +5,7 @@
 // 3) `suppressedBy`: o modo silencioso e "a pessoa já está vendo este repositório".
 // 4) `AlertThrottle`: no máximo um aviso por minuto; o que chega nesse meio-tempo sai junto, num aviso só. Cada mudança avisa uma vez (chave).
 import type { BranchStatus } from '@git-nexus/git-core/pure';
+import type { MessageKey } from './i18n';
 
 export type AlertKind = 'ciFailed' | 'ciPassed' | 'approved' | 'changes' | 'merged' | 'closed' | 'comment';
 export const ALERT_KINDS: readonly AlertKind[] = ['ciFailed', 'ciPassed', 'approved', 'changes', 'merged', 'closed', 'comment'];
@@ -232,4 +233,54 @@ export function alertNotice(batch: readonly CiAlert[], t: Translate): { title: s
   const lines = batch.slice(0, 4).map((a) => `${t(ALERT_TITLE[a.kind], { repo: short(a.repoName), cr: a.provider === 'gitlab' ? 'MR' : 'PR' })} (${short(a.branch)})`);
   if (batch.length > 4) lines.push(t('alert.more', { n: batch.length - 4 }));
   return { title: t('alert.many', { n: batch.length }), body: lines.join('\n'), ...(action ? { action } : {}) };
+}
+
+// ---------------------------------------------------------------------------------------------- o ponto na aba
+/** Cor do ponto na aba: vermelho pede ação, verde é boa notícia, azul é só novidade. */
+export const ALERT_TONE: Record<AlertKind, 'danger' | 'success' | 'accent'> = {
+  ciFailed: 'danger',
+  changes: 'danger',
+  comment: 'accent',
+  approved: 'success',
+  ciPassed: 'success',
+  merged: 'success',
+  closed: 'accent',
+};
+
+/** Do mais urgente para o menos urgente. */
+const URGENCY: readonly AlertKind[] = ['ciFailed', 'changes', 'comment', 'approved', 'ciPassed', 'merged', 'closed'];
+
+/** Com vários avisos não vistos, a aba mostra o mais urgente. */
+export function worstAlert(kinds: readonly AlertKind[]): AlertKind | null {
+  let best: AlertKind | null = null;
+  for (const k of kinds) if (best === null || URGENCY.indexOf(k) < URGENCY.indexOf(best)) best = k;
+  return best;
+}
+
+/** Chave do texto curto de cada aviso na aba ("CI falhou"). */
+export const ALERT_TAB: Record<AlertKind, MessageKey> = {
+  ciFailed: 'alert.tab.ciFailed',
+  ciPassed: 'alert.tab.ciPassed',
+  approved: 'alert.tab.approved',
+  changes: 'alert.tab.changes',
+  merged: 'alert.tab.merged',
+  closed: 'alert.tab.closed',
+  comment: 'alert.tab.comment',
+};
+
+/** Chave do nome de cada tipo de aviso nas Configurações. */
+export const ALERT_SETTING: Record<AlertKind, MessageKey> = {
+  ciFailed: 'settings.alerts.kind.ciFailed',
+  ciPassed: 'settings.alerts.kind.ciPassed',
+  approved: 'settings.alerts.kind.approved',
+  changes: 'settings.alerts.kind.changes',
+  merged: 'settings.alerts.kind.merged',
+  closed: 'settings.alerts.kind.closed',
+  comment: 'settings.alerts.kind.comment',
+};
+
+/** Lê a hora guardada do modo silencioso: só um número no futuro vale. */
+export function parseQuietUntil(raw: string | null, now: number): number | null {
+  const n = Number(raw);
+  return raw && Number.isFinite(n) && n > now ? n : null;
 }

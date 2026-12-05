@@ -1028,6 +1028,84 @@ scenes['selo-pr'] = async () => {
   server.close();
 };
 
+// ---------- Avisos de PR e CI (#313): ligar nas Configurações, o ponto vermelho na aba quando a CI falha, o ponto visto da tela inicial e o clique na notificação ----------
+// A notificação do sistema não aparece na captura (é do sistema operacional): o harness registra o pedido e simula o clique.
+scenes['avisos-pr'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  await t.ev(`localStorage.removeItem('gitnexus.ciAlerts'); localStorage.removeItem('gitnexus.ciAlertsQuiet')`);
+  const SHA = 'f'.repeat(40);
+  const st = { runs: [{ name: 'build', status: 'in_progress', conclusion: null }] };
+  let host = '';
+  const pull = () => ({ number: 42, title: 'feat: relatório de vendas por região', user: { login: 'ana' }, state: 'open', draft: false, head: { ref: 'feat/relatorio-vendas', sha: SHA }, base: { ref: 'main' }, html_url: `http://${host}/time/vendas/pull/42`, created_at: '2026-12-01T10:00:00Z', updated_at: '2026-12-04T10:00:00Z', mergeable: true, mergeable_state: 'clean', requested_reviewers: [] });
+  const server = createServer((req, res) => {
+    req.resume();
+    req.on('end', () => {
+      const u = req.url;
+      const send = (d) => {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(d));
+      };
+      if (u === '/api/v3/user') return send({ login: 'ana' });
+      if (u.startsWith('/api/v3/repos/time/vendas/pulls?')) return send([pull()]);
+      if (/\/pulls\/42\/reviews/.test(u)) return send([]);
+      if (/\/pulls\/42$/.test(u)) return send(pull());
+      if (u.includes('/check-runs')) return send({ check_runs: st.runs });
+      if (u.endsWith('/status')) return send({ statuses: [] });
+      if (u === '/api/graphql') return send({ data: { repository: { pullRequest: { reviewThreads: { nodes: [] } } } } });
+      res.writeHead(404);
+      res.end('{}');
+    });
+  });
+  await new Promise((r) => server.listen(0, '127.0.0.1', r));
+  host = `127.0.0.1:${server.address().port}`;
+  const repo = await openDemo('vendas', () => {
+    const r = mkRepo(DEMO, 'vendas', { files: { 'leia-me.md': '# vendas\n' }, branch: 'main' });
+    git(r, 'remote', 'add', 'origin', `http://${host}/time/vendas.git`);
+    git(r, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+    git(r, 'switch', '-q', '-c', 'feat/relatorio-vendas');
+    git(r, 'update-ref', 'refs/remotes/origin/feat/relatorio-vendas', 'HEAD');
+    return r;
+  });
+  await t.ev(`window.gitNexus.hostingSaveToken(${lit(repo)}, 'tok-demo', 'github')`);
+  await reload();
+  await t.ev(`[...document.querySelectorAll('li.repo')].find((x) => x.querySelector('strong')?.textContent.trim() === 'vendas').querySelector('.repo__btns button').click()`);
+  await t.until(`document.querySelector('[data-testid="prb"]')`, 20000);
+  await sleep(600);
+  // 1. liga nas Configurações
+  await t.ev(`document.querySelector('[data-testid="settings-open"]').click()`);
+  await t.until(`document.querySelector('[data-section="alerts"]')`, 5000);
+  await t.ev(`document.querySelector('[data-section="alerts"]').click()`);
+  await t.until(`document.querySelector('[data-testid="alerts-on"]')`, 5000);
+  await t.ev(`document.querySelector('[data-testid="alerts-on"]').click()`);
+  await sleep(400);
+  await frame('avisos-pr', 1);
+  await t.ev(`document.querySelector('.sd__close').click()`);
+  await sleep(400);
+  // 2. a janela vai para o segundo plano e a CI falha: o ponto vermelho aparece na aba
+  await t.ev(`window.dispatchEvent(new Event('blur'))`);
+  st.runs = [{ name: 'build', status: 'completed', conclusion: 'failure' }];
+  await t.ev(`document.querySelector('.core__pane:not([style*="display: none"]) [data-testid="prb"]').click()`);
+  await t.until(`document.querySelector('[data-testid="prd"]')`, 5000);
+  await t.ev(`document.querySelector('[data-testid="prd-refresh"]').click()`);
+  await t.until(`/Atualizado/.test(document.querySelector('[data-testid="prd-note"]')?.textContent ?? '')`, 15000);
+  await t.ev(`document.querySelector('[data-testid="prd-close"]').click()`);
+  await t.until(`document.querySelector('[data-testid="tab-dot"]')`, 5000);
+  await sleep(600);
+  await frame('avisos-pr', 2);
+  // 3. da tela inicial, a aba continua avisando
+  await t.ev(`document.querySelector('[role="tab"]').click()`);
+  await sleep(700);
+  await frame('avisos-pr', 3);
+  // 4. o clique na notificação abre o repositório e os detalhes do selo
+  await t.ev(`window.__clickNotification(window.__notifyCalls.at(-1).action)`);
+  await t.until(`document.querySelector('[data-testid="prd"]')`, 10000);
+  await sleep(700);
+  await frame('avisos-pr', 4);
+  await t.ev(`document.querySelector('[data-testid="prd-close"]').click()`);
+  await t.ev(`window.dispatchEvent(new Event('focus')); localStorage.removeItem('gitnexus.ciAlerts')`);
+  server.close();
+};
+
 // ---------- Limpar branches de um grupo (#309): o menu do grupo, a prévia por repositório, confirmar e o resultado ----------
 scenes['limpeza-lote'] = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);

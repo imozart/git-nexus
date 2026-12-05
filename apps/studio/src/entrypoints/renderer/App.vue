@@ -25,6 +25,8 @@ import { setZoom, watchZoom } from './zoom';
 import { useAskpassStore } from './stores/askpass';
 import { useCommandsStore, type Command } from './stores/commands';
 import { useRepositoriesStore } from './stores/repositories';
+import { useCiAlertsStore } from './stores/ci-alerts';
+import { hhmm } from './pr-badge-core';
 import { useSearchStore } from './stores/search';
 import { useSettingsStore } from './stores/settings';
 import { seedFromSelection } from './search-window-core';
@@ -40,6 +42,8 @@ import { HOME_TAB, tabIdOf, useWorkspaceStore } from './stores/workspace';
 const cmds = useCommandsStore();
 const ws = useWorkspaceStore();
 const repos = useRepositoriesStore();
+// os avisos de PR e CI (#313) ligam já na abertura: é aqui que o clique numa notificação é recebido
+const ciAlerts = useCiAlertsStore();
 const upd = useUpdateStore();
 const askpass = useAskpassStore();
 const gitLog = useGitLogStore();
@@ -141,6 +145,39 @@ function globalCommands(): Command[] {
       keywords: 'notificação teste testar notifications test',
       run: async () => upd.say((await notifyUser({ title: t('notif.testTitle'), body: t('notif.testBody') }, true)) ? t('notif.testSent') : t('notif.testBlocked')),
     },
+    // modo silencioso dos avisos de PR e CI: só aparece com os avisos ligados
+    ...(ciAlerts.prefs.enabled
+      ? (
+          [
+            ['app.alertsQuiet30', 'cmd.alertsQuiet30', '30m'],
+            ['app.alertsQuiet2h', 'cmd.alertsQuiet2h', '2h'],
+            ['app.alertsQuietTomorrow', 'cmd.alertsQuietTomorrow', 'tomorrow'],
+          ] as const
+        ).map(([id, title, choice]) => ({
+          id,
+          title: t(title),
+          group: app,
+          keywords: 'avisos silenciar silêncio pausar não perturbe ci pr alerts mute quiet pause do not disturb',
+          run: () => {
+            ciAlerts.quiet(choice);
+            upd.say(t('alert.quietSet', { time: hhmm(ciAlerts.quietUntil ?? Date.now()) }));
+          },
+        }))
+      : []),
+    ...(ciAlerts.quietUntil !== null
+      ? [
+          {
+            id: 'app.alertsResume',
+            title: t('cmd.alertsResume'),
+            group: app,
+            keywords: 'avisos voltar avisar silêncio ci pr alerts resume unmute',
+            run: () => {
+              ciAlerts.resume();
+              upd.say(t('alert.resumed'));
+            },
+          },
+        ]
+      : []),
     {
       id: 'app.taskbarToggle',
       title: taskbarEnabled.value ? t('cmd.taskbarOff') : t('cmd.taskbarOn'),

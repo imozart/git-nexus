@@ -4,6 +4,10 @@ export interface GnTab {
   title: string;
   subtitle?: string;
   closable?: boolean;
+  /** Ponto de cor ao lado do título (um aviso que a pessoa ainda não viu). */
+  dot?: 'danger' | 'success' | 'accent';
+  /** O que o ponto quer dizer, em palavras: entra no nome da aba para o leitor de tela. */
+  dotLabel?: string;
 }
 
 const props = defineProps<{ tabs: GnTab[]; modelValue: string }>();
@@ -38,8 +42,10 @@ function onKey(e: KeyboardEvent, i: number): void {
       @click="emit('update:modelValue', t.id)"
       @auxclick.middle.prevent="t.closable && emit('close', t.id)"
     >
+      <span v-if="t.dot" class="gn-tab__dot" :data-tone="t.dot" aria-hidden="true" data-testid="tab-dot" />
       <span class="gn-tab__title">{{ t.title }}</span>
       <span v-if="t.subtitle" class="gn-tab__sub">{{ t.subtitle }}</span>
+      <span v-if="t.dot && t.dotLabel" class="gn-tab__sr">{{ t.dotLabel }}</span>
       <button
         v-if="t.closable"
         class="gn-tab__close"
@@ -84,6 +90,17 @@ function onKey(e: KeyboardEvent, i: number): void {
     box-shadow: inset 0 2px 0 var(--gn-accent);
   }
   &__sub { font-size: 11px; color: var(--gn-muted); }
+  &__dot {
+    flex: none;
+    width: 8px;
+    height: 8px;
+    margin-right: -2px;
+    border-radius: 50%;
+    background: var(--gn-accent);
+    &[data-tone='danger'] { background: var(--gn-danger); }
+    &[data-tone='success'] { background: var(--gn-success); }
+  }
+  &__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   &__close {
     background: none;
     border: none;
