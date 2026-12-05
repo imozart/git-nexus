@@ -22,6 +22,7 @@ import { theme } from '../theme';
 import CommitDetailPane from '../components/CommitDetailPane.vue';
 import ComparePanel from '../components/ComparePanel.vue';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
+import ConflictForecast from '../components/ConflictForecast.vue';
 import CodeEditor from '../components/CodeEditor.vue';
 import ContextMenu, { type MenuItem } from '../components/ContextMenu.vue';
 import GraphFilters from '../components/GraphFilters.vue';
@@ -780,7 +781,9 @@ async function createBranchHere(): Promise<void> {
       :confirm-label="t(ask.kind === 'cherry-pick' ? 'gv.cherryPick' : 'gv.revert')"
       @confirm="runCommitOp"
       @cancel="ask = null"
-    />
+    >
+      <ConflictForecast v-if="ask.kind === 'cherry-pick'" :repo-path="repo.path" :request="{ op: 'cherry-pick', commits: [ask.hash] }" />
+    </ConfirmDialog>
     <GnDialog v-if="fileAt" width="min(1100px, 94vw)" max-height="88vh" :label="t('hs.fileAtTitle', { file: fileAt.file, hash: fileAt.hash.slice(0, 7) })" @close="fileAt = null">
       <div class="gv__fa" data-testid="gv-file-at-dialog">
         <header class="gv__fa-head">

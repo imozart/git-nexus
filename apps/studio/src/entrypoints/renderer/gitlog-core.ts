@@ -28,11 +28,13 @@ export const isMine = (e: GitCommandEvent): boolean => e.origin === 'user' || !e
 /**
  * Deu errado de um jeito que interessa: falhou E é da pessoa ou altera o repositório. Consulta de segundo plano que "falha" faz parte do funcionamento
  * (uma sonda `rev-parse --verify`, um `config --get` de chave que não existe) e não vira erro. Código -1 sem saída é um comando cancelado (a busca nova
- * cancela a anterior), não um erro.
+ * cancela a anterior), não um erro. Dois comandos da previsão de conflito (#298) respondem com o código 1, e isso é a resposta, não um erro:
+ * o `git merge-tree` ("vai conflitar") e o `git merge-base --is-ancestor` ("não está contido").
  */
 export const isError = (e: GitCommandEvent): boolean => {
   if (e.code === 0) return false;
   if (e.code === -1 && !e.output) return false;
+  if (e.code === 1 && (e.command.startsWith('git merge-tree ') || e.command.startsWith('git merge-base --is-ancestor '))) return false;
   return isMine(e);
 };
 

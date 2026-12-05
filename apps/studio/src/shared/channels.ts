@@ -8,6 +8,8 @@ export const WORKER_METHODS = [
   'getHealth',
   'getHealthOverview',
   'listCleanableBranches',
+  'predictConflicts',
+  'stopPredictConflicts',
   'cleanBranches',
   'stopCleanBranches',
   'listBranchCleanups',
