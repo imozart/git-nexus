@@ -1,6 +1,6 @@
 // Lógica PURA da integração com GitHub / GitLab (inclusive instâncias próprias): reconhecer o remoto,
 // montar endereços da API e converter as respostas. Sem rede e sem Electron: testável em Node.
-import type { ChangeRequest, ChangeRequestState, CiCheck, CiState, CiStatus, ProviderKind } from '@git-nexus/git-core/pure';
+import type { BranchPr, ChangeRequest, ChangeRequestState, CiCheck, CiState, CiStatus, PrReviewer, ProviderKind, ReviewState } from '@git-nexus/git-core/pure';
 
 export interface ParsedRemote {
   scheme: 'https' | 'http' | 'ssh';
@@ -107,7 +107,7 @@ export function listQuery(kind: ProviderKind, state: ChangeRequestState): string
 }
 
 // ---------------------------------------------------------------------------- CI
-interface GhCheckRun { name: string; status: string; conclusion: string | null; html_url?: string }
+interface GhCheckRun { name: string; status: string; conclusion: string | null; html_url?: string; started_at?: string | null; completed_at?: string | null }
 interface GhStatus { context: string; state: string; target_url?: string | null }
 
 function ghRunState(r: GhCheckRun): CiState {
@@ -125,9 +125,20 @@ export function summarize(checks: CiCheck[]): CiState {
   return 'success';
 }
 
-export function ciFromGithub(runs: GhCheckRun[], statuses: GhStatus[]): CiStatus {
+/** Duração entre duas datas ISO; sem o fim, até `now` (o check ainda roda). */
+function span(start: string | null | undefined, end: string | null | undefined, now: number): number | undefined {
+  const a = start ? Date.parse(start) : NaN;
+  if (Number.isNaN(a)) return undefined;
+  const b = end ? Date.parse(end) : now;
+  return Number.isNaN(b) || b < a ? undefined : b - a;
+}
+
+export function ciFromGithub(runs: GhCheckRun[], statuses: GhStatus[], now = Date.now()): CiStatus {
   const checks: CiCheck[] = [
-    ...runs.map((r) => ({ name: r.name, state: ghRunState(r), url: r.html_url })),
+    ...runs.map((r) => {
+      const durationMs = span(r.started_at, r.completed_at, now);
+      return { name: r.name, state: ghRunState(r), url: r.html_url, ...(durationMs === undefined ? {} : { durationMs }) };
+    }),
     ...statuses.map((s) => ({ name: s.context, state: ghStatusState(s.state), url: s.target_url ?? undefined })),
   ];
   return { state: summarize(checks), checks };
@@ -139,6 +150,107 @@ export function ciFromGitlab(pipelines: Array<{ id: number; status: string; web_
   const s = p.status;
   const state: CiState = s === 'success' ? 'success' : ['failed'].includes(s) ? 'failure' : ['canceled', 'cancelled', 'skipped'].includes(s) ? 'none' : 'pending';
   return { state, checks: [{ name: `Pipeline #${p.id} (${s})`, state, url: p.web_url }] };
+}
+
+const glState = (s: string): CiState => (s === 'success' ? 'success' : s === 'failed' ? 'failure' : ['canceled', 'cancelled', 'skipped'].includes(s) ? 'none' : 'pending');
+
+/** Pipeline do GitLab com os jobs como checks (nome, estado, duração e link). O estado geral é o do pipeline. */
+export function ciFromGitlabJobs(
+  pipeline: { id: number; status: string; web_url?: string } | null | undefined,
+  jobs: Array<{ name: string; stage?: string; status: string; web_url?: string; duration?: number | null; allow_failure?: boolean }>,
+): CiStatus {
+  if (!pipeline) return { state: 'none', checks: [] };
+  const checks: CiCheck[] = jobs.length
+    ? jobs.map((j) => ({
+        name: j.stage ? `${j.stage}: ${j.name}` : j.name,
+        // um job que pode falhar não derruba o pipeline: conta como passou
+        state: j.status === 'failed' && j.allow_failure ? 'success' : glState(j.status),
+        url: j.web_url,
+        ...(typeof j.duration === 'number' && j.duration >= 0 ? { durationMs: Math.round(j.duration * 1000) } : {}),
+      }))
+    : [{ name: `Pipeline #${pipeline.id} (${pipeline.status})`, state: glState(pipeline.status), url: pipeline.web_url }];
+  return { state: glState(pipeline.status), checks };
+}
+
+// ---------------------------------------------------------------------------- PR/MR do branch atual (#312)
+/** O PR/MR do branch: o aberto, se houver; senão o mais recente (a lista vem ordenada pela última atualização). */
+export function pickBranchPr<T>(list: T[], isOpen: (x: T) => boolean): T | null {
+  return list.find(isOpen) ?? list[0] ?? null;
+}
+
+/**
+ * Revisores do GitHub. Vale a última revisão que decide (aprovar, pedir mudanças, ou a dispensa dela); um comentário só conta se a pessoa
+ * ainda não decidiu. Quem foi chamado de novo (está em `requested_reviewers`) volta a "ainda não revisou".
+ */
+export function githubReviewers(reviews: Array<{ user?: { login?: string } | null; state: string }>, requested: Array<{ login?: string }> = []): PrReviewer[] {
+  const by = new Map<string, ReviewState>();
+  for (const r of reviews) {
+    const login = r.user?.login;
+    if (!login) continue;
+    if (r.state === 'APPROVED') by.set(login, 'approved');
+    else if (r.state === 'CHANGES_REQUESTED') by.set(login, 'changes');
+    else if (r.state === 'DISMISSED') by.set(login, 'commented');
+    else if (r.state === 'COMMENTED' && !by.has(login)) by.set(login, 'commented');
+  }
+  for (const r of requested) if (r.login) by.set(r.login, 'pending');
+  return [...by].map(([login, state]) => ({ login, state }));
+}
+
+/** Revisores do GitLab (`/reviewers`), mais quem aprovou (`/approvals`) sem estar na lista. */
+export function gitlabReviewers(reviewers: Array<{ user?: { username?: string } | null; state?: string }>, approvedBy: Array<{ user?: { username?: string } | null }> = []): PrReviewer[] {
+  const by = new Map<string, ReviewState>();
+  const map: Record<string, ReviewState> = { approved: 'approved', requested_changes: 'changes', reviewed: 'commented', review_started: 'pending', unreviewed: 'pending', unapproved: 'pending' };
+  for (const r of reviewers) if (r.user?.username) by.set(r.user.username, map[r.state ?? ''] ?? 'pending');
+  for (const a of approvedBy) if (a.user?.username && by.get(a.user.username) !== 'changes') by.set(a.user.username, 'approved');
+  return [...by].map(([login, state]) => ({ login, state }));
+}
+
+/** Mudanças pedidas pesam mais que uma aprovação. */
+export function reviewSummary(reviewers: PrReviewer[]): BranchPr['review'] {
+  if (reviewers.some((r) => r.state === 'changes')) return 'changes';
+  return reviewers.some((r) => r.state === 'approved') ? 'approved' : 'none';
+}
+
+/** Conflito com a base no GitHub: `mergeable` nulo quer dizer que o GitHub ainda está calculando. */
+export function githubConflict(p: { state: string; mergeable?: boolean | null; mergeable_state?: string }): boolean | null {
+  if (p.state !== 'open') return false;
+  if (p.mergeable_state === 'dirty') return true;
+  return p.mergeable === null || p.mergeable === undefined ? null : !p.mergeable;
+}
+
+export function gitlabConflict(m: { state: string; has_conflicts?: boolean; detailed_merge_status?: string; merge_status?: string }): boolean | null {
+  if (m.state !== 'opened') return false;
+  if (m.has_conflicts) return true;
+  const s = m.detailed_merge_status ?? m.merge_status ?? '';
+  return ['checking', 'unchecked', 'preparing', 'cannot_be_merged_recheck'].includes(s) ? null : false;
+}
+
+/** Conversas que pedem resolução e ainda não foram resolvidas (GitLab). */
+export function gitlabUnresolved(discussions: Array<{ notes?: Array<{ resolvable?: boolean; resolved?: boolean }> }>): number {
+  return discussions.filter((d) => {
+    const notes = (d.notes ?? []).filter((n) => n.resolvable);
+    return notes.length > 0 && notes.some((n) => !n.resolved);
+  }).length;
+}
+
+/** Endereço do GraphQL do GitHub (só ele diz quais conversas de revisão estão resolvidas). */
+export function githubGraphqlUrl(host: string, scheme: ParsedRemote['scheme']): string {
+  return host === 'github.com' ? 'https://api.github.com/graphql' : `${scheme === 'http' ? 'http' : 'https'}://${host}/api/graphql`;
+}
+
+/**
+ * Até quando esperar, se a resposta for "limite de pedidos excedido"; `undefined` se não for.
+ * GitHub: 429, ou 403 com `x-ratelimit-remaining: 0` ou com "rate limit" na mensagem; GitLab: 429. A hora vem de `Retry-After` (segundos),
+ * de `x-ratelimit-reset` (GitHub) ou de `ratelimit-reset` (GitLab), as duas em segundos desde 1970; sem nenhuma, um minuto.
+ */
+export function rateLimitUntil(status: number, header: (name: string) => string | null, detail: string, now: number): number | undefined {
+  const limited = status === 429 || (status === 403 && (header('x-ratelimit-remaining') === '0' || header('retry-after') !== null || /rate limit/i.test(detail)));
+  if (!limited) return undefined;
+  const retry = Number(header('retry-after'));
+  if (header('retry-after') !== null && Number.isFinite(retry) && retry >= 0) return now + retry * 1000;
+  const reset = Number(header('x-ratelimit-reset') ?? header('ratelimit-reset'));
+  if (Number.isFinite(reset) && reset * 1000 > now) return reset * 1000;
+  return now + 60_000;
 }
 
 // ---------------------------------------------------------------------------- título e descrição do PR/MR

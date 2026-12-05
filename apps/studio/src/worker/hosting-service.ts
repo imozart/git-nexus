@@ -5,6 +5,10 @@ import {
   tm,
   type ChangeRequest,
   type ChangeRequestState,
+  type BranchPr,
+  type BranchStatus,
+  type BranchStatusCode,
+  type BranchStatusResult,
   type ChangeRequestSuggestion,
   type CiStatus,
   type CreateChangeRequestInput,
@@ -18,8 +22,18 @@ import {
   authHeaders,
   ciFromGithub,
   ciFromGitlab,
+  ciFromGitlabJobs,
   detectKind,
+  githubConflict,
+  githubGraphqlUrl,
+  githubReviewers,
+  gitlabConflict,
+  gitlabReviewers,
+  gitlabUnresolved,
   listQuery,
+  pickBranchPr,
+  rateLimitUntil,
+  reviewSummary,
   mapGithubPull,
   mapGitlabMr,
   parseRemote,
@@ -51,10 +65,32 @@ const NO_PROMPT = { GIT_TERMINAL_PROMPT: '0', GIT_SSH_COMMAND: process.env.GIT_S
 const BRANCH = /^[\w][\w./-]*$/;
 const HEX = /^[0-9a-f]{7,40}$/i;
 
+/** Erro de uma chamada ao provedor, com o motivo (para o texto certo na tela) e, no limite de pedidos, até quando esperar. */
+export class HostingError extends Error {
+  constructor(
+    readonly code: BranchStatusCode,
+    message: string,
+    readonly retryAt?: number,
+  ) {
+    super(message);
+  }
+}
+
+/** Quantas respostas guardadas (com o ETag) o serviço mantém. */
+const CACHE_MAX = 300;
+
 export class HostingService {
+  /** Respostas guardadas por endereço, com o ETag: a próxima consulta manda `If-None-Match` e, se nada mudou, o provedor responde 304. */
+  private readonly etags = new Map<string, { etag: string; body: unknown }>();
+  /** Host que pediu para esperar, e até quando: antes disso, nenhum pedido sai para ele. */
+  private readonly blockedUntil = new Map<string, number>();
+  /** Conversas não resolvidas por PR/MR, guardadas junto da data da última atualização (só consulta de novo se o PR mudou). */
+  private readonly unresolvedCache = new Map<string, { updatedAt: string; n: number | null }>();
+
   constructor(
     private readonly store: TokenStore,
     private readonly fetchImpl: typeof fetch = fetch,
+    private readonly now: () => number = Date.now,
   ) {}
 
   // ---- descoberta do remoto -------------------------------------------------------------------
@@ -111,11 +147,25 @@ export class HostingService {
     const user = (await this.call(kind, c.remote, t, 'GET', '/user')) as { login?: string; username?: string };
     if (kindArg) await this.store.setKind(c.remote.host, kindArg);
     await this.store.setToken(c.remote.host, t);
+    this.forget(c.remote.host);
     return { login: user.login ?? user.username ?? '?' };
   }
 
   async removeToken(repoPath: string): Promise<void> {
-    await this.store.removeToken((await this.ctx(repoPath)).remote.host);
+    const host = (await this.ctx(repoPath)).remote.host;
+    await this.store.removeToken(host);
+    this.forget(host);
+  }
+
+  /** Conta nova ou removida: o que foi guardado para o host não vale mais. */
+  private forget(host: string): void {
+    this.blockedUntil.delete(host);
+    for (const k of [...this.etags.keys(), ...this.unresolvedCache.keys()]) {
+      if (k.startsWith(`${host} `)) {
+        this.etags.delete(k);
+        this.unresolvedCache.delete(k);
+      }
+    }
   }
 
   /** Só deixa abrir páginas do mesmo host do remoto (PR, MR, pipeline). */
@@ -131,20 +181,35 @@ export class HostingService {
   }
 
   // ---- chamadas à API --------------------------------------------------------------------------
-  private async call(kind: ProviderKind, remote: ParsedRemote, token: string, method: string, path: string, body?: unknown): Promise<unknown> {
-    const url = apiBase(kind, remote.host, remote.scheme) + path;
+  /** `cache`: guarda a resposta com o ETag e manda `If-None-Match` na próxima vez (só GET). `url`: endereço completo, no lugar de `path`. */
+  private async call(kind: ProviderKind, remote: ParsedRemote, token: string, method: string, path: string, body?: unknown, opts: { cache?: boolean; url?: string } = {}): Promise<unknown> {
+    const url = opts.url ?? apiBase(kind, remote.host, remote.scheme) + path;
+    const key = `${remote.host} ${url}`;
+    const cached = opts.cache && method === 'GET' ? this.etags.get(key) : undefined;
+    const blocked = this.blockedUntil.get(remote.host);
+    if (blocked !== undefined && blocked > this.now()) throw this.limited(remote.host, blocked);
     let res: Response;
     try {
       res = await this.fetchImpl(url, {
         method,
-        headers: { ...authHeaders(kind, token), ...(body ? { 'Content-Type': 'application/json' } : {}) },
+        headers: { ...authHeaders(kind, token), ...(body ? { 'Content-Type': 'application/json' } : {}), ...(cached ? { 'If-None-Match': cached.etag } : {}) },
         body: body ? JSON.stringify(body) : undefined,
         signal: AbortSignal.timeout(15_000),
       });
     } catch {
-      throw new Error(tm(`Sem conexão com ${remote.host}.`, `No connection to ${remote.host}.`));
+      throw new HostingError('offline', tm(`Sem conexão com ${remote.host}.`, `No connection to ${remote.host}.`));
     }
-    if (res.ok) return res.status === 204 ? null : res.json();
+    if (res.status === 304 && cached) return cached.body;
+    if (res.ok) {
+      const data = res.status === 204 ? null : await res.json();
+      const etag = res.headers.get('etag');
+      if (opts.cache && etag) {
+        this.etags.delete(key);
+        this.etags.set(key, { etag, body: data });
+        if (this.etags.size > CACHE_MAX) this.etags.delete(this.etags.keys().next().value!);
+      }
+      return data;
+    }
     let detail = '';
     try {
       const j = (await res.json()) as { message?: string | string[]; error?: string; errors?: Array<{ message?: string }> };
@@ -152,10 +217,21 @@ export class HostingService {
     } catch {
       /* corpo sem JSON */
     }
-    if (res.status === 401) throw new Error(tm('Token inválido ou expirado.', 'Invalid or expired token.'));
-    if (res.status === 403) throw new Error(tm(`Sem permissão (${detail || '403'}). Confira os escopos do token.`, `No permission (${detail || '403'}). Check the token scopes.`));
-    if (res.status === 404) throw new Error(tm('Repositório não encontrado ou sem acesso: confira o token e as permissões.', 'Repository not found or no access: check the token and permissions.'));
-    throw new Error(`${remote.host} respondeu ${res.status}${detail ? `: ${detail}` : ''}.`);
+    const until = rateLimitUntil(res.status, (n) => res.headers.get(n), detail, this.now());
+    if (until !== undefined) {
+      this.blockedUntil.set(remote.host, until);
+      throw this.limited(remote.host, until);
+    }
+    if (res.status === 401) throw new HostingError('auth', tm('Token inválido ou expirado.', 'Invalid or expired token.'));
+    if (res.status === 403) throw new HostingError('forbidden', tm(`Sem permissão (${detail || '403'}). Confira os escopos do token.`, `No permission (${detail || '403'}). Check the token scopes.`));
+    if (res.status === 404) throw new HostingError('notFound', tm('Repositório não encontrado ou sem acesso: confira o token e as permissões.', 'Repository not found or no access: check the token and permissions.'));
+    throw new HostingError('other', `${remote.host} respondeu ${res.status}${detail ? `: ${detail}` : ''}.`);
+  }
+
+  private limited(host: string, until: number): HostingError {
+    const d = new Date(until);
+    const time = `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+    return new HostingError('rateLimited', tm('hosting.rateLimited', { host, time }), until);
   }
 
   private async authed(repoPath: string): Promise<{ c: Ctx & { kind: ProviderKind }; token: string }> {
@@ -188,6 +264,151 @@ export class HostingService {
     }
     const pipes = (await this.call('gitlab', c.remote, token, 'GET', `${this.project(c)}/pipelines?sha=${sha}&per_page=1`)) as Parameters<typeof ciFromGitlab>[0];
     return ciFromGitlab(pipes);
+  }
+
+  // ---- PR/MR e CI do branch atual (#312) --------------------------------------------------------
+  /** Sem integração (sem remoto, host desconhecido, sem token, HEAD desanexado): `off`, sem nenhum pedido. Erros voltam como resultado. */
+  async branchStatus(repoPath: string, branchArg?: string): Promise<BranchStatusResult> {
+    let c: Ctx;
+    try {
+      c = await this.ctx(repoPath);
+    } catch {
+      return { state: 'off', reason: 'noRemote' };
+    }
+    if (!c.kind) return { state: 'off', reason: 'unknownHost' };
+    const token = await this.store.getToken(c.remote.host);
+    if (!token) return { state: 'off', reason: 'noToken' };
+    const branch = branchArg ?? (await runGit(repoPath, ['branch', '--show-current'], { check: false })).stdout.trim();
+    if (!branch) return { state: 'off', reason: 'detached' };
+    if (!BRANCH.test(branch)) return { state: 'error', code: 'other', message: tm('hosting.badBranch', { branch }) };
+    const ref = await runGit(repoPath, ['rev-parse', '--verify', '-q', `refs/remotes/${c.remoteName}/${branch}`], { check: false });
+    const remoteSha = ref.code === 0 ? ref.stdout.trim() : '';
+    const k = { ...c, kind: c.kind };
+    try {
+      const status = c.kind === 'github' ? await this.githubBranch(k, token, branch, remoteSha) : await this.gitlabBranch(k, token, branch, remoteSha);
+      return { state: 'ok', status };
+    } catch (e) {
+      if (e instanceof HostingError) return { state: 'error', code: e.code, message: e.message, ...(e.retryAt ? { retryAt: e.retryAt } : {}) };
+      return { state: 'error', code: 'other', message: (e as Error).message };
+    }
+  }
+
+  /** GET guardado com ETag. `soft`: sem permissão ou sem o recurso, devolve `fallback` (o resto do selo ainda aparece). */
+  private async get<T>(c: Ctx & { kind: ProviderKind }, token: string, path: string, fallback?: T): Promise<T> {
+    try {
+      return (await this.call(c.kind, c.remote, token, 'GET', path, undefined, { cache: true })) as T;
+    } catch (e) {
+      if (fallback !== undefined && e instanceof HostingError && (e.code === 'forbidden' || e.code === 'notFound')) return fallback;
+      throw e;
+    }
+  }
+
+  private status(c: Ctx & { kind: ProviderKind }, branch: string, remoteSha: string, pr: BranchPr | null, ci: CiStatus): BranchStatus {
+    return { kind: c.kind, branch, published: !!remoteSha || !!pr, pr, ci, checkedAt: this.now() };
+  }
+
+  private async githubCi(c: Ctx & { kind: ProviderKind }, token: string, sha: string): Promise<CiStatus> {
+    if (!HEX.test(sha)) return { state: 'none', checks: [] };
+    const runs = await this.get<{ check_runs?: Parameters<typeof ciFromGithub>[0] }>(c, token, `${this.project(c)}/commits/${sha}/check-runs?per_page=100`, {});
+    const st = await this.get<{ statuses?: Parameters<typeof ciFromGithub>[1] }>(c, token, `${this.project(c)}/commits/${sha}/status`, {});
+    return ciFromGithub(runs.check_runs ?? [], st.statuses ?? [], this.now());
+  }
+
+  private async githubBranch(c: Ctx & { kind: ProviderKind }, token: string, branch: string, remoteSha: string): Promise<BranchStatus> {
+    type Pull = Parameters<typeof mapGithubPull>[0] & { mergeable?: boolean | null; mergeable_state?: string; requested_reviewers?: Array<{ login?: string }> };
+    const owner = c.remote.projectPath.split('/')[0]!;
+    const list = await this.get<Pull[]>(c, token, `${this.project(c)}/pulls?head=${encodeURIComponent(`${owner}:${branch}`)}&state=all&sort=updated&direction=desc&per_page=10`);
+    const found = pickBranchPr(Array.isArray(list) ? list : [], (p) => p.state === 'open');
+    if (!found) return this.status(c, branch, remoteSha, null, await this.githubCi(c, token, remoteSha));
+    const p = await this.get<Pull>(c, token, `${this.project(c)}/pulls/${found.number}`);
+    const reviews = await this.get<Parameters<typeof githubReviewers>[0]>(c, token, `${this.project(c)}/pulls/${p.number}/reviews?per_page=100`, []);
+    const reviewers = githubReviewers(reviews, p.requested_reviewers ?? []);
+    const base = mapGithubPull(p);
+    const pr: BranchPr = {
+      number: base.number,
+      title: base.title,
+      author: base.author,
+      url: base.url,
+      state: base.state,
+      draft: base.draft,
+      targetBranch: base.targetBranch,
+      sha: base.sha,
+      reviewers,
+      review: reviewSummary(reviewers),
+      conflict: githubConflict(p),
+      unresolved: await this.githubUnresolved(c, token, p.number, base.updatedAt),
+    };
+    return this.status(c, branch, remoteSha, pr, await this.githubCi(c, token, base.sha));
+  }
+
+  /** Conversas de revisão abertas, pelo GraphQL (só leitura, o mesmo token). Só pergunta de novo quando o PR mudou; sem resposta, `null`. */
+  private async githubUnresolved(c: Ctx & { kind: ProviderKind }, token: string, n: number, updatedAt: string): Promise<number | null> {
+    const key = `${c.remote.host} ${c.remote.projectPath}#${n}`;
+    const hit = this.unresolvedCache.get(key);
+    if (hit && hit.updatedAt === updatedAt) return hit.n;
+    const [owner, ...rest] = c.remote.projectPath.split('/');
+    const query = 'query($o:String!,$r:String!,$n:Int!){repository(owner:$o,name:$r){pullRequest(number:$n){reviewThreads(first:100){nodes{isResolved}}}}}';
+    let result: number | null = null;
+    try {
+      const r = (await this.call('github', c.remote, token, 'POST', '', { query, variables: { o: owner, r: rest.join('/'), n } }, { url: githubGraphqlUrl(c.remote.host, c.remote.scheme) })) as {
+        data?: { repository?: { pullRequest?: { reviewThreads?: { nodes?: Array<{ isResolved?: boolean }> } } } };
+      };
+      const nodes = r.data?.repository?.pullRequest?.reviewThreads?.nodes;
+      result = Array.isArray(nodes) ? nodes.filter((x) => x && !x.isResolved).length : null;
+    } catch (e) {
+      if (e instanceof HostingError && (e.code === 'rateLimited' || e.code === 'offline' || e.code === 'auth')) throw e;
+    }
+    this.unresolvedCache.set(key, { updatedAt, n: result });
+    return result;
+  }
+
+  private async gitlabCi(c: Ctx & { kind: ProviderKind }, token: string, pipeline: { id: number; status: string; web_url?: string } | null | undefined): Promise<CiStatus> {
+    if (!pipeline) return { state: 'none', checks: [] };
+    const jobs = await this.get<Parameters<typeof ciFromGitlabJobs>[1]>(c, token, `${this.project(c)}/pipelines/${pipeline.id}/jobs?per_page=100`, []);
+    return ciFromGitlabJobs(pipeline, Array.isArray(jobs) ? jobs : []);
+  }
+
+  private async gitlabBranch(c: Ctx & { kind: ProviderKind }, token: string, branch: string, remoteSha: string): Promise<BranchStatus> {
+    type Pipe = { id: number; status: string; web_url?: string };
+    type Mr = Parameters<typeof mapGitlabMr>[0] & { has_conflicts?: boolean; detailed_merge_status?: string; merge_status?: string; head_pipeline?: Pipe | null };
+    const list = await this.get<Mr[]>(c, token, `${this.project(c)}/merge_requests?source_branch=${encodeURIComponent(branch)}&state=all&order_by=updated_at&sort=desc&per_page=10`);
+    const found = pickBranchPr(Array.isArray(list) ? list : [], (m) => m.state === 'opened');
+    if (!found) {
+      const pipes = remoteSha ? await this.get<Pipe[]>(c, token, `${this.project(c)}/pipelines?ref=${encodeURIComponent(branch)}&per_page=1`, []) : [];
+      return this.status(c, branch, remoteSha, null, await this.gitlabCi(c, token, pipes[0]));
+    }
+    const m = await this.get<Mr>(c, token, `${this.project(c)}/merge_requests/${found.iid}`);
+    const approvals = await this.get<{ approved_by?: Parameters<typeof gitlabReviewers>[1] }>(c, token, `${this.project(c)}/merge_requests/${m.iid}/approvals`, {});
+    const reviewersRaw = await this.get<Parameters<typeof gitlabReviewers>[0]>(c, token, `${this.project(c)}/merge_requests/${m.iid}/reviewers`, []);
+    const reviewers = gitlabReviewers(Array.isArray(reviewersRaw) ? reviewersRaw : [], approvals.approved_by ?? []);
+    const base = mapGitlabMr(m);
+    let pipeline = m.head_pipeline ?? null;
+    if (!pipeline && HEX.test(base.sha)) pipeline = (await this.get<Pipe[]>(c, token, `${this.project(c)}/pipelines?sha=${base.sha}&per_page=1`, []))[0] ?? null;
+    const pr: BranchPr = {
+      number: base.number,
+      title: base.title,
+      author: base.author,
+      url: base.url,
+      state: base.state,
+      draft: base.draft,
+      targetBranch: base.targetBranch,
+      sha: base.sha,
+      reviewers,
+      review: reviewSummary(reviewers),
+      conflict: gitlabConflict(m),
+      unresolved: await this.gitlabUnresolvedCount(c, token, m.iid, base.updatedAt),
+    };
+    return this.status(c, branch, remoteSha, pr, await this.gitlabCi(c, token, pipeline));
+  }
+
+  private async gitlabUnresolvedCount(c: Ctx & { kind: ProviderKind }, token: string, iid: number, updatedAt: string): Promise<number | null> {
+    const key = `${c.remote.host} ${c.remote.projectPath}!${iid}`;
+    const hit = this.unresolvedCache.get(key);
+    if (hit && hit.updatedAt === updatedAt) return hit.n;
+    const d = await this.get<Parameters<typeof gitlabUnresolved>[0] | null>(c, token, `${this.project(c)}/merge_requests/${iid}/discussions?per_page=100`, null);
+    const n = Array.isArray(d) ? gitlabUnresolved(d) : null;
+    this.unresolvedCache.set(key, { updatedAt, n });
+    return n;
   }
 
   // ---- criar PR/MR ------------------------------------------------------------------------------

@@ -1300,12 +1300,65 @@ export interface CiCheck {
   name: string;
   state: CiState;
   url?: string;
+  /** Quanto o check levou (ou está levando), quando o provedor diz. */
+  durationMs?: number;
 }
 
 export interface CiStatus {
   state: CiState;
   checks: CiCheck[];
 }
+
+/** O que um revisor disse do PR/MR: aprovou, pediu mudanças, só comentou ou ainda não revisou. */
+export type ReviewState = 'approved' | 'changes' | 'commented' | 'pending';
+
+export interface PrReviewer {
+  login: string;
+  state: ReviewState;
+}
+
+/** O PR/MR do branch atual, com o que decide o próximo passo (#312). */
+export interface BranchPr {
+  number: number;
+  title: string;
+  author: string;
+  url: string;
+  state: ChangeRequestState;
+  draft: boolean;
+  targetBranch: string;
+  sha: string;
+  reviewers: PrReviewer[];
+  /** O resumo das revisões: mudanças pedidas pesa mais que aprovado. */
+  review: 'approved' | 'changes' | 'none';
+  /** Conflito com a base. `null`: o provedor ainda está calculando. */
+  conflict: boolean | null;
+  /** Conversas de revisão ainda não resolvidas. `null`: o provedor não disse. */
+  unresolved: number | null;
+}
+
+/** PR/MR e CI de um branch, para o selo do cabeçalho. */
+export interface BranchStatus {
+  kind: ProviderKind;
+  branch: string;
+  /** O branch existe no remoto. Sem isso não há PR nem CI para buscar. */
+  published: boolean;
+  pr: BranchPr | null;
+  ci: CiStatus;
+  /** Quando a consulta terminou (ms desde 1970). */
+  checkedAt: number;
+}
+
+/** Por que a consulta falhou: cada caso tem o seu texto na tela, nunca um erro genérico. */
+export type BranchStatusCode = 'offline' | 'auth' | 'forbidden' | 'notFound' | 'rateLimited' | 'other';
+
+/**
+ * Resultado de `branchStatus`. `off`: não há integração (sem remoto, host desconhecido, sem token ou HEAD desanexado) e nenhum pedido foi feito.
+ * `error.retryAt`: o provedor pediu para esperar até essa hora (ms desde 1970).
+ */
+export type BranchStatusResult =
+  | { state: 'off'; reason: 'noRemote' | 'unknownHost' | 'noToken' | 'detached' }
+  | { state: 'ok'; status: BranchStatus }
+  | { state: 'error'; code: BranchStatusCode; message: string; retryAt?: number };
 
 /** O que o app sabe sobre o remoto do repositório (provedor, conta e branches). */
 export interface HostingInfo {
@@ -1625,6 +1678,8 @@ export interface GitNexusApi extends GitNexusIPC {
   hostingRemoveToken(repoPath: string): Promise<void>;
   listChangeRequests(repoPath: string, state: ChangeRequestState): Promise<ChangeRequest[]>;
   getCiStatus(repoPath: string, sha: string): Promise<CiStatus>;
+  /** PR/MR e CI de um branch (padrão: o atual). Sem integração não faz pedido nenhum; os erros voltam como resultado, não como exceção. */
+  branchStatus(repoPath: string, branch?: string): Promise<BranchStatusResult>;
   /** `head`: a branch de origem (padrão: a atual), por exemplo o alvo de uma comparação. */
   suggestChangeRequest(repoPath: string, base: string, head?: string): Promise<ChangeRequestSuggestion>;
   createChangeRequest(repoPath: string, input: CreateChangeRequestInput): Promise<CreatedChangeRequest>;
