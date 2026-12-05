@@ -3,6 +3,7 @@ export * from './types/ipc.js';
 export * from './graph.js';
 export * from './conflict-markers.js';
 export * from './conflict-kinds.js';
+export * from './conflict-preview-pure.js';
 export * from './line-diff.js';
 export * from './merge3.js';
 export * from './word-diff.js';

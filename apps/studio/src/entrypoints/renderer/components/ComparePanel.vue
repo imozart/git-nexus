@@ -12,6 +12,7 @@ import { agoText } from '../sync';
 import ChangeRequestDialog from './ChangeRequestDialog.vue';
 import ComboBox from './ComboBox.vue';
 import ConfirmDialog from './ConfirmDialog.vue';
+import ConflictForecast from './ConflictForecast.vue';
 import CommitDetailPane from './CommitDetailPane.vue';
 import CommitFiles from './CommitFiles.vue';
 import DiffPre from './DiffPre.vue';
@@ -278,7 +279,9 @@ const same = computed(() => !!result.value && !result.value.aheadCount && !resul
         </template>
       </div>
     </template>
-    <ConfirmDialog v-if="askPick" :title="t('cmp.pick.title', { n: pickList.length })" :lines="pickLines" :confirm-label="t('gv.cherryPick')" @confirm="runPick" @cancel="askPick = false" />
+    <ConfirmDialog v-if="askPick" :title="t('cmp.pick.title', { n: pickList.length })" :lines="pickLines" :confirm-label="t('gv.cherryPick')" @confirm="runPick" @cancel="askPick = false">
+      <ConflictForecast :repo-path="repo.path" :request="{ op: 'cherry-pick', commits: pickList.map((c) => c.hash) }" />
+    </ConfirmDialog>
     <ChangeRequestDialog v-if="crOpen && crRefs && host" :repo="repo" :base="crRefs.base" :head="crRefs.head" :kind="host" @close="crOpen = false" />
   </section>
 </template>

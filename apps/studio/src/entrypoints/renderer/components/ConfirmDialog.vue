@@ -14,6 +14,8 @@ const titleId = useId();
     <div class="dlg__body">
       <h3 :id="titleId">{{ title }}</h3>
       <p v-for="l in lines" :key="l">{{ l }}</p>
+      <!-- conteúdo extra (a previsão de conflito, #298) -->
+      <slot />
       <div class="dlg__btns">
         <GnButton data-cancel @click="emit('cancel')">{{ t('dlg.cancel') }}</GnButton>
         <GnButton :variant="danger ? 'danger' : 'primary'" @click="emit('confirm')">{{ confirmLabel }}</GnButton>

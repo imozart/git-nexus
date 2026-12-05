@@ -465,6 +465,27 @@ No cabeçalho do repositório, a branch atual é um botão (ícone de branch, no
 - **Conflitos:** se um merge, rebase ou pull parar por conflitos, o app não mostra erro: a operação fica em andamento e leva você à tela de conflitos (o rebase tem a faixa própria no topo).
 - Se houver alterações locais que seriam sobrescritas, a troca é recusada com a explicação (faça commit ou guarde com stash antes).
 
+### Previsão de conflito
+
+Antes de um merge, de um rebase ou de um cherry-pick, a confirmação **diz se vai dar conflito**. Assim você decide antes de começar, e não depois de ver 14 arquivos em conflito.
+
+- **Onde aparece:**
+  - na confirmação de **Merge** e de **Rebase** do seletor de branch (o merge agora também pede confirmação);
+  - na confirmação de **Cherry-pick** do grafo e da comparação.
+- **O que diz:** primeiro "Prevendo conflitos…", depois um destes:
+  - **Merge limpo: nenhum conflito** (verde);
+  - **N arquivo(s) em conflito** (âmbar), com a lista e o tipo de cada um: conteúdo, criado dos dois lados, mudado de um lado e apagado do outro, renomeado, binário ou submódulo;
+  - no rebase e no cherry-pick, **em que commit** o primeiro conflito aparece, por exemplo "no commit 2 de 3";
+  - **Não dá para prever**, com o motivo (Git antigo demais, histórias sem nada em comum, mais de 30 segundos).
+- **Não bloqueia nada:** é só informação. O botão de confirmar continua lá.
+- **Não muda nada:** o Git calcula o resultado em memória (`git merge-tree`). O índice, os arquivos e as branches ficam como estão; cancelar deixa tudo igual. O cálculo cria objetos soltos no repositório, que o `git gc` apaga depois.
+- **Precisa do Git 2.38** para o merge e do **2.40** para rebase e cherry-pick. Com um Git mais antigo, a confirmação diz isso e oferece **Atualizar o Git**.
+- **É rápido:** num repositório com 20 mil arquivos, a previsão levou menos de 1 segundo. Fechar a confirmação antes do fim cancela a conta.
+
+![Previsão de conflito: o rebase que vai conflitar no 2º commit, o merge com conflito e o merge limpo](media/interface/previsao-conflito-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/previsao-conflito-claro.gif).
+
 ## Sincronização com o remoto
 
 O GitNexus mostra, sem você pedir, se a branch está desatualizada e deixa resolver ali mesmo. O mesmo indicador aparece no cabeçalho do repositório, nas linhas do seletor de branch e na lista de repositórios, sempre com número, texto no tooltip e nome acessível (a informação nunca depende só da cor):

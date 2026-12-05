@@ -67,6 +67,10 @@ await t.shot('base-painel');
 
 // --- merge da base: traz os 3 commits e o chip some ------------------------------------------------------------------------------------
 await t.ev(`document.querySelector('[data-testid="base-merge"]').click()`);
+// o merge pede confirmação, com a previsão de conflito (#298)
+await t.until(`document.querySelector('[data-testid="forecast-badge"]')`, 15000);
+t.check('a confirmação do merge mostra a previsão: merge limpo', /Merge limpo/.test((await t.text('[data-testid="forecast-badge"]')) ?? ''), await t.text('[data-testid="forecast"]'));
+await t.ev(`document.querySelector('[role="alertdialog"] .dlg__btns button:last-child').click()`);
 await t.until(`!document.querySelector('.bp__basechip')`, 15000);
 t.check('o merge trouxe a base para a branch', git(repo, 'merge-base', '--is-ancestor', 'origin/main', 'HEAD') === '');
 t.check('o chip sumiu: não está mais atrás', (await t.count('.bp__basechip')) === 0);

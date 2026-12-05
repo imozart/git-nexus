@@ -180,6 +180,9 @@ import {
   setMessageLocale,
   deleteBranches,
   listCleanableBranches,
+  predictConflicts,
+  parsePreviewRequest,
+  type ConflictPreviewRequest,
   parseCleanupRecord,
   parseGroupCleanupRecord,
   groupCleanupReport,
@@ -244,6 +247,8 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
   const searches = new Map<string, AbortController>();
   /** Limpezas de branches em andamento (#297): `stopCleanBranches` para a que tem o id. */
   const cleanups = new Map<string, AbortController>();
+  /** Previsão de conflito em andamento por repositório (#298): a nova cancela a anterior. */
+  const previews = new Map<string, AbortController>();
   /** A pasta dos relatórios e registros de limpeza de um repositório: o nome dele e um pedaço do hash do caminho, para dois "api" não se misturarem. */
   const cleanupDir = (repoPath: string): string =>
     join(dataDir, 'branch-cleanup', `${basename(repoPath).replace(/[^\w.-]+/g, '_').slice(0, 60) || 'repo'}-${createHash('sha1').update(resolve(repoPath)).digest('hex').slice(0, 8)}`);
@@ -485,6 +490,22 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
           session.close();
           batchSessions.delete(key);
         });
+    },
+    predictConflicts: async (repoPath: string, raw: ConflictPreviewRequest) => {
+      const req = parsePreviewRequest(raw);
+      if (!req) return { state: 'unavailable', op: 'merge', reason: 'error', message: tm('preview.badRequest') } as const;
+      const key = String(repoPath);
+      previews.get(key)?.abort();
+      const ctrl = new AbortController();
+      previews.set(key, ctrl);
+      try {
+        return await predictConflicts(repoPath, req, { signal: ctrl.signal });
+      } finally {
+        if (previews.get(key) === ctrl) previews.delete(key);
+      }
+    },
+    stopPredictConflicts: async (repoPath: string) => {
+      previews.get(String(repoPath))?.abort();
     },
     listCleanableBranches: async (repoPath: string, opts: CleanupOptions) => {
       const team = (await readRepoPolicy(repoPath)).branches.protected;

@@ -13,6 +13,7 @@ import { runSyncOp } from '../sync-ops';
 import { useWorkspaceStore } from '../stores/workspace';
 import BranchDialog, { type NewBranchSubmit } from './BranchDialog.vue';
 import ConfirmDialog from './ConfirmDialog.vue';
+import ConflictForecast from './ConflictForecast.vue';
 import SyncIndicator from './SyncIndicator.vue';
 
 /** `sync`: estado da branch atual com o remoto (adiante/atrás); `base`: o mesmo em relação à branch principal (origin/main). Sem eles o botão mostra só o nome. */
@@ -170,7 +171,7 @@ const flyActions = computed<FlyAction[]>(() => {
   const out: FlyAction[] = [
     { id: 'checkout', label: t('bp.checkout'), disabled: here, run: () => void doCheckout(b) },
     { id: 'new', label: t('bp.newFrom', { ref }), run: () => startNew(`${b.kind}:${ref}`) },
-    { id: 'merge', label: t('bp.merge', { ref, cur: curLabel.value }), disabled: here || detached, sepBefore: true, run: () => void doMerge(b) },
+    { id: 'merge', label: t('bp.merge', { ref, cur: curLabel.value }), disabled: here || detached, sepBefore: true, run: () => askMerge(b) },
     { id: 'rebase', label: t('bp.rebase', { ref, cur: curLabel.value }), disabled: here || detached, run: () => askRebase(b) },
   ];
   if (b.kind === 'remote') {
@@ -235,13 +236,18 @@ async function run(fn: () => Promise<BranchActionResult>): Promise<boolean> {
 }
 
 const doCheckout = (b: BranchInfo) => run(() => api.checkoutBranch(props.repo.path, b.name, b.kind));
-const doMerge = (b: { name: string }) => run(() => api.mergeBranch(props.repo.path, b.name));
 const doPull = (b: BranchInfo, mode: PullMode) => run(() => api.pullBranch(props.repo.path, b.name, mode));
 const doUpdate = () => run(async () => (await runSyncOp(props.repo.path, 'update', () => api.updateRepo(props.repo.path, 'ff'))) ?? { ok: false, message: t('ss.updating') });
 
-// ---------------------------------------------------------------- confirmações (rebase e exclusão)
-type Confirm = { kind: 'rebase'; b: { name: string } } | { kind: 'delete'; b: BranchInfo; force: boolean };
+// ---------------------------------------------------------------- confirmações (merge, rebase e exclusão)
+// merge e rebase mostram a previsão de conflito (#298) antes de confirmar
+type Confirm = { kind: 'merge'; b: { name: string } } | { kind: 'rebase'; b: { name: string } } | { kind: 'delete'; b: BranchInfo; force: boolean };
 const confirm = ref<Confirm | null>(null);
+const askMerge = (b: { name: string }) => {
+  fly.value = null;
+  open.value = false;
+  confirm.value = { kind: 'merge', b };
+};
 const askRebase = (b: { name: string }) => {
   fly.value = null;
   open.value = false;
@@ -256,9 +262,13 @@ const askDelete = (b: BranchInfo) => {
 const confirmView = computed(() => {
   const c = confirm.value;
   if (!c) return null;
+  if (c.kind === 'merge') {
+    const p = { ref: c.b.name, cur: curLabel.value };
+    return { title: t('bp.mergeTitle', p), lines: [t('bp.mergeLine', p)], label: t('bp.mergeConfirm'), danger: false, forecast: { op: 'merge', target: c.b.name } as const };
+  }
   if (c.kind === 'rebase') {
     const p = { ref: c.b.name, cur: curLabel.value };
-    return { title: t('bp.rebaseTitle', p), lines: [t('bp.rebaseLine1', p), t('bp.rebaseLine2')], label: t('bp.rebaseConfirm'), danger: true };
+    return { title: t('bp.rebaseTitle', p), lines: [t('bp.rebaseLine1', p), t('bp.rebaseLine2')], label: t('bp.rebaseConfirm'), danger: true, forecast: { op: 'rebase', onto: c.b.name } as const };
   }
   return c.force
     ? { title: t('bp.deleteForceTitle', { name: c.b.name }), lines: [t('bp.deleteForceLine')], label: t('bp.deleteForceConfirm'), danger: true }
@@ -270,7 +280,12 @@ async function doConfirm(): Promise<void> {
   if (!c || busy.value) return;
   busy.value = true;
   try {
-    const r = c.kind === 'rebase' ? await api.rebaseOntoBranch(props.repo.path, c.b.name) : await api.deleteBranch(props.repo.path, c.b.name, c.force);
+    const r =
+      c.kind === 'merge'
+        ? await api.mergeBranch(props.repo.path, c.b.name)
+        : c.kind === 'rebase'
+          ? await api.rebaseOntoBranch(props.repo.path, c.b.name)
+          : await api.deleteBranch(props.repo.path, c.b.name, c.force);
     if (r.needsForce && c.kind === 'delete') {
       confirm.value = { ...c, force: true }; // tem commits que só existem nela: pede a segunda confirmação
       return;
@@ -428,7 +443,7 @@ onBeforeUnmount(() => {
             <template v-if="base">
               <p class="bp__baseinfo" data-testid="base-info">{{ t('bp.baseInfo', { base: base.base, ahead: base.ahead, behind: base.behind }) }}<GnTooltip :text="baseLine" /></p>
               <template v-if="base.behind > 0">
-                <button type="button" class="bp__item" data-nav data-testid="base-merge" :disabled="busy || !cur" @click="doMerge({ name: base.base })">{{ t('bp.merge', { ref: base.base, cur: curLabel }) }}</button>
+                <button type="button" class="bp__item" data-nav data-testid="base-merge" :disabled="busy || !cur" @click="askMerge({ name: base.base })">{{ t('bp.merge', { ref: base.base, cur: curLabel }) }}</button>
                 <button type="button" class="bp__item" data-nav data-testid="base-rebase" :disabled="busy || !cur" @click="askRebase({ name: base.base })">{{ t('bp.rebase', { ref: base.base, cur: curLabel }) }}</button>
               </template>
             </template>
@@ -502,7 +517,9 @@ onBeforeUnmount(() => {
     @revision="submitRevision"
     @cancel="closeDialog"
   />
-  <ConfirmDialog v-if="confirmView" :title="confirmView.title" :lines="confirmView.lines" :confirm-label="confirmView.label" :danger="confirmView.danger" @confirm="doConfirm" @cancel="confirm = null" />
+  <ConfirmDialog v-if="confirmView" :title="confirmView.title" :lines="confirmView.lines" :confirm-label="confirmView.label" :danger="confirmView.danger" @confirm="doConfirm" @cancel="confirm = null">
+    <ConflictForecast v-if="'forecast' in confirmView && confirmView.forecast" :repo-path="repo.path" :request="confirmView.forecast" />
+  </ConfirmDialog>
 </template>
 
 <style scoped lang="scss">

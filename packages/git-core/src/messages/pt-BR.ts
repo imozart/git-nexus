@@ -226,6 +226,10 @@ const messages = {
   'mergeTool.notText': 'Só um conflito de texto abre no mesclador externo.',
   'git.err.unavailable': 'O Git não está instalado neste computador.',
   'git.err.logHint': 'Detalhes no log: ',
+  'preview.badRequest': 'Pedido de previsão inválido.',
+  'preview.unknownRev': 'Revisão desconhecida: {rev}',
+  'preview.rootCommit': 'O commit {sha} não tem pai: a previsão não cobre o primeiro commit do repositório.',
+  'preview.exit': 'git merge-tree saiu com o código {code}',
 } as const;
 
 export default messages;
