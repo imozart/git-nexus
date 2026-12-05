@@ -171,6 +171,7 @@ const messages: Partial<Record<MessageKey, string>> = {
   'groups.err.newer': 'The groups were saved by a newer GitNexus. Update the app to change them.',
   'window.err.material': 'Invalid window material request.',
   'window.err.taskbar': 'Invalid taskbar progress.',
+  'window.err.attention': 'Invalid alert counter.',
   // instalação do Git (git-install.ts)
   'git.err.cancelled': 'Installation cancelled.',
   'git.err.tooBig': 'The file is too large.',

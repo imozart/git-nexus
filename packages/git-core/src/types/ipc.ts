@@ -1309,6 +1309,12 @@ export interface CiStatus {
   checks: CiCheck[];
 }
 
+/** O que abrir quando a pessoa clica numa notificação (#313): o repositório e, nele, o selo de PR/CI. */
+export interface NotifyAction {
+  repoId: string;
+  target: 'prBadge';
+}
+
 /** O que um revisor disse do PR/MR: aprovou, pediu mudanças, só comentou ou ainda não revisou. */
 export type ReviewState = 'approved' | 'changes' | 'commented' | 'pending';
 
@@ -1344,6 +1350,8 @@ export interface BranchStatus {
   published: boolean;
   pr: BranchPr | null;
   ci: CiStatus;
+  /** O commit em que a CI foi consultada (o do PR, ou o publicado do branch). Vazio: nenhum. Os avisos usam ele para avisar uma vez por execução (#313). */
+  ciSha?: string;
   /** Quando a consulta terminou (ms desde 1970). */
   checkedAt: number;
 }
@@ -1737,6 +1745,8 @@ export interface GitNexusApi extends GitNexusIPC {
   onSearchIndex(cb: (e: SearchIndexInfo) => void): () => void;
   /** O git/ssh precisa de usuário, senha, token ou frase-senha: a interface mostra o diálogo e responde com `askpassAnswer`. */
   onAskpassRequest(cb: (r: AskpassRequest) => void): () => void;
+  /** A pessoa clicou numa notificação que tinha `action` (#313). */
+  onNotificationClick(cb: (a: NotifyAction) => void): () => void;
 
   // Integração com o sistema (processo principal)
   copyText(text: string): Promise<void>;
@@ -1750,8 +1760,13 @@ export interface GitNexusApi extends GitNexusIPC {
   openMergeTool(repoPath: string, filePath: string, choice?: ExternalToolChoice): Promise<{ app: string; id: string }>;
   /** Abre a ferramenta escolhida na pasta de dados do app (o mesclador, com um conflito de exemplo), para conferir se funciona. Um comando próprio pede a permissão da pessoa na primeira vez. */
   testExternalTool(kind: 'editor' | 'terminal' | 'merge', choice: ExternalToolChoice): Promise<{ app: string }>;
-  /** Mostra uma notificação do sistema (clicar nela traz a janela do app para a frente). Devolve se o sistema a mostrou. */
-  notify(input: { title: string; body: string }): Promise<boolean>;
+  /**
+   * Mostra uma notificação do sistema (clicar nela traz a janela do app para a frente). Devolve se o sistema a mostrou.
+   * `action`: o que abrir no clique (o repositório e o selo de PR/CI, #313); o clique chega pela interface em `onNotificationClick`.
+   */
+  notify(input: { title: string; body: string; action?: NotifyAction }): Promise<boolean>;
+  /** Avisos ainda não vistos (#313): o número no ícone do app (macOS e Linux) ou um ponto sobre o ícone na barra de tarefas (Windows). 0 apaga. */
+  setAttention(input: { count: number; label: string }): Promise<boolean>;
   /** Tarefas da interface para o progresso no ícone do app (barra de tarefas, Dock), sempre por inteiro. `failed`: uma acabou de falhar. Devolve se o sistema mostra. */
   setTaskbarProgress(input: { enabled: boolean; tasks: { id: string; percent: number | null }[]; failed: boolean }): Promise<boolean>;
   /** Zoom da interface: aumenta, diminui ou volta a 100 %. Devolve o fator novo (1 = 100 %). Também por Ctrl/⌘ + = / - / 0. */

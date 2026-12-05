@@ -178,6 +178,7 @@ const MAIN_STUBS: Record<string, (...a: any[]) => unknown> = {
   },
   // Notificação simulada: só diz que mostrou (o teste observa a chamada na própria página).
   notify: async () => true,
+  setAttention: async () => true,
   // Progresso no ícone: o harness não tem janela (o teste lê as chamadas registradas pela página, veja api.setTaskbarProgress abaixo).
   setTaskbarProgress: async () => true,
   // Zoom simulado: guarda o fator em disco (o teste lê zoom.txt) e devolve o novo, com os mesmos degraus do app.
@@ -239,6 +240,14 @@ api.setWindowMaterial = async (input) => {
 };
 window.__taskbarCalls = [];
 api.setTaskbarProgress = async (input) => { window.__taskbarCalls.push(JSON.parse(JSON.stringify(input))); return true; };
+// Avisos (#313): o teste lê as notificações e o contador pedidos pela página, e simula o clique com window.__clickNotification(acao).
+window.__notifyCalls = [];
+window.__attentionCalls = [];
+const notifyClick = new Set();
+api.notify = async (input) => { window.__notifyCalls.push(JSON.parse(JSON.stringify(input))); return true; };
+api.setAttention = async (input) => { window.__attentionCalls.push(JSON.parse(JSON.stringify(input))); return true; };
+api.onNotificationClick = (cb) => { notifyClick.add(cb); return () => notifyClick.delete(cb); };
+window.__clickNotification = (action) => { for (const cb of notifyClick) cb(action); };
 // -1: a primeira sondagem só marca o ponto de partida (uma página recarregada não repete etapas antigas)
 let gitInstallSeen = -1;
 api.onGitInstallProgress = (cb) => {

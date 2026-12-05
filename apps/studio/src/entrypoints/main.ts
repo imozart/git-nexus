@@ -4,7 +4,7 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { release as osRelease } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import { BrowserWindow, Menu, Notification, app, clipboard, dialog, ipcMain, screen, nativeTheme, shell, utilityProcess, type UtilityProcess } from 'electron';
+import { BrowserWindow, Menu, Notification, app, clipboard, dialog, ipcMain, nativeImage, screen, nativeTheme, shell, utilityProcess, type UtilityProcess } from 'electron';
 import { setMessageLocale, tm } from '@git-nexus/git-core';
 import { WORKER_METHODS, channel, type UtilityEvent, type UtilityRequest, type UtilityResponse } from '../shared/channels';
 import { isAllowedUpdateUrl, parseUpdateChannel, type UpdateChannel } from '../shared/update';
@@ -29,6 +29,7 @@ import { attachSmoke, smokeEnabled } from './smoke';
 import { Taskbar } from './taskbar';
 import { parseMaterialInput, windowMaterial, type MaterialState, type MaterialTheme } from '../shared/window-material';
 import { parseTaskbarInput } from '../shared/taskbar';
+import { attentionMode, dotBitmap, parseAttentionInput, parseNotifyInput } from '../shared/notify';
 import { cycleArgs, runUpdateCycle } from './cycle';
 
 // --- Portabilidade: dados ao lado do executável, nada no registro/AppData ---------------
@@ -559,20 +560,35 @@ ipcMain.handle(
 // --- Notificações do sistema (a interface decide QUANDO avisar; aqui só se mostra) ---
 // Guarda as notificações abertas: sem uma referência o coletor de lixo pode apagá-las antes do clique.
 const openNotifications = new Set<Notification>();
-ipcMain.handle(channel('notify'), (e, input: { title?: unknown; body?: unknown }) => {
+ipcMain.handle(channel('notify'), (e, input: unknown) => {
   if (!Notification.isSupported()) return false;
-  const cut = (v: unknown, max: number) => String(v ?? '').slice(0, max);
-  const n = new Notification({ title: cut(input?.title, 120) || 'GitNexus', body: cut(input?.body, 400) });
+  const { title, body, action } = parseNotifyInput(input);
+  const n = new Notification({ title, body });
   const win = BrowserWindow.fromWebContents(e.sender);
   n.on('click', () => {
     if (!win || win.isDestroyed()) return;
     if (win.isMinimized()) win.restore();
     win.show();
     win.focus();
+    // com ação (#313): a interface abre o repositório e o selo de PR/CI
+    if (action) win.webContents.send(channel('notificationClick'), action);
   });
   n.on('close', () => openNotifications.delete(n));
   openNotifications.add(n);
   n.show();
+  return true;
+});
+
+// Avisos não vistos (#313): número no ícone (macOS, Linux) ou um ponto sobre o ícone na barra de tarefas (Windows).
+let attentionDot: Electron.NativeImage | null = null;
+ipcMain.handle(channel('setAttention'), (_e, input: unknown) => {
+  const a = parseAttentionInput(input);
+  if (!a) throw new Error(tm('window.err.attention'));
+  const mode = attentionMode(process.platform);
+  if (mode === 'badge') return app.setBadgeCount(a.count);
+  if (mode === 'none') return false;
+  attentionDot ??= nativeImage.createFromBitmap(dotBitmap(16), { width: 16, height: 16 });
+  for (const w of BrowserWindow.getAllWindows()) if (!w.isDestroyed()) w.setOverlayIcon(a.count ? attentionDot : null, a.count ? a.label : '');
   return true;
 });
 

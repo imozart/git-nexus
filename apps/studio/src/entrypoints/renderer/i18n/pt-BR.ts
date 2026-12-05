@@ -2056,6 +2056,18 @@ const ptBR = {
   'cmp.pick.body': 'Aplica estes commits em {cur}, do mais antigo ao mais novo. Se parar por conflito, continuar aplica os que faltam e abortar desfaz todos.',
   'cmp.crTip': 'Abre um pedido de {head} para {base}, com título e descrição sugeridos pelos commits',
   'cmp.crOff': 'Para criar, a comparação tem de ser entre duas branches: o alvo, uma branch local; a base, uma branch local ou remota.',
+  // avisos de PR e CI (ci-alerts-core.ts, #313)
+  'alert.ciFailed': 'CI falhou: {repo}',
+  'alert.ciPassed': 'CI passou: {repo}',
+  'alert.approved': '{cr} aprovado: {repo}',
+  'alert.changes': 'Mudanças pedidas: {repo}',
+  'alert.merged': '{cr} mesclado: {repo}',
+  'alert.closed': '{cr} fechado: {repo}',
+  'alert.comment': 'Conversa nova no {cr}: {repo}',
+  'alert.bodyPr': 'Branch {branch} · {pr}',
+  'alert.bodyBranch': 'Branch {branch}',
+  'alert.many': 'Avisos de PR e CI: {n}',
+  'alert.more': 'Mais {n}.',
   // selo de PR/MR e CI do branch atual (PrBadge.vue, #312)
   'prb.pr': 'PR #{n}',
   'prb.mr': 'MR !{n}',
