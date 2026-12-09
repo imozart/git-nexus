@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import AskpassDialog from './components/AskpassDialog.vue';
+import LegacyResolverDialog from './components/LegacyResolverDialog.vue';
 import ConfettiRain from './components/ConfettiRain.vue';
 import GitGate from './components/GitGate.vue';
 import CoreInterface from './CoreInterface.vue';
@@ -446,6 +447,7 @@ onBeforeUnmount(() => {
   <ShortcutsSheet v-if="cmds.sheetOpen" @close="cmds.sheetOpen = false" />
   <TourOverlay />
   <AskpassDialog />
+  <LegacyResolverDialog />
   <GitGate />
   <ConfettiRain v-if="upd.celebrating" @done="upd.celebrating = false" />
 </template>

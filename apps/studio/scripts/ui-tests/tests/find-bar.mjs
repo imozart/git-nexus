@@ -21,6 +21,8 @@ const t = await connect(OUT, report);
 await t.ev(`localStorage.setItem('gitnexus.locale', 'pt-BR')`);
 await t.ev(`localStorage.setItem('gitnexus.autoFetch', '0')`);
 await t.ev(`localStorage.removeItem('gitnexus.find')`);
+// a busca é testada na tela antiga de conflitos (desde a #299 a nova é a padrão): escolha explícita, que a migração respeita
+await t.ev(`localStorage.setItem('gitnexus.newConflictResolver', '0')`);
 
 // ---- um arquivo grande em conflito: o "resultado" é um editor editável; "nossa/base/deles" são editores somente leitura -------------------------
 const LINES = 30_000;

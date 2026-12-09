@@ -10,7 +10,7 @@ import MergeResolver from '../components/MergeResolver.vue';
 import MergeToolBar from '../components/MergeToolBar.vue';
 import OperationBanner from '../components/OperationBanner.vue';
 import ToolStripe, { type StripeItem } from '../components/ToolStripe.vue';
-import { newConflictResolver } from '../conflict-resolver-pref';
+import { newConflictResolver, recordLegacyUse } from '../conflict-resolver-pref';
 import { clearDraft, draftKey, loadDraft } from '../merge-draft';
 import { isChoiceKind, kindShortKey, type Stage } from '../merge-choice-core';
 import { draftSignature, fileSummary, orient } from '../merge-resolver-core';
@@ -45,6 +45,19 @@ async function toggleRerere(on: boolean): Promise<void> {
     error.value = errMsg(e);
     await loadRerere();
   }
+}
+/**
+ * Arquivos que a pessoa mandou resolver com a tela antiga (botão em cada arquivo, issue #299). Vale só enquanto a tela está aberta: a preferência
+ * "Usar a tela antiga" é que muda o padrão.
+ */
+const legacyFiles = ref(new Set<string>());
+const useNew = (file: string): boolean => newConflictResolver.value && !legacyFiles.value.has(file);
+function useLegacy(file: string, on: boolean): void {
+  const next = new Set(legacyFiles.value);
+  if (on) next.add(file);
+  else next.delete(file);
+  legacyFiles.value = next;
+  if (on) recordLegacyUse();
 }
 /** Posição do arquivo recém-resolvido na lista: a tela segue para o arquivo que ocupa o lugar dele. */
 let advanceTo: number | null = null;
@@ -284,8 +297,12 @@ watch(() => ws.versions[props.repo.id], load);
       <template v-for="c in conflicts" :key="c.filePath">
         <template v-if="c.filePath === current">
           <MergeToolBar v-if="!isChoiceKind(c.kind)" :key="c.filePath" :repo-id="repo.id" :repo-path="repo.path" :file-path="c.filePath" :busy="saving" @use="(text: string, done: () => Promise<void>) => useMergeTool(c, text, done)" />
+          <div v-if="newConflictResolver" class="mv__legacy">
+            <GnButton v-if="useNew(c.filePath)" size="sm" variant="ghost" data-testid="mv-use-legacy" @click="useLegacy(c.filePath, true)">{{ t('mv.useLegacy') }}<GnTooltip :text="t('mv.useLegacyTip')" /></GnButton>
+            <GnButton v-else size="sm" variant="ghost" data-testid="mv-use-new" @click="useLegacy(c.filePath, false)">{{ t('mv.useNew') }}</GnButton>
+          </div>
           <MergeChoice
-            v-if="newConflictResolver && isChoiceKind(c.kind)"
+            v-if="useNew(c.filePath) && isChoiceKind(c.kind)"
             :block="c"
             :busy="saving"
             :rebase="rebasing"
@@ -293,7 +310,7 @@ watch(() => ws.versions[props.repo.id], load);
             @resolve="(stage: Stage) => resolveSide(c, stage)"
           />
           <MergeResolver
-            v-else-if="newConflictResolver"
+            v-else-if="useNew(c.filePath)"
             :block="c"
             :busy="saving"
             :rebase="rebasing"
@@ -326,6 +343,7 @@ watch(() => ws.versions[props.repo.id], load);
   &__filter { width: calc(100% - 24px); margin: 8px 12px; }
   &__rerere { display: flex; align-items: center; gap: 6px; padding: 6px 12px 0; font-size: 12px; cursor: pointer; }
   &__rerere-note { margin: 0; padding: 2px 12px 0 30px; font-size: 11px; color: var(--gn-muted); }
+  &__legacy { display: flex; justify-content: flex-end; padding: 4px 12px 0; flex: none; }
   &__group { padding: 8px 12px 4px; color: var(--gn-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; }
   &__main { flex: 1; display: flex; flex-direction: column; min-width: 0; min-height: 0; > :deep(.mcr), > :deep(.mr), > :deep(.mc) { flex: 1; } }
 }

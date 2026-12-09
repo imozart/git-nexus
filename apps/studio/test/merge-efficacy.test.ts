@@ -29,6 +29,17 @@ describe('medição de um arquivo', () => {
     expect(r.typed).toEqual(['B + X']);
   });
 
+  it('linha em branco antes, entre os dois blocos ou depois é botão do cartão (issue #299), não digitação; no meio de um bloco continua digitação', () => {
+    const mine = lines('a', 'B1', 'B2', 'c', 'd', 'e', 'f', 'g', 'h', 'i');
+    const theirs = lines('a', 'X1', 'X2', 'c', 'd', 'e', 'f', 'g', 'h', 'i');
+    const r = measureFile({ base, mine, theirs, human: lines('a', 'B1', 'B2', '', 'X1', 'X2', 'c', 'd', 'e', 'f', 'g', 'h', 'i') });
+    expect(r).toMatchObject({ conflicts: 1, bySelection: 1, withBlank: 1, blankOnly: 0 });
+    const before = measureFile({ base, mine, theirs, human: lines('a', '', 'X1', 'X2', 'c', 'd', 'e', 'f', 'g', 'h', 'i') });
+    expect(before).toMatchObject({ conflicts: 1, bySelection: 1, withBlank: 1 });
+    const inside = measureFile({ base, mine, theirs, human: lines('a', 'B1', '', 'B2', 'c', 'd', 'e', 'f', 'g', 'h', 'i') });
+    expect(inside).toMatchObject({ conflicts: 1, bySelection: 0, blankOnly: 1 });
+  });
+
   it('o que o humano mudou FORA dos conflitos não invalida a escolha feita no conflito (mas o arquivo inteiro deixa de ser reproduzível)', () => {
     const mine = lines('a', 'B', 'c', 'd', 'e', 'f', 'g', 'h', 'i');
     const theirs = lines('a', 'X', 'c', 'd', 'e', 'f', 'g', 'h', 'i');
@@ -111,8 +122,9 @@ describe.runIf(process.env.GN_MEASURE_REPO)('histórico real', () => {
     const pct = (eff.rate * 100).toFixed(1);
     const notExplained = eff.cases.reduce((n, c) => n + c.unanchored, 0);
     const blank = eff.cases.reduce((n, c) => n + c.blankOnly, 0);
+    const withBlank = eff.cases.reduce((n, c) => n + c.withBlank, 0);
     process.stderr.write(
-      `\nEFICACIA merges=${eff.merges} arquivos=${eff.conflictedFiles} conflitos=${eff.conflicts} por-selecao=${eff.bySelection} taxa=${pct}% sem-ancora=${notExplained} so-linha-em-branco=${blank} commits-com-marcador=${eff.withMarkers}\n` +
+      `\nEFICACIA merges=${eff.merges} arquivos=${eff.conflictedFiles} conflitos=${eff.conflicts} por-selecao=${eff.bySelection} taxa=${pct}% sem-ancora=${notExplained} so-linha-em-branco=${blank} com-botao-linha-em-branco=${withBlank} commits-com-marcador=${eff.withMarkers}\n` +
         eff.cases
           .filter((c) => c.bySelection < c.conflicts)
           .slice(0, 25)

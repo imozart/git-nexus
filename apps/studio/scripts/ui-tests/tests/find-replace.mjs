@@ -13,6 +13,8 @@ const t = await connect(OUT, report);
 await t.ev(`localStorage.setItem('gitnexus.locale', 'pt-BR')`);
 await t.ev(`localStorage.setItem('gitnexus.autoFetch', '0')`);
 await t.ev(`localStorage.removeItem('gitnexus.find')`);
+// a busca é testada na tela antiga de conflitos (desde a #299 a nova é a padrão): escolha explícita, que a migração respeita
+await t.ev(`localStorage.setItem('gitnexus.newConflictResolver', '0')`);
 
 // ---- arquivo pequeno em conflito (as 5 primeiras linhas são o que a busca troca; o conflito fica depois) ---------------------------------------
 const body = (mid) =>

@@ -165,6 +165,7 @@ const open = (m: SettingMeta): Promise<void> => go(m.section, m.id);
   &__chk { display: flex; align-items: center; gap: 8px; cursor: pointer; &--gap { margin-top: 8px; } }
   &__hint--field { margin: 2px 0 0; }
   &__hint { margin: 4px 0 14px 24px; font-size: 12px; color: var(--gn-muted); }
+  &__muted { color: var(--gn-muted); font-weight: normal; }
   &__status { min-height: 1.2em; margin: 8px 0 0; font-size: 12px; &--ok { color: var(--gn-success, #4fb477); } &--err { color: var(--gn-danger); } }
   &__results { list-style: none; margin: 0; padding: 0; }
   .sd__result.gn-btn { width: 100%; justify-content: flex-start; text-align: left; padding: 7px 8px; }

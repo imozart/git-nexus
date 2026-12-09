@@ -66,8 +66,70 @@ export function selectedLines(picks: readonly PickedLine[] | undefined, side: Pi
   return set;
 }
 
-/** Tem linha digitada à mão (a escolha deixou de ser "linhas dos lados")? */
-export const hasTyped = (picks: readonly PickedLine[] | undefined): boolean => !!picks?.some((p) => p.from === 'typed');
+/** Onde a escolha de um conflito leva uma linha em branco que não veio de nenhum lado (issue #299): antes do trecho, entre os dois lados e depois. */
+export interface Blanks {
+  before: boolean;
+  between: boolean;
+  after: boolean;
+}
+export const NO_BLANKS: Blanks = { before: false, between: false, after: false };
+
+const isBlank = (p: PickedLine | undefined): boolean => p?.from === 'typed' && p.text === '';
+const isSide = (p: PickedLine | undefined): boolean => p?.from === 'mine' || p?.from === 'theirs' || p?.from === 'base';
+
+/**
+ * As linhas em branco "de botão" da escolha: uma vazia no começo, uma no fim e uma única entre o último de um lado e o primeiro do outro. Fora
+ * desses lugares, uma linha vazia é digitação como qualquer outra. `plain` é a escolha sem elas.
+ */
+export function blanksOf(picks: readonly PickedLine[] | undefined): Blanks & { plain: PickedLine[] } {
+  const arr = picks ?? [];
+  const skip = new Set<number>();
+  const last = arr.length - 1;
+  const before = arr.length >= 2 && isBlank(arr[0]) && isSide(arr[1]);
+  if (before) skip.add(0);
+  const after = arr.length >= 2 && last !== 0 && isBlank(arr[last]) && isSide(arr[last - 1]) && !skip.has(last);
+  if (after) skip.add(last);
+  const typedInside = arr.flatMap((p, i) => (p.from === 'typed' && !skip.has(i) ? [i] : []));
+  let between = false;
+  if (typedInside.length === 1) {
+    const i = typedInside[0]!;
+    const a = arr[i - 1]?.from;
+    const b = arr[i + 1]?.from;
+    if (isBlank(arr[i]) && ((a === 'mine' && b === 'theirs') || (a === 'theirs' && b === 'mine'))) {
+      between = true;
+      skip.add(i);
+    }
+  }
+  return { before, between, after, plain: arr.filter((_, i) => !skip.has(i)) };
+}
+
+/**
+ * Põe ou tira as linhas em branco "de botão". Só valem numa escolha sem nada digitado; "entre" só quando há linhas dos dois lados, cada lado num bloco
+ * ("minhas em ordem" + "da origin em ordem", ou o inverso); "antes" e "depois" quando há ao menos uma linha.
+ */
+export function withBlanks(picks: readonly PickedLine[], want: Blanks): PickedLine[] {
+  const { plain } = blanksOf(picks);
+  if (!plain.length || plain.some((p) => p.from === 'typed')) return plain;
+  const out = [...plain];
+  if (want.between && canBlankBetween(plain)) {
+    const cut = plain.findIndex((p, i) => i > 0 && p.from !== plain[i - 1]!.from);
+    out.splice(cut, 0, { from: 'typed', text: '' });
+  }
+  if (want.before) out.unshift({ from: 'typed', text: '' });
+  if (want.after) out.push({ from: 'typed', text: '' });
+  return out;
+}
+
+/** "Entre as duas" faz sentido? Só linhas dos dois lados, cada lado num bloco só. */
+export function canBlankBetween(picks: readonly PickedLine[]): boolean {
+  const plain = blanksOf(picks).plain;
+  if (plain.some((p) => p.from !== 'mine' && p.from !== 'theirs')) return false;
+  const cut = plain.findIndex((p, i) => i > 0 && p.from !== plain[i - 1]!.from);
+  return cut > 0 && !plain.slice(cut).some((p) => p.from === plain[0]!.from);
+}
+
+/** Tem linha digitada à mão (a escolha deixou de ser "linhas dos lados")? As linhas em branco "de botão" não contam: não são digitação. */
+export const hasTyped = (picks: readonly PickedLine[] | undefined): boolean => blanksOf(picks).plain.some((p) => p.from === 'typed');
 
 /** As linhas da origin vêm antes das minhas na escolha? (só vale quando as duas têm linhas; senão `fallback`.) */
 export function theirsFirst(picks: readonly PickedLine[] | undefined, fallback = false): boolean {
@@ -77,13 +139,26 @@ export function theirsFirst(picks: readonly PickedLine[] | undefined, fallback =
   return m >= 0 && t >= 0 ? t < m : fallback;
 }
 
-/** Marca ou desmarca uma linha. O resultado é sempre "minhas em ordem" + "da origin em ordem" (ou o inverso, com `first`); linha digitada é descartada. */
+/**
+ * Marca ou desmarca uma linha. O resultado é sempre "minhas em ordem" + "da origin em ordem" (ou o inverso, com `first`); linha digitada é descartada,
+ * menos as linhas em branco "de botão" (antes, entre e depois), que continuam ligadas enquanto fizerem sentido.
+ */
 export function togglePick(picks: readonly PickedLine[] | undefined, side: Pickable, line: number, first: Pickable = 'mine'): PickedLine[] {
   const sel: Record<Pickable, Set<number>> = { mine: selectedLines(picks, 'mine'), theirs: selectedLines(picks, 'theirs') };
   if (sel[side].has(line)) sel[side].delete(line);
   else sel[side].add(line);
   const order: Pickable[] = first === 'theirs' ? ['theirs', 'mine'] : ['mine', 'theirs'];
-  return order.flatMap((s) => [...sel[s]].sort((a, b) => a - b).map((l): PickedLine => ({ from: s, line: l })));
+  const out = order.flatMap((s) => [...sel[s]].sort((a, b) => a - b).map((l): PickedLine => ({ from: s, line: l })));
+  return withBlanks(out, blanksOf(picks));
+}
+
+/** Troca a ordem dos dois lados (origin antes das minhas, ou o contrário), mantendo as linhas em branco "de botão". `null` se há linha digitada. */
+export function swapSides(picks: readonly PickedLine[], theirsBefore: boolean): PickedLine[] | null {
+  const { plain, ...blanks } = blanksOf(picks);
+  if (plain.some((p) => p.from !== 'mine' && p.from !== 'theirs')) return null;
+  const mine = plain.filter((p) => p.from === 'mine');
+  const theirs = plain.filter((p) => p.from === 'theirs');
+  return withBlanks(theirsBefore ? [...theirs, ...mine] : [...mine, ...theirs], blanks);
 }
 
 /** Linhas digitadas à mão (um texto com uma linha por linha) viram a escolha do conflito. */
