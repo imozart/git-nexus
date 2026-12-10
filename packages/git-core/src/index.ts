@@ -35,6 +35,8 @@ export * from './clone.js';
 export * from './repo-groups.js';
 export * from './repo-groups-file.js';
 export * from './worktree-family.js';
+export * from './worktrees.js';
+export * from './bisect.js';
 export * from './format-bytes.js';
 export * from './health-pure.js';
 export * from './health.js';

@@ -210,6 +210,137 @@ export interface LockfileRegenResult {
   reason?: 'missing' | 'policy' | 'manifest' | 'timeout' | 'failed';
 }
 
+// ---- worktrees (#302) ---------------------------------------------------------------------------------------------------------------------------------------------
+
+/** Um worktree do repositório (`git worktree list`), com o que a tela precisa para decidir. */
+export interface WorktreeInfo {
+  /** A pasta, como o app a abre (num repositório do WSL, `\\wsl$\distro\...`). */
+  path: string;
+  /** Hash completo do HEAD ('' sem commit). */
+  head: string;
+  subject: string;
+  /** Nome curto da branch; `null` com HEAD destacado. */
+  branch: string | null;
+  /** A pasta principal (a do `.git`): não se remove, não se move, não se bloqueia. */
+  main: boolean;
+  /** A pasta do repositório aberto agora. */
+  current: boolean;
+  bare: boolean;
+  /** Bloqueado (`git worktree lock`): o motivo ('' sem motivo); `null` se não está. */
+  locked: string | null;
+  /** O Git o podaria (`prunable`): o motivo; `null` se não. */
+  prunable: string | null;
+  /** A pasta não existe mais (apagada fora do Git). */
+  missing: boolean;
+  /** Arquivos alterados ou novos; `null` quando não deu para ler (pasta ausente). */
+  changes: number | null;
+}
+
+export interface WorktreeOverview {
+  items: WorktreeInfo[];
+  /** A pasta principal (os worktrees novos nascem ao lado dela). */
+  mainPath: string;
+  /** Como buscar um PR/MR do `origin`: `github` (`pull/N/head`), `gitlab` (`merge-requests/N/head`) ou `null` (provedor não reconhecido). */
+  prRefs: 'github' | 'gitlab' | null;
+  /** Repositório no WSL: os worktrees ficam na mesma distro. */
+  wsl: boolean;
+}
+
+/** `branch`: uma branch local que não está aberta em outra pasta; `new`: branch nova (`-b`) a partir de `ref`; `detach`: commit/tag destacado; `pr`: PR/MR. */
+export type WorktreeAddMode = 'branch' | 'new' | 'detach' | 'pr';
+
+export interface WorktreeAddInput {
+  path: string;
+  mode: WorktreeAddMode;
+  /** `branch`: a branch; `new`: o ponto de partida; `detach`: commit, tag ou branch; `pr`: não usado. */
+  ref: string;
+  /** `new` e `pr`: o nome da branch nova (no `pr`, padrão `pr-<n>`). */
+  newBranch?: string;
+  /** `pr`: o número do PR/MR. */
+  pr?: number;
+}
+
+/** O que se perde ao remover um worktree (`git status` dele, com os ignorados, que o `git worktree remove` também apaga). */
+export interface WorktreeRemovalPreview {
+  path: string;
+  /** `XY caminho` do `git status --porcelain` (`!!` = ignorado, `??` = novo). Cortado em 300. */
+  changes: string[];
+  truncated: boolean;
+  missing: boolean;
+  locked: string | null;
+  main: boolean;
+}
+
+// ---- bisect (#303) ------------------------------------------------------------------------------------------------------------------------------------------------
+
+export interface BisectCommit {
+  hash: string;
+  short: string;
+  subject: string;
+  author: string;
+  /** ISO 8601. */
+  date: string;
+}
+
+/** Um passo da bissecção automática: o commit, o código de saída do comando e o que virou. */
+export interface BisectRunStep {
+  hash: string;
+  code: number;
+  verdict: 'good' | 'bad' | 'skip' | 'stop';
+  ms: number;
+}
+
+/** A bissecção automática (`git bisect run`, conduzida pelo app): roda no worker e a tela lê o andamento. */
+export interface BisectRunState {
+  running: boolean;
+  command: string;
+  /** Limite por passo, em segundos. */
+  timeout: number;
+  /** A saída do comando (os últimos ~200 kB), passo a passo. */
+  output: string;
+  steps: BisectRunStep[];
+  /** Por que parou antes do fim (código ≥ 128, tempo esgotado, Parar). */
+  stopped?: 'code' | 'timeout' | 'user' | 'error';
+  error?: string;
+}
+
+export interface BisectState {
+  active: boolean;
+  /** De onde a bissecção começou (branch ou hash): Encerrar volta para ele. */
+  original: string;
+  /** Os termos (padrão `bad`/`good`; `git bisect start --term-new/--term-old` muda). */
+  terms: { bad: string; good: string };
+  bad: string | null;
+  good: string[];
+  skipped: string[];
+  /** O commit em teste (o HEAD). */
+  current: BisectCommit | null;
+  /** Commits que ainda podem ser o culpado, contando o ruim e sem os pulados. */
+  remaining: number;
+  /** Passos que faltam (aproximado: log₂ do que resta). */
+  steps: number;
+  /** Achou: o primeiro commit ruim, com os arquivos. */
+  culprit: (BisectCommit & { files: string[]; message: string }) | null;
+  /** Só sobraram commits pulados: o defeito está num destes. */
+  ambiguous: BisectCommit[];
+  /** O app guardou as alterações num stash ao começar: Encerrar as devolve. */
+  stashed: boolean;
+  /** `git bisect log`. */
+  log: string;
+  /** Marcas que dá para desfazer (as feitas depois do começo). */
+  undoable: number;
+  run: BisectRunState | null;
+}
+
+export interface BisectStartInput {
+  /** O commit ruim (padrão HEAD). */
+  bad: string;
+  /** Um ou mais commits bons. */
+  good: string[];
+  /** Há alterações não commitadas: guardar num stash e devolver ao encerrar. */
+  stash?: boolean;
+}
+
 /** Uma resolução gravada pelo `rerere` (#305): uma pasta de `rr-cache`. */
 export interface RerereEntry {
   /** O id do conflito (nome da pasta). */
@@ -424,6 +555,38 @@ export interface GitNexusIPC {
   regenerateLockfile(repoPath: string, filePath: string, start: 'ours' | 'theirs'): Promise<LockfileRegenResult>;
   /** Marca o lockfile regenerado como resolvido (`git add`). Recusa se o arquivo ainda tem marcadores de conflito. */
   acceptLockfile(repoPath: string, filePath: string): Promise<boolean>;
+  /** Os worktrees do repositório, com estado (alterações, bloqueado, removível, pasta ausente) (#302). */
+  listWorktrees(repoPath: string): Promise<WorktreeOverview>;
+  /** Confere a pasta de um worktree novo (ou do destino de mover): o motivo da recusa, em texto, ou `null` se serve. */
+  checkWorktreePath(repoPath: string, path: string): Promise<string | null>;
+  /** Cria o worktree; devolve a pasta. Branch já aberta em outra pasta é recusada dizendo qual. */
+  addWorktree(repoPath: string, input: WorktreeAddInput): Promise<string>;
+  /** O que se perde ao remover (alterações, novos e ignorados). */
+  previewWorktreeRemoval(repoPath: string, path: string): Promise<WorktreeRemovalPreview>;
+  /** `git worktree remove` (`force` só depois de a pessoa ver a prévia e confirmar). Nunca a pasta principal. */
+  removeWorktree(repoPath: string, path: string, force: boolean): Promise<void>;
+  /** Bloqueia (com motivo) ou desbloqueia. */
+  setWorktreeLock(repoPath: string, path: string, locked: boolean, reason?: string): Promise<void>;
+  /** `git worktree move`; devolve a pasta nova. */
+  moveWorktree(repoPath: string, path: string, to: string): Promise<string>;
+  /** O que `git worktree prune` podaria (uma linha por entrada, com o motivo do Git). */
+  previewWorktreePrune(repoPath: string): Promise<string[]>;
+  /** `git worktree prune`; devolve quantas entradas podou. */
+  pruneWorktrees(repoPath: string): Promise<number>;
+  /** A bissecção em andamento (iniciada no app ou no terminal) (#303). */
+  getBisectState(repoPath: string): Promise<BisectState>;
+  /** `git bisect start <ruim> <bons…>` (com stash das alterações, se pedido). */
+  startBisect(repoPath: string, input: BisectStartInput): Promise<BisectState>;
+  /** Marca o commit em teste como bom, ruim ou pulado. */
+  markBisect(repoPath: string, verdict: 'good' | 'bad' | 'skip'): Promise<BisectState>;
+  /** Desfaz a última marca (refaz o `git bisect log` sem ela). */
+  undoBisect(repoPath: string): Promise<BisectState>;
+  /** `git bisect reset`: volta para onde começou e devolve o stash do app. Devolve um aviso se o stash não voltou limpo. */
+  resetBisect(repoPath: string): Promise<{ warning: string | null }>;
+  /** Começa a bissecção automática com o comando (código 0 bom, 125 pular, 1–127 ruim; ≥ 128 para). */
+  startBisectRun(repoPath: string, command: string, timeoutSec: number): Promise<void>;
+  /** Para a bissecção automática (encerra o comando do passo). */
+  stopBisectRun(repoPath: string): Promise<void>;
 }
 
 /** O último commit que mexeu num trecho do arquivo (histórico do trecho, sob demanda). */
@@ -896,6 +1059,8 @@ export interface BranchInfo {
   hash: string;
   date: number;
   subject: string;
+  /** Só nas locais: a pasta de OUTRO worktree onde ela está aberta (o checkout aqui seria recusado; o app leva até lá). */
+  worktree?: string;
 }
 
 export interface BranchList {

@@ -60,6 +60,22 @@ import {
   commitFixup,
   getAutosquashPlan,
   runAutosquash,
+  listWorktrees,
+  checkWorktreePath,
+  addWorktree,
+  previewWorktreeRemoval,
+  removeWorktree,
+  setWorktreeLock,
+  moveWorktree,
+  previewWorktreePrune,
+  pruneWorktrees,
+  getBisectState,
+  startBisect,
+  markBisect,
+  undoBisect,
+  resetBisect,
+  startBisectRun,
+  stopBisectRun,
   buildFixupMessage,
   getBlame,
   getCommitDetail,
@@ -140,6 +156,8 @@ import {
   type CloneInput,
   type InitInput,
   type CreateBranchInput,
+  type WorktreeAddInput,
+  type BisectStartInput,
   type CreateStashInput,
   type PullMode,
   type UpdateMethod,
@@ -248,6 +266,18 @@ export async function readRepoPolicy(repoPath: string): Promise<RepoPolicyInfo> 
   }
   const p = parseRepoConfig(text.replace(/^﻿/, ''));
   return { found: true, commit: p.commit, secrets: p.secrets, branches: p.branches, lockfiles: p.lockfiles, errors: p.errors };
+}
+
+/** O pedido de worktree que veio da tela, só com os campos e tipos esperados. */
+function worktreeInput(input: WorktreeAddInput): WorktreeAddInput {
+  const mode = (['branch', 'new', 'detach', 'pr'] as const).find((m) => m === input?.mode) ?? 'branch';
+  return {
+    path: String(input?.path ?? ''),
+    mode,
+    ref: String(input?.ref ?? ''),
+    ...(typeof input?.newBranch === 'string' ? { newBranch: input.newBranch } : {}),
+    ...(input?.pr !== undefined ? { pr: Number(input.pr) } : {}),
+  };
 }
 
 /** Evento espontâneo do worker que não é resposta a um pedido (lotes e fim de uma busca). */
@@ -931,6 +961,28 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
     },
     getAutosquashPlan: (repoPath: string) => getAutosquashPlan(repoPath),
     runAutosquash: (repoPath: string, confirmPublished?: boolean) => runAutosquash(repoPath, confirmPublished === true),
+    listWorktrees: (repoPath: string) => listWorktrees(repoPath),
+    checkWorktreePath: (repoPath: string, path: string) => checkWorktreePath(repoPath, String(path ?? '')),
+    addWorktree: (repoPath: string, input: WorktreeAddInput) => addWorktree(repoPath, worktreeInput(input)),
+    previewWorktreeRemoval: (repoPath: string, path: string) => previewWorktreeRemoval(repoPath, String(path ?? '')),
+    removeWorktree: (repoPath: string, path: string, force: boolean) => removeWorktree(repoPath, String(path ?? ''), force === true),
+    setWorktreeLock: (repoPath: string, path: string, locked: boolean, reason?: string) =>
+      setWorktreeLock(repoPath, String(path ?? ''), locked === true, typeof reason === 'string' ? reason.slice(0, 200) : undefined),
+    moveWorktree: (repoPath: string, path: string, to: string) => moveWorktree(repoPath, String(path ?? ''), String(to ?? '')),
+    previewWorktreePrune: (repoPath: string) => previewWorktreePrune(repoPath),
+    pruneWorktrees: (repoPath: string) => pruneWorktrees(repoPath),
+    getBisectState: (repoPath: string) => getBisectState(repoPath),
+    startBisect: (repoPath: string, input: BisectStartInput) =>
+      startBisect(repoPath, {
+        bad: String(input?.bad ?? 'HEAD'),
+        good: Array.isArray(input?.good) ? input.good.map((x) => String(x ?? '')) : [],
+        stash: input?.stash === true,
+      }),
+    markBisect: (repoPath: string, verdict: 'good' | 'bad' | 'skip') => markBisect(repoPath, verdict),
+    undoBisect: (repoPath: string) => undoBisect(repoPath),
+    resetBisect: (repoPath: string) => resetBisect(repoPath),
+    startBisectRun: (repoPath: string, command: string, timeoutSec: number) => startBisectRun(repoPath, String(command ?? ''), Number(timeoutSec)),
+    stopBisectRun: (repoPath: string) => stopBisectRun(repoPath),
     getOperations: (repoPath: string, limit?: number) => getOperations(repoPath, limit),
     undoOperation: (repoPath: string, id: string) => undoOperation(repoPath, id),
     getRepoPolicy: (repoPath: string) => readRepoPolicy(repoPath),

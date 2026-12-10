@@ -6,6 +6,7 @@ import { runGit } from './runner.js';
 import { SYNC_COMMITS_LIMIT } from './types/ipc.js';
 import type { BaseComparison, BranchActionResult, BranchInfo, BranchList, CreateBranchInput, PullMode, SyncCommit, SyncCommits, SyncResult, UpdateMethod } from './types/ipc.js';
 import { tm } from './messages.js';
+import { worktreeAppPath } from './worktrees.js';
 
 // Branches locais e remotas: listar (com recentes), trocar, criar a partir da versão mais recente, excluir, merge, rebase e pull.
 // Operações que podem parar no meio (merge/rebase com conflito) não lançam erro: devolvem `conflicted` e o app leva a pessoa à tela certa.
@@ -31,16 +32,19 @@ export function parseTrack(track: string): { ahead: number; behind: number; gone
 }
 
 /** Saída de `git for-each-ref refs/heads refs/remotes` no formato de `BRANCH_FORMAT`. `remotes` = nomes dos remotos (o nome pode ter "/"). */
-export function parseBranchRefs(raw: string, remotes: string[]): BranchInfo[] {
+export function parseBranchRefs(raw: string, remotes: string[], worktreePath: (p: string) => string = (p) => p): BranchInfo[] {
   const byLength = [...remotes].sort((a, b) => b.length - a.length);
   const out: BranchInfo[] = [];
   for (const rec of raw.split(RS)) {
-    const [ref = '', hash = '', upstream = '', track = '', date = '0', head = '', symref = '', subject = ''] = rec.replace(/^\n+/, '').split(FS);
+    const [ref = '', hash = '', upstream = '', track = '', date = '0', head = '', symref = '', subject = '', wt = ''] = rec.replace(/^\n+/, '').split(FS);
     if (!ref) continue;
     const tracking = parseTrack(track);
     if (ref.startsWith('refs/heads/')) {
       const name = ref.slice('refs/heads/'.length);
-      out.push({ name, short: name, kind: 'local', current: head === '*', upstream: upstream || null, ...tracking, hash, date: Number(date), subject });
+      const current = head === '*';
+      // aberta em OUTRO worktree (a atual também tem caminho: o desta pasta)
+      const worktree = !current && wt ? worktreePath(wt) : undefined;
+      out.push({ name, short: name, kind: 'local', current, upstream: upstream || null, ...tracking, hash, date: Number(date), subject, ...(worktree ? { worktree } : {}) });
     } else if (ref.startsWith('refs/remotes/')) {
       const full = ref.slice('refs/remotes/'.length);
       if (symref || /\/HEAD$/.test(full)) continue; // origin/HEAD é um apontador, não uma branch
@@ -67,7 +71,7 @@ export function parseRecentCheckouts(reflogSubjects: string, existing: Set<strin
 }
 
 const BRANCH_FORMAT =
-  ['%(refname)', '%(objectname:short)', '%(upstream:short)', '%(upstream:track,nobracket)', '%(committerdate:unix)', '%(HEAD)', '%(symref)', '%(contents:subject)'].join('%1f') + '%1e';
+  ['%(refname)', '%(objectname:short)', '%(upstream:short)', '%(upstream:track,nobracket)', '%(committerdate:unix)', '%(HEAD)', '%(symref)', '%(contents:subject)', '%(worktreepath)'].join('%1f') + '%1e';
 
 async function remoteNames(repoPath: string): Promise<string[]> {
   const r = await runGit(repoPath, ['remote'], { check: false });
@@ -106,7 +110,7 @@ export async function listBranches(repoPath: string): Promise<BranchList> {
     runGit(repoPath, ['for-each-ref', '--format=%(refname:short)', '--sort=-creatordate', '--count=60', 'refs/tags'], { check: false }),
     runGit(repoPath, ['reflog', '-n', '400', '--format=%gs'], { check: false }),
   ]);
-  const all = refs.code === 0 ? parseBranchRefs(refs.stdout, remotes) : [];
+  const all = refs.code === 0 ? parseBranchRefs(refs.stdout, remotes, (p) => worktreeAppPath(repoPath, p)) : [];
   const locals = all.filter((b) => b.kind === 'local');
   const remoteBranches = all.filter((b) => b.kind === 'remote');
   const current = sym.code === 0 ? sym.stdout.trim() : '';

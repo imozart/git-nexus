@@ -14,6 +14,8 @@ import HealthPanel from '../components/tools/HealthPanel.vue';
 import HostingPanel from '../components/tools/HostingPanel.vue';
 import BranchCleanupPanel from '../components/tools/BranchCleanupPanel.vue';
 import RererePanel from '../components/tools/RererePanel.vue';
+import WorktreesPanel from '../components/tools/WorktreesPanel.vue';
+import BisectPanel from '../components/tools/BisectPanel.vue';
 import { api } from '../api';
 import { setUnpushed, unpushedTags } from '../tag-remote';
 import { t, type MessageKey } from '../i18n';
@@ -28,10 +30,12 @@ const TOOLS: Record<string, { title: MessageKey; component: Component; optional?
   stash: { title: 'tools.stash', component: StashPanel },
   file: { title: 'tools.file', component: FilePanel },
   health: { title: 'tools.health', component: HealthPanel },
+  bisect: { title: 'tools.bisect', component: BisectPanel },
   rebase: { title: 'tools.rebase', component: RebasePanel },
   cleanup: { title: 'tools.cleanup', component: BranchCleanupPanel },
   rerere: { title: 'tools.rerere', component: RererePanel },
   tags: { title: 'tools.tags', component: TagsPanel },
+  worktrees: { title: 'tools.worktrees', component: WorktreesPanel },
   hosting: { title: 'tools.hosting', component: HostingPanel },
   submodules: { title: 'tools.submodules', component: SubmodulesPanel, optional: 'submodules' },
   lfs: { title: 'tools.lfs', component: LfsPanel, optional: 'lfs' },
@@ -40,9 +44,9 @@ const TOOLS: Record<string, { title: MessageKey; component: Component; optional?
 /** Grupos por natureza (desfazer, inspecionar, reescrever, integrar, publicar), sempre nesta ordem. */
 const GROUPS: Array<{ id: string; title: MessageKey; tools: string[] }> = [
   { id: 'undo', title: 'tools.g.undo', tools: ['ops', 'stash'] },
-  { id: 'inspect', title: 'tools.g.inspect', tools: ['file', 'health'] },
+  { id: 'inspect', title: 'tools.g.inspect', tools: ['file', 'bisect', 'health'] },
   { id: 'rewrite', title: 'tools.g.rewrite', tools: ['rebase', 'rerere', 'tags', 'cleanup'] },
-  { id: 'integration', title: 'tools.g.integration', tools: ['hosting', 'submodules', 'lfs'] },
+  { id: 'integration', title: 'tools.g.integration', tools: ['worktrees', 'hosting', 'submodules', 'lfs'] },
   { id: 'publish', title: 'tools.g.publish', tools: ['version'] },
 ];
 

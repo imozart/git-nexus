@@ -24,7 +24,9 @@ pnpm test:e2e C:\caminho\GitNexus.exe                            # outro execut�
 ```
 
 O executável é achado sozinho em `apps/studio/release/<sistema>-unpacked` (ou `GN_APP_EXE`). Capturas de tela em `GN_UI_OUT`.
-Um arquivo que falha é repetido **uma** vez: partida a frio (navegador ou app novo, máquina lenta ou antivírus segurando o executável recém-gerado) dá falso negativo.
+No CI, um arquivo que falha é repetido **uma** vez: partida a frio (navegador ou app novo, máquina lenta ou antivírus segurando o executável recém-gerado) dá falso negativo. Na sua máquina não há repetição e o limite é de 150 s por arquivo (no CI, 240 s); `GN_UI_RETRY=1` e `GN_UI_TIMEOUT=<segundos>` mudam isso, e `GN_UI_VERBOSE=1` mostra cada verificação ao vivo, com o tempo desde o começo do teste. O teste se encerra 10 s antes do limite e mostra o que já passou e a última verificação. `run.mjs nome.mjs` roda só aquele arquivo (sem a extensão, todos os que têm o trecho no nome).
+
+Nos testes, `t.need(expr, ms, 'o que espera')` é a espera estrita: se o tempo acaba, o teste para ali com essa frase. `t.until` só devolve o último valor e deixa seguir, o que faz cada espera seguinte esgotar também; use-o só quando o resultado vai para um `t.check`.
 
 Cada teste do modo real abre uma instância **nova** do app, com uma pasta de dados nova (`GITNEXUS_DATA_DIR`), então um não enxerga o estado do outro nem o seu app instalado.
 

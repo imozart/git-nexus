@@ -45,6 +45,7 @@ export const SETTINGS_INDEX: readonly SettingMeta[] = [
   { id: 'git-pull', section: 'git', label: 'settings.git.pull', keywords: 'pull puxar rebase merge mesclar ao puxar pull.rebase' },
   { id: 'git-branch', section: 'git', label: 'settings.git.defaultBranch', keywords: 'ramo inicial branch padrão main master init default init.defaultbranch' },
   { id: 'git-crlf', section: 'git', label: 'settings.git.crlf', keywords: 'quebra de linha crlf lf autocrlf windows fim de linha line endings core.autocrlf' },
+  { id: 'worktree-base', section: 'git', label: 'settings.git.worktreeBase', keywords: 'worktree pasta base onde criar caminho novo worktree folder base path location' },
   { id: 'new-resolver', section: 'conflicts', label: 'settings.oldResolver', keywords: 'resolvedor conflitos merge tela antiga antigo novo resolver conflicts old legacy screen' },
   { id: 'rerere', section: 'conflicts', label: 'settings.conflicts.rerere', keywords: 'rerere lembrar resoluções reuse recorded resolution conflitos conflicts' },
   { id: 'rerere-autoupdate', section: 'conflicts', label: 'settings.conflicts.autoupdate', keywords: 'rerere autoupdate índice stage resolvido automaticamente index' },
@@ -135,7 +136,7 @@ const PREFIX = 'gitnexus.';
 export const PREF_KEYS: readonly string[] = [
   'autoFetch', 'autoFetchMinutes', 'ciAlerts', 'collapseUnchanged', 'commitPolicy', 'confirmOff', 'density', 'diffMode', 'diffSource', 'diffWords', 'fontCode', 'fontUi', 'gitLogFilter', 'gitLogMask', 'gitLogMax', 'ligatures', 'locale', 'mergeView.ignoreSpace',
   'mergeView.invisibles', 'mergeView.sideBySide', 'motion', 'newConflictResolver', 'notifications', 'searchIndexDefaults', 'shortcuts', 'showCommitPanel', 'showConflictList', 'showFilesPanel',
-  'showGitLog', 'startIn', 'taskbarProgress', 'theme', 'toolEditor', 'toolMerge', 'toolTerminal', 'updateChannel', 'updateCheck', 'windowMaterial', 'zoom',
+  'showGitLog', 'startIn', 'taskbarProgress', 'theme', 'toolEditor', 'toolMerge', 'toolTerminal', 'updateChannel', 'updateCheck', 'windowMaterial', 'worktreeBase', 'zoom',
 ].map((k) => PREFIX + k);
 
 export interface SettingsExport {

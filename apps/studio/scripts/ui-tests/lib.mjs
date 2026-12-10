@@ -122,9 +122,26 @@ export async function connect(OUT, results) {
     }
     return v;
   };
+  /** Como `until`, mas sem meio-termo: se o tempo acaba, o teste para ali, dizendo o que esperava (em vez de seguir e esgotar cada espera seguinte). */
+  const need = async (expr, ms = 12000, what = expr.slice(0, 120)) => {
+    const v = await until(expr, ms);
+    if (!v) throw new Error(`Espera esgotada (${Math.round(ms / 1000)} s): ${what}`);
+    return v;
+  };
   const check = (name, ok, extra) => {
     results[name] = ok ? 'OK' : 'FALHOU' + (extra !== undefined ? ' ' + JSON.stringify(extra) : '');
+    process.stderr.write(`${ok ? '·' : '✘'} [${Math.round((Date.now() - started) / 1000)} s] ${name}\n`); // o progresso, para quem roda o teste sozinho
+    lastCheck = name;
   };
+  let lastCheck = '(nenhuma verificação ainda)';
+  const started = Date.now();
+  // o teste se encerra antes de o run.mjs matá-lo: assim o relatório sai, com o que já passou
+  const budget = Number(process.env.GN_UI_BUDGET_MS ?? 0);
+  if (budget > 0)
+    setTimeout(() => {
+      process.stderr.write(`Tempo do teste esgotado (${Math.round(budget / 1000)} s). Última verificação: ${lastCheck}\n`);
+      process.exit(1);
+    }, budget).unref();
   await send('Page.enable');
   // a escolha de idioma da primeira abertura cobriria a tela de todos os testes: marca como já mostrada, a menos que o teste dela peça o contrário (gitnexus.testNoSeed)
   const SEED = "try { if (localStorage.getItem('gitnexus.testNoSeed') === null) localStorage.setItem('gitnexus.localeAsked', '1'); if (localStorage.getItem('gitnexus.testTour') === null) localStorage.setItem('gitnexus.tour', '{\"done\":true,\"step\":0}'); if (localStorage.getItem('gitnexus.testGroupsTip') === null) localStorage.setItem('gitnexus.groupsTip', '1'); } catch {}";
@@ -158,6 +175,7 @@ export async function connect(OUT, results) {
   }
   return {
     base,
+    need,
     send,
     ev,
     shot,

@@ -30,3 +30,4 @@ export * from './askpass-pure.js';
 export * from './file-encoding.js';
 export * from './lockfiles-pure.js';
 export * from './fixup-pure.js';
+export * from './worktrees-pure.js';

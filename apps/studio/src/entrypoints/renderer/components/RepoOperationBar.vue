@@ -7,6 +7,7 @@ import type { RepositoryMeta } from '@git-nexus/git-core/pure';
 import { t } from '../i18n';
 import { useWorkspaceStore, type RepoViewKind } from '../stores/workspace';
 import OperationBanner from './OperationBanner.vue';
+import BisectBar from './BisectBar.vue';
 
 const props = defineProps<{ repo: RepositoryMeta; view: RepoViewKind }>();
 const ws = useWorkspaceStore();
@@ -66,6 +67,7 @@ watch(
         />
       </section>
     </Transition>
+    <BisectBar :repo="repo" />
     <div v-if="failure" class="opbar__err" role="alert">{{ failure }}</div>
     <div class="opbar__note" role="status" data-testid="op-note">{{ note }}</div>
   </div>

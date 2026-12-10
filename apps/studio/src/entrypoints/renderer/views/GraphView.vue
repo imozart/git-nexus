@@ -445,6 +445,35 @@ function say(key: MessageKey): void {
   noteTimer = setTimeout(() => (note.value = ''), 1800);
 }
 onBeforeUnmount(() => clearTimeout(noteTimer));
+
+// --- selecionar um commit pedido de fora (o culpado do bisect, #303) --------------------------------------------------------------------------------------------------
+// espera a primeira página e, se o commit não está nela, carrega as próximas (até um limite de tempo); sem achar, avisa em vez de ficar parado
+let seekToken = 0;
+async function seekCommit(hash: string): Promise<void> {
+  const mine = ++seekToken;
+  const until = Date.now() + 15_000;
+  while (Date.now() < until && mine === seekToken) {
+    if (loading.value) {
+      await new Promise((r) => setTimeout(r, 80));
+      continue;
+    }
+    const at = shown.value.findIndex((c) => c.hash === hash);
+    if (at >= 0) return void (await select(at));
+    if (hits.value || !hasMore.value) break;
+    await loadMore();
+    await new Promise((r) => setTimeout(r, 30)); // outra carga em curso faz o loadMore voltar na hora: sem isto o laço giraria em vão
+  }
+  if (mine === seekToken) say('gv.commitNotFound');
+}
+watch(
+  () => ws.graphTarget,
+  (r) => {
+    if (!r || r.repoId !== props.repo.id) return;
+    ws.graphTarget = null;
+    void seekCommit(r.hash);
+  },
+  { immediate: true },
+);
 async function copyHashOf(c: CommitInfo): Promise<void> {
   await api.copyText(c.hash).catch(() => undefined);
   say('gv.copiedHash');
@@ -526,6 +555,8 @@ const menuItems = computed<MenuItem[]>(() => [
   { id: 'sep3', separator: true },
   { id: 'cherry', label: t('gv.cherryPick') },
   { id: 'revert', label: t('gv.revert') },
+  { id: 'sep4', separator: true },
+  { id: 'bisect', label: t('gv.menu.bisect') },
 ]);
 const colMenuItems = computed<MenuItem[]>(() => [
   ...COLUMN_IDS.map((id) => ({ id: `col:${id}`, label: `${colPrefs.value.hidden.includes(id) ? '    ' : '✓  '}${t(COL_LABEL[id])}` })),
@@ -555,6 +586,7 @@ async function onMenu(id: string): Promise<void> {
   else if (id === 'cmpWith') compare.value = { base: c.hash, target: '' };
   else if (id === 'cherry') askCommitOp('cherry-pick', c.hash, c.subject);
   else if (id === 'revert') askCommitOp('revert', c.hash, c.subject);
+  else if (id === 'bisect') ws.openTools(props.repo, 'bisect', c.hash); // este commit é o ruim (#303)
 }
 function onColMenu(id: string): void {
   colMenu.value = null;
