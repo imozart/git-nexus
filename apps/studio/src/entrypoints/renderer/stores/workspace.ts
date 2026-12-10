@@ -1,6 +1,6 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
-import type { HistoryQuery, InProgressKind, RepositoryMeta } from '@git-nexus/git-core/pure';
+import type { BisectState, HistoryQuery, InProgressKind, RepositoryMeta } from '@git-nexus/git-core/pure';
 
 /** A operação parada no meio de um repositório (a tela do repositório publica depois de cada leitura do status). */
 export interface RepoOp {
@@ -64,6 +64,12 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   /** Pedido para o grafo abrir a comparação entre `base` e `target` (do seletor de branch ou da lista de tags); `n` sobe a cada pedido. */
   const compareTarget = ref<{ repoId: string; base: string; target: string; n: number } | null>(null);
 
+  /** Pedido para o grafo selecionar um commit (o culpado do bisect, #303); `n` sobe a cada pedido. */
+  const graphTarget = ref<{ repoId: string; hash: string; n: number } | null>(null);
+
+  /** A bissecção de cada repositório (a tela do repositório publica junto com o status; a faixa de operação e o painel leem). */
+  const bisect = ref<Record<string, BisectState | undefined>>({});
+
   const active = computed(() => tabs.value.find((t) => t.id === activeId.value));
   /** A visão do repositório da aba ativa (`undefined` na tela inicial). */
   const activeView = computed(() => active.value?.view);
@@ -111,6 +117,12 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     open('graph', repo);
   }
 
+  /** Abre o grafo do repositório com o commit selecionado (o diff dele no detalhe). */
+  function openCommit(repo: RepositoryMeta, hash: string): void {
+    graphTarget.value = { repoId: repo.id, hash, n: (graphTarget.value?.n ?? 0) + 1 };
+    open('graph', repo);
+  }
+
   /** Troca a visão dentro da aba ativa (atalhos e seletor). */
   function setView(view: RepoViewKind): void {
     const repo = active.value?.repo;
@@ -122,6 +134,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     const idx = tabs.value.findIndex((t) => t.id === id);
     if (idx === -1) return;
     delete ops.value[tabs.value[idx]!.repo?.id ?? ''];
+    delete bisect.value[tabs.value[idx]!.repo?.id ?? ''];
     tabs.value.splice(idx, 1);
     if (activeId.value === id) activeId.value = tabs.value[Math.min(idx, tabs.value.length - 1)]?.id ?? HOME_TAB;
   }
@@ -135,5 +148,5 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     versions.value[repoId] = (versions.value[repoId] ?? 0) + 1;
   }
 
-  return { tabs, activeId, active, activeView, versions, ops, hasConflictView, toolsTarget, historyTarget, compareTarget, isViewActive, open, openRepo, openTools, openHistory, openCompare, setView, close, closeRepo, bump };
+  return { tabs, activeId, active, activeView, versions, ops, hasConflictView, toolsTarget, historyTarget, compareTarget, graphTarget, bisect, isViewActive, open, openRepo, openTools, openHistory, openCompare, openCommit, setView, close, closeRepo, bump };
 });

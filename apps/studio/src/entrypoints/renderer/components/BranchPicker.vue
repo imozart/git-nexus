@@ -11,6 +11,7 @@ import { t } from '../i18n';
 import { baseChip, baseText, lastFetchText, syncText } from '../sync';
 import { runSyncOp } from '../sync-ops';
 import { useWorkspaceStore } from '../stores/workspace';
+import { openWorktreeFolder } from '../worktree-open';
 import BranchDialog, { type NewBranchSubmit } from './BranchDialog.vue';
 import ConfirmDialog from './ConfirmDialog.vue';
 import ConflictForecast from './ConflictForecast.vue';
@@ -169,7 +170,10 @@ const flyActions = computed<FlyAction[]>(() => {
   const here = b.current;
   const detached = !cur.value;
   const out: FlyAction[] = [
-    { id: 'checkout', label: t('bp.checkout'), disabled: here, run: () => void doCheckout(b) },
+    // aberta em outro worktree: o checkout aqui seria recusado pelo Git; o app leva até a pasta dela (#302)
+    b.worktree
+      ? { id: 'worktree', label: t('bp.openWorktree'), run: () => void goWorktree(b) }
+      : { id: 'checkout', label: t('bp.checkout'), disabled: here, run: () => void doCheckout(b) },
     { id: 'new', label: t('bp.newFrom', { ref }), run: () => startNew(`${b.kind}:${ref}`) },
     { id: 'merge', label: t('bp.merge', { ref, cur: curLabel.value }), disabled: here || detached, sepBefore: true, run: () => askMerge(b) },
     { id: 'rebase', label: t('bp.rebase', { ref, cur: curLabel.value }), disabled: here || detached, run: () => askRebase(b) },
@@ -180,7 +184,7 @@ const flyActions = computed<FlyAction[]>(() => {
   }
   // o que esta branch tem a mais (e a menos) que a atual, no grafo (#344)
   out.push({ id: 'compare', label: t('bp.compare', { ref, cur: curLabel.value }), disabled: here || detached, sepBefore: true, run: () => compareWith(b) });
-  if (b.kind === 'local') out.push({ id: 'delete', label: t('bp.delete'), disabled: here, danger: true, sepBefore: true, run: () => askDelete(b) });
+  if (b.kind === 'local') out.push({ id: 'delete', label: t('bp.delete'), disabled: here || !!b.worktree, danger: true, sepBefore: true, run: () => askDelete(b) });
   return out;
 });
 
@@ -235,7 +239,21 @@ async function run(fn: () => Promise<BranchActionResult>): Promise<boolean> {
   }
 }
 
-const doCheckout = (b: BranchInfo) => run(() => api.checkoutBranch(props.repo.path, b.name, b.kind));
+const doCheckout = (b: BranchInfo) => (b.worktree ? goWorktree(b) : run(() => api.checkoutBranch(props.repo.path, b.name, b.kind)));
+/** A branch está aberta em outra pasta (worktree): abre a aba daquela pasta no GitNexus. */
+async function goWorktree(b: BranchInfo): Promise<boolean> {
+  if (!b.worktree) return false;
+  try {
+    await openWorktreeFolder(b.worktree);
+    open.value = false;
+    fly.value = null;
+    emit('notice', t('bp.worktreeOpened', { name: b.name, path: b.worktree }));
+    return true;
+  } catch (e) {
+    error.value = errMsg(e);
+    return false;
+  }
+}
 const doPull = (b: BranchInfo, mode: PullMode) => run(() => api.pullBranch(props.repo.path, b.name, mode));
 const doUpdate = () => run(async () => (await runSyncOp(props.repo.path, 'update', () => api.updateRepo(props.repo.path, 'ff'))) ?? { ok: false, message: t('ss.updating') });
 
@@ -478,7 +496,7 @@ onBeforeUnmount(() => {
                   @dblclick="!b.current && doCheckout(b)"
                   @keydown.enter.prevent="!b.current && doCheckout(b)"
                 >
-                  <GnIcon :name="b.current ? 'check' : 'git-branch'" />
+                  <GnIcon :name="b.current ? 'check' : b.worktree ? 'folder' : 'git-branch'" />
                   <span class="bp__label">
                     <template v-for="(p, i) in parts(g.title ? b.short : b.name)" :key="i">
                       <mark v-if="i === 1 && p">{{ p }}</mark>
@@ -487,7 +505,8 @@ onBeforeUnmount(() => {
                   </span>
                   <SyncIndicator v-if="b.kind === 'local'" :sync="b" hide-no-upstream />
                   <GnIcon class="bp__more" name="chevron-right" />
-                  <GnTooltip :text="`${b.subject} · ${b.hash}`" />
+                  <span v-if="b.worktree" class="bp__sr" data-testid="bp-worktree">{{ t('bp.inWorktree') }}</span>
+                  <GnTooltip :text="b.worktree ? `${t('bp.worktreeAt', { path: b.worktree })}\n${b.subject} · ${b.hash}` : `${b.subject} · ${b.hash}`" />
                 </button>
               </div>
             </template>
@@ -568,4 +587,5 @@ onBeforeUnmount(() => {
 .bp__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; mark { background: color-mix(in srgb, var(--gn-warn) 45%, transparent); color: inherit; border-radius: 2px; } }
 .bp__more { color: var(--gn-muted); }
 .bp__fitem { white-space: nowrap; &--danger { color: var(--gn-danger); } }
+.bp__sr { font-size: 11px; color: var(--gn-muted); white-space: nowrap; }
 </style>

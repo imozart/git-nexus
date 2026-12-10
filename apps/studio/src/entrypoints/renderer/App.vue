@@ -334,6 +334,9 @@ function globalCommands(): Command[] {
       { id: 'tools.version', title: t('cmd.version'), group: toolsGroup, keywords: 'release tag semver notas próxima notes', when: inRepo, run: () => ws.openTools(repo, 'version') },
       { id: 'tools.rebase', title: t('cmd.rebase'), group: toolsGroup, keywords: 'squash reordenar reword fixup drop reescrever reorder', when: inRepo, run: () => ws.openTools(repo, 'rebase') },
       { id: 'tools.rerere', title: t('cmd.rerere'), group: toolsGroup, keywords: 'rerere resoluções gravadas conflitos esquecer reaplicar podar recorded resolutions forget', when: inRepo, run: () => ws.openTools(repo, 'rerere') },
+      { id: 'tools.worktrees', title: t('cmd.worktrees'), group: toolsGroup, keywords: 'worktree worktrees pastas branches abertas ao mesmo tempo folders parallel', when: inRepo, run: () => ws.openTools(repo, 'worktrees') },
+      { id: 'tools.newWorktree', title: t('cmd.newWorktree'), group: toolsGroup, keywords: 'novo worktree criar pasta branch new worktree create folder', when: inRepo, run: () => ws.openTools(repo, 'worktrees', 'new') },
+      { id: 'tools.bisect', title: t('cmd.bisect'), group: toolsGroup, keywords: 'bisect bissecção achar commit quebrou defeito regressão bug find breaking commit regression', when: inRepo, run: () => ws.openTools(repo, 'bisect') },
       { id: 'tools.cleanup', title: t('cmd.cleanup'), group: toolsGroup, keywords: 'limpar apagar excluir branches mergeadas prune delete merged clean', when: inRepo, run: () => ws.openTools(repo, 'cleanup') },
       { id: 'tools.file', title: t('cmd.file'), group: toolsGroup, keywords: 'autoria anotar history', when: inRepo, run: () => ws.openTools(repo, 'file') },
     );

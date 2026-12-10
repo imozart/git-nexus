@@ -166,17 +166,19 @@ async function refresh(keepError = false): Promise<void> {
   loading.value = true;
   if (!keepError) error.value = '';
   try {
-    const [st, conflicts, rb, summary, cmp, op] = await Promise.all([
+    const [st, conflicts, rb, summary, cmp, op, bis] = await Promise.all([
       api.getGitStatus(props.repo.path),
       api.getMergeConflicts(props.repo.path),
       api.getRebaseState(props.repo.path).catch(() => null),
       api.getRepoSummary(props.repo.path).catch(() => null), // o indicador é um extra: se falhar, a tela segue sem ele
       api.compareWithBase(props.repo.path).catch(() => null),
       api.getInProgress(props.repo.path).catch(() => null),
+      api.getBisectState(props.repo.path).catch(() => null),
     ]);
     rebase.value = rb;
     // a faixa de operação, o seletor de visão e o título da aba leem isto (`RepoOperationBar`)
     ws.ops[props.repo.id] = { kind: rb?.inProgress ? 'rebase' : op, conflicts: new Set(conflicts.map((c) => c.filePath)).size, step: rb?.step, total: rb?.total, branch: rb?.branch };
+    ws.bisect[props.repo.id] = bis ?? undefined; // a faixa de operação mostra a bissecção em andamento (#303)
     sync.value = summary;
     base.value = cmp;
     const bad = new Set(conflicts.map((c) => c.filePath));

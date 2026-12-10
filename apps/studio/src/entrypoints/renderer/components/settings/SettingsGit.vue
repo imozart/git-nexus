@@ -10,6 +10,7 @@ import { t } from '../../i18n';
 import { useGitInstallStore } from '../../stores/git-install';
 import { useWorkspaceStore } from '../../stores/workspace';
 import ComboBox from '../ComboBox.vue';
+import { worktreeBase } from '../../worktree-prefs';
 
 const ws = useWorkspaceStore();
 const repo = computed(() => ws.active?.repo ?? null);
@@ -144,6 +145,12 @@ const crlfOptions = computed(() => [
   { value: 'input', label: t('settings.git.crlfInput') },
   { value: 'false', label: t('settings.git.crlfFalse') },
 ]);
+
+/** Pasta-base dos worktrees novos (#302): escolhida no seletor do sistema. */
+async function pickWorktreeBase(): Promise<void> {
+  const [dir] = await api.pickDirectories();
+  if (dir) worktreeBase.value = dir;
+}
 </script>
 
 <template>
@@ -215,6 +222,15 @@ const crlfOptions = computed(() => [
       <span>{{ t('settings.git.crlf') }}</span>
       <ComboBox class="sd__combo sd__combo--wide" block :options="crlfOptions" :model-value="shown('core.autocrlf') ?? ''" :aria-label="t('settings.git.crlf')" @update:model-value="onPick('core.autocrlf', $event as string)" />
       <small class="sd__hint sd__hint--field">{{ t('settings.git.crlfHint') }}</small>
+    </div>
+
+    <div class="sd__field" data-setting="worktree-base">
+      <label for="sg-wt-base">{{ t('settings.git.worktreeBase') }}</label>
+      <div class="sg__row">
+        <input id="sg-wt-base" v-model.lazy="worktreeBase" class="sd__input" type="text" :placeholder="t('settings.git.worktreeBaseEmpty')" spellcheck="false" data-testid="settings-worktree-base" />
+        <GnButton size="sm" data-testid="settings-worktree-base-pick" @click="pickWorktreeBase">{{ t('settings.git.worktreeBasePick') }}</GnButton>
+      </div>
+      <small class="sd__hint sd__hint--field">{{ t('settings.git.worktreeBaseHint') }}</small>
     </div>
 
     <p class="sd__status sd__status--ok" role="status" data-testid="settings-git-status">{{ saved ? t('settings.git.saved') : '' }}</p>
