@@ -19,6 +19,48 @@ Tudo o que é botão, seletor, ícone, etiqueta e aba vem do **ui-kit** (`apps/u
 
 Os ícones são traços próprios (grade 24x24), uma linha em `icons.ts` por ícone. Acrescentar um é só incluir o nome e o caminho.
 
+## Cores, espaços e escala de texto (#405)
+
+A base do redesenho (marco 16). Tudo em `apps/ui-kit/src/styles/tokens.scss`, nos dois temas. **Nenhuma tela escreve cor literal:** hex, `rgb()`/`rgba()` de cor e a reserva de `var(--gn-x, #hex)` reprovam no `ui-conventions.test.ts`. Tom mais fraco de uma cor é `color-mix(in srgb, var(--gn-<tom>) N%, transparent)`.
+
+![Tela inicial e do repositório, antes e depois da #405](media/interface/fundamentos-escuro.gif)
+
+Tema claro: [antes e depois](media/interface/fundamentos-claro.gif).
+
+**Camadas, da mais funda à mais alta**
+
+| Token | Escuro | Claro | Onde |
+|---|---|---|---|
+| `--gn-chrome` | `#111215` | `#e9ecf0` | moldura: faixa de abas, barras laterais de ícones |
+| `--gn-bg` | `#16171b` | `#f4f5f7` | fundo da área de trabalho |
+| `--gn-surface` | `#1a1c21` | `#ffffff` | painel |
+| `--gn-surface-2` | `#22252b` | `#f3f4f7` | elevado: botão, cartão, campo |
+| `--gn-hover` / `--gn-press` | `#2a2e35` / `#30343c` | `#e9ecf1` / `#dfe3e9` | mouse em cima / pressionado |
+| `--gn-border` / `--gn-divider` | `#363b44` / `#262a31` | `#d1d6de` / `#e3e6eb` | contorno de controle / linha que só separa |
+
+**Texto e tons**
+
+- **Texto em três níveis:** `--gn-text` (principal), `--gn-text-2` (secundário) e `--gn-muted` (rótulo de grupo, detalhe). Os três passam de 4,5:1 em **todas** as camadas acima.
+- **Tons:** `--gn-accent` (azul), `--gn-success`, `--gn-warn`, `--gn-danger`, `--gn-merge` (roxo: merge, renomeado) e `--gn-teal`. Fundo sólido de azul é `--gn-accent-solid` com texto `--gn-on-accent`; nos outros tons, `--gn-on-success|warn|danger`.
+- **Texto sobre fundo tingido** (selo, letra de status, aviso): `--gn-t-accent`, `--gn-t-green`, `--gn-t-amber`, `--gn-t-red`, `--gn-t-purple` e `--gn-t-teal`, sobre `color-mix(in srgb, var(--gn-<tom>) 16%, <camada>)`. No claro eles são o tom escurecido: o tom puro não passa de 4,5:1 no fundo tingido dele.
+
+**Espaços, linhas e texto**
+
+| Tipo | Tokens |
+|---|---|
+| Espaço | `--gn-space-1` a `--gn-space-5`: 4, 8, 12, 16 e 24 px |
+| Altura de linha | `--gn-row` 28 px (listas), `--gn-row-lg` 32 px (cartões e menus) |
+| Título da tela | `--gn-fs-title` 22 px / 700, classe `.gn-type-title` |
+| Seção e diálogo | `--gn-fs-section` 14 px / 600, `.gn-type-section` |
+| Texto | `--gn-fs-body` 12,5 px / 400, `.gn-type-body` (o corpo do app) |
+| Rótulo | `--gn-fs-label` 12 px / 500, `.gn-type-label` |
+| Grupo | `--gn-fs-group` 10,5 px / 600, maiúsculas, `.gn-type-group` |
+| Detalhe | `--gn-fs-detail` 11 px / 400, `.gn-type-detail` |
+
+- **Contraste conferido por teste:** `apps/ui-kit/test/palette.test.ts` mede cada par texto/fundo (WCAG 2.x) nos dois temas, a ordem das camadas e os valores de espaço, linha e escala. Mudar um token sem conferir reprova.
+- **O que ainda não usa os tokens novos:** os espaços e alturas das telas existentes continuam com os valores de antes. Eles passam para `--gn-space-*` e `--gn-row*` à medida que cada componente e tela é redesenhado nas próximas issues do marco 16.
+- **Fora da regra de cor, de propósito:** as cores das linhas do grafo (`graph-core.ts`, uma paleta por tema) e as do confete são dados, não estilo de tela; e a cor da janela antes de a interface carregar (`main.ts`, `shared/title-bar.ts`) é o `--gn-bg` escrito em hex, porque o Electron não lê CSS.
+
 ## Cor dos botões
 
 A cor tem significado, não é enfeite. Sólido = a ação que a pessoa veio fazer **nesta tela** (uma por área); o contorno colorido diz o que a ação é.
@@ -64,7 +106,7 @@ A fonte do app é a **JetBrains Mono** (v2.304, licença OFL 1.1), embutida: fun
 | `--gn-font-ui` | A fonte que vale agora na interface (do corpo do texto) |
 | `--gn-font-code` | A fonte que vale agora no código (`pre`, `code`, `kbd`, `samp`, editor, diff) |
 | `--gn-mono` | **Apelido** de `--gn-font-code`; os usos antigos continuam valendo |
-| `--gn-font-size`, `--gn-line` | Tamanho e altura de linha do corpo (12px e 1,5; em "Sistema" voltam a 13px e 1,45) |
+| `--gn-font-size`, `--gn-line` | Tamanho e altura de linha do corpo (12,5px, o texto da escala, e 1,5; em "Sistema" voltam a 13px e 1,45) |
 | `--gn-ligatures` | `none` (padrão) ou `normal`: as ligaduras (`!==`, `=>`) vêm **desligadas**, para o diff mostrar exatamente o que foi digitado |
 
 - **Pesos disponíveis: 400, 500, 600 e 700, sem itálico.** `font-synthesis: none` impede o navegador de inventar negrito ou itálico: não use `font-weight` fora desses quatro nem `font-style: italic` esperando uma face.
@@ -213,13 +255,13 @@ A janela não usa a barra de título do sistema: os botões de minimizar, maximi
 
 ## Elevação, camadas e foco
 
-Três níveis de sombra, uma escala de camadas e uma regra de foco, todos em tokens (`apps/ui-kit/src/styles/tokens.scss`), com valor nos dois temas. **Regra do marco:** as cores do sistema não mudam; sombra é só preto com transparência.
+Três níveis de sombra, uma escala de camadas e uma regra de foco, todos em tokens (`apps/ui-kit/src/styles/tokens.scss`), com valor nos dois temas. Sombra é só preto com transparência.
 
 | Nível | Token | Escuro / claro | Onde usar |
 |---|---|---|---|
-| Grande | `--gn-shadow-lg` | `0 16px 48px`, 55% / 22% | diálogos (`GnDialog`) e paleta de comandos |
-| Médio | `--gn-shadow-md` | `0 8px 28px`, 45% / 16% | menu de contexto, menu de codificação, lista do `ComboBox`, painel do `BranchPicker`, popover do `SyncButton` |
-| Pequeno | `--gn-shadow-sm` | `0 4px 12px`, 35% / 10% | tooltip e item arrastado no rebase |
+| Grande | `--gn-shadow-lg` | `0 16px 48px`, 55% / 18% | diálogos (`GnDialog`) e paleta de comandos |
+| Médio | `--gn-shadow-md` | `0 8px 28px`, 45% / 12% | menu de contexto, menu de codificação, lista do `ComboBox`, painel do `BranchPicker`, popover do `SyncButton` |
+| Pequeno | `--gn-shadow-sm` | `0 4px 12px`, 35% / 8% | tooltip e item arrastado no rebase |
 | Nenhum | | | linhas de lista, painéis fixos, campos, chips, badges, diff, barra superior e abas: planos, separados só por borda |
 
 - **Fundo de overlay:** `--gn-backdrop` (50% escuro / 32% claro) atrás de diálogos e da paleta. Raios de overlay: `--gn-radius-lg` (10 px) e `--gn-radius-sm` (4 px); `--gn-radius` continua sendo o dos controles.
