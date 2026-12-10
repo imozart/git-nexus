@@ -4,6 +4,33 @@ Tudo o que mudou no GitNexus, por versão. As versões seguem o [SemVer](https:/
 
 Este arquivo é **gerado a partir dos commits (Conventional Commits)** a cada release estável, no mesmo commit `chore(release)` que grava a versão: não é preciso editá-lo à mão. Cada versão lista **todos** os commits entre a estável anterior e ela, agrupados por tipo (novidades, correções, testes, CI…); só o commit de registro da própria release fica de fora. Os pacotes para baixar estão em cada [release](https://github.com/imozart/git-nexus/releases).
 
+## [1.34.0] - 2026-12-10
+
+### ✨ Novidades
+
+- testes de tela, GIFs e documentação de worktrees e bissecção ([`a75319e`](https://github.com/imozart/git-nexus/commit/a75319e1073bd6f7f7893d6f202899bfb73e04d3))
+- worktrees com interface e bissecção guiada (git bisect) ([`566c267`](https://github.com/imozart/git-nexus/commit/566c2678116022de94160f5704d6dd5de7c12ca0))
+- commits fixup com autosquash guiado e stash com recuperação e prévia ([`a21c82a`](https://github.com/imozart/git-nexus/commit/a21c82adc7b1ea7739926bf89688f3ec7f737bbc))
+- regenerar lockfiles em conflito e gerenciar as resoluções gravadas (rerere) ([`422c620`](https://github.com/imozart/git-nexus/commit/422c620a26061f0a41c49d6fa9c1ef1af21ea0b0))
+- **studio:** resolvedor de conflitos novo como padrão, com a tela antiga como rede de segurança ([`20141bd`](https://github.com/imozart/git-nexus/commit/20141bd3b408d6e1600eae4c988c7d7b7b67d6f6))
+- **studio:** previsão de conflito antes de merge, rebase e cherry-pick (merge-tree) ([`f39ee3a`](https://github.com/imozart/git-nexus/commit/f39ee3a84e568644bce0c3ab90d211fc2139355a))
+
+### 🐛 Correções
+
+- ordem no setup do grafo, regex lenta nos caminhos e menu do grafo no teste ([`e1e24ee`](https://github.com/imozart/git-nexus/commit/e1e24ee2390178da36fad8fd3d47e103ed28ae0a))
+- ordem estável no teste do stash e alerta do CodeQL no teste do fixup ([`6a0038c`](https://github.com/imozart/git-nexus/commit/6a0038cd0f4b27386ae5c9048e5a86eabb719387))
+- alertas do CodeQL e texto sem chave nos lockfiles ([`ab30c40`](https://github.com/imozart/git-nexus/commit/ab30c40ce5c98d755b6f3c0c143f2e0bb87a6c1d))
+
+### 🧪 Testes
+
+- o teste de worktrees apaga a pasta temporária inteira ([`5d72fba`](https://github.com/imozart/git-nexus/commit/5d72fba32fda717e9169ea0dac8607ec21007a36))
+- testes de interface sem espera longa na máquina local ([`bdcc37f`](https://github.com/imozart/git-nexus/commit/bdcc37fd23723ba9ffbce3cc34b87d43ec6b7ea5))
+
+### 🧹 Manutenção
+
+- **deps-dev:** Bump electron ([`7e522b8`](https://github.com/imozart/git-nexus/commit/7e522b84aa47b1932d3f98d5ff1002b92fa66599))
+- **deps-dev:** Bump the ferramentas group with 4 updates ([`c568b8e`](https://github.com/imozart/git-nexus/commit/c568b8eaa2dfd00fa9f3413149ac2e78498cfd91))
+
 ## [1.33.0] - 2026-12-05
 
 ### ✨ Novidades
@@ -730,6 +757,7 @@ Este arquivo é **gerado a partir dos commits (Conventional Commits)** a cada re
 
 - Initial commit ([`3836781`](https://github.com/imozart/git-nexus/commit/3836781649b234584ffc6d07731856ed0a7d186a))
 
+[1.34.0]: https://github.com/imozart/git-nexus/compare/v1.33.0...v1.34.0
 [1.33.0]: https://github.com/imozart/git-nexus/compare/v1.32.0...v1.33.0
 [1.32.0]: https://github.com/imozart/git-nexus/compare/v1.31.0...v1.32.0
 [1.31.0]: https://github.com/imozart/git-nexus/compare/v1.30.0...v1.31.0
