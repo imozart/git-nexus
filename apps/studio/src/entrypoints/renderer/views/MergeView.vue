@@ -397,7 +397,7 @@ watch(() => ws.versions[props.repo.id], load);
 .item {
   display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 6px 12px; cursor: pointer;
   &:hover { background: var(--gn-surface-2); }
-  &--on { background: rgba(79, 134, 247, 0.18); }
+  &--on { background: color-mix(in srgb, var(--gn-accent) 18%, transparent); }
   &--resolved { cursor: default; flex-wrap: wrap; &:hover { background: none; } .item__main { flex-basis: 100%; } }
   &__main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
   &__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
@@ -406,7 +406,7 @@ watch(() => ws.versions[props.repo.id], load);
 }
 .muted { color: var(--gn-muted); }
 .empty { padding: 20px 14px; margin: 0; }
-.err { margin: 0; padding: 8px 12px; color: var(--gn-danger); background: rgba(239, 106, 98, 0.1); white-space: pre-wrap; }
+.err { margin: 0; padding: 8px 12px; color: var(--gn-danger); background: color-mix(in srgb, var(--gn-danger) 10%, transparent); white-space: pre-wrap; }
 .ok { color: var(--gn-success); padding: 10px 12px; margin: 0; }
 .pad { padding: 6px 12px; }
 .next { padding: 0 12px; }

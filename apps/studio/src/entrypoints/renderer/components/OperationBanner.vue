@@ -63,7 +63,7 @@ async function run(action: 'continue' | 'abort' | 'skip'): Promise<void> {
   flex-wrap: wrap;
   gap: 8px 12px;
   padding: 7px 14px;
-  background: rgba(224, 169, 59, 0.14);
+  background: color-mix(in srgb, var(--gn-warn) 14%, transparent);
   border-bottom: 1px solid var(--gn-warn);
   color: var(--gn-warn);
   &__msg { flex: 1 1 220px; }

@@ -345,7 +345,7 @@ watch(
 }
 .grp {
   border-bottom: 1px solid var(--gn-border);
-  &--drop { background: rgba(79, 134, 247, 0.12); outline: 2px dashed var(--gn-accent); outline-offset: -3px; }
+  &--drop { background: color-mix(in srgb, var(--gn-accent) 12%, transparent); outline: 2px dashed var(--gn-accent); outline-offset: -3px; }
   &__head {
     display: flex;
     align-items: center;
@@ -380,8 +380,8 @@ watch(
 .fileskel .st { border-color: transparent; background: color-mix(in srgb, var(--gn-muted) 26%, transparent); opacity: var(--gn-ind-opacity, 1); }
 .file {
   &:hover { background: var(--gn-surface-2); }
-  &--sel { background: rgba(79, 134, 247, 0.16); }
-  &--active { background: rgba(79, 134, 247, 0.34); }
+  &--sel { background: color-mix(in srgb, var(--gn-accent) 16%, transparent); }
+  &--active { background: color-mix(in srgb, var(--gn-accent) 34%, transparent); }
   &--conflict { color: var(--gn-warn); padding-left: 12px; }
   &__name { overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; max-width: 60%; }
   &__dir { color: var(--gn-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
@@ -410,7 +410,7 @@ watch(
 .tag { font-size: 10px; color: var(--gn-warn); border: 1px solid var(--gn-warn); border-radius: 999px; padding: 0 6px; }
 .empty { margin: 0; padding: 2px 28px 8px; font-size: 12px; color: var(--gn-muted); }
 .hint { margin: 0; padding: 10px 12px; font-size: 11px; color: var(--gn-muted); }
-.band { position: fixed; z-index: 50; pointer-events: none; background: rgba(79, 134, 247, 0.15); border: 1px solid var(--gn-accent); }
+.band { position: fixed; z-index: 50; pointer-events: none; background: color-mix(in srgb, var(--gn-accent) 15%, transparent); border: 1px solid var(--gn-accent); }
 .filter { display: block; width: calc(100% - 16px); margin: 6px 8px; }
 .more { display: flex; flex-wrap: wrap; gap: 6px; padding: 6px 10px; }
 </style>

@@ -240,7 +240,7 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onOutside, true)
 <style scoped lang="scss">
 .gf {
   position: relative; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px;
-  &__badge { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; margin-left: 5px; padding: 0 4px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: var(--gn-accent-solid); color: #fff; }
+  &__badge { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; margin-left: 5px; padding: 0 4px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: var(--gn-accent-solid); color: var(--gn-on-accent); }
   &__chips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
   &__chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 8px; border: 1px solid var(--gn-border); border-radius: 999px; background: var(--gn-surface-2); font-size: 12px; }
   &__pop {

@@ -158,7 +158,7 @@ const KINDS: Array<{ id: FixupKind; label: 'fixup.kind.fixup' | 'fixup.kind.squa
     display: flex; align-items: center; gap: 6px; padding: 4px 8px; font-size: 12px; cursor: pointer;
     &:hover { background: var(--gn-surface-2); }
     &:focus-visible { outline: 2px solid var(--gn-accent); outline-offset: -2px; }
-    &--on { background: rgba(79, 134, 247, 0.15); }
+    &--on { background: color-mix(in srgb, var(--gn-accent) 15%, transparent); }
     code { font-family: var(--gn-mono); color: var(--gn-muted); }
   }
   &__subj { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

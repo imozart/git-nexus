@@ -345,7 +345,7 @@ defineExpose({ run, stop, clear, focusField });
   &__bar { display: flex; align-items: center; gap: 6px; min-height: 36px; flex-wrap: nowrap; }
   &__fieldwrap { flex: 1 1 200px; min-width: 160px; }
   &__field { width: 100%; }
-  &__badge { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; margin-left: 5px; padding: 0 4px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: var(--gn-accent-solid); color: #fff; }
+  &__badge { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; margin-left: 5px; padding: 0 4px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: var(--gn-accent-solid); color: var(--gn-on-accent); }
   &__count { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--gn-muted); }
   &__chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding-bottom: 2px; }
   &__pop {

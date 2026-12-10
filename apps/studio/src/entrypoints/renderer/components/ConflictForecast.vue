@@ -77,7 +77,7 @@ const oldGit = computed(() => result.value?.state === 'unavailable' && result.va
     font-weight: 600;
     color: var(--gn-muted);
     &[data-tone='success'] { color: var(--gn-success); }
-    &[data-tone='warn'] { color: var(--gn-warn, #d6a23a); }
+    &[data-tone='warn'] { color: var(--gn-warn); }
   }
   &__spin { width: 12px; height: 12px; border: 2px solid var(--gn-border); border-top-color: var(--gn-accent); border-radius: 50%; animation: cfc-spin var(--gn-motion-loop) linear infinite; }
   &__step { font-size: 12.5px; color: var(--gn-text); overflow-wrap: anywhere; }

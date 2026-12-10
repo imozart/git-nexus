@@ -105,7 +105,7 @@ const showGroup = (i: number) => !query.value.trim() && (i === 0 || results.valu
   &__input { border: none; border-bottom: 1px solid var(--gn-border); border-radius: 0; padding: 13px 16px; font-size: 15px; background: var(--gn-surface); &:focus { outline: none; } &:focus-visible { box-shadow: none; } }
   &__list { max-height: min(52vh, 420px); overflow: auto; padding: 4px 0; }
   &__group { padding: 8px 16px 3px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--gn-muted); }
-  &__item { display: flex; align-items: center; gap: 10px; padding: 7px 16px; cursor: pointer; &--on { background: rgba(79, 134, 247, 0.22); } }
+  &__item { display: flex; align-items: center; gap: 10px; padding: 7px 16px; cursor: pointer; &--on { background: color-mix(in srgb, var(--gn-accent) 22%, transparent); } }
   &__title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   &__gr { font-size: 11px; color: var(--gn-muted); }
   &__kbd { font-family: var(--gn-mono); font-size: 11px; color: var(--gn-muted); border: 1px solid var(--gn-border); border-radius: 4px; padding: 1px 6px; background: var(--gn-bg); }

@@ -51,7 +51,7 @@ const ghostTone = computed(() => props.variant === 'ghost' && effectiveTone.valu
 .gn-btn {
   // --tone: cor do botão · --on-tone: texto sobre o preenchimento sólido (escuro nos tons claros, para manter o contraste)
   --tone: var(--gn-muted);
-  --on-tone: #fff;
+  --on-tone: var(--gn-on-accent);
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -104,7 +104,7 @@ const ghostTone = computed(() => props.variant === 'ghost' && effectiveTone.valu
   // O azul sólido usa um azul um pouco mais escuro (--gn-accent-solid) para o texto branco passar de 4,5:1, e ESCURECE no hover (clarear
   // o fundo tirava o contraste justo quando o mouse está em cima). O azul de bordas, links e foco (--gn-accent) continua o mesmo.
   &--solid.gn-btn--tone-accent {
-    --on-tone: #fff;
+    --on-tone: var(--gn-on-accent);
     background: var(--gn-accent-solid);
     border-color: var(--gn-accent-solid);
     &:hover:not(:disabled) { background: var(--gn-accent-solid-hover); border-color: var(--gn-accent-solid-hover); }

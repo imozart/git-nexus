@@ -152,7 +152,7 @@ onMounted(async () => {
 .hrow {
   display: flex; gap: 10px; align-items: center; padding: 5px 14px; cursor: pointer;
   &:hover { background: var(--gn-surface-2); }
-  &.on { background: rgba(79, 134, 247, 0.18); }
+  &.on { background: color-mix(in srgb, var(--gn-accent) 18%, transparent); }
   &__sub { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   &__meta { font-size: 11px; white-space: nowrap; }
 }
@@ -160,7 +160,7 @@ onMounted(async () => {
 .brow {
   display: grid; grid-template-columns: 4px 250px 44px minmax(0, 1fr); align-items: stretch; line-height: 1.55;
   &:hover { background: var(--gn-surface-2); }
-  &.on { background: rgba(79, 134, 247, 0.16); }
+  &.on { background: color-mix(in srgb, var(--gn-accent) 16%, transparent); }
   &__bar { opacity: 0.9; }
   &__who { display: flex; gap: 8px; padding: 0 8px; cursor: pointer; overflow: hidden; white-space: nowrap; background: var(--gn-bg); }
   &__author { overflow: hidden; text-overflow: ellipsis; max-width: 110px; }

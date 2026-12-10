@@ -264,7 +264,7 @@ let markCss = '';
 /** Texto como string do CSS (o `content` do aviso). */
 const cssText = (s: string): string => `"${s.replace(/[\\"]/g, '\\$&').replace(/\n/g, '\\A ')}"`;
 const cssAttr = (s: string): string => s.replace(/[\\"]/g, '\\$&');
-const HINT = 'position:absolute;z-index:2;padding:2px 8px;border-radius:var(--gn-radius);background:var(--gn-accent);color:var(--gn-on-accent,#fff);font-size:12px;white-space:nowrap;pointer-events:none;';
+const HINT = 'position:absolute;z-index:2;padding:2px 8px;border-radius:var(--gn-radius);background:var(--gn-accent-solid);color:var(--gn-on-accent);font-size:12px;white-space:nowrap;pointer-events:none;';
 /** Desenha o destino: a moldura (ou a linha) e o aviso. Também deixa o destino em `data-over` da tela, para os testes. */
 function paint(): void {
   const root = connEl.value;
@@ -1133,9 +1133,9 @@ async function onMenu(id: string): Promise<void> {
   border-radius: var(--gn-radius);
   margin: 0 0 10px;
   white-space: pre-wrap;
-  &--info { background: rgba(79, 181, 106, 0.12); color: var(--gn-success); }
+  &--info { background: color-mix(in srgb, var(--gn-success) 12%, transparent); color: var(--gn-success); }
   &--undo { display: flex; align-items: center; gap: 10px; }
-  &--error { background: rgba(239, 106, 98, 0.12); color: var(--gn-danger); }
+  &--error { background: color-mix(in srgb, var(--gn-danger) 12%, transparent); color: var(--gn-danger); }
 }
 
 // --- catálogo vazio ---------------------------------------------------------------------------------------------------------------------------

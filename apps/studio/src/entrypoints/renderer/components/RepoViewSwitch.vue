@@ -73,6 +73,6 @@ defineExpose({ panelId });
   &:hover { color: var(--gn-text); background: var(--gn-surface-2); }
   &:focus-visible { outline: 2px solid var(--gn-accent); outline-offset: -2px; }
 }
-.rvs .rvs__tab--warn.gn-btn { color: var(--gn-warn, #d6a23a); }
+.rvs .rvs__tab--warn.gn-btn { color: var(--gn-warn); }
 .rvs .rvs__tab--on.gn-btn { color: var(--gn-text); font-weight: 600; background: var(--gn-surface); border-color: var(--gn-border); box-shadow: inset 0 -2px 0 var(--gn-accent); margin-bottom: -1px; }
 </style>

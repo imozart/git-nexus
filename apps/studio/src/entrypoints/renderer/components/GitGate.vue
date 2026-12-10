@@ -99,7 +99,7 @@ const methodText = computed(() => t(`git.method.${git.info?.method ?? 'manual'}`
   &__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 8px; h3 { margin: 0; font-size: 16px; } }
   &__body { margin: 0 0 12px; font-size: 13px; color: var(--gn-muted); }
   &__what { margin: 0 0 14px; padding: 10px 12px; background: var(--gn-surface-2); border: 1px solid var(--gn-border); border-radius: var(--gn-radius); font-size: 13px; p { margin: 4px 0 0; color: var(--gn-muted); } }
-  &__notice { margin: 0 0 10px; font-size: 12px; color: var(--gn-warn, #d6a23a); }
+  &__notice { margin: 0 0 10px; font-size: 12px; color: var(--gn-warn); }
   &__btns { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; min-height: 31px; }
   &__bar { height: 8px; margin: 6px 0 10px; background: var(--gn-border); border-radius: 4px; overflow: hidden; }
   &__fill { display: block; height: 100%; background: var(--gn-accent); transition: width var(--gn-motion-slow); }
@@ -107,6 +107,6 @@ const methodText = computed(() => t(`git.method.${git.info?.method ?? 'manual'}`
   &__step { margin: 0 0 6px; font-size: 13px; }
   &__size { color: var(--gn-muted); }
   &__detail { margin: 0 0 12px; font-family: var(--gn-mono); font-size: 11px; color: var(--gn-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  &__fail { margin: 0 0 12px; padding: 10px 12px; background: rgba(229, 100, 107, 0.14); border: 1px solid var(--gn-danger, #e5646b); border-radius: var(--gn-radius); font-size: 13px; p { margin: 4px 0 0; word-break: break-word; } }
+  &__fail { margin: 0 0 12px; padding: 10px 12px; background: color-mix(in srgb, var(--gn-danger) 14%, transparent); border: 1px solid var(--gn-danger); border-radius: var(--gn-radius); font-size: 13px; p { margin: 4px 0 0; word-break: break-word; } }
 }
 </style>

@@ -21,8 +21,8 @@ export interface TitleBarColors {
 
 /** Cores iniciais, antes de a interface carregar e informar as do tema (iguais aos tokens `--gn-bg` e `--gn-text` do tema escuro e do claro). */
 export const TITLE_BAR_COLORS: Record<'dark' | 'light', TitleBarColors> = {
-  dark: { color: '#17181b', symbolColor: '#e3e5e8' },
-  light: { color: '#f4f5f7', symbolColor: '#1f2328' },
+  dark: { color: '#16171b', symbolColor: '#e6e8eb' },
+  light: { color: '#f4f5f7', symbolColor: '#1d2127' },
 };
 
 /** Que moldura usar nesta plataforma. Qualquer outra coisa (FreeBSD…) fica com a moldura nativa. */

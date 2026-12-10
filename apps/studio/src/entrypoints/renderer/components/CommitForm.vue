@@ -512,7 +512,7 @@ async function saveTeamPolicy(): Promise<void> {
   &__row { display: flex; gap: 8px; }
   &__types { display: flex; flex-wrap: wrap; gap: 5px; }
   &__amend { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
-  &__warn { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; font-size: 12px; color: var(--gn-text); background: rgba(214, 162, 58, 0.14); border: 1px solid var(--gn-warn, #d6a23a); border-radius: var(--gn-radius); label { display: flex; align-items: center; gap: 6px; cursor: pointer; } }
+  &__warn { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; font-size: 12px; color: var(--gn-text); background: color-mix(in srgb, var(--gn-warn) 14%, transparent); border: 1px solid var(--gn-warn); border-radius: var(--gn-radius); label { display: flex; align-items: center; gap: 6px; cursor: pointer; } }
   &__team {
     font-size: 12px;
     border: 1px solid var(--gn-accent);
@@ -569,7 +569,7 @@ pre { font-family: var(--gn-mono); font-size: 12px; white-space: pre-wrap; word-
   font: inherit;
   cursor: pointer;
   &:hover { border-color: var(--gn-accent); }
-  &--on { background: var(--gn-accent); border-color: var(--gn-accent); color: #fff; }
+  &--on { background: var(--gn-accent-solid); border-color: var(--gn-accent-solid); color: var(--gn-on-accent); }
 }
 .counter { font-variant-numeric: tabular-nums; &--over { color: var(--gn-danger); font-weight: 600; } }
 .bad { border-color: var(--gn-danger); }

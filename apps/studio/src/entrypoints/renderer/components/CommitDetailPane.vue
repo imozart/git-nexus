@@ -278,7 +278,7 @@ defineExpose({ focus: () => (root.value as HTMLElement | undefined)?.focus() });
   &__note { margin: 8px 0 0; padding: 6px 10px; font-size: 12px; border-radius: var(--gn-radius); border: 1px solid var(--gn-border); &--ok { color: var(--gn-success); border-color: var(--gn-success); } &--err { color: var(--gn-warn); border-color: var(--gn-warn); } }
   h4 { margin: 12px 0 4px; font-size: 12px; }
 }
-.avatar { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 20px; height: 20px; border-radius: 50%; font-size: 9px; font-weight: 700; color: #fff; }
+.avatar { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 20px; height: 20px; border-radius: 50%; font-size: 9px; font-weight: 700; color: var(--gn-on-accent); }
 .muted { color: var(--gn-muted); }
 .mono { font-family: var(--gn-mono); font-size: 12px; }
 </style>

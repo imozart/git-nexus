@@ -2,21 +2,55 @@
 @use './fonts';
 
 :root {
-  --gn-bg: #17181b;
-  --gn-surface: #1f2023;
-  --gn-surface-2: #2a2c31;
-  --gn-border: #34363c;
-  --gn-text: #e3e5e8;
-  --gn-muted: #9097a1;
-  --gn-accent: #4f86f7;
-  --gn-accent-hover: #6a9aff;
-  /* azul do preenchimento do botão sólido: com texto branco dá 4,5:1 (o --gn-accent dá 3,45:1); o hover escurece */
-  --gn-accent-solid: #4473d4;
-  --gn-accent-solid-hover: #3d68bf;
-  --gn-danger: #ef6a62;
-  --gn-success: #4fb56a;
-  --gn-warn: #e0a93b;
+  /* cores em camadas (#405): da mais funda à mais alta. A moldura fica em volta de tudo; o fundo é o da área de trabalho; o painel e o elevado
+     ficam por cima; mouse em cima e pressionado são estados. A borda contorna controles; a divisória só separa linhas e seções. */
+  --gn-chrome: #111215;
+  --gn-bg: #16171b;
+  --gn-surface: #1a1c21; /* painel */
+  --gn-surface-2: #22252b; /* elevado: botão, cartão, campo */
+  --gn-hover: #2a2e35;
+  --gn-press: #30343c;
+  --gn-border: #363b44;
+  --gn-divider: #262a31;
+  /* texto: principal, secundário e apagado (rótulos de grupo, detalhes). Todos passam de 4,5:1 em todas as camadas acima (tokens-contrast.test.ts) */
+  --gn-text: #e6e8eb;
+  --gn-text-2: #b4bac4;
+  --gn-muted: #979fab;
+  --gn-accent: #7aa5f5;
+  --gn-accent-hover: #9dbcf8;
+  /* azul do preenchimento do botão sólido: com texto branco passa de 4,5:1 (o --gn-accent não passa); o hover escurece */
+  --gn-accent-solid: #3f6fd6;
+  --gn-accent-solid-hover: #3866c8;
+  --gn-on-accent: #ffffff; /* texto sobre o azul sólido */
+  --gn-danger: #e5756f;
+  --gn-success: #5fbf85;
+  --gn-warn: #d6a54a;
+  --gn-merge: #a98bf5; /* roxo: merge, renomeado */
+  --gn-teal: #4fb8b0;
+  /* texto sobre fundo tingido do próprio tom (selos, letras de status, avisos): color-mix(in srgb, var(--gn-<tom>) 16%, <camada>) */
+  --gn-t-accent: #a9c5f9;
+  --gn-t-green: #8fd3a8;
+  --gn-t-amber: #e9c27e;
+  --gn-t-red: #f2a29d;
+  --gn-t-purple: #c9b6fa;
+  --gn-t-teal: #8ad6cf;
   --gn-radius: 6px;
+  /* espaços (#405): só estes cinco. Margem, gap e padding das telas novas usam um deles */
+  --gn-space-1: 4px;
+  --gn-space-2: 8px;
+  --gn-space-3: 12px;
+  --gn-space-4: 16px;
+  --gn-space-5: 24px;
+  /* altura de linha: 28px em listas, 32px em cartões e menus */
+  --gn-row: 28px;
+  --gn-row-lg: 32px;
+  /* escala de texto (#405), toda na JetBrains Mono: hierarquia por tamanho, peso e cor. Classes prontas mais abaixo (.gn-type-*) */
+  --gn-fs-title: 22px;   --gn-fw-title: 700;   /* título da tela */
+  --gn-fs-section: 14px; --gn-fw-section: 600; /* título de seção e de diálogo */
+  --gn-fs-body: 12.5px;  --gn-fw-body: 400;    /* texto */
+  --gn-fs-label: 12px;   --gn-fw-label: 500;   /* rótulo de botão, campo e item */
+  --gn-fs-group: 10.5px; --gn-fw-group: 600;   /* nome de grupo, em maiúsculas */
+  --gn-fs-detail: 11px;  --gn-fw-detail: 400;  /* detalhe: data, caminho, contagem */
   /* densidade (Configurações > Aparência): o espaço de cima e de baixo das linhas. 1 = compacta (padrão), 2 = confortável (data-density no <html>) */
   --gn-density: 1;
   --gn-gap-file: calc(var(--gn-density) * 2px); /* linha de arquivo: 2px ou 4px */
@@ -28,12 +62,12 @@
   /* cor que clareia (escuro) ou escurece (claro) um tom ao misturar: texto de contorno colorido, hover do botão sólido */
   --gn-mix: #ffffff;
   /* texto das linhas adicionadas/removidas do diff */
-  --gn-diff-add-text: #8fd7a1;
-  --gn-diff-del-text: #f0a09a;
+  --gn-diff-add-text: #8fd3a8;
+  --gn-diff-del-text: #f2a29d;
   /* listras do lado vazio do diff lado a lado */
   --gn-stripe: rgba(255, 255, 255, 0.04);
   /* arquivo renomeado/copiado e arquivo novo (não rastreado) na árvore de alterações */
-  --gn-renamed: #c678dd;
+  --gn-renamed: #c9b6fa;
   --gn-untracked: #d99a54;
   /* tipografia. Famílias: a JetBrains Mono é embutida (fonts.scss); a lista depois dela é só reserva */
   --gn-font-jetbrains: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
@@ -43,7 +77,7 @@
   --gn-font-ui: var(--gn-font-jetbrains);
   --gn-font-code: var(--gn-font-jetbrains);
   --gn-mono: var(--gn-font-code); /* apelido: os usos de var(--gn-mono) no app continuam valendo */
-  --gn-font-size: 12px;
+  --gn-font-size: 12.5px; /* = --gn-fs-body */
   --gn-line: 1.5;
   --gn-ligatures: none; /* ligaduras desligadas por padrão: o diff mostra exatamente o que foi digitado */
   /* elevação: só preto com transparência (nenhuma cor nova), 3 níveis por função */
@@ -74,32 +108,47 @@
 
 /* Tema claro: escolhido por `data-theme="light"` no <html> (veja renderer/theme.ts). Os acentos escurecem para manter 4,5:1 de contraste sobre o claro. */
 :root[data-theme='light'] {
+  --gn-chrome: #e9ecf0;
   --gn-bg: #f4f5f7;
   --gn-surface: #ffffff;
-  --gn-surface-2: #e9ebef;
-  --gn-border: #ced2d9;
-  --gn-text: #1f2328;
-  --gn-muted: #5a6370;
-  --gn-accent: #2a62d1;
-  --gn-accent-hover: #1f4fb0;
-  --gn-accent-solid: #2a62d1;
-  --gn-accent-solid-hover: #234fa8;
-  --gn-danger: #c62f2a;
-  --gn-success: #1a7f37;
+  --gn-surface-2: #f3f4f7;
+  --gn-hover: #e9ecf1;
+  --gn-press: #dfe3e9;
+  --gn-border: #d1d6de;
+  --gn-divider: #e3e6eb;
+  --gn-text: #1d2127;
+  --gn-text-2: #4a525e;
+  --gn-muted: #576170;
+  --gn-accent: #2f63cc;
+  --gn-accent-hover: #2551a9;
+  --gn-accent-solid: #2f63cc;
+  --gn-accent-solid-hover: #2756b4;
+  --gn-on-accent: #ffffff;
+  --gn-danger: #b8372d;
+  --gn-success: #1f7a45;
   --gn-warn: #8a5a00;
+  --gn-merge: #7044c7;
+  --gn-teal: #16726b;
+  /* no claro o texto tingido é o tom escurecido: o tom puro não passa de 4,5:1 sobre o fundo tingido dele mesmo */
+  --gn-t-accent: #2551a9;
+  --gn-t-green: #176236;
+  --gn-t-amber: #7a4f00;
+  --gn-t-red: #9a2c24;
+  --gn-t-purple: #6239b3;
+  --gn-t-teal: #105d57;
   --gn-on-success: #ffffff;
   --gn-on-warn: #ffffff;
   --gn-on-danger: #ffffff;
   --gn-mix: #000000;
-  --gn-diff-add-text: #14612b;
-  --gn-diff-del-text: #a1221d;
+  --gn-diff-add-text: #176236;
+  --gn-diff-del-text: #9a2c24;
   --gn-stripe: rgba(0, 0, 0, 0.05);
-  --gn-renamed: #8a3fa3;
+  --gn-renamed: #6239b3;
   --gn-untracked: #a35a10;
   /* a sombra preta de 55% do escuro fica pesada sobre o claro: só a opacidade muda */
-  --gn-shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.1);
-  --gn-shadow-md: 0 8px 28px rgba(0, 0, 0, 0.16);
-  --gn-shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.22);
+  --gn-shadow-sm: 0 4px 12px rgba(0, 0, 0, 0.08);
+  --gn-shadow-md: 0 8px 28px rgba(0, 0, 0, 0.12);
+  --gn-shadow-lg: 0 16px 48px rgba(0, 0, 0, 0.18);
   --gn-backdrop: rgba(0, 0, 0, 0.32);
   color-scheme: light;
 }
@@ -126,6 +175,14 @@ html[data-density='comfortable'] { --gn-density: 2; }
 :root[data-reduced-motion='true'] { --gn-motion-fast: 0.01ms; --gn-motion-base: 0.01ms; --gn-motion-slow: 0.01ms; --gn-motion-loop: 0s; --gn-ind-width: 100%; --gn-ind-opacity: 0.6; }
 
 *, *::before, *::after { box-sizing: border-box; }
+
+/* escala de texto (#405): uma classe por papel; cor por camada de texto */
+.gn-type-title { font-size: var(--gn-fs-title); font-weight: var(--gn-fw-title); line-height: 1.25; color: var(--gn-text); }
+.gn-type-section { font-size: var(--gn-fs-section); font-weight: var(--gn-fw-section); line-height: 1.35; color: var(--gn-text); }
+.gn-type-body { font-size: var(--gn-fs-body); font-weight: var(--gn-fw-body); color: var(--gn-text); }
+.gn-type-label { font-size: var(--gn-fs-label); font-weight: var(--gn-fw-label); color: var(--gn-text); }
+.gn-type-group { font-size: var(--gn-fs-group); font-weight: var(--gn-fw-group); letter-spacing: 0.07em; text-transform: uppercase; color: var(--gn-muted); }
+.gn-type-detail { font-size: var(--gn-fs-detail); font-weight: var(--gn-fw-detail); color: var(--gn-text-2); }
 
 /* texto só para o leitor de tela */
 .gn-sr { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
@@ -169,4 +226,4 @@ input, textarea, select {
 }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
-::-webkit-scrollbar-thumb { background: var(--gn-surface-2); border-radius: 5px; }
+::-webkit-scrollbar-thumb { background: var(--gn-press); border-radius: 5px; }

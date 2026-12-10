@@ -168,7 +168,7 @@ const err = await t.ev(`(() => {
   return { role: e?.getAttribute('role'), text: e?.textContent, described: input.getAttribute('aria-describedby') === e?.id && !!e?.id, invalid: input.getAttribute('aria-invalid'), border: getComputedStyle(field).borderTopColor, danger: getComputedStyle(document.documentElement).getPropertyValue('--gn-danger').trim() };
 })()`);
 t.check('regex inválida: mensagem em role=alert, ligada ao campo por aria-describedby, com aria-invalid', err.role === 'alert' && err.described && err.invalid === 'true' && /Expressão regular inválida/.test(err.text), err);
-t.check('regex inválida: o campo ganha borda de erro', err.border !== 'rgb(52, 54, 60)' && err.border !== 'rgb(206, 210, 217)', err);
+t.check('regex inválida: o campo ganha borda de erro', err.border !== 'rgb(54, 59, 68)' && err.border !== 'rgb(209, 214, 222)', err);
 t.check('regex inválida: sem contador de resultados', (await counter()) === '', await counter());
 await t.shot('busca-regex-invalida');
 
@@ -280,7 +280,7 @@ await t.until(q(RESULT, '[data-testid="sf-input"]'), 4000);
 await typeText('zzzz-nada');
 await waitCounter('No results');
 const light = await t.ev(`(() => { const f = ${q(RESULT, '[data-testid="search-field"]')}; return { theme: document.documentElement.dataset.theme, bg: getComputedStyle(f).backgroundColor, text: getComputedStyle(${q(RESULT, '[data-testid="sf-input"]')}).color }; })()`);
-t.check('tema claro: campo claro e texto escuro (legível)', light.theme === 'light' && light.bg !== 'rgb(23, 24, 27)' && light.text !== 'rgb(255, 255, 255)', light);
+t.check('tema claro: campo claro e texto escuro (legível)', light.theme === 'light' && light.bg !== 'rgb(22, 23, 27)' && light.text !== 'rgb(255, 255, 255)', light);
 await t.ev(`${q(RESULT, '[data-testid="sf-input"]')}.select()`);
 await typeText('valor7');
 await waitCounter('^1 of 3000$');

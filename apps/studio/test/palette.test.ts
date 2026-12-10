@@ -20,10 +20,10 @@ describe('CommandPalette.vue', () => {
     expect(css).not.toMatch(/box-shadow:\s*\d/);
     expect(css).not.toMatch(/background:\s*rgba\(\s*0,\s*0,\s*0/);
   });
-  it('o que não muda: largura, fundo e borda da caixa, e a linha ativa em azul (é cor)', () => {
+  it('o que não muda: largura, fundo e borda da caixa, e a linha ativa em azul (o tom de destaque a 22%)', () => {
     expect(css).toContain('width: min(640px, 92vw);');
     expect(css).toMatch(/&__box \{[^}]*background: var\(--gn-surface\);[^}]*border: 1px solid var\(--gn-border\);/s);
-    expect(css).toContain('&--on { background: rgba(79, 134, 247, 0.22); }');
+    expect(css).toContain('&--on { background: color-mix(in srgb, var(--gn-accent) 22%, transparent); }');
   });
   it('não virou GnDialog (a paleta tem o próprio teclado e o campo é o foco permanente)', () => {
     expect(src).not.toContain('GnDialog');
