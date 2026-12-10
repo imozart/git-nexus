@@ -70,7 +70,8 @@ export function declaredManager(packageJson: string): { name: string; version: s
 
 /** A versão principal na saída de `<gerenciador> --version` (`10.9.2`, `Composer version 2.7.1`, `cargo 1.80.0 (…)`). */
 export function parseMajor(versionOutput: string): number | null {
-  const m = /(\d+)\.\d+(\.\d+)?/.exec(versionOutput);
+  // dígitos limitados e entrada curta: a saída vem de um programa de fora (sem expressão que fique lenta com muitos dígitos)
+  const m = /(\d{1,6})\.\d{1,6}/.exec(versionOutput.slice(0, 200));
   return m ? Number(m[1]) : null;
 }
 
@@ -98,7 +99,7 @@ export function regenerateArgs(manager: LockManager, major: number | null): stri
 }
 
 /** O comando como a pessoa o leria (e copiaria para rodar no terminal). */
-export const formatCommand = (bin: string, args: readonly string[]): string => [bin, ...args].map((a) => (/[\s"']/.test(a) ? `"${a.replace(/"/g, '\\"')}"` : a)).join(' ');
+export const formatCommand = (bin: string, args: readonly string[]): string => [bin, ...args].map((a) => (/[\s"'\\]/.test(a) ? `"${a.replace(/[\\"]/g, '\\$&')}"` : a)).join(' ');
 
 /** Variáveis de ambiente que NÃO vão para o gerenciador: credenciais de registro, tokens de CI e afins (o comando só lê o que é público ou o cache). */
 const SECRET_ENV = /(TOKEN|SECRET|PASSWORD|PASSWD|PASSPHRASE|CREDENTIAL|API_?KEY|PRIVATE_?KEY|AUTH)/i;

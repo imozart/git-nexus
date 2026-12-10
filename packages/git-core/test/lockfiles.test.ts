@@ -43,6 +43,9 @@ describe('reconhecer o lockfile', () => {
     expect(parseMajor('Composer version 2.7.1 2024-02-09')).toBe(2);
     expect(parseMajor('cargo 1.80.0 (376290515 2024-07-16)')).toBe(1);
     expect(parseMajor('')).toBeNull();
+    const t0 = Date.now();
+    expect(parseMajor('9'.repeat(50_000))).toBeNull(); // saída enorme sem ponto: responde na hora
+    expect(Date.now() - t0).toBeLessThan(200);
   });
 });
 
@@ -54,6 +57,7 @@ describe('o comando', () => {
     expect(regenerateArgs('yarn', 1)).toContain('--ignore-scripts');
     expect(regenerateArgs('composer', 2)).toEqual(expect.arrayContaining(['--lock', '--no-install', '--no-scripts', '--no-plugins']));
     expect(formatCommand('pnpm', regenerateArgs('pnpm', 12))).toBe('pnpm install --lockfile-only --ignore-scripts --prefer-offline');
+    expect(formatCommand('a b', ['c"d', 'e\\f', 'g'])).toBe('"a b" "c\\"d" "e\\\\f" g'); // aspas e barra invertida escapadas
   });
 
   it('o ambiente vai sem tokens nem senhas, e com os scripts desligados', () => {

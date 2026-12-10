@@ -10,11 +10,10 @@ import { spawn } from 'node:child_process';
 import { existsSync, statSync } from 'node:fs';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { delimiter, dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { delimiter, dirname, join } from 'node:path';
 import { trimOutput } from './git-command.js';
 import { cleanEnv, declaredManager, detectLockfile, formatCommand, parseMajor, regenerateArgs } from './lockfiles-pure.js';
 import { resolveInsideRepo } from './paths.js';
-import { tm } from './messages.js';
 import { runGit } from './runner.js';
 import type { LockfilePlan, LockfileRegenResult } from './types/ipc.js';
 
@@ -147,9 +146,7 @@ export async function regenerateLockfile(
   if (start !== 'ours' && start !== 'theirs') throw new Error('invalid side');
   const lockAbs = resolveInsideRepo(repoPath, plan.path);
   const cwd = dirname(lockAbs);
-  // a pasta de trabalho também é conferida: a raiz do repositório (lockfile na raiz) ou uma pasta dentro dele
-  const relCwd = relative(resolve(repoPath), cwd);
-  if (relCwd.startsWith('..') || isAbsolute(relCwd)) throw new Error(tm('Caminho fora do repositório.', 'Path outside the repository.'));
+  // a pasta de trabalho é a do lockfile, que já foi conferido dentro do repositório: é a raiz dele ou uma pasta de dentro
   await runGit(repoPath, ['checkout', `--${start}`, '--', plan.path]);
   const run = await runTool(exe, regenerateArgs(plan.manager, parseMajor(plan.version ?? '')), cwd, opts.timeoutMs ?? LOCKFILE_TIMEOUT_MS);
   const stage = start === 'ours' ? 2 : 3;
