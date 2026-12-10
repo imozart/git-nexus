@@ -472,6 +472,21 @@ O mesmo arquivo trava a **tipografia** (bloco `tipografia`): `font-family` e `fo
 - **Fica para depois:** remover a tela antiga (`MergeConflictResolver.vue` e o que só ela usa), a preferência e as chaves de texto na 1.37.
 - **Testes:** `conflict-resolver-promotion.test.ts` (migração, registro e linhas em branco), `merge-efficacy.test.ts` (as linhas em branco contam como seleção) e `merge-promocao.mjs` (a tela). `find-bar.mjs` e `find-replace.mjs` gravam a escolha da tela antiga, que é onde testam a busca.
 
+## Lockfile em conflito (#304)
+
+- **Núcleo:** `lockfiles-pure.ts` (sem Node) reconhece o lockfile pelo nome (`detectLockfile`: gerenciador, manifesto e pasta), lê o `packageManager` (`declaredManager`), monta os argumentos (`regenerateArgs`, que nunca roda scripts de instalação) e limpa o ambiente (`cleanEnv`: tira as variáveis com token, senha, segredo, chave ou credencial e o `CI`, que congela o lockfile; liga `npm_config_ignore_scripts` e desliga os scripts do Yarn). `lockfiles.ts` acha o executável no PATH (no Windows, só as extensões do `PATHEXT`), roda com 5 min de limite (no Windows, `taskkill /t` mata a árvore) e faz `getLockfilePlan`, `regenerateLockfile` (põe o lado de partida com `checkout --ours|--theirs`, roda na pasta do lockfile, compara com o estágio pelo `diff --no-index`) e `acceptLockfile` (`git add` só sem marcador). Caminho fora do repositório é recusado (`resolveInsideRepo`).
+- **Política:** `lockfiles.regenerate` no `.gitnexus.json` (governance-policy). O handler lê a política e passa `allowed` ao núcleo, que não depende da governance-policy.
+- **Tela:** `LockfilePanel.vue` fica acima do arquivo em conflito em `MergeView.vue` (resolvedor novo ou antigo). O lado de partida "a minha" × "a que chega" vira `ours`/`theirs` conforme merge ou rebase. A confirmação da primeira vez fica em `gitnexus.lockfileTrust` (`lockfile-core.ts`: repositório + gerenciador; os últimos 200). Fora da exportação de preferências. Resolver um lockfile pelo resolvedor (ou pelo mesclador externo) passa por um `ConfirmDialog`. A lista de conflitos marca o arquivo com `mv-file-lockfile`.
+- **Respostas atrasadas:** o painel só aplica a resposta da leitura mais recente (contador `seq`), porque a lista de conflitos muda enquanto uma leitura anterior ainda corre.
+- **Testes:** `lockfiles.test.ts` (a parte pura e, com Git e o gerenciador de verdade, npm, pnpm e Yarn quando instalados; os ausentes são pulados com aviso; fora do repositório, manifesto pendente, política e gerenciador ausente) e `merge-lockfile.mjs` (a tela, com npm e um `Cargo.lock` sem o cargo).
+
+## Resoluções gravadas (#305)
+
+- **Núcleo (`rerere.ts`):** `getRerereOverview` lê o `rr-cache` (estado, variantes, tamanho, data do último uso e a prévia: `diff --no-index` de `preimage` para `postimage`, até 6.000 caracteres) e conta quantas o `git rerere gc` apagaria, com os mesmos prazos (`gc.rerereResolved`/`gc.rerereUnresolved`, 60 e 15 dias). O nome do arquivo só existe no `MERGE_RR` (conflitos que o Git acompanha agora, com o sufixo `.N` da variante); o Git tira dali o que ele mesmo resolveu. `forgetRerereEntries` aceita só nomes de pasta válidos (40 ou 64 hexadecimais) ou `null` para todas. `reapplyRerere` roda `git rerere`. `pruneRerere` roda `git rerere gc` e conta antes e depois. `setRerereAutoupdate` grava no repositório.
+- **Tela:** `tools/RererePanel.vue`, em Ferramentas › Reescrever a história (`rerere`). Esquecer todas e podar usam `ConfirmDialog` com a contagem; cada "Esquecer" tem `aria-label` com o arquivo; a prévia abre com `aria-expanded`/`aria-controls`. Como o painel de lockfile, só aplica a leitura mais recente. Em *Configurações › Conflitos*, `rerere.autoupdate` global entra na lista fechada de `git-config-pure.ts`. No resolvedor, o botão de esquecer passou a dizer "Esta resolução está errada: esquecer".
+- **Fica de fora:** desfazer o esquecimento e a poda (o Git apaga as pastas) e o nome do arquivo de resoluções sem conflito aberto (o Git não guarda).
+- **Testes:** `rerere-gestao.test.ts` (núcleo) e `rerere-gestao.mjs` (a tela).
+
 ## Avisos de PR e CI (#313)
 
 - **A regra:** `ci-alerts-core.ts` (puro, sem Vue nem Electron).

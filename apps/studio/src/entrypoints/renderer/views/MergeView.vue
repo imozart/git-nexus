@@ -1,13 +1,15 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import { GnBadge, GnButton, GnTooltip } from '@git-nexus/ui-kit';
-import { buildMerge, type InProgressKind, type MergeConflictBlock, type RepositoryMeta, type RerereState } from '@git-nexus/git-core/pure';
+import { buildMerge, detectLockfile, type InProgressKind, type MergeConflictBlock, type RepositoryMeta, type RerereState } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { useWorkspaceStore } from '../stores/workspace';
 import MergeConflictResolver from '../components/MergeConflictResolver.vue';
 import MergeChoice from '../components/MergeChoice.vue';
 import MergeResolver from '../components/MergeResolver.vue';
 import MergeToolBar from '../components/MergeToolBar.vue';
+import LockfilePanel from '../components/LockfilePanel.vue';
+import ConfirmDialog from '../components/ConfirmDialog.vue';
 import OperationBanner from '../components/OperationBanner.vue';
 import ToolStripe, { type StripeItem } from '../components/ToolStripe.vue';
 import { newConflictResolver, recordLegacyUse } from '../conflict-resolver-pref';
@@ -115,7 +117,28 @@ async function load(): Promise<void> {
   }
 }
 
-async function resolve(block: MergeConflictBlock, merged: string): Promise<boolean> {
+/** Lockfile resolvido à mão (#304): arquivo gerado, juntado linha a linha, costuma ficar inconsistente com o manifesto. Pede confirmação antes. */
+const manualLock = ref<{ block: MergeConflictBlock; merged: string; done?: () => Promise<void> } | null>(null);
+async function confirmManualLock(): Promise<void> {
+  const m = manualLock.value;
+  manualLock.value = null;
+  if (m && (await resolve(m.block, m.merged, true))) await m.done?.();
+}
+
+/** O lockfile regenerado foi marcado como resolvido no painel: segue para o próximo arquivo, como no resolvedor. */
+async function onLockResolved(block: MergeConflictBlock): Promise<void> {
+  clearDraft(draftKey(props.repo.id, block.filePath));
+  info.value = t('lock.resolved', { file: block.filePath });
+  advanceTo = Math.max(0, conflicts.value.findIndex((c) => c.filePath === block.filePath));
+  ws.bump(props.repo.id);
+  await load();
+}
+
+async function resolve(block: MergeConflictBlock, merged: string, lockConfirmed = false): Promise<boolean> {
+  if (!lockConfirmed && detectLockfile(block.filePath)) {
+    manualLock.value = { block, merged };
+    return false;
+  }
   saving.value = true;
   error.value = '';
   info.value = '';
@@ -143,6 +166,10 @@ async function resolve(block: MergeConflictBlock, merged: string): Promise<boole
 
 /** O resultado salvo no mesclador externo: a cópia só é apagada depois de gravado. */
 async function useMergeTool(block: MergeConflictBlock, text: string, done: () => Promise<void>): Promise<void> {
+  if (detectLockfile(block.filePath)) {
+    manualLock.value = { block, merged: text, done };
+    return;
+  }
   if (await resolve(block, text)) await done();
 }
 
@@ -271,6 +298,7 @@ watch(() => ws.versions[props.repo.id], load);
       >
         <span class="item__main">
           <span class="item__name">{{ c.filePath }}<GnTooltip :text="c.filePath" /></span>
+          <small v-if="detectLockfile(c.filePath)" class="item__sum item__lock" data-testid="mv-file-lockfile">{{ t('lock.listTag') }}</small>
           <small v-if="newConflictResolver && isChoiceKind(c.kind)" class="item__sum" data-testid="mv-file-kind">{{ t(kindShortKey(c)) }}</small>
           <small v-else-if="newConflictResolver && summaryText(c.filePath)" class="item__sum" data-testid="mv-file-summary">{{ summaryText(c.filePath) }}</small>
         </span>
@@ -296,6 +324,17 @@ watch(() => ws.versions[props.repo.id], load);
       <p v-if="info && conflicts.length" class="ok pad">{{ info }}</p>
       <template v-for="c in conflicts" :key="c.filePath">
         <template v-if="c.filePath === current">
+          <LockfilePanel
+            v-if="detectLockfile(c.filePath) && !isChoiceKind(c.kind)"
+            :key="`lock-${c.filePath}`"
+            :repo-id="repo.id"
+            :repo-path="repo.path"
+            :file-path="c.filePath"
+            :rebase="rebasing"
+            :conflicts="conflicts.map((x) => x.filePath)"
+            @resolved="onLockResolved(c)"
+            @open="current = $event"
+          />
           <MergeToolBar v-if="!isChoiceKind(c.kind)" :key="c.filePath" :repo-id="repo.id" :repo-path="repo.path" :file-path="c.filePath" :busy="saving" @use="(text: string, done: () => Promise<void>) => useMergeTool(c, text, done)" />
           <div v-if="newConflictResolver" class="mv__legacy">
             <GnButton v-if="useNew(c.filePath)" size="sm" variant="ghost" data-testid="mv-use-legacy" @click="useLegacy(c.filePath, true)">{{ t('mv.useLegacy') }}<GnTooltip :text="t('mv.useLegacyTip')" /></GnButton>
@@ -323,6 +362,14 @@ watch(() => ws.versions[props.repo.id], load);
           <MergeConflictResolver v-else :block="c" :busy="saving" @resolve="(m: string) => resolve(c, m)" />
         </template>
       </template>
+      <ConfirmDialog
+        v-if="manualLock"
+        :title="t('lock.manualTitle')"
+        :lines="[t('lock.manualText', { file: manualLock.block.filePath }), t('lock.manualHint')]"
+        :confirm-label="t('lock.manualConfirm')"
+        @confirm="confirmManualLock"
+        @cancel="manualLock = null"
+      />
       <!-- sem arquivo pendente: o passo seguinte da operação em andamento -->
       <div v-if="!conflicts.length && !loading && (inProgress || rebasing || resolvedFiles.length)" class="done" data-testid="mv-done">
         <h3>{{ t('mv.allDone') }}</h3>
@@ -355,6 +402,7 @@ watch(() => ws.versions[props.repo.id], load);
   &__main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
   &__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
   &__sum { color: var(--gn-muted); font-size: 11px; }
+  &__lock { color: var(--gn-warn); }
 }
 .muted { color: var(--gn-muted); }
 .empty { padding: 20px 14px; margin: 0; }

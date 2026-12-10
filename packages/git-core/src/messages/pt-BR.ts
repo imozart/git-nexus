@@ -169,6 +169,8 @@ const messages = {
   'cleanup.group.waiting': 'O servidor pediu para esperar (limite de pedidos). O app tenta de novo em instantes.',
   'cleanup.group.missing': 'A pasta do repositório não existe mais.',
   'cleanup.undo.groupGone': 'Não achei esta limpeza de grupo.',
+  'policy.lockfiles.object': '"lockfiles" deve ser um objeto.',
+  'policy.lockfiles.regenerate': '"lockfiles.regenerate" deve ser true ou false.',
   'policy.branches.object': '"branches" deve ser um objeto.',
   'policy.branches.protected': '"branches.protected" deve ser uma lista de até {max} nomes de branch, sem espaços (o * vale qualquer trecho).',
   'groups.err.notGroupsFile': 'Este arquivo não é uma exportação de grupos do GitNexus.',

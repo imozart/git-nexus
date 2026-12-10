@@ -166,6 +166,82 @@ export interface RerereState {
   local: boolean;
 }
 
+export type LockManager = 'pnpm' | 'npm' | 'yarn' | 'composer' | 'cargo' | 'poetry' | 'bundler';
+
+/** O que dá para fazer com um lockfile em conflito (#304), antes de rodar qualquer coisa. */
+export interface LockfilePlan {
+  /** Caminho do lockfile no repositório. */
+  path: string;
+  manager: LockManager;
+  /** O executável (`pnpm`, `npm`, `bundle`…). */
+  bin: string;
+  /** Caminho do manifesto que o lockfile segue (`package.json`, `Cargo.toml`…). */
+  manifestPath: string;
+  /** O manifesto ainda está em conflito (resolva-o primeiro: o lockfile é gerado a partir dele). */
+  manifestPending: boolean;
+  /** O comando que vai rodar, como texto (para mostrar e copiar). */
+  command: string;
+  /** Pasta (no repositório) onde o comando roda; `''` é a raiz. */
+  dir: string;
+  /** O executável foi achado no PATH. */
+  available: boolean;
+  /** A versão que o executável diz ter (`null` se não achou ou não respondeu). */
+  version: string | null;
+  /** A versão pedida pelo `packageManager` do package.json (`pnpm@12`), quando é outra versão principal que a instalada ou não há instalada. */
+  required: string | null;
+  /** O `.gitnexus.json` do time não deixa regenerar (`lockfiles.regenerate: false`). */
+  blockedByPolicy: boolean;
+}
+
+/** O resultado de regenerar um lockfile: o arquivo fica no disco, ainda em conflito no índice, até a pessoa marcar como resolvido. */
+export interface LockfileRegenResult {
+  ok: boolean;
+  /** Código de saída do gerenciador (-1: não rodou, estourou o tempo ou foi cancelado). */
+  code: number;
+  command: string;
+  /** Saída do gerenciador (sem segredos, cortada). */
+  output: string;
+  /** Diferença do lockfile regenerado para o lado de partida (cortada). */
+  diff: string;
+  /** Linhas acrescentadas e removidas em relação ao lado de partida. */
+  added: number;
+  removed: number;
+  /** O motivo, quando não rodou ou falhou: `missing` (sem o executável), `policy`, `manifest` (manifesto em conflito), `timeout`, `failed`. */
+  reason?: 'missing' | 'policy' | 'manifest' | 'timeout' | 'failed';
+}
+
+/** Uma resolução gravada pelo `rerere` (#305): uma pasta de `rr-cache`. */
+export interface RerereEntry {
+  /** O id do conflito (nome da pasta). */
+  id: string;
+  /** `resolved`: tem a resolução (`postimage`); `pending`: o Git viu o conflito e ainda não gravou como ele foi resolvido. */
+  state: 'resolved' | 'pending';
+  /** Arquivo(s) em que o conflito está agora, quando o Git os registra (`MERGE_RR`). O Git não guarda o nome do arquivo na resolução. */
+  paths: string[];
+  /** Quando foi gravada (ISO): a data da resolução ou, pendente, a do conflito. */
+  at: string;
+  /** Último uso (ISO): a data que o `git rerere gc` considera. */
+  usedAt: string;
+  /** Tamanho total da pasta, em bytes. */
+  size: number;
+  /** Quantas variantes (o mesmo conflito resolvido de jeitos diferentes em arquivos diferentes). */
+  variants: number;
+  /** Prévia: o diff do conflito para a resolução (cortado). Pendente: o próprio conflito. */
+  preview: string;
+}
+
+export interface RerereOverview {
+  /** `rerere.enabled` neste repositório e `rerere.autoupdate` (com o Git já pondo no índice o que resolveu). */
+  enabled: boolean;
+  local: boolean;
+  autoupdate: boolean;
+  entries: RerereEntry[];
+  /** Quantas o `git rerere gc` apagaria agora, e os prazos (dias) que ele usa. */
+  prunable: number;
+  resolvedDays: number;
+  unresolvedDays: number;
+}
+
 export interface GitNexusIPC {
   // Gestão de Pastas e Repositórios Portáteis
   scanDirectories(rootPaths: string[]): Promise<RepositoryMeta[]>;
@@ -332,6 +408,22 @@ export interface GitNexusIPC {
   forgetRerere(repoPath: string, filePath: string): Promise<boolean>;
   /** Grava no `rerere` as resoluções já marcadas como resolvidas; devolve os caminhos gravados (vazio com o `rerere` desligado). */
   recordRerere(repoPath: string): Promise<string[]>;
+  /** As resoluções gravadas (`rr-cache`), o estado do `rerere` e quantas a poda apagaria (#305). */
+  getRerereOverview(repoPath: string): Promise<RerereOverview>;
+  /** Esquece resoluções gravadas pelo id; sem ids, esquece todas. Devolve quantas apagou. */
+  forgetRerereEntries(repoPath: string, ids: string[] | null): Promise<number>;
+  /** Roda `git rerere` agora: reaplica as resoluções gravadas aos conflitos atuais. Devolve os arquivos resolvidos. */
+  reapplyRerere(repoPath: string): Promise<string[]>;
+  /** `git rerere gc`: apaga as resoluções velhas (prazos do `gc.rerereResolved`/`gc.rerereUnresolved`). Devolve quantas apagou. */
+  pruneRerere(repoPath: string): Promise<number>;
+  /** Liga/desliga o `rerere.autoupdate` só neste repositório. */
+  setRerereAutoupdate(repoPath: string, on: boolean): Promise<RerereOverview>;
+  /** O que dá para fazer com o lockfile em conflito: gerenciador, comando, se está instalado, se o manifesto já foi resolvido (#304). `null` se não é lockfile. */
+  getLockfilePlan(repoPath: string, filePath: string): Promise<LockfilePlan | null>;
+  /** Regenera o lockfile partindo de um lado (`git checkout --ours|--theirs`) e rodando o gerenciador. Não marca como resolvido. */
+  regenerateLockfile(repoPath: string, filePath: string, start: 'ours' | 'theirs'): Promise<LockfileRegenResult>;
+  /** Marca o lockfile regenerado como resolvido (`git add`). Recusa se o arquivo ainda tem marcadores de conflito. */
+  acceptLockfile(repoPath: string, filePath: string): Promise<boolean>;
 }
 
 /** O último commit que mexeu num trecho do arquivo (histórico do trecho, sob demanda). */
@@ -387,6 +479,8 @@ export interface RepoPolicyInfo {
   secrets: SecretsConfig;
   /** Branches que a limpeza nunca apaga (`branches.protected`), além das de sempre. */
   branches: { protected: string[] };
+  /** `lockfiles.regenerate`: o time deixa o app rodar o gerenciador para regenerar um lockfile em conflito (padrão: sim). */
+  lockfiles: { regenerate: boolean };
   /** Problemas encontrados ao ler o arquivo (JSON inválido, campo desconhecido, regex inválida…). */
   errors: string[];
 }
@@ -980,7 +1074,7 @@ export interface SigningInfo {
 }
 
 /** As chaves do `git config` que as Configurações do app editam (lista fixa; veja `git-config.ts`). */
-export type GitConfigKey = 'user.name' | 'user.email' | 'user.signingkey' | 'gpg.format' | 'commit.gpgsign' | 'pull.rebase' | 'init.defaultBranch' | 'core.autocrlf' | 'rerere.enabled' | 'merge.conflictStyle' | 'core.editor';
+export type GitConfigKey = 'user.name' | 'user.email' | 'user.signingkey' | 'gpg.format' | 'commit.gpgsign' | 'pull.rebase' | 'init.defaultBranch' | 'core.autocrlf' | 'rerere.enabled' | 'rerere.autoupdate' | 'merge.conflictStyle' | 'core.editor';
 export type GitConfigScope = 'global' | 'local';
 /** Uma chave nos dois escopos e o valor efetivo (o que o Git usa naquele repositório); `null` = não definida. */
 export interface GitConfigEntry {

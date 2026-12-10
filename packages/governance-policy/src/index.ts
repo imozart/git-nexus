@@ -162,6 +162,8 @@ export interface ParsedRepoConfig {
   secrets: SecretsConfig;
   /** `protected`: branches que a limpeza nunca apaga, além das de sempre (main, master, develop, release/*…). `*` vale qualquer trecho. */
   branches: { protected: string[] };
+  /** `regenerate`: o app pode rodar o gerenciador para regenerar um lockfile em conflito (#304). Padrão: sim. */
+  lockfiles: { regenerate: boolean };
   errors: string[];
 }
 
@@ -179,13 +181,24 @@ function parseBranches(b: unknown, out: ParsedRepoConfig): void {
   else out.errors.push(tm('policy.branches.protected', { max: MAX_PROTECTED }));
 }
 
+/** `lockfiles.regenerate`: o time deixa (ou não) o app rodar o gerenciador de pacotes para regenerar um lockfile em conflito. */
+function parseLockfiles(l: unknown, out: ParsedRepoConfig): void {
+  if (!isObj(l)) {
+    out.errors.push(tm('policy.lockfiles.object'));
+    return;
+  }
+  if (l.regenerate === undefined) return;
+  if (typeof l.regenerate === 'boolean') out.lockfiles.regenerate = l.regenerate;
+  else out.errors.push(tm('policy.lockfiles.regenerate'));
+}
+
 /**
  * Lê e valida o texto de um `.gitnexus.json`. Nunca lança: campos inválidos são ignorados e
  * descritos em `errors`, para o app mostrar o problema sem travar o repositório.
  */
 export function parseRepoConfig(text: string): ParsedRepoConfig {
   const tm = (pt: string, en: string) => tl(getMessageLocale(), pt, en);
-  const out: ParsedRepoConfig = { commit: {}, secrets: { ...DEFAULT_SECRETS, ignorePaths: [] }, branches: { protected: [] }, errors: [] };
+  const out: ParsedRepoConfig = { commit: {}, secrets: { ...DEFAULT_SECRETS, ignorePaths: [] }, branches: { protected: [] }, lockfiles: { regenerate: true }, errors: [] };
   let raw: unknown;
   try {
     raw = JSON.parse(text);
@@ -253,8 +266,9 @@ export function parseRepoConfig(text: string): ParsedRepoConfig {
   }
 
   if (raw.branches !== undefined) parseBranches(raw.branches, out);
+  if (raw.lockfiles !== undefined) parseLockfiles(raw.lockfiles, out);
 
-  for (const k of Object.keys(raw)) if (!['commit', 'secrets', 'branches', '$schema'].includes(k)) out.errors.push(tm(`Campo desconhecido: "${k}".`, `Unknown field: "${k}".`));
+  for (const k of Object.keys(raw)) if (!['commit', 'secrets', 'branches', 'lockfiles', '$schema'].includes(k)) out.errors.push(tm(`Campo desconhecido: "${k}".`, `Unknown field: "${k}".`));
   return out;
 }
 

@@ -7,6 +7,8 @@ export * from './status.js';
 export * from './conflicts.js';
 export * from './merge-tool.js';
 export * from './rerere.js';
+export * from './lockfiles-pure.js';
+export * from './lockfiles.js';
 export * from './commit.js';
 export * from './history.js';
 export * from './staging.js';

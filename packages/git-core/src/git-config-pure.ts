@@ -16,6 +16,7 @@ export const GIT_CONFIG_RULES: Record<GitConfigKey, Rule> = {
   'init.defaultBranch': { text: true, check: (v) => (/^[A-Za-z0-9_][A-Za-z0-9_./-]*$/.test(v) && !v.includes('..') && !v.endsWith('/') && !v.endsWith('.lock') ? null : 'branch') },
   'core.autocrlf': { values: ['true', 'input', 'false'] },
   'rerere.enabled': { values: BOOL },
+  'rerere.autoupdate': { values: BOOL },
   'merge.conflictStyle': { values: ['merge', 'diff3', 'zdiff3'] },
   // lista fechada de propósito: o Git executa este valor pelo shell, então a interface não pode gravar um comando qualquer
   'core.editor': { values: ['code --wait', 'codium --wait', 'subl --wait', 'notepad', 'vim', 'nano', 'emacs'] },

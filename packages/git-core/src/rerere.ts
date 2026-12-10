@@ -12,7 +12,7 @@ import { existsSync } from 'node:fs';
 import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import type { RerereState } from './types/ipc.js';
+import type { RerereEntry, RerereOverview, RerereState } from './types/ipc.js';
 import { resolveInsideRepo } from './paths.js';
 import { runGit } from './runner.js';
 
@@ -195,4 +195,138 @@ export async function recordResolutions(repoPath: string): Promise<string[]> {
   const out: string[] = [];
   for (const m of `${r.stderr}\n${r.stdout}`.matchAll(/Recorded resolution for '(.+)'\./g)) out.push(m[1]!);
   return out;
+}
+
+// ---------------------------------------------------------------- gestão (issue #305)
+
+const ID_RE = /^[0-9a-f]{40}$|^[0-9a-f]{64}$/;
+const DAY = 86_400_000;
+const MAX_PREVIEW = 6_000;
+
+/** Os prazos do `git rerere gc` (dias): `gc.rerereResolved` (padrão 60) e `gc.rerereUnresolved` (padrão 15). */
+async function gcDays(repoPath: string): Promise<{ resolved: number; unresolved: number }> {
+  const read = async (key: string, fallback: number) => {
+    const r = await runGit(repoPath, ['config', '--get', key], { check: false });
+    const n = Number.parseInt(r.stdout.trim(), 10);
+    return r.code === 0 && Number.isFinite(n) && n >= 0 ? n : fallback;
+  };
+  const [resolved, unresolved] = await Promise.all([read('gc.rerereResolved', 60), read('gc.rerereUnresolved', 15)]);
+  return { resolved, unresolved };
+}
+
+/** `MERGE_RR`: o Git anota "<id>\t<caminho>" de cada conflito que está acompanhando agora. É o único lugar onde o nome do arquivo aparece. */
+async function currentPaths(repoPath: string): Promise<Map<string, string[]>> {
+  const r = await runGit(repoPath, ['rev-parse', '--git-path', 'MERGE_RR'], { check: false });
+  const file = resolve(repoPath, r.stdout.trim() || '.git/MERGE_RR');
+  // o Git regrava o MERGE_RR (lock + rename); no Windows, ler bem nessa hora dá EBUSY/EPERM: tenta de novo antes de concluir que não há nada
+  let text = '';
+  for (let i = 0; i < 4; i++) {
+    try {
+      text = await readFile(file, 'utf8');
+      break;
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code === 'ENOENT') break;
+      await new Promise((ok) => setTimeout(ok, 60));
+    }
+  }
+  const out = new Map<string, string[]>();
+  for (const rec of text.split('\0')) {
+    const tab = rec.indexOf('\t');
+    if (tab < 0) continue;
+    const id = rec.slice(0, tab).split('.')[0]!; // "<id>.<variante>": o id é hexadecimal, sem ponto
+    out.set(id, [...(out.get(id) ?? []), rec.slice(tab + 1)]);
+  }
+  return out;
+}
+
+async function dirSize(dir: string): Promise<number> {
+  let total = 0;
+  for (const n of await readdir(dir).catch(() => [] as string[])) total += (await stat(join(dir, n)).catch(() => null))?.size ?? 0;
+  return total;
+}
+
+/** A prévia de uma entrada: o diff do conflito (`preimage`) para a resolução (`postimage`) ou, pendente, o próprio conflito. */
+async function entryPreview(repoPath: string, dir: string, resolved: boolean): Promise<string> {
+  const pre = join(dir, 'preimage');
+  if (!resolved) return (await readFile(pre, 'utf8').catch(() => '')).slice(0, MAX_PREVIEW);
+  const r = await runGit(repoPath, ['diff', '--no-index', '--no-color', '--unified=2', '--', pre, join(dir, 'postimage')], { check: false });
+  const body = r.stdout
+    .split('\n')
+    .filter((l) => !/^(diff --git|index |--- |\+\+\+ )/.test(l))
+    .join('\n');
+  return body.length > MAX_PREVIEW ? `${body.slice(0, MAX_PREVIEW)}\n…` : body;
+}
+
+/** As entradas do `rr-cache`, da mais recente para a mais antiga, e quantas a poda apagaria. */
+export async function getRerereOverview(repoPath: string): Promise<RerereOverview> {
+  const [state, auto, cache, days, paths] = await Promise.all([
+    getRerereState(repoPath),
+    runGit(repoPath, ['config', '--type=bool', '--get', 'rerere.autoupdate'], { check: false }),
+    rrCacheDir(repoPath),
+    gcDays(repoPath),
+    currentPaths(repoPath),
+  ]);
+  const now = Date.now();
+  const entries: RerereEntry[] = [];
+  let prunable = 0;
+  for (const id of await readdir(cache).catch(() => [] as string[])) {
+    if (!ID_RE.test(id)) continue;
+    const dir = join(cache, id);
+    const vs = await variants(dir);
+    const resolved = vs.length > 0;
+    const pre = await stat(join(dir, 'preimage')).catch(() => null);
+    const post = resolved ? await stat(join(dir, `postimage${vs[0]}`)).catch(() => null) : null;
+    const at = (post ?? pre)?.mtime;
+    if (!at) continue;
+    // o gc do Git olha o último uso da resolução (postimage) ou, sem resolução, quando o conflito foi gravado (preimage)
+    const used = at.getTime();
+    if (now - used > (resolved ? days.resolved : days.unresolved) * DAY) prunable++;
+    entries.push({
+      id,
+      state: resolved ? 'resolved' : 'pending',
+      paths: paths.get(id) ?? [],
+      at: at.toISOString(),
+      usedAt: new Date(used).toISOString(),
+      size: await dirSize(dir),
+      variants: Math.max(1, vs.length),
+      preview: await entryPreview(repoPath, dir, resolved),
+    });
+  }
+  entries.sort((a, b) => b.usedAt.localeCompare(a.usedAt));
+  return { enabled: state.enabled, local: state.local, autoupdate: auto.code === 0 && auto.stdout.trim() === 'true', entries, prunable, resolvedDays: days.resolved, unresolvedDays: days.unresolved };
+}
+
+/** Esquece as resoluções gravadas pelos ids (só nomes de pasta válidos do `rr-cache`); sem ids, esquece todas. Devolve quantas apagou. */
+export async function forgetRerereEntries(repoPath: string, ids: readonly string[] | null): Promise<number> {
+  const cache = await rrCacheDir(repoPath);
+  const all = (await readdir(cache).catch(() => [] as string[])).filter((id) => ID_RE.test(id));
+  const wanted = ids === null ? all : ids.filter((id) => typeof id === 'string' && ID_RE.test(id) && all.includes(id));
+  let n = 0;
+  for (const id of wanted) {
+    await rm(join(cache, id), { recursive: true, force: true });
+    n++;
+  }
+  return n;
+}
+
+/** `git rerere`: reaplica as resoluções gravadas aos conflitos atuais. Devolve os arquivos que ele resolveu. */
+export async function reapplyRerere(repoPath: string): Promise<string[]> {
+  if (!(await rerereEnabled(repoPath))) return [];
+  const r = await runGit(repoPath, ['rerere'], { check: false });
+  return [...`${r.stderr}\n${r.stdout}`.matchAll(/Resolved '(.+)' using previous resolution\./g)].map((m) => m[1]!);
+}
+
+/** `git rerere gc`: apaga as resoluções velhas. Devolve quantas saíram. */
+export async function pruneRerere(repoPath: string): Promise<number> {
+  const cache = await rrCacheDir(repoPath);
+  const count = async () => (await readdir(cache).catch(() => [] as string[])).filter((id) => ID_RE.test(id)).length;
+  const before = await count();
+  await runGit(repoPath, ['rerere', 'gc'], { check: false });
+  return Math.max(0, before - (await count()));
+}
+
+/** Liga/desliga o `rerere.autoupdate` só neste repositório (o Git já põe no índice o arquivo que ele resolveu). */
+export async function setRerereAutoupdate(repoPath: string, on: boolean): Promise<RerereOverview> {
+  await runGit(repoPath, ['config', '--local', 'rerere.autoupdate', on ? 'true' : 'false']);
+  return getRerereOverview(repoPath);
 }
