@@ -29,7 +29,8 @@ export function mkRepo(root, name, { branch = 'main', files = { 'a.txt': 'um\n' 
   const repo = join(root, name);
   mkdirSync(repo, { recursive: true });
   git(repo, 'init', '-b', 'main');
-  for (const [k, v] of [['user.name', 'T'], ['user.email', 't@e.com'], ['commit.gpgsign', 'false'], ['core.autocrlf', 'false']]) git(repo, 'config', k, v);
+  // core.fsmonitor: com ele ligado na configuração global da máquina, cada repositório de teste deixaria um `git fsmonitor--daemon` vivo depois de apagado
+  for (const [k, v] of [['user.name', 'T'], ['user.email', 't@e.com'], ['commit.gpgsign', 'false'], ['core.autocrlf', 'false'], ['core.fsmonitor', 'false']]) git(repo, 'config', k, v);
   for (const [f, c] of Object.entries(files)) {
     mkdirSync(dirname(join(repo, f)), { recursive: true });
     writeFileSync(join(repo, f), c);

@@ -49,7 +49,7 @@ async function history(n: number, bugAt: number, skips: number[] = []): Promise<
   const repo = realpathSync.native(mkdtempSync(join(tmpdir(), 'gitnexus-bisect-')));
   dirs.push(repo);
   await g(repo, 'init', '-q', '-b', 'main');
-  for (const [k, v] of [['user.email', 't@e.com'], ['user.name', 'T'], ['commit.gpgsign', 'false'], ['core.autocrlf', 'false']]) await g(repo, 'config', k!, v!);
+  for (const [k, v] of [['user.email', 't@e.com'], ['user.name', 'T'], ['commit.gpgsign', 'false'], ['core.autocrlf', 'false'], ['core.fsmonitor', 'false']]) await g(repo, 'config', k!, v!); // sem fsmonitor: não deixa daemon vivo
   let s = '';
   for (let i = 1; i <= n; i++) {
     const status = skips.includes(i) ? 'skip' : i >= bugAt ? 'bug' : 'ok';
