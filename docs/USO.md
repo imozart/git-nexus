@@ -653,12 +653,18 @@ Tema claro: [a mesma sequência](media/interface/ferramentas-detalhe-claro.gif).
 
 ## Resolver conflitos
 
-Quando um merge, rebase, pull, cherry-pick ou revert para por conflitos, a aba **Conflitos** lista os arquivos. Ligue **Configurações › Novo resolvedor de conflitos (experimental)** para usar a tela que mostra **o arquivo como vai ficar**, com a origem de cada linha, e decide **linha a linha**; a tela antiga (versões lado a lado e editor com marcadores) continua disponível desligando a opção.
+Quando um merge, rebase, pull, cherry-pick ou revert para por conflitos, a aba **Conflitos** lista os arquivos. A tela mostra **o arquivo como vai ficar**, com a origem de cada linha, e decide **linha a linha**.
+
+A tela antiga (versões lado a lado e editor com marcadores) continua disponível por duas versões e **será removida na 1.37**:
+
+- **Num arquivo só:** o botão **Resolver com a tela antiga**, acima do arquivo. **Voltar para a tela nova** desfaz.
+- **Em todos:** **Configurações › Conflitos › Usar a tela antiga de conflitos**. Quem já tinha escolhido a tela antiga antes da 1.34 continua nela.
+- **Na primeira vez que você volta,** o app pergunta o motivo. A resposta é opcional e **nada é enviado**: o texto pode ser copiado para uma issue. O app guarda, só neste computador, quantas vezes você voltou, e mostra a conta em Configurações.
 
 ![Resolvedor: conflitos pendentes](media/resolvedor/pendente.png)
 
 - **O resultado em foco:** o arquivo aparece inteiro, como será gravado, e cada conflito é um cartão com a **sua versão** e a **que chega**. A margem de cada linha mostra a origem: **M** (minha), **O** (da origin), **M+O** (das duas), **✎** (digitada à mão) e a cor de quem ainda está **pendente**. A **régua** à direita marca onde estão os conflitos (vermelho: pendente, verde: resolvido) e leva até eles ao clicar; o contador diz "Conflito 2 de 7".
-- **Decidir:** marque as **linhas** que quer (uma caixa por linha) ou use os botões do cartão: **Usar a minha**, **Usar a que chega**, **Usar as duas** (com **Trocar a ordem**), **Nenhuma** e **Editar à mão**. A **prévia do trecho resolvido** mostra exatamente o que será gravado. **Quem mexeu?** mostra o último commit que alterou aquelas linhas, de cada lado. **Marcar como resolvido** só liga quando não resta nenhum conflito pendente e grava o arquivo na mesma codificação e com o mesmo fim de linha em que foi lido (a escolha de LF/CRLF aparece quando as versões divergem, e um fim de linha misto pede confirmação).
+- **Decidir:** marque as **linhas** que quer (uma caixa por linha) ou use os botões do cartão: **Usar a minha**, **Usar a que chega**, **Usar as duas** (com **Trocar a ordem**), **Nenhuma** e **Editar à mão**. Depois de escolher, **Linha em branco: antes · entre as duas · depois** põe ou tira uma linha em branco em volta do trecho, sem editar à mão (o conflito continua "resolvido", não "editado"). A **prévia do trecho resolvido** mostra exatamente o que será gravado. **Quem mexeu?** mostra o último commit que alterou aquelas linhas, de cada lado. **Marcar como resolvido** só liga quando não resta nenhum conflito pendente e grava o arquivo na mesma codificação e com o mesmo fim de linha em que foi lido (a escolha de LF/CRLF aparece quando as versões divergem, e um fim de linha misto pede confirmação).
 
 ![Decidindo linha a linha](media/resolvedor/linha-a-linha.png)
 
@@ -988,7 +994,7 @@ O diálogo tem um **menu lateral** com seis seções (setas para cima e para bai
   Tema claro: [a mesma sequência](media/interface/ferramentas-externas-claro.gif).
 - **Aparência:** **Tema** (lista: Sistema, Escuro ou Claro), **Movimento**, **Fonte da interface** e **Fonte do código** (JetBrains Mono ou Sistema) e **Ligaduras de código** (por exemplo `!==` ou `=>` viram um símbolo só). Uma **pré-visualização** mostra um trecho de código e uma linha de texto com a escolha feita.
 - **Git:** **identidade** (nome e e-mail), **assinatura de commits** (assinar todos, formato OpenPGP, SSH ou X.509, chave), **ao puxar** (merge ou rebase), **nome do ramo inicial** e **quebras de linha** (`core.autocrlf`, com a explicação). Tudo é gravado com o próprio `git config`, no escopo que você escolhe em **Onde gravar**: **Global** ou **Só este repositório** (o da aba ativa); o que o Git mostra no terminal é o que está aqui, e o valor herdado do global aparece como dica. Texto vazio ou **Remover** tira o valor daquele escopo. O e-mail inválido e os demais erros aparecem em um aviso, sem gravar.
-- **Conflitos:** o **novo resolvedor** (experimental), **lembrar resoluções** (`rerere`) e o **estilo dos marcadores** (`merge`, `diff3` ou `zdiff3`).
+- **Conflitos:** **usar a tela antiga** de conflitos (até a 1.37), **lembrar resoluções** (`rerere`) e o **estilo dos marcadores** (`merge`, `diff3` ou `zdiff3`).
 - **Atalhos:** a lista de **todos os comandos** com o atalho de cada um, filtrável. **Alterar** captura a nova combinação (Esc cancela), avisa se outro comando já a usa (ou se é da paleta, `Ctrl+K`) e guarda; vale **na hora**. **Sem atalho** e **Restaurar** (por comando) e **Restaurar todos os atalhos** desfazem. Só valem combinações com Ctrl (Cmd no macOS), Alt ou uma tecla de função, para não atrapalhar a digitação.
 - **Avançado:** abrir a **pasta de dados** e a dos **logs**; **Exportar** e **Importar** as preferências do app (um JSON versionado: idioma, tema, fontes, atalhos…, sem repositórios, credenciais nem a configuração do Git; importar substitui as preferências e recarrega); **Redefinir tudo** (pede confirmação; não mexe em repositórios nem no `git config`).
 

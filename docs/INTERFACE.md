@@ -462,6 +462,16 @@ O mesmo arquivo trava a **tipografia** (bloco `tipografia`): `font-family` e `fo
   - `previsao-selo.test.ts`, para o texto do selo.
   - `merge-previsao.mjs`, para a tela.
 
+## Resolvedor novo como padrão (#299)
+
+- **A preferência:** `conflict-resolver-pref.ts` guarda `gitnexus.newConflictResolver`. Sem valor gravado, vale a tela nova; só um `'0'` gravado (a escolha explícita da tela antiga) mantém a antiga. A regra é `useNewResolver` em `conflict-resolver-core.ts`, que é puro.
+- **Configurações › Conflitos:** a caixa ficou invertida: "Usar a tela antiga de conflitos (será removida na versão 1.37)". A versão está em `OLD_RESOLVER_REMOVED_IN`.
+- **Por arquivo:** `MergeView.vue` guarda os arquivos abertos na tela antiga só enquanto a tela está aberta (`legacyFiles`). O botão "Resolver com a tela antiga" troca só aquele arquivo.
+- **O registro:** cada volta para a tela antiga grava a data em `gitnexus.oldResolverLog` (os últimos 50), fora da exportação de preferências. Na primeira volta, `LegacyResolverDialog.vue` (no `App.vue`) pergunta o motivo. O campo é opcional e nada sai do computador; "Copiar para uma issue" monta o texto com `legacyReport` (motivo, versão e vezes, sem caminho de arquivo).
+- **Linhas em branco "de botão":** `MergeBlankToggles.vue` (um `role="group"` nomeado, com três botões `aria-pressed`) liga a linha em branco **antes** do trecho, **entre** as duas versões e **depois**. No núcleo (`merge-resolver-core.ts`), elas são linhas `typed` vazias em lugares fixos: `blanksOf` as reconhece, `withBlanks` as põe e tira, e `hasTyped` não as conta como digitação. `togglePick` e `swapSides` as mantêm. O cartão fechado mostra o grupo no cabeçalho; aberto, nas ações.
+- **Fica para depois:** remover a tela antiga (`MergeConflictResolver.vue` e o que só ela usa), a preferência e as chaves de texto na 1.37.
+- **Testes:** `conflict-resolver-promotion.test.ts` (migração, registro e linhas em branco), `merge-efficacy.test.ts` (as linhas em branco contam como seleção) e `merge-promocao.mjs` (a tela). `find-bar.mjs` e `find-replace.mjs` gravam a escolha da tela antiga, que é onde testam a busca.
+
 ## Avisos de PR e CI (#313)
 
 - **A regra:** `ci-alerts-core.ts` (puro, sem Vue nem Electron).

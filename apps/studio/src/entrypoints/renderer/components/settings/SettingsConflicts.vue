@@ -1,8 +1,9 @@
 <script setup lang="ts">
-// Configurações > Conflitos: o resolvedor padrão (atual ou o novo, experimental), lembrar resoluções (`rerere`) e o estilo dos marcadores (`merge.conflictStyle`).
+// Configurações > Conflitos: o resolvedor (o novo é o padrão desde a #299; a tela antiga fica por duas versões estáveis), lembrar resoluções (`rerere`) e o estilo dos marcadores (`merge.conflictStyle`).
 // As duas últimas são do `git config` (global); o resolvedor é uma preferência do app.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { newConflictResolver } from '../../conflict-resolver-pref';
+import { legacyUses, newConflictResolver } from '../../conflict-resolver-pref';
+import { OLD_RESOLVER_REMOVED_IN } from '../../conflict-resolver-core';
 import { api, errMsg } from '../../api';
 import { t } from '../../i18n';
 import ComboBox from '../ComboBox.vue';
@@ -48,10 +49,11 @@ const styleOptions = computed(() => [
 <template>
   <div>
     <label class="sd__chk" data-setting="new-resolver">
-      <input v-model="newConflictResolver" type="checkbox" data-testid="settings-new-resolver" />
-      {{ t('settings.newResolver') }}
+      <input type="checkbox" data-testid="settings-old-resolver" :checked="!newConflictResolver" @change="newConflictResolver = !($event.target as HTMLInputElement).checked" />
+      {{ t('settings.oldResolver') }} <span class="sd__muted">({{ t('settings.oldResolverRemoved', { version: OLD_RESOLVER_REMOVED_IN }) }})</span>
     </label>
-    <p class="sd__hint">{{ t('settings.newResolverHint') }}</p>
+    <p class="sd__hint">{{ t('settings.oldResolverHint') }}</p>
+    <p v-if="legacyUses" class="sd__hint" data-testid="settings-legacy-uses">{{ t('settings.oldResolverUses', { n: legacyUses }) }}</p>
 
     <label class="sd__chk sd__chk--gap" data-setting="rerere">
       <input type="checkbox" data-testid="settings-rerere" :checked="rerere" @change="set('rerere.enabled', ($event.target as HTMLInputElement).checked ? 'true' : null)" />

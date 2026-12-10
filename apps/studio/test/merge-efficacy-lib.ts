@@ -3,7 +3,7 @@
 // que chega ou da base) e lista os que exigiram texto digitado, que é o material para melhorar o motor.
 import { execFileSync } from 'node:child_process';
 import { buildMerge, diffHunks, emptyChoices, resolveMerge, splitLines, type MergeModel, type PickedLine } from '@git-nexus/git-core/pure';
-import { deriveChoices, layoutResult } from '../src/entrypoints/renderer/merge-resolver-core';
+import { blanksOf, deriveChoices, layoutResult, withBlanks } from '../src/entrypoints/renderer/merge-resolver-core';
 
 export interface CaseResult {
   commit: string;
@@ -17,6 +17,8 @@ export interface CaseResult {
   unanchored: number;
   /** Conflitos em que o humano só digitou linhas em branco (separador entre os blocos): candidato a melhoria do motor. */
   blankOnly: number;
+  /** Conflitos resolvidos por seleção que usaram as linhas em branco "de botão" do cartão (antes, entre e depois). */
+  withBlank: number;
   /** Primeiras linhas digitadas, para a lista de casos a melhorar. */
   typed: string[];
 }
@@ -32,7 +34,7 @@ export interface Efficacy {
   withMarkers?: number;
 }
 
-type Outcome = { kind: 'selection' } | { kind: 'typed'; typed: string[] } | { kind: 'unanchored' };
+type Outcome = { kind: 'selection'; blank?: boolean } | { kind: 'typed'; typed: string[] } | { kind: 'unanchored' };
 
 /**
  * O que a resolução humana fez em CADA conflito. O arquivo do merge humano pode diferir do merge automático fora dos conflitos (merge com outra base, ajuste
@@ -99,7 +101,12 @@ function outcomes(model: MergeModel, human: string): Outcome[] {
     }
     let best: string[] = [];
     for (const gap of candidates) {
-      const typed = asPicks(gap).filter((x) => x.from === 'typed');
+      const picks = asPicks(gap);
+      // as linhas em branco antes, entre e depois são botões do cartão ("Linha em branco: antes · entre as duas · depois", issue #299), não digitação
+      const { plain, ...blanks } = blanksOf(picks);
+      const usesBlank = blanks.before || blanks.between || blanks.after;
+      if (usesBlank && !plain.some((x) => x.from === 'typed') && JSON.stringify(withBlanks(plain, blanks)) === JSON.stringify(picks)) return { kind: 'selection', blank: true };
+      const typed = picks.filter((x) => x.from === 'typed');
       if (!typed.length) return { kind: 'selection' };
       if (!best.length) best = typed.map((x) => (x.from === 'typed' ? x.text : ''));
     }
@@ -112,7 +119,7 @@ function outcomes(model: MergeModel, human: string): Outcome[] {
 export function measureFile(input: { base: string; mine: string; theirs: string; human: string }, commit = '', file = ''): CaseResult {
   const model = buildMerge({ base: input.base, mine: input.mine, theirs: input.theirs });
   const conflicts = model.conflicts.length;
-  if (!conflicts) return { commit, file, conflicts, bySelection: 0, explained: false, unanchored: 0, blankOnly: 0, typed: [] };
+  if (!conflicts) return { commit, file, conflicts, bySelection: 0, explained: false, unanchored: 0, blankOnly: 0, withBlank: 0, typed: [] };
   const found = outcomes(model, input.human);
   const typed: string[] = [];
   for (const o of found) if (o.kind === 'typed') typed.push(...o.typed.slice(0, 2).map((x) => x.trim().slice(0, 60)));
@@ -124,6 +131,7 @@ export function measureFile(input: { base: string; mine: string; theirs: string;
     explained: deriveChoices(model, input.human) !== null,
     unanchored: found.filter((o) => o.kind === 'unanchored').length,
     blankOnly: found.filter((o) => o.kind === 'typed' && o.typed.every((x) => x.trim() === '')).length,
+    withBlank: found.filter((o) => o.kind === 'selection' && o.blank).length,
     typed,
   };
 }

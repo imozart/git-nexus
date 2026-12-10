@@ -45,7 +45,7 @@ export const SETTINGS_INDEX: readonly SettingMeta[] = [
   { id: 'git-pull', section: 'git', label: 'settings.git.pull', keywords: 'pull puxar rebase merge mesclar ao puxar pull.rebase' },
   { id: 'git-branch', section: 'git', label: 'settings.git.defaultBranch', keywords: 'ramo inicial branch padrão main master init default init.defaultbranch' },
   { id: 'git-crlf', section: 'git', label: 'settings.git.crlf', keywords: 'quebra de linha crlf lf autocrlf windows fim de linha line endings core.autocrlf' },
-  { id: 'new-resolver', section: 'conflicts', label: 'settings.newResolver', keywords: 'resolvedor conflitos merge novo experimental resolver conflicts' },
+  { id: 'new-resolver', section: 'conflicts', label: 'settings.oldResolver', keywords: 'resolvedor conflitos merge tela antiga antigo novo resolver conflicts old legacy screen' },
   { id: 'rerere', section: 'conflicts', label: 'settings.conflicts.rerere', keywords: 'rerere lembrar resoluções reuse recorded resolution conflitos conflicts' },
   { id: 'conflict-style', section: 'conflicts', label: 'settings.conflicts.style', keywords: 'estilo marcadores conflito diff3 zdiff3 base merge.conflictstyle conflict style markers' },
   { id: 'index-mode', section: 'search', label: 'settings.search.mode', keywords: 'índice busca pesquisa automático sempre nunca acelerar index search always never speed' },

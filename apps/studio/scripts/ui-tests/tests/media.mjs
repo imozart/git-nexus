@@ -223,6 +223,8 @@ scenes['stage-por-linha'] = async () => {
 
 // ---------- conflito: lista, três painéis com marcadores, resolvido e confirmação ----------
 scenes.conflito = async () => {
+  // esta cena mostra a tela antiga de conflitos (desde a #299 a nova é a padrão): escolha explícita
+  await t.ev(`localStorage.setItem('gitnexus.newConflictResolver', '0')`);
   const cfg = (timeout) => `export const config = {\n  retries: 3,\n  timeout: ${timeout},\n  baseUrl: 'https://api.exemplo.com',\n};\n`;
   await openDemo('api-cliente', (dir) => {
     const r = mkRepo(DEMO, 'api-cliente', { files: { 'src/config.ts': cfg(5000) } });
@@ -1076,6 +1078,53 @@ scenes.previsao = async () => {
   await choose('docs/leia-me', "Merge de 'docs/leia-me' em 'feat/relatorio-mensal'");
   await frame('previsao', 3);
   await cancel();
+};
+
+// ---------- Resolvedor novo como padrão (#299): a tela nova abre sem preferência, "Linha em branco: entre as duas", a volta para a tela antiga com a pergunta
+// do motivo e a preferência invertida nas Configurações ----------
+scenes['resolvedor-padrao'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  for (const k of ['newConflictResolver', 'oldResolverLog', 'oldResolverAsked', 'mergeView.sideBySide']) await t.ev(`localStorage.removeItem('gitnexus.${k}')`);
+  const rotas = (extra) => ['export const rotas = [', "  '/inicio',", ...extra, '];', ''].join('\n');
+  await openDemo('loja-web', () => {
+    const r = mkRepo(DEMO, 'loja-web', { files: { 'src/rotas.ts': rotas([]) } });
+    git(r, 'checkout', '-qb', 'feat/pedidos');
+    cm(r, 'src/rotas.ts', rotas(["  '/pedidos',", "  '/pedidos/:id',"]), 'feat: rotas de pedidos');
+    git(r, 'checkout', '-q', 'main');
+    cm(r, 'src/rotas.ts', rotas(["  '/clientes',"]), 'feat: rota de clientes');
+    git(r, 'checkout', '-q', 'feat/pedidos');
+    try {
+      git(r, 'merge', 'main');
+    } catch {
+      /* o conflito é o ponto da cena */
+    }
+    return r;
+  });
+  await t.ev(`[...document.querySelectorAll('[data-testid="repo-view-tab"]')].find((b) => /Conflitos/.test(b.textContent))?.click()`);
+  await t.until(`document.querySelector('[data-testid="mr-card"]')`, 15000);
+  await sleep(800);
+  await frame('resolvedor-padrao', 1);
+  const card = `document.querySelector('[data-testid="mr-card"]')`;
+  await t.ev(`${card}.querySelector('[data-testid="mr-use-both"]').click()`);
+  await sleep(400);
+  await t.ev(`${card}.querySelector('[data-testid="mr-blank-between"]').click()`);
+  await sleep(600);
+  await frame('resolvedor-padrao', 2);
+  await t.ev(`document.querySelector('[data-testid="mv-use-legacy"]').click()`);
+  await t.until(`document.querySelector('[data-testid="legacy-dialog"]')`, 8000);
+  await t.ev(`(() => { const e = document.querySelector('[data-testid="legacy-reason"]'); e.value = ${lit('Quis comparar com a tela de antes.')}; e.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await sleep(400);
+  await frame('resolvedor-padrao', 3);
+  await t.ev(`document.querySelector('[data-testid="legacy-close"]').click()`);
+  await sleep(300);
+  await t.ev(`document.querySelector('[data-testid="mv-use-new"]').click()`);
+  await sleep(500);
+  await t.ev(`document.querySelector('[data-testid="settings-open"]').click()`);
+  await t.until(`document.querySelector('[role="dialog"][aria-modal="true"]')`, 5000);
+  await t.ev(`document.querySelector('.sd [data-section="conflicts"]').click()`);
+  await sleep(600);
+  await frame('resolvedor-padrao', 4);
+  await t.key('Escape');
 };
 
 // ---------- Avisos de PR e CI (#313): ligar nas Configurações, o ponto vermelho na aba quando a CI falha, o ponto visto da tela inicial e o clique na notificação ----------

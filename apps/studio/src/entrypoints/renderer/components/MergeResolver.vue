@@ -27,6 +27,7 @@ import {
   type ResultLine,
   type Suggestion,
 } from '@git-nexus/git-core/pure';
+import MergeBlankToggles from './MergeBlankToggles.vue';
 import MergeLines from './MergeLines.vue';
 import ConfirmDialog from './ConfirmDialog.vue';
 import ContextMenu, { type MenuItem } from './ContextMenu.vue';
@@ -40,7 +41,12 @@ import {
   deriveChoices,
   draftSignature,
   emptyHistory,
+  blanksOf,
+  canBlankBetween,
   hasTyped,
+  swapSides,
+  withBlanks,
+  type Blanks,
   isChange,
   layoutResult,
   lineSpan,
@@ -343,12 +349,15 @@ const pendingCount = computed(() => result.value.pending.length);
 const position = computed(() => (activeIdx.value === null ? 0 : conflictNo(activeIdx.value)));
 
 function summary(idx: number): string {
-  const s = summarizePicks(picksOf(idx) ?? []);
+  const b = blanksAt(idx);
+  const blankN = Number(b.before) + Number(b.between) + Number(b.after);
+  const s = summarizePicks(blanksOf(picksOf(idx)).plain);
   const parts = [
     s.mine ? t('mr.sumMine', { n: s.mine }) : '',
     s.theirs ? t('mr.sumTheirs', { n: s.theirs }) : '',
     s.base ? t('mr.sumBase', { n: s.base }) : '',
     s.typed ? t('mr.sumTyped', { n: s.typed }) : '',
+    blankN ? t('mr.sumBlank', { n: blankN }) : '',
   ].filter(Boolean);
   return parts.length ? parts.join(' + ') : t('mr.sumNone');
 }
@@ -405,12 +414,28 @@ function swapOrder(idx: number): void {
   const next = !theirsFirst(picks, swapped.has(idx));
   if (next) swapped.add(idx);
   else swapped.delete(idx);
-  // reordena as linhas já marcadas (só faz diferença quando há linhas dos dois lados)
-  const mine = (picks ?? []).filter((p) => p.from === 'mine');
-  const theirs = (picks ?? []).filter((p) => p.from === 'theirs');
-  const rest = (picks ?? []).filter((p) => p.from !== 'mine' && p.from !== 'theirs');
-  if (picks !== undefined && !rest.length) setPicks(idx, next ? [...theirs, ...mine] : [...mine, ...theirs]);
+  // reordena as linhas já marcadas (só faz diferença quando há linhas dos dois lados); a linha em branco entre eles continua no meio
+  const swappedPicks = picks === undefined ? null : swapSides(picks, next);
+  if (swappedPicks) setPicks(idx, swappedPicks);
   expanded.add(idx);
+}
+
+/** As linhas em branco "de botão" (issue #299) só aparecem numa escolha decidida, com ao menos uma linha e nada digitado. */
+function canBlank(idx: number): boolean {
+  const picks = picksOf(idx);
+  return !!picks && !hasTyped(picks) && blanksOf(picks).plain.length > 0;
+}
+const blanksAt = (idx: number): Blanks => {
+  const { before, between, after } = blanksOf(picksOf(idx));
+  return { before, between, after };
+};
+const canBetween = (idx: number): boolean => canBlankBetween(picksOf(idx) ?? []);
+function toggleBlank(idx: number, key: keyof Blanks): void {
+  const picks = picksOf(idx);
+  if (!picks) return;
+  activeIdx.value = idx;
+  const now = blanksAt(idx);
+  setPicks(idx, withBlanks(picks, { ...now, [key]: !now[key] }));
 }
 
 function startEdit(idx: number): void {
@@ -866,6 +891,7 @@ const explain = computed(() => {
                   <GnButton size="sm" data-testid="mr-use-theirs" @click="preset(idx, 'theirs')">{{ t('mr.useTheirs') }}</GnButton>
                   <GnButton size="sm" data-testid="mr-use-both" @click="preset(idx, 'both', swapped.has(idx))">{{ t('mr.useBoth') }}</GnButton>
                   <GnButton size="sm" data-testid="mr-swap" @click="swapOrder(idx)">{{ t('mr.swapOrder') }}</GnButton>
+                  <MergeBlankToggles v-if="canBlank(idx)" :blanks="blanksAt(idx)" :can-between="canBetween(idx)" :conflict="conflictNo(idx)" @toggle="(k) => toggleBlank(idx, k)" />
                   <GnButton size="sm" data-testid="mr-use-none" @click="preset(idx, 'none')">{{ t('mr.useNone') }}</GnButton>
                   <GnButton size="sm" data-testid="mr-edit" @click="startEdit(idx)">{{ t('mr.edit') }}</GnButton>
                   <GnButton v-if="stateOf(idx) !== 'pending'" size="sm" variant="ghost" tone="warn" data-testid="mr-reopen" @click="setPicks(idx, undefined)">{{ t('mr.reopen') }}</GnButton>
@@ -972,7 +998,9 @@ const explain = computed(() => {
                 <span v-if="suggestionOf(idx)" class="card__tag card__tag--simple" data-testid="mr-simple" :data-kind="suggestionOf(idx)!.kind">{{ t('mr.suggestTag') }}: {{ reasonText(suggestionOf(idx)!) }}</span>
                 <span class="mr__spacer" />
                 <GnButton v-if="suggestionOf(idx)" size="sm" variant="primary" data-testid="mr-suggest" @click="applySuggestion(idx)">{{ t('mr.suggest') }}<GnTooltip :text="suggestionTip(suggestionOf(idx)!)" /></GnButton>
-                <GnButton v-if="stateOf(idx) !== 'pending' && editing !== idx" size="sm" variant="ghost" @click="expanded.has(idx) ? expanded.delete(idx) : expanded.add(idx)">
+                <!-- recolhido: as linhas em branco ficam à mão logo depois de escolher (aberto, elas estão nas ações do cartão) -->
+                <MergeBlankToggles v-if="canBlank(idx) && !expanded.has(idx) && editing !== idx" :blanks="blanksAt(idx)" :can-between="canBetween(idx)" :conflict="conflictNo(idx)" @toggle="(k) => toggleBlank(idx, k)" />
+                <GnButton v-if="stateOf(idx) !== 'pending' && editing !== idx" size="sm" variant="ghost" data-testid="mr-expand" @click="expanded.has(idx) ? expanded.delete(idx) : expanded.add(idx)">
                   {{ expanded.has(idx) ? t('mr.collapse') : t('mr.change') }}
                 </GnButton>
               </header>
@@ -1045,6 +1073,7 @@ const explain = computed(() => {
                     <GnButton size="sm" data-testid="mr-use-theirs" @click="preset(idx, 'theirs')">{{ t('mr.useTheirs') }}</GnButton>
                     <GnButton size="sm" data-testid="mr-use-both" @click="preset(idx, 'both', swapped.has(idx))">{{ t('mr.useBoth') }}</GnButton>
                     <GnButton size="sm" data-testid="mr-swap" @click="swapOrder(idx)">{{ t('mr.swapOrder') }}</GnButton>
+                  <MergeBlankToggles v-if="canBlank(idx)" :blanks="blanksAt(idx)" :can-between="canBetween(idx)" :conflict="conflictNo(idx)" @toggle="(k) => toggleBlank(idx, k)" />
                     <GnButton size="sm" data-testid="mr-use-none" @click="preset(idx, 'none')">{{ t('mr.useNone') }}</GnButton>
                     <GnButton size="sm" data-testid="mr-edit" @click="startEdit(idx)">{{ t('mr.edit') }}</GnButton>
                     <GnButton v-if="stateOf(idx) !== 'pending'" size="sm" variant="ghost" tone="warn" data-testid="mr-reopen" @click="setPicks(idx, undefined)">{{ t('mr.reopen') }}</GnButton>
