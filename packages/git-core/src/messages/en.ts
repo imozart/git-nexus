@@ -164,6 +164,8 @@ const messages: Partial<Record<MessageKey, string>> = {
   'cleanup.group.waiting': 'The server asked to wait (request limit). The app will try again shortly.',
   'cleanup.group.missing': 'The repository folder no longer exists.',
   'cleanup.undo.groupGone': 'Could not find this group cleanup.',
+  'policy.lockfiles.object': '"lockfiles" must be an object.',
+  'policy.lockfiles.regenerate': '"lockfiles.regenerate" must be true or false.',
   'policy.branches.object': '"branches" must be an object.',
   'policy.branches.protected': '"branches.protected" must be a list of up to {max} branch names, without spaces (* matches anything).',
   'groups.err.notGroupsFile': 'This file is not a GitNexus groups export.',

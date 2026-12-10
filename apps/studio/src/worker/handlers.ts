@@ -96,6 +96,14 @@ import {
   setRerereEnabled,
   forgetRecordedResolution,
   recordResolutions,
+  getRerereOverview,
+  forgetRerereEntries,
+  reapplyRerere,
+  pruneRerere,
+  setRerereAutoupdate,
+  getLockfilePlan,
+  regenerateLockfile,
+  acceptLockfile,
   resolvedConflictFiles,
   getOperations,
   getRebasePlan,
@@ -224,10 +232,10 @@ export async function readRepoPolicy(repoPath: string): Promise<RepoPolicyInfo> 
   try {
     text = await readFile(join(repoPath, REPO_CONFIG_FILE), 'utf8');
   } catch {
-    return { found: false, commit: {}, secrets: { ...DEFAULT_SECRETS, ignorePaths: [] }, branches: { protected: [] }, errors: [] };
+    return { found: false, commit: {}, secrets: { ...DEFAULT_SECRETS, ignorePaths: [] }, branches: { protected: [] }, lockfiles: { regenerate: true }, errors: [] };
   }
   const p = parseRepoConfig(text.replace(/^﻿/, ''));
-  return { found: true, commit: p.commit, secrets: p.secrets, branches: p.branches, errors: p.errors };
+  return { found: true, commit: p.commit, secrets: p.secrets, branches: p.branches, lockfiles: p.lockfiles, errors: p.errors };
 }
 
 /** Evento espontâneo do worker que não é resposta a um pedido (lotes e fim de uma busca). */
@@ -958,6 +966,15 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
     setRerereEnabled: (repoPath: string, enabled: boolean) => setRerereEnabled(repoPath, enabled),
     forgetRerere: (repoPath: string, filePath: string) => forgetRecordedResolution(repoPath, filePath),
     recordRerere: (repoPath: string) => recordResolutions(repoPath),
+    getRerereOverview: (repoPath: string) => getRerereOverview(repoPath),
+    forgetRerereEntries: (repoPath: string, ids: unknown) => forgetRerereEntries(repoPath, Array.isArray(ids) ? ids.filter((x): x is string => typeof x === 'string') : null),
+    reapplyRerere: (repoPath: string) => reapplyRerere(repoPath),
+    pruneRerere: (repoPath: string) => pruneRerere(repoPath),
+    setRerereAutoupdate: (repoPath: string, on: boolean) => setRerereAutoupdate(repoPath, on === true),
+    getLockfilePlan: async (repoPath: string, filePath: string) => getLockfilePlan(repoPath, String(filePath), { allowed: (await readRepoPolicy(repoPath)).lockfiles.regenerate }),
+    regenerateLockfile: async (repoPath: string, filePath: string, start: 'ours' | 'theirs') =>
+      regenerateLockfile(repoPath, String(filePath), start === 'theirs' ? 'theirs' : 'ours', { allowed: (await readRepoPolicy(repoPath)).lockfiles.regenerate }),
+    acceptLockfile: (repoPath: string, filePath: string) => acceptLockfile(repoPath, String(filePath)),
     listBranches: (repoPath: string) => listBranches(repoPath),
     compareWithBase: (repoPath: string) => compareWithBase(repoPath),
     getSyncCommits: (repoPath: string) => getSyncCommits(repoPath),

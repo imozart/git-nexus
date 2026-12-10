@@ -7,7 +7,8 @@
 // Cada cena monta um repositório de demonstração em C:\gn-demo (ou /tmp/gn-demo): caminho curto, sem nome de usuário nem dado de cliente, que aparece nas capturas.
 // Janela 1320x760, pt-BR, tema escuro, fonte padrão. Cada quadro vira <cena>-<n>.png em GN_MEDIA_OUT; os GIFs são apresentações desses quadros (3 a 5, de 1,5 a 3 s cada),
 // montadas com `apps/studio/scripts/ui-tests/montar-gifs.py` (Pillow). Veja docs/DESENVOLVIMENTO.md.
-import { mkdirSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readdirSync, rmSync, statSync, utimesSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -1499,6 +1500,122 @@ scenes['busca-git'] = async () => {
   await t.until(`document.querySelector('[data-testid="settings-git-sign-error"]')`, 20000);
   await t.ev(`document.querySelector('[data-testid="settings-git-sign-error"]').scrollIntoView({ block: 'center' })`);
   await frame('busca-git', 5);
+};
+
+// ---------- Lockfile em conflito (#304): o manifesto primeiro, o comando e a confirmação da primeira vez, e o lockfile regenerado com o diff ----------
+scenes['lockfile'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  await t.ev(`localStorage.removeItem('gitnexus.lockfileTrust')`);
+  const npm = (cwd) => {
+    const r = spawnSync('npm', ['install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund'], { cwd, shell: process.platform === 'win32', encoding: 'utf8' });
+    if (r.status !== 0) throw new Error(r.stderr || r.stdout);
+  };
+  const pkg = (deps) => JSON.stringify({ name: 'loja', version: '1.0.0', private: true, dependencies: Object.fromEntries(deps.map((d) => [`@loja/${d}`, `file:./pacotes/${d}`])) }, null, 2) + '\n';
+  const repo = await openDemo('loja-web', (dir) => {
+    const r = mkRepo(DEMO, 'loja-web', { files: { '.gitignore': 'node_modules/\n' } });
+    for (const d of ['carrinho', 'pagamento', 'frete']) {
+      mkdirSync(join(r, 'pacotes', d), { recursive: true });
+      writeFileSync(join(r, 'pacotes', d, 'package.json'), JSON.stringify({ name: `@loja/${d}`, version: '1.0.0' }, null, 2) + '\n');
+    }
+    const step = (deps, msg) => {
+      writeFileSync(join(r, 'package.json'), pkg(deps));
+      npm(r);
+      git(r, 'add', '-A');
+      git(r, 'commit', '-qm', msg);
+    };
+    step(['carrinho'], 'chore: base');
+    git(r, 'checkout', '-qb', 'feat/frete');
+    step(['carrinho', 'frete'], 'feat: cálculo de frete');
+    git(r, 'checkout', '-q', 'main');
+    step(['carrinho', 'pagamento'], 'feat: pagamento');
+    try {
+      git(r, 'merge', 'feat/frete');
+    } catch {
+      /* o conflito é o ponto da cena */
+    }
+    return r;
+  });
+  await t.ev(`[...document.querySelectorAll('[data-testid="repo-view-tab"]')].find((b) => /Conflitos/.test(b.textContent))?.click()`);
+  await t.until(`document.querySelectorAll('[data-testid="mv-file"]').length === 2`, 15000);
+  await t.ev(`[...document.querySelectorAll('[data-testid="mv-file"]')].find((x) => /package-lock/.test(x.textContent)).click()`);
+  await t.until(`document.querySelector('[data-testid="lock-manifest"]')`, 15000);
+  await sleep(600);
+  await frame('lockfile', 1);
+  const merged = JSON.parse(git(repo, 'show', ':2:package.json'));
+  merged.dependencies['@loja/frete'] = 'file:./pacotes/frete';
+  writeFileSync(join(repo, 'package.json'), JSON.stringify(merged, null, 2) + '\n');
+  git(repo, 'add', 'package.json');
+  await t.ev(`[...document.querySelectorAll('.mv__sidehead button')].find((b) => /Recarregar/.test(b.textContent))?.click()`);
+  await t.until(`document.querySelectorAll('[data-testid="mv-file"]').length === 1`, 15000);
+  await t.ev(`document.querySelector('[data-testid="mv-file"]').click()`);
+  await t.until(`document.querySelector('[data-testid="lock-run"]') && !document.querySelector('[data-testid="lock-run"]').disabled`, 15000);
+  await sleep(400);
+  await t.ev(`document.querySelector('[data-testid="lock-run"]').click()`);
+  await t.until(`document.querySelector('[role="alertdialog"]')`, 5000);
+  await frame('lockfile', 2);
+  await t.ev(`[...document.querySelectorAll('[role="alertdialog"] button')].find((b) => /Regenerar/.test(b.textContent)).click()`);
+  await t.until(`document.querySelector('[data-testid="lock-result"]')`, 120000);
+  await sleep(500);
+  await frame('lockfile', 3);
+  await t.ev(`document.querySelector('[data-testid="lock-accept"]').click()`);
+  await t.until(`document.querySelector('[data-testid="mv-done"]')`, 15000);
+  await sleep(500);
+  await frame('lockfile', 4);
+};
+
+// ---------- Resoluções gravadas (#305): a lista do rr-cache com a prévia, podar com a contagem e esquecer todas ----------
+scenes['rerere-gestao'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  await openDemo('precos', () => {
+    const r = mkRepo(DEMO, 'precos', { files: { 'src/precos.ts': 'export const base = 10;\n', 'src/frete.ts': 'export const frete = 5;\n', 'src/taxa.ts': 'export const taxa = 1;\n' } });
+    git(r, 'config', 'rerere.enabled', 'true');
+    const tg = (...a) => {
+      try {
+        git(r, ...a);
+      } catch {
+        /* conflito esperado */
+      }
+    };
+    git(r, 'checkout', '-qb', 'feat/promocao');
+    cm(r, 'src/precos.ts', 'export const base = 8; // promoção\n', 'feat: preço da promoção');
+    writeFileSync(join(r, 'src/frete.ts'), 'export const frete = 0; // frete grátis\n');
+    writeFileSync(join(r, 'src/taxa.ts'), 'export const taxa = 0;\n');
+    git(r, 'commit', '-qam', 'feat: frete grátis');
+    git(r, 'checkout', '-q', 'main');
+    writeFileSync(join(r, 'src/precos.ts'), 'export const base = 12;\n');
+    writeFileSync(join(r, 'src/frete.ts'), 'export const frete = 7;\n');
+    writeFileSync(join(r, 'src/taxa.ts'), 'export const taxa = 2;\n');
+    git(r, 'commit', '-qam', 'feat: reajuste');
+    tg('merge', 'feat/promocao');
+    writeFileSync(join(r, 'src/precos.ts'), 'export const base = 12;\nexport const promocao = 8;\n');
+    writeFileSync(join(r, 'src/frete.ts'), 'export const frete = 7;\nexport const freteGratisAcimaDe = 200;\n');
+    git(r, 'add', 'src/precos.ts', 'src/frete.ts');
+    tg('rerere');
+    git(r, 'merge', '--abort');
+    git(r, 'reset', '-q', '--hard');
+    // uma das resoluções ficou velha: é a que "Podar antigas" apaga
+    const cache = join(r, '.git', 'rr-cache');
+    const old = new Date(Date.now() - 120 * 86400_000);
+    const first = readdirSync(cache).sort()[0];
+    for (const f of readdirSync(join(cache, first))) utimesSync(join(cache, first, f), old, old);
+    return r;
+  });
+  await tool('resoluções gravadas');
+  await t.until(`document.querySelectorAll('[data-testid="rr-entry"]').length >= 2`, 15000);
+  await t.ev(`document.querySelector('[data-testid="rr-entry"][data-state="resolved"] [data-testid="rr-preview-toggle"]').click()`);
+  await sleep(600);
+  await frame('rerere-gestao', 1);
+  await t.ev(`document.querySelector('[data-testid="rr-prune"]').click()`);
+  await t.until(`document.querySelector('[role="alertdialog"]')`, 5000);
+  await frame('rerere-gestao', 2);
+  await t.ev(`[...document.querySelectorAll('[role="alertdialog"] button')].find((b) => /Podar/.test(b.textContent) && !b.hasAttribute('data-cancel')).click()`);
+  await t.until(`document.querySelector('[data-testid="rr-done"]')`, 10000);
+  await sleep(500);
+  await frame('rerere-gestao', 3);
+  await t.ev(`document.querySelector('[data-testid="rr-forget-all"]').click()`);
+  await t.until(`document.querySelector('[role="alertdialog"]')`, 5000);
+  await frame('rerere-gestao', 4);
+  await t.key('Escape');
 };
 
 for (const [name, run] of Object.entries(scenes)) {

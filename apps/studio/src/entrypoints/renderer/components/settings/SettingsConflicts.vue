@@ -9,6 +9,7 @@ import { t } from '../../i18n';
 import ComboBox from '../ComboBox.vue';
 
 const rerere = ref(false);
+const autoupdate = ref(false);
 const style = ref('');
 const error = ref('');
 const saved = ref(false);
@@ -18,6 +19,7 @@ async function load(): Promise<void> {
   try {
     const list = await api.getGitConfig(null);
     rerere.value = list.find((e) => e.key === 'rerere.enabled')?.global === 'true';
+    autoupdate.value = list.find((e) => e.key === 'rerere.autoupdate')?.global === 'true';
     style.value = list.find((e) => e.key === 'merge.conflictStyle')?.global ?? '';
   } catch (e) {
     error.value = errMsg(e);
@@ -26,7 +28,7 @@ async function load(): Promise<void> {
 onMounted(load);
 onBeforeUnmount(() => clearTimeout(timer));
 
-async function set(key: 'rerere.enabled' | 'merge.conflictStyle', value: string | null): Promise<void> {
+async function set(key: 'rerere.enabled' | 'rerere.autoupdate' | 'merge.conflictStyle', value: string | null): Promise<void> {
   error.value = '';
   try {
     await api.setGitConfig(null, 'global', key, value);
@@ -60,6 +62,12 @@ const styleOptions = computed(() => [
       {{ t('settings.conflicts.rerere') }}
     </label>
     <p class="sd__hint">{{ t('settings.conflicts.rerereHint') }}</p>
+
+    <label class="sd__chk" data-setting="rerere-autoupdate">
+      <input type="checkbox" data-testid="settings-rerere-autoupdate" :checked="autoupdate" :disabled="!rerere" @change="set('rerere.autoupdate', ($event.target as HTMLInputElement).checked ? 'true' : null)" />
+      {{ t('settings.conflicts.autoupdate') }}
+    </label>
+    <p class="sd__hint">{{ t('settings.conflicts.autoupdateHint') }}</p>
 
     <div class="sd__field" data-setting="conflict-style">
       <span>{{ t('settings.conflicts.style') }}</span>

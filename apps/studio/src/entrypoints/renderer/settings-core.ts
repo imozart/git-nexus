@@ -47,6 +47,7 @@ export const SETTINGS_INDEX: readonly SettingMeta[] = [
   { id: 'git-crlf', section: 'git', label: 'settings.git.crlf', keywords: 'quebra de linha crlf lf autocrlf windows fim de linha line endings core.autocrlf' },
   { id: 'new-resolver', section: 'conflicts', label: 'settings.oldResolver', keywords: 'resolvedor conflitos merge tela antiga antigo novo resolver conflicts old legacy screen' },
   { id: 'rerere', section: 'conflicts', label: 'settings.conflicts.rerere', keywords: 'rerere lembrar resoluções reuse recorded resolution conflitos conflicts' },
+  { id: 'rerere-autoupdate', section: 'conflicts', label: 'settings.conflicts.autoupdate', keywords: 'rerere autoupdate índice stage resolvido automaticamente index' },
   { id: 'conflict-style', section: 'conflicts', label: 'settings.conflicts.style', keywords: 'estilo marcadores conflito diff3 zdiff3 base merge.conflictstyle conflict style markers' },
   { id: 'index-mode', section: 'search', label: 'settings.search.mode', keywords: 'índice busca pesquisa automático sempre nunca acelerar index search always never speed' },
   { id: 'index-limit', section: 'search', label: 'settings.search.limit', keywords: 'índice limite disco espaço tamanho index disk limit space size' },

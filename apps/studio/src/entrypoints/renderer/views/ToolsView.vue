@@ -13,6 +13,7 @@ import VersionPanel from '../components/tools/VersionPanel.vue';
 import HealthPanel from '../components/tools/HealthPanel.vue';
 import HostingPanel from '../components/tools/HostingPanel.vue';
 import BranchCleanupPanel from '../components/tools/BranchCleanupPanel.vue';
+import RererePanel from '../components/tools/RererePanel.vue';
 import { api } from '../api';
 import { setUnpushed, unpushedTags } from '../tag-remote';
 import { t, type MessageKey } from '../i18n';
@@ -29,6 +30,7 @@ const TOOLS: Record<string, { title: MessageKey; component: Component; optional?
   health: { title: 'tools.health', component: HealthPanel },
   rebase: { title: 'tools.rebase', component: RebasePanel },
   cleanup: { title: 'tools.cleanup', component: BranchCleanupPanel },
+  rerere: { title: 'tools.rerere', component: RererePanel },
   tags: { title: 'tools.tags', component: TagsPanel },
   hosting: { title: 'tools.hosting', component: HostingPanel },
   submodules: { title: 'tools.submodules', component: SubmodulesPanel, optional: 'submodules' },
@@ -39,7 +41,7 @@ const TOOLS: Record<string, { title: MessageKey; component: Component; optional?
 const GROUPS: Array<{ id: string; title: MessageKey; tools: string[] }> = [
   { id: 'undo', title: 'tools.g.undo', tools: ['ops', 'stash'] },
   { id: 'inspect', title: 'tools.g.inspect', tools: ['file', 'health'] },
-  { id: 'rewrite', title: 'tools.g.rewrite', tools: ['rebase', 'tags', 'cleanup'] },
+  { id: 'rewrite', title: 'tools.g.rewrite', tools: ['rebase', 'rerere', 'tags', 'cleanup'] },
   { id: 'integration', title: 'tools.g.integration', tools: ['hosting', 'submodules', 'lfs'] },
   { id: 'publish', title: 'tools.g.publish', tools: ['version'] },
 ];

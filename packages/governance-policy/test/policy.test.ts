@@ -178,3 +178,17 @@ describe('branches protegidas no .gitnexus.json (#297)', () => {
     expect(p.errors.join(' ')).toContain(msg);
   });
 });
+
+describe('lockfiles no .gitnexus.json (#304)', () => {
+  it('sem o campo, o app pode regenerar', () => expect(parseRepoConfig('{}').lockfiles).toEqual({ regenerate: true }));
+  it('o time pode proibir', () => {
+    const p = parseRepoConfig('{"lockfiles":{"regenerate":false}}');
+    expect([p.lockfiles.regenerate, p.errors]).toEqual([false, []]);
+  });
+  it('valor errado vira erro e o padrão continua', () => {
+    const p = parseRepoConfig('{"lockfiles":{"regenerate":"não"}}');
+    expect(p.lockfiles.regenerate).toBe(true);
+    expect(p.errors).toHaveLength(1);
+    expect(parseRepoConfig('{"lockfiles":[]}').errors).toHaveLength(1);
+  });
+});
