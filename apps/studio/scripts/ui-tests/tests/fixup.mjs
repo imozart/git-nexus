@@ -51,7 +51,7 @@ const pickCandidate = (subject) => t.ev(`[...document.querySelectorAll(${lit(P +
 // --- ligar o modo fixup: lista e sugestão ---------------------------------------------------------------------------------------------
 await t.ev(`${tid('fixup-toggle')}.click()`);
 await t.until(`document.querySelectorAll(${lit(P + '[data-testid="fixup-candidate"]')}).length === 2`, 15000);
-t.check('lista só os commits ainda não enviados, do mais novo ao mais antigo', JSON.stringify((await candidates()).map((c) => c.replace('*', ''))) === JSON.stringify(['feat: parte B', 'feat: parte A']), await candidates());
+t.check('lista só os commits ainda não enviados, do mais novo ao mais antigo', JSON.stringify((await candidates()).map((c) => c.replace(/\*$/, ''))) === JSON.stringify(['feat: parte B', 'feat: parte A']), await candidates());
 t.check('sugere e já escolhe o commit que escreveu as linhas alteradas (B)', (await candidates())[0] === 'feat: parte B*' && /Sugerido/.test(await t.text(P + '[data-testid="fixup-suggestion"]')), await candidates());
 t.check('os campos do commit comum somem no fixup! (não leva mensagem)', (await t.count(P + '[data-focus="commit-subject"]')) === 0);
 let b = await submit();

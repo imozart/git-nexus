@@ -48,6 +48,8 @@ describe('apagar com desfazer', () => {
     const summary = await getStashSummary(r, s.ref);
     expect(summary).toMatchObject({ files: 2, added: 2, removed: 1, branch: 'main', message: 'meu trabalho' });
 
+    // o `git stash push` grava um "reset" no HEAD; as datas são em segundos: espera virar o segundo para a ordem não empatar
+    await new Promise((ok) => setTimeout(ok, 1100));
     await dropStash(r, s.ref);
     expect(await listStashes(r)).toEqual([]);
     const ops = await getOperations(r);
