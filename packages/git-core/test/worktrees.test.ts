@@ -22,6 +22,7 @@ import {
   runGit,
   setWorktreeLock,
   suggestWorktreePath,
+  trimTrailingSeparators,
   worktreeFolderName,
 } from '../src/index.js';
 
@@ -75,6 +76,16 @@ describe('parte pura', () => {
     expect(suggestWorktreePath('\\\\wsl$\\Ubuntu\\home\\u\\app', 'pr-7')).toBe('\\\\wsl$\\Ubuntu\\home\\u\\app-pr-7');
     expect(worktreeFolderName('--.a//b..--')).toBe('a-b');
     expect(worktreeFolderName('***')).toBe('worktree');
+  });
+
+  it('tira as barras do fim sem demorar, mesmo com muitas seguidas', () => {
+    expect(trimTrailingSeparators('C:\\a\\b\\/')).toBe('C:\\a\\b');
+    expect(trimTrailingSeparators('/srv/wt')).toBe('/srv/wt');
+    expect(trimTrailingSeparators('///')).toBe('');
+    const t0 = Date.now();
+    expect(trimTrailingSeparators('a' + '/'.repeat(100_000) + 'b')).toBe('a' + '/'.repeat(100_000) + 'b');
+    expect(trimTrailingSeparators('\\'.repeat(100_000))).toBe('');
+    expect(Date.now() - t0).toBeLessThan(200);
   });
 
   it('reconhece o provedor do PR/MR pelo endereço do origin', () => {

@@ -6,7 +6,7 @@ import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:pat
 import { tm } from './messages.js';
 import { runGit } from './runner.js';
 import type { WorktreeAddInput, WorktreeInfo, WorktreeOverview, WorktreeRemovalPreview } from './types/ipc.js';
-import { parseWorktreePorcelain, prRefKind, prRefspec } from './worktrees-pure.js';
+import { parseWorktreePorcelain, prRefKind, prRefspec, trimTrailingSeparators } from './worktrees-pure.js';
 import { parseWslPath } from './wsl.js';
 
 const MAX_PREVIEW = 300;
@@ -39,7 +39,7 @@ function gitPathOf(repoPath: string, appPath: string): string | null {
  * pela parte que existe. Caminhos do WSL ficam como estão (cada consulta ali atravessa a rede da distro).
  */
 function canon(p: string): string {
-  if (parseWslPath(p)) return p.replace(/\//g, '\\').replace(/\\+$/, '');
+  if (parseWslPath(p)) return trimTrailingSeparators(p.replace(/\//g, '\\'));
   let cur = resolve(p);
   const rest: string[] = [];
   for (let i = 0; i < 64; i++) {

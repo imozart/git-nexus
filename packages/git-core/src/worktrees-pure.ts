@@ -62,16 +62,23 @@ export function worktreeFolderName(name: string): string {
   return s.slice(a, b) || 'worktree';
 }
 
+/** Tira as barras (`/` e `\\`) do fim, num laço: sem expressão regular, que com muitas barras seguidas levaria tempo quadrático. */
+export function trimTrailingSeparators(p: string): string {
+  let end = p.length;
+  while (end > 0 && (p[end - 1] === '/' || p[end - 1] === '\\')) end--;
+  return p.slice(0, end);
+}
+
 /**
  * A pasta sugerida para um worktree novo: AO LADO da pasta principal (`../<repo>-<branch>`), ou dentro de `base` quando a pessoa escolheu uma
  * pasta-base nas Configurações. Mantém o separador do caminho de origem (`\` no Windows e no WSL visto do Windows, `/` no resto).
  */
 export function suggestWorktreePath(mainPath: string, name: string, base?: string | null): string {
   const sep = mainPath.includes('\\') ? '\\' : '/';
-  const trimmed = mainPath.replace(/[\\/]+$/, '');
+  const trimmed = trimTrailingSeparators(mainPath);
   const at = Math.max(trimmed.lastIndexOf('\\'), trimmed.lastIndexOf('/'));
   const repoName = at >= 0 ? trimmed.slice(at + 1) : trimmed;
-  const parent = base?.trim() ? base.trim().replace(/[\\/]+$/, '') : at >= 0 ? trimmed.slice(0, at) : '.';
+  const parent = base?.trim() ? trimTrailingSeparators(base.trim()) : at >= 0 ? trimmed.slice(0, at) : '.';
   const baseSep = parent.includes('\\') ? '\\' : parent.includes('/') ? '/' : sep;
   return `${parent}${baseSep}${worktreeFolderName(`${repoName}-${name}`)}`;
 }

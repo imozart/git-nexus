@@ -1,10 +1,11 @@
 // Abrir a pasta de um worktree no GitNexus (#302): cataloga a pasta (o cartão da tela inicial agrupa os worktrees do mesmo repositório, #307) e abre
 // a aba dela. Também tira do catálogo a pasta que deixou de existir (worktree removido ou movido pelo app).
+import { trimTrailingSeparators } from '@git-nexus/git-core/pure';
 import { api } from './api';
 import { useRepositoriesStore } from './stores/repositories';
 import { useWorkspaceStore } from './stores/workspace';
 
-const key = (p: string): string => p.replace(/\//g, '\\').replace(/\\+$/, '').toLowerCase();
+const key = (p: string): string => trimTrailingSeparators(p.replace(/\//g, '\\')).toLowerCase();
 
 /** Cataloga (se preciso) e abre a aba da pasta. */
 export async function openWorktreeFolder(path: string): Promise<void> {

@@ -388,35 +388,6 @@ function jump(h: string): void {
   }
 }
 
-// --- selecionar um commit pedido de fora (o culpado do bisect, #303) --------------------------------------------------------------------------------------------------
-// espera a primeira página e, se o commit não está nela, carrega as próximas (até um limite de tempo); sem achar, avisa em vez de ficar parado
-let seekToken = 0;
-async function seekCommit(hash: string): Promise<void> {
-  const mine = ++seekToken;
-  const until = Date.now() + 15_000;
-  while (Date.now() < until && mine === seekToken) {
-    if (loading.value) {
-      await new Promise((r) => setTimeout(r, 80));
-      continue;
-    }
-    const at = shown.value.findIndex((c) => c.hash === hash);
-    if (at >= 0) return void (await select(at));
-    if (hits.value || !hasMore.value) break;
-    await loadMore();
-    await new Promise((r) => setTimeout(r, 30)); // outra carga em curso faz o loadMore voltar na hora: sem isto o laço giraria em vão
-  }
-  if (mine === seekToken) say('gv.commitNotFound');
-}
-watch(
-  () => ws.graphTarget,
-  (r) => {
-    if (!r || r.repoId !== props.repo.id) return;
-    ws.graphTarget = null;
-    void seekCommit(r.hash);
-  },
-  { immediate: true },
-);
-
 // --- comparar duas revisões (#295) -----------------------------------------------------------------------------------------------------------------------------------------
 const compare = ref<{ base: string; target: string } | null>(null);
 // pedido de fora (seletor de branch, lista de tags): abre a comparação e consome o pedido; `n` no :key do painel refaz a consulta se a comparação já estava aberta
@@ -474,6 +445,35 @@ function say(key: MessageKey): void {
   noteTimer = setTimeout(() => (note.value = ''), 1800);
 }
 onBeforeUnmount(() => clearTimeout(noteTimer));
+
+// --- selecionar um commit pedido de fora (o culpado do bisect, #303) --------------------------------------------------------------------------------------------------
+// espera a primeira página e, se o commit não está nela, carrega as próximas (até um limite de tempo); sem achar, avisa em vez de ficar parado
+let seekToken = 0;
+async function seekCommit(hash: string): Promise<void> {
+  const mine = ++seekToken;
+  const until = Date.now() + 15_000;
+  while (Date.now() < until && mine === seekToken) {
+    if (loading.value) {
+      await new Promise((r) => setTimeout(r, 80));
+      continue;
+    }
+    const at = shown.value.findIndex((c) => c.hash === hash);
+    if (at >= 0) return void (await select(at));
+    if (hits.value || !hasMore.value) break;
+    await loadMore();
+    await new Promise((r) => setTimeout(r, 30)); // outra carga em curso faz o loadMore voltar na hora: sem isto o laço giraria em vão
+  }
+  if (mine === seekToken) say('gv.commitNotFound');
+}
+watch(
+  () => ws.graphTarget,
+  (r) => {
+    if (!r || r.repoId !== props.repo.id) return;
+    ws.graphTarget = null;
+    void seekCommit(r.hash);
+  },
+  { immediate: true },
+);
 async function copyHashOf(c: CommitInfo): Promise<void> {
   await api.copyText(c.hash).catch(() => undefined);
   say('gv.copiedHash');

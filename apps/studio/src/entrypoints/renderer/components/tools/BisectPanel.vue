@@ -20,6 +20,8 @@ import ConfirmDialog from '../ConfirmDialog.vue';
 const props = defineProps<{ repo: RepositoryMeta }>();
 const ws = useWorkspaceStore();
 const st = ref<BisectState | null>(null);
+/** Só a leitura mais recente vale (ver `load`). */
+let seq = 0;
 // a marca já devolve o estado novo: usa na hora (senão Desfazer fica desabilitado até a releitura)
 const actions = useBisectActions(
   () => props.repo,
@@ -70,7 +72,6 @@ const canStart = computed(
 );
 
 // --- leitura do estado -------------------------------------------------------------------------------------------------------------------------------------------
-let seq = 0;
 async function load(): Promise<void> {
   const mine = ++seq;
   try {
