@@ -31,9 +31,10 @@ const g = (cwd: string, ...a: string[]) => runGit(cwd, a, { check: false });
 
 /** Uma pasta-mãe com espaço e acento, com o repositório dentro. */
 async function setup(): Promise<{ base: string; repo: string }> {
-  const base = join(realpathSync.native(mkdtempSync(join(tmpdir(), 'gitnexus-wt-'))), 'pasta com espaço e ação');
+  const tmp = realpathSync.native(mkdtempSync(join(tmpdir(), 'gitnexus-wt-')));
+  dirs.push(tmp); // a pasta temporária inteira, não só a com acento dentro dela
+  const base = join(tmp, 'pasta com espaço e ação');
   mkdirSync(base, { recursive: true });
-  dirs.push(base);
   const repo = join(base, 'app');
   mkdirSync(repo);
   await g(repo, 'init', '-b', 'main');
