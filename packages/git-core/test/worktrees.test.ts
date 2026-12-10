@@ -39,7 +39,7 @@ async function setup(): Promise<{ base: string; repo: string }> {
   const repo = join(base, 'app');
   mkdirSync(repo);
   await g(repo, 'init', '-b', 'main');
-  for (const [k, v] of [['user.email', 't@e.com'], ['user.name', 'T'], ['commit.gpgsign', 'false'], ['core.autocrlf', 'false']]) await g(repo, 'config', k!, v!);
+  for (const [k, v] of [['user.email', 't@e.com'], ['user.name', 'T'], ['commit.gpgsign', 'false'], ['core.autocrlf', 'false'], ['core.fsmonitor', 'false']]) await g(repo, 'config', k!, v!); // sem fsmonitor: não deixa daemon vivo
   writeFileSync(join(repo, 'a.txt'), 'a\n');
   writeFileSync(join(repo, '.gitignore'), 'build/\n');
   await g(repo, 'add', '-A');
