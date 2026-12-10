@@ -8,7 +8,7 @@
 //
 // Variáveis: CHROME_PATH (navegador), GN_UI_OUT (pasta das capturas de tela), GN_UI_APP_PORT / GN_UI_CDP_PORT,
 // GN_UI_SHARD=2/4 (só a parte 2 de 4; é como o CI divide a suíte entre máquinas, ver shard.mjs).
-// Um arquivo que falha é repetido UMA vez (partida a frio de navegador em máquina lenta dá falso negativo); falhou duas vezes, falhou.
+// No CI, um arquivo que falha é repetido UMA vez (partida a frio de navegador em máquina lenta dá falso negativo); na máquina local, não (ver LIMIT_S).
 
 import { spawn } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
@@ -24,6 +24,11 @@ const studio = resolve(here, '..', '..');
 const APP_PORT = Number(process.env.GN_UI_APP_PORT ?? 5199);
 const CDP_PORT = Number(process.env.GN_UI_CDP_PORT ?? 9400);
 const OUT = process.env.GN_UI_OUT ?? join(tmpdir(), 'gitnexus-ui-tests');
+// Limite por arquivo: no CI, folga para máquina lenta e uma repetição; na máquina de quem desenvolve, curto e sem repetir (falhou, falhou).
+// GN_UI_TIMEOUT (segundos) e GN_UI_RETRY=1 mudam isso; GN_UI_VERBOSE=1 mostra cada verificação ao vivo, com o tempo. O teste se encerra 10 s antes, com o relatório do que já passou (ver lib.mjs).
+const CI = !!process.env.CI;
+const LIMIT_S = Number(process.env.GN_UI_TIMEOUT ?? (CI ? 240 : 150));
+const RETRY = CI || process.env.GN_UI_RETRY === '1';
 
 // O git bloqueia submódulos a partir de pastas locais (protocol.file) desde 2022; os testes montam submódulos assim. Vale só para os processos
 // deste teste (o harness e os testes herdam o ambiente), e soma às variáveis GIT_CONFIG_* que já existirem.
@@ -90,15 +95,18 @@ async function runOne({ file, work, harness, dist, browser }) {
     await waitFor(`http://127.0.0.1:${CDP_PORT}/json/version`, 'navegador (CDP)');
 
     const r = await new Promise((done) => {
-      const p = spawn(process.execPath, [join(here, 'tests', file), OUT], { env, stdio: ['ignore', 'pipe', 'pipe'] });
+      const p = spawn(process.execPath, [join(here, 'tests', file), OUT], { env: { ...env, GN_UI_BUDGET_MS: String((LIMIT_S - 10) * 1000) }, stdio: ['ignore', 'pipe', 'pipe'] });
       let out = '';
       let err = '';
       p.stdout.on('data', (d) => (out += d));
-      p.stderr.on('data', (d) => (err += d));
+      p.stderr.on('data', (d) => {
+        err += d;
+        if (process.env.GN_UI_VERBOSE === '1') process.stdout.write(d); // o progresso ao vivo, com o tempo de cada verificação
+      });
       const timer = setTimeout(() => {
         p.kill('SIGKILL');
-        err += '\nTempo esgotado (4 min).';
-      }, 240_000);
+        err += `\nTempo esgotado (${LIMIT_S} s).`;
+      }, LIMIT_S * 1000);
       p.on('close', (code) => {
         clearTimeout(timer);
         done({ code, out, err });
@@ -115,7 +123,7 @@ async function runOne({ file, work, harness, dist, browser }) {
     const bad = Object.entries(report).filter(([, v]) => v !== 'OK');
     const lines = bad.map(([k, v]) => `    ✘ ${k}: ${v}`);
     if (r.code !== 0 || bad.length || !checks) {
-      const tail = (checks ? r.err : `${r.out}\n${r.err}`).trim().split('\n').slice(-8);
+      const tail = (checks ? r.err : `${r.out}\n${r.err}`).trim().split('\n').filter((l) => !l.startsWith('· ')).slice(-8);
       lines.push(...tail.filter(Boolean).map((l) => '    ' + l));
     }
     return { ok: r.code === 0 && !bad.length && checks > 0, checks, lines };
@@ -134,7 +142,8 @@ async function main() {
   const dist = join(studio, 'dist', 'renderer');
   if (!existsSync(join(dist, 'index.html'))) throw new Error('dist/renderer não existe: rode `pnpm --filter @git-nexus/studio build` antes.');
   const filter = process.argv[2];
-  const all = readdirSync(join(here, 'tests')).filter((f) => f.endsWith('.mjs') && (!filter || f.includes(filter))).sort();
+  // "nome.mjs" roda só aquele arquivo; sem a extensão, todos os que têm o trecho no nome
+  const all = readdirSync(join(here, 'tests')).filter((f) => f.endsWith('.mjs') && (!filter || (filter.endsWith('.mjs') ? f === filter : f.includes(filter)))).sort();
   if (!all.length) throw new Error(`Nenhum teste combina com "${filter}".`);
   const shard = parseShard(process.env.GN_UI_SHARD);
   const tests = shard ? splitByTime(all, shard.total)[shard.index - 1].files : all;
@@ -169,7 +178,7 @@ async function main() {
   for (const file of tests) {
     const t0 = Date.now();
     let r = await runOne({ file, work, harness, dist, browser });
-    if (!r.ok) {
+    if (!r.ok && RETRY) {
       console.log(`↻ ${file} falhou; repetindo uma vez (partida a frio dá falso negativo)`);
       for (const l of r.lines) console.log(l); // o motivo da 1ª tentativa também importa: uma falha que só a repetição esconde é instabilidade
       r = await runOne({ file, work, harness, dist, browser });
