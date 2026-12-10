@@ -380,6 +380,38 @@ scenes['grupos'] = async () => {
   await t.ev(`localStorage.removeItem('gitnexus.home')`);
 };
 
+// ---------- Fundamentos do redesenho (#405): tela inicial e tela do repositório, para as capturas de antes e depois ----------
+scenes['fundamentos'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  for (const r of await t.ev('window.gitNexus.getKnownRepositories()')) await t.ev(`window.gitNexus.removeRepository(${lit(r.id)})`);
+  for (const g of (await t.ev('window.gitNexus.getRepoGroups()')).groups) await t.ev(`window.gitNexus.changeRepoGroups({ type: 'delete', id: ${lit(g.id)} })`);
+  await t.ev(`localStorage.setItem('gitnexus.home', JSON.stringify({ sort: 'name', density: 'compact' }))`);
+  mkdirSync(DEMO, { recursive: true });
+  for (const n of ['api-pedidos', 'api-pagamentos', 'loja-web', 'app-celular', 'documentos']) {
+    rmSync(join(DEMO, n), { recursive: true, force: true });
+    const repo = mkRepo(DEMO, n, { files: { 'README.md': `# ${n}\n`, 'src/app.ts': 'export const versao = 1;\n' }, branch: 'main' });
+    if (n === 'loja-web') {
+      for (const [i, msg] of ['feat: carrinho de compras', 'fix: total com desconto', 'docs: como rodar'].entries()) {
+        writeFileSync(join(repo, 'src', 'app.ts'), `export const versao = ${i + 2};\n`);
+        git(repo, 'commit', '-qam', msg);
+      }
+      git(repo, 'branch', 'feat/checkout');
+      writeFileSync(join(repo, 'src', 'app.ts'), 'export const versao = 5;\nexport const frete = 0;\n');
+      writeFileSync(join(repo, 'src', 'frete.ts'), 'export const calcular = () => 0;\n');
+    }
+    await t.ev(`window.gitNexus.addRepositoryPath(${lit(repo)})`);
+  }
+  await reload();
+  await t.until(`document.querySelectorAll('li.repo').length >= 5`, 15000);
+  await t.until(`[...document.querySelectorAll('li.repo')].every((r) => !/carregando/i.test(r.textContent))`, 20000);
+  await frame('fundamentos', 1);
+  await t.ev(`document.querySelector('li.repo[data-repo="loja-web"] .repo__btns button').click()`);
+  await t.until(`document.querySelector('.rv__btns')`, 20000);
+  await sleep(1500);
+  await frame('fundamentos', 2);
+  await t.ev(`localStorage.removeItem('gitnexus.home')`);
+};
+
 // ---------- Arrastar para um grupo e selecionar vários (#307) ----------
 scenes['grupos-arrastar'] = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);

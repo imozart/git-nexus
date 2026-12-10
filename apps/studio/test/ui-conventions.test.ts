@@ -360,6 +360,27 @@ describe('elevação, camadas e foco', () => {
     }
   });
 
+  // #405: as cores vêm da paleta (tokens.scss), nos dois temas. Um hex ou rgb() de cor copiado numa tela não muda com o tema e escapa do teste de
+  // contraste (palette.test.ts). O preto com transparência das sombras e do fundo de overlay tem as regras próprias acima.
+  const LITERAL_COLOR = /#[0-9a-f]{3,8}\b|rgba?\(\s*(?!0\s*,\s*0\s*,\s*0\b)\d+\s*,/gi;
+  it('cor só por token: nenhum hex nem rgb()/rgba() de cor nas telas e no ui-kit, nem como reserva de var() (use var(--gn-*) e color-mix)', () => {
+    for (const f of sources) {
+      const style = styleOf(f.text);
+      const script = noComments(f.text.slice(0, f.text.indexOf('<style') < 0 ? f.text.length : f.text.indexOf('<style')));
+      for (const m of style.matchAll(LITERAL_COLOR)) expect.fail(`${f.rel}: cor literal "${m[0]}" no estilo. Use um token de tokens.scss (docs/INTERFACE.md, Cores).`);
+      for (const m of script.matchAll(/rgba?\(\s*(?!0\s*,\s*0\s*,\s*0\b)\d+\s*,/gi)) expect.fail(`${f.rel}: cor literal "${m[0]}" no script. Use um token de tokens.scss.`);
+    }
+  });
+
+  it('a regra de cor funciona: pega hex, rgb e a reserva de var(), e deixa passar token, color-mix e o preto das sombras', () => {
+    const hits = (s: string) => [...s.matchAll(LITERAL_COLOR)].length;
+    expect(hits('.a { color: #fff; }')).toBe(1);
+    expect(hits('.a { color: var(--gn-warn, #d6a23a); }')).toBe(1);
+    expect(hits('.a { background: rgba(79, 134, 247, 0.12); }')).toBe(1);
+    expect(hits('.a { background: color-mix(in srgb, var(--gn-accent) 12%, transparent); }')).toBe(0);
+    expect(hits('.a { box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); }')).toBe(0);
+  });
+
   it('só o GnDialog declara z-index: var(--gn-z-dialog): nenhuma tela refaz o overlay modal (use o GnDialog)', () => {
     for (const f of sources.filter((x) => x.rel !== 'ui-kit/GnDialog.vue')) {
       expect(styleOf(f.text), `${f.rel}: overlay modal copiado. Use o GnDialog (apps/ui-kit/src/components/GnDialog.vue).`).not.toMatch(/z-index\s*:\s*var\(--gn-z-dialog\)/);

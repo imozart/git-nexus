@@ -581,7 +581,7 @@ onBeforeUnmount(() => {
 .bp__remote { display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 22px; color: var(--gn-muted); font-size: 12.5px; }
 .bp__row {
   min-height: 28px;
-  &--cur { font-weight: 600; color: color-mix(in srgb, var(--gn-accent) 70%, #fff); }
+  &--cur { font-weight: 600; color: var(--gn-t-accent); }
   &--open { background: color-mix(in srgb, var(--gn-accent) 22%, var(--gn-surface-2)); }
 }
 .bp__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; mark { background: color-mix(in srgb, var(--gn-warn) 45%, transparent); color: inherit; border-radius: 2px; } }

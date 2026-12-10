@@ -1006,6 +1006,11 @@ Tema claro: [passo 1](media/interface/uso-passeio-1-claro.png), [passo 5](media/
 
   Tema claro: [a mesma sequência](media/interface/progresso-icone-claro.gif).
 - **Tema escuro, claro ou do sistema:** o seletor **Tema da interface**, ao lado do de idioma, escolhe **Sistema**, **Escuro** ou **Claro**; os mesmos comandos estão na paleta (Ctrl+K, "tema"). Também dá para ajustar tudo no **diálogo de configurações** (seções **Geral**: idioma, verificação automática de atualizações e busca automática; e **Aparência**: tema, fontes e ligaduras), que abre por **Ctrl+,**, pela engrenagem da barra superior ou pelo comando "Abrir as configurações" na paleta, e mostra uma pré-visualização do código e do texto. A troca vale na hora, sem reiniciar, e a escolha fica guardada; "Restaurar padrões" volta ao início. **Sistema** acompanha o tema do Windows, do macOS ou do Linux e muda sozinho quando ele muda. Sem escolha guardada, o app abre no escuro, como sempre foi. As cores do tema claro foram conferidas para o contraste mínimo de 4,5:1 (padrão WCAG AA) em botões, textos, links e linhas do diff; o editor de código também troca de tema.
+- **Cores e texto:** as telas ganharam camadas de cor mais nítidas (moldura, fundo, painel e elevado), tons mais suaves e texto em três níveis de destaque, nos dois temas. Todo texto tem contraste de pelo menos 4,5:1. O texto do app passou de 12 px para 12,5 px; com a fonte "Sistema" continua em 13 px.
+
+  ![Tela inicial e do repositório, antes e depois](media/interface/fundamentos-escuro.gif)
+
+  Tema claro: [antes e depois](media/interface/fundamentos-claro.gif).
 - **Efeito translúcido na faixa de abas:** a faixa de cima mostra um pouco do papel de parede; o resto da tela continua opaco. Vem desligado. Para ligar: **Configurações > Aparência > Efeito translúcido na faixa de abas > Automático**. Vale na hora.
 
   | Sistema | O que acontece |

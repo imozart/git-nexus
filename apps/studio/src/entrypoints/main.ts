@@ -623,7 +623,7 @@ function setMaterial(win: BrowserWindow, state: MaterialState, theme: MaterialTh
   nativeTheme.themeSource = state.active ? theme : 'system';
   if (state.active === materialOn) return;
   materialOn = state.active;
-  win.setBackgroundColor(state.active ? '#00000000' : '#17181b');
+  win.setBackgroundColor(state.active ? '#00000000' : '#16171b');
   if (process.platform === 'win32') win.setBackgroundMaterial(state.active ? 'mica' : 'none');
   else if (process.platform === 'darwin') win.setVibrancy(state.active ? 'sidebar' : null);
   syncTitleBarOverlay(win);
@@ -659,7 +659,7 @@ function createWindow(): void {
     minWidth: 960,
     minHeight: 600,
     title: 'GitNexus',
-    backgroundColor: '#17181b',
+    backgroundColor: '#16171b',
     icon: windowIcon(),
     autoHideMenuBar: true,
     ...titleBarWindowOptions(frameMode, saved.zoom ?? 1, overlayColors),

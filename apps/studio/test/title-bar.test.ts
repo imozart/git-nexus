@@ -19,7 +19,7 @@ describe('titleBarMode', () => {
 
 describe('titleBarWindowOptions', () => {
   it('overlay: barra escondida e botões nativos com as cores e a altura da faixa de abas', () => {
-    expect(titleBarWindowOptions('overlay')).toEqual({ titleBarStyle: 'hidden', titleBarOverlay: { color: '#17181b', symbolColor: '#e3e5e8', height: TITLE_BAR_HEIGHT } });
+    expect(titleBarWindowOptions('overlay')).toEqual({ titleBarStyle: 'hidden', titleBarOverlay: { color: '#16171b', symbolColor: '#e6e8eb', height: TITLE_BAR_HEIGHT } });
   });
   it('a altura do overlay acompanha o zoom da interface', () => {
     expect(overlayHeight(1)).toBe(43);

@@ -409,7 +409,7 @@ function toggle(): void {
 }
 .cbx__opt {
   display: flex; align-items: center; gap: 10px; padding: 6px 10px; color: var(--gn-text); border-radius: 8px; cursor: pointer;
-  &--active { background: rgba(79, 134, 247, 0.18); }
+  &--active { background: color-mix(in srgb, var(--gn-accent) 18%, transparent); }
   &--selected { font-weight: 600; }
   &--disabled { opacity: 0.45; cursor: default; }
 }

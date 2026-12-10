@@ -284,12 +284,12 @@ const KIND_CLASS: Record<DiffRow['kind'], string> = { eq: '', change: 'row--chan
   }
 }
 // diferença atual (navegação ↑/↓)
-.row--cur .no, .row--cur .ctrl { background: rgba(79, 134, 247, 0.35); }
-.row--cur .code:not(.code--empty) { box-shadow: inset 0 1px 0 rgba(79, 134, 247, 0.6), inset 0 -1px 0 rgba(79, 134, 247, 0.6); }
+.row--cur .no, .row--cur .ctrl { background: color-mix(in srgb, var(--gn-accent) 35%, transparent); }
+.row--cur .code:not(.code--empty) { box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gn-accent) 60%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--gn-accent) 60%, transparent); }
 // cores (IntelliJ): alterada = azul, adicionada = verde, removida = vermelho/cinza
-.row--change .code { background: rgba(79, 134, 247, 0.2); }
-.row--add .code:not(.code--empty) { background: rgba(79, 181, 106, 0.22); }
-.row--del .code:not(.code--empty) { background: rgba(239, 106, 98, 0.2); }
+.row--change .code { background: color-mix(in srgb, var(--gn-accent) 20%, transparent); }
+.row--add .code:not(.code--empty) { background: color-mix(in srgb, var(--gn-success) 22%, transparent); }
+.row--del .code:not(.code--empty) { background: color-mix(in srgb, var(--gn-danger) 20%, transparent); }
 .fold {
   display: grid;
   width: 100%;

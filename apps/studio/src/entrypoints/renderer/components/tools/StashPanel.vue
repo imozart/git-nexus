@@ -413,7 +413,7 @@ h3 { margin: 0 0 8px; font-size: 13px; }
 .item {
   padding: 7px 10px; border: 1px solid var(--gn-border); border-radius: var(--gn-radius); cursor: pointer; background: var(--gn-bg);
   &:hover { border-color: var(--gn-accent); }
-  &--on { border-color: var(--gn-accent); background: rgba(79, 134, 247, 0.12); }
+  &--on { border-color: var(--gn-accent); background: color-mix(in srgb, var(--gn-accent) 12%, transparent); }
   &__top { display: flex; align-items: center; gap: 6px; }
   &__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   &__meta { font-size: 11px; margin-top: 2px; }
@@ -421,7 +421,7 @@ h3 { margin: 0 0 8px; font-size: 13px; }
 .files {
   list-style: none; margin: 0; padding: 0; border: 1px solid var(--gn-border); border-radius: var(--gn-radius); max-height: 260px; overflow: auto;
   li { display: flex; align-items: center; gap: 8px; padding: 4px 10px; cursor: pointer; font-size: 12px; &:hover { background: var(--gn-surface-2); } }
-  &__on { background: rgba(79, 134, 247, 0.15); }
+  &__on { background: color-mix(in srgb, var(--gn-accent) 15%, transparent); }
   &__path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--gn-mono); }
   &--pick { max-height: 160px; }
 }

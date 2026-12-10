@@ -55,17 +55,21 @@ describe('tokens de elevação e camadas', () => {
   });
 });
 
-describe('cores do sistema (congeladas: o marco não as altera)', () => {
+// Retrato da paleta da #405 (moldura, fundo, painel, elevado, estados, borda, divisória, texto e tons): mudar uma cor é decisão de projeto, não acidente.
+// O contraste de cada par está em palette.test.ts.
+describe('paleta da #405', () => {
   const DARK: Record<string, string> = {
-    '--gn-bg': '#17181b', '--gn-surface': '#1f2023', '--gn-surface-2': '#2a2c31', '--gn-border': '#34363c', '--gn-text': '#e3e5e8', '--gn-muted': '#9097a1',
-    '--gn-accent': '#4f86f7', '--gn-accent-hover': '#6a9aff', '--gn-accent-solid': '#4473d4', '--gn-accent-solid-hover': '#3d68bf',
-    '--gn-danger': '#ef6a62', '--gn-success': '#4fb56a', '--gn-warn': '#e0a93b', '--gn-radius': '6px',
+    '--gn-chrome': '#111215', '--gn-bg': '#16171b', '--gn-surface': '#1a1c21', '--gn-surface-2': '#22252b', '--gn-hover': '#2a2e35', '--gn-press': '#30343c',
+    '--gn-border': '#363b44', '--gn-divider': '#262a31', '--gn-text': '#e6e8eb', '--gn-text-2': '#b4bac4', '--gn-muted': '#979fab',
+    '--gn-accent': '#7aa5f5', '--gn-accent-solid': '#3f6fd6', '--gn-accent-solid-hover': '#3866c8', '--gn-on-accent': '#ffffff',
+    '--gn-danger': '#e5756f', '--gn-success': '#5fbf85', '--gn-warn': '#d6a54a', '--gn-merge': '#a98bf5', '--gn-teal': '#4fb8b0', '--gn-radius': '6px',
   };
   const LIGHT: Record<string, string> = {
-    '--gn-bg': '#f4f5f7', '--gn-surface': '#ffffff', '--gn-surface-2': '#e9ebef', '--gn-border': '#ced2d9', '--gn-text': '#1f2328', '--gn-muted': '#5a6370',
-    '--gn-accent': '#2a62d1', '--gn-accent-hover': '#1f4fb0', '--gn-accent-solid': '#2a62d1', '--gn-accent-solid-hover': '#234fa8',
-    '--gn-danger': '#c62f2a', '--gn-success': '#1a7f37', '--gn-warn': '#8a5a00', '--gn-on-success': '#ffffff', '--gn-on-warn': '#ffffff', '--gn-on-danger': '#ffffff',
-    '--gn-mix': '#000000', '--gn-diff-add-text': '#14612b', '--gn-diff-del-text': '#a1221d', '--gn-renamed': '#8a3fa3', '--gn-untracked': '#a35a10',
+    '--gn-chrome': '#e9ecf0', '--gn-bg': '#f4f5f7', '--gn-surface': '#ffffff', '--gn-surface-2': '#f3f4f7', '--gn-hover': '#e9ecf1', '--gn-press': '#dfe3e9',
+    '--gn-border': '#d1d6de', '--gn-divider': '#e3e6eb', '--gn-text': '#1d2127', '--gn-text-2': '#4a525e', '--gn-muted': '#576170',
+    '--gn-accent': '#2f63cc', '--gn-accent-solid': '#2f63cc', '--gn-accent-solid-hover': '#2756b4', '--gn-on-accent': '#ffffff',
+    '--gn-danger': '#b8372d', '--gn-success': '#1f7a45', '--gn-warn': '#8a5a00', '--gn-merge': '#7044c7', '--gn-teal': '#16726b',
+    '--gn-on-success': '#ffffff', '--gn-on-warn': '#ffffff', '--gn-on-danger': '#ffffff', '--gn-mix': '#000000',
   };
   it('tema escuro', () => { for (const [n, v] of Object.entries(DARK)) expect(value(dark, n), n).toBe(v); });
   it('tema claro', () => { for (const [n, v] of Object.entries(LIGHT)) expect(value(light, n), n).toBe(v); });

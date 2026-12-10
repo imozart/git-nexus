@@ -883,7 +883,7 @@ watch(() => ws.versions[props.repo.id], () => void refresh());
   // caminho: corta o começo (direção da direita para a esquerda só no contêiner; o texto interno segue a própria direção, então "C:\\Users" não embaralha)
   &__path.gn-btn { min-width: 0; max-width: 100%; justify-content: flex-start; padding: 0 4px; height: 20px; font-family: var(--gn-mono); font-size: 11px; font-weight: 400; color: var(--gn-muted); }
   &__pathtxt { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; bdi { unicode-bidi: plaintext; } }
-  &__copied { font-size: 11px; color: var(--gn-success, #4fb477); min-height: 1em; }
+  &__copied { font-size: 11px; color: var(--gn-success); min-height: 1em; }
   // pela largura do CABEÇALHO (width-core.ts): compacto = só o ícone (o nome continua no `aria-label` e no tooltip); estreito = menu "mais"
   &__head:not([data-band='wide']) &__lbl { display: none; }
   &__head[data-band='narrow'] &__btns { display: none; }
@@ -892,12 +892,12 @@ watch(() => ws.versions[props.repo.id], () => void refresh());
   &__diff:not([data-band='wide']) &__optlbl { display: none; }
   &__diff[data-band='narrow'] &__toolbar :is(.rv__cnt, .stat, .sepv) { display: none; }
   &__diff[data-band='narrow'] &__toolbar .spacer { display: none; }
-  &__error { margin: 0; padding: 6px 14px; color: var(--gn-danger); background: rgba(239, 106, 98, 0.1); white-space: pre-wrap; }
+  &__error { margin: 0; padding: 6px 14px; color: var(--gn-danger); background: color-mix(in srgb, var(--gn-danger) 10%, transparent); white-space: pre-wrap; }
   &__copiedtxt { display: inline-block; white-space: nowrap; }
   &__notices { flex: none; }
   &__notice {
     display: flex; align-items: center; gap: 8px; padding: 5px 14px;
-    background: rgba(79, 134, 247, 0.14); border-bottom: 1px solid var(--gn-border);
+    background: color-mix(in srgb, var(--gn-accent) 14%, transparent); border-bottom: 1px solid var(--gn-border);
     > span { flex: 1; }
   }
   &__main { flex: 1; min-height: 0; display: flex; }

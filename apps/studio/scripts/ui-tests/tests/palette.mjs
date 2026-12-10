@@ -20,7 +20,7 @@ const box = await t.ev(`(() => { const b = document.querySelector('.cp__box'); c
 t.check('a sombra e o raio da caixa são os dos tokens (--gn-shadow-lg, --gn-radius-lg) e ela entra com gn-pop-in', box.shadow === tok.shadow && box.radius === tok.radius && box.anim === 'gn-pop-in', { box, tok });
 t.check('o fundo do overlay é o --gn-backdrop, entra em fade e fica na camada de paleta', box.backdrop === tok.backdrop && box.oanim === 'gn-fade-in' && Number(box.z) === tok.z, { box, tok });
 t.check('o que não muda: largura da caixa (640 px na janela do teste, no máximo) e fundo --gn-surface', box.width <= 640 && box.bg === (await t.ev(`(() => { const p = document.createElement('span'); document.body.appendChild(p); p.style.backgroundColor = 'var(--gn-surface)'; const c = getComputedStyle(p).backgroundColor; p.remove(); return c; })()`)), box);
-t.check('a linha ativa segue com o destaque azul de antes (cor, não mexer)', await t.ev(`(() => { const on = document.querySelector('.cp__item--on'); return !!on && getComputedStyle(on).backgroundColor === 'rgba(79, 134, 247, 0.22)'; })()`));
+t.check('a linha ativa tem o destaque azul do tema (--gn-accent a 22%)', await t.ev(`(() => { const on = document.querySelector('.cp__item--on'); const p = document.createElement('span'); document.body.appendChild(p); p.style.backgroundColor = 'color-mix(in srgb, var(--gn-accent) 22%, transparent)'; const want = getComputedStyle(p).backgroundColor; p.remove(); return !!on && getComputedStyle(on).backgroundColor === want; })()`));
 
 await t.key('Escape');
 await sleep(300);

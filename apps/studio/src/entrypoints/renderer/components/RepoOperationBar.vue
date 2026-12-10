@@ -76,7 +76,7 @@ watch(
 <style scoped lang="scss">
 .opbar {
   overflow: clip; // a faixa entra e sai deslizando por cima (gn-slide)
-  &__err { padding: 6px 14px; color: var(--gn-danger); background: rgba(224, 85, 85, 0.1); border-bottom: 1px solid var(--gn-danger); }
+  &__err { padding: 6px 14px; color: var(--gn-danger); background: color-mix(in srgb, var(--gn-danger) 10%, transparent); border-bottom: 1px solid var(--gn-danger); }
   &__note { padding: 0 14px; font-size: 12px; color: var(--gn-muted); &:empty { display: none; } }
 }
 </style>

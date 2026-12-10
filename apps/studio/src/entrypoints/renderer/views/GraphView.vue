@@ -625,7 +625,7 @@ async function createBranchHere(): Promise<void> {
 <template>
   <div class="gv">
     <header ref="headEl" class="gv__head" :data-band="headBand">
-      <strong class="gv__name">{{ repo.name }}<GnTooltip v-if="headBand !== 'wide'" :text="repo.name" /></strong>
+      <strong class="gv__name">{{ repo.name }}<GnTooltip :text="repo.name" /></strong>
       <span class="muted" :style="waiting && !hits ? { visibility: 'hidden' } : undefined" data-testid="gv-count">{{ hits ? t('gv.results', { n: hits.length }) : counts ? t('gv.commitsOf', { n: counts.count, total: counts.total }) : t('gv.commitsAll', { n: commits.length }) }}{{ !hits && !counts && hasMore ? '+' : '' }}</span>
       <GraphFilters v-model="filter" :repo-path="repo.path" :repo-id="repo.id" />
       <Transition name="gn-list"><span v-if="note" class="gv__note" role="status">{{ note }}</span></Transition>
@@ -857,8 +857,10 @@ async function createBranchHere(): Promise<void> {
   &__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 14px; border-bottom: 1px solid var(--gn-border); white-space: nowrap; }
   &__head:not([data-band='wide']) &__lbl { display: none; }
   &__head[data-band='narrow'] { gap: 6px; }
-  // nome comprido: reticências em vez de empurrar a barra para outra linha (o nome inteiro fica na dica)
-  &__head:not([data-band='wide']) &__name { max-width: 160px; overflow: hidden; text-overflow: ellipsis; }
+  // nome comprido: reticências em vez de empurrar a barra para outra linha (o nome inteiro fica na dica). Também na faixa larga: com o texto
+  // de 12,5 px (#405), um nome longo sozinho passava a barra de 1500 px para duas linhas
+  &__name { max-width: 280px; overflow: hidden; text-overflow: ellipsis; }
+  &__head:not([data-band='wide']) &__name { max-width: 160px; }
   &__note { font-size: 11px; color: var(--gn-success); }
   &__body { flex: 1; min-height: 0; display: flex; &--bottom { flex-direction: column; } }
   &__main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -920,13 +922,13 @@ async function createBranchHere(): Promise<void> {
   &__hash { display: flex; align-items: center; gap: 4px; font-family: var(--gn-mono); font-size: 11.5px; white-space: nowrap; cursor: copy; &:hover { color: var(--gn-text); } }
   &__st { width: 12px; height: 12px; flex-shrink: 0; &--local { color: var(--gn-warn); } }
 }
-.avatar { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 18px; height: 18px; border-radius: 50%; font-size: 9px; font-weight: 700; color: #fff; }
+.avatar { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 18px; height: 18px; border-radius: 50%; font-size: 9px; font-weight: 700; color: var(--gn-on-accent); }
 // chips: o tipo se lê pela FORMA e por um sinal em texto, nunca só pela cor (cheio = local, tracejado = remoto, etiqueta = tag, HEAD em destaque forte)
 .chip {
   display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; max-width: 180px; padding: 0 6px; font-size: 11px; line-height: 17px; border-radius: 999px; border: 1px solid var(--gn-border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   &__ic { width: 11px; height: 11px; font-size: 10px; }
-  &__head { font-size: 9px; font-weight: 800; letter-spacing: 0.04em; padding-right: 3px; border-right: 1px solid rgba(255, 255, 255, 0.5); margin-right: 1px; }
-  &--head { background: var(--gn-accent-solid); border-color: var(--gn-accent-solid); color: #fff; font-weight: 600; }
+  &__head { font-size: 9px; font-weight: 800; letter-spacing: 0.04em; padding-right: 3px; border-right: 1px solid color-mix(in srgb, var(--gn-on-accent) 50%, transparent); margin-right: 1px; }
+  &--head { background: var(--gn-accent-solid); border-color: var(--gn-accent-solid); color: var(--gn-on-accent); font-weight: 600; }
   &--local { background: color-mix(in srgb, var(--gn-accent) 18%, transparent); border-color: var(--gn-accent); color: var(--gn-text); }
   &--remote { background: transparent; border-style: dashed; border-color: var(--gn-muted); color: var(--gn-muted); }
   &--tag { background: color-mix(in srgb, var(--gn-warn) 16%, transparent); border-color: var(--gn-warn); color: var(--gn-text); }

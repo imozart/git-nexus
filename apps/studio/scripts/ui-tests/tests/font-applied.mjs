@@ -27,7 +27,7 @@ await t.ev(`(() => {
 // 1. padrão: JetBrains Mono em tudo, sem ligaduras
 const isJb = (v) => /^"?JetBrains Mono"?/.test(v ?? '');
 t.check('o corpo usa a JetBrains Mono', isJb(await t.ev(`getComputedStyle(document.body).fontFamily`)), await t.ev(`getComputedStyle(document.body).fontFamily`));
-t.check('corpo em 12px com entrelinha 1,5 (18px)', (await t.ev(`getComputedStyle(document.body).fontSize`)) === '12px' && (await t.ev(`getComputedStyle(document.body).lineHeight`)) === '18px');
+t.check('corpo em 12,5px com entrelinha 1,5 (18,75px)', (await t.ev(`getComputedStyle(document.body).fontSize`)) === '12.5px' && (await t.ev(`getComputedStyle(document.body).lineHeight`)) === '18.75px');
 for (const id of ['p-kbd', 'p-code', 'p-pre', 'p-samp']) t.check(`<${id.slice(2)}> usa a JetBrains Mono`, isJb(await css('#' + id, 'fontFamily')), await css('#' + id, 'fontFamily'));
 t.check('ligaduras desligadas por padrão', (await t.ev(`getComputedStyle(document.body).fontVariantLigatures`)) === 'none');
 t.check('o <kbd> real do app (barra superior ou paleta) também usa a JetBrains Mono', await (async () => {

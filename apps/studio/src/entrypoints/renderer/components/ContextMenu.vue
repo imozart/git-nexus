@@ -114,9 +114,9 @@ onBeforeUnmount(() => {
     color: var(--gn-text);
     font: inherit;
     cursor: pointer;
-    &:hover:not(:disabled) { background: var(--gn-accent); color: #fff; }
+    &:hover:not(:disabled) { background: var(--gn-accent-solid); color: var(--gn-on-accent); }
     &:disabled { opacity: 0.4; cursor: default; }
-    &--danger { color: var(--gn-danger); &:hover:not(:disabled) { background: var(--gn-danger); color: #fff; } }
+    &--danger { color: var(--gn-danger); &:hover:not(:disabled) { background: var(--gn-danger); color: var(--gn-on-danger); } }
   }
 }
 /* em grade (a lista de emojis): cada item é uma casa quadrada, com o símbolo maior */

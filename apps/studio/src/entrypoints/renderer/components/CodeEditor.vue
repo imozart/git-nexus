@@ -94,10 +94,10 @@ const themeSlot = new Compartment();
 const baseTheme = EditorView.theme({
   '&': { height: '100%', fontSize: '12.5px' },
   '.cm-scroller': { fontFamily: 'var(--gn-mono)', overflow: 'auto' },
-  '.cm-cf-marker': { backgroundColor: 'rgba(224,169,59,0.25)', color: 'var(--gn-warn)' },
-  '.cm-cf-ours': { backgroundColor: 'rgba(79,181,106,0.13)' },
-  '.cm-cf-base': { backgroundColor: 'rgba(144,151,161,0.13)' },
-  '.cm-cf-theirs': { backgroundColor: 'rgba(79,134,247,0.15)' },
+  '.cm-cf-marker': { backgroundColor: 'color-mix(in srgb, var(--gn-warn) 25%, transparent)', color: 'var(--gn-warn)' },
+  '.cm-cf-ours': { backgroundColor: 'color-mix(in srgb, var(--gn-success) 13%, transparent)' },
+  '.cm-cf-base': { backgroundColor: 'color-mix(in srgb, var(--gn-muted) 13%, transparent)' },
+  '.cm-cf-theirs': { backgroundColor: 'color-mix(in srgb, var(--gn-accent) 15%, transparent)' },
   // busca no arquivo: todas as ocorrências com fundo e contorno; a atual com contorno mais grosso (não depende só da cor)
   '.cm-gn-find': { backgroundColor: 'color-mix(in srgb, var(--gn-warn) 32%, transparent)', borderRadius: '2px', boxShadow: '0 0 0 1px color-mix(in srgb, var(--gn-warn) 70%, transparent)' },
   '.cm-gn-find-current': { backgroundColor: 'color-mix(in srgb, var(--gn-accent) 38%, transparent)', boxShadow: '0 0 0 2px var(--gn-accent)' },

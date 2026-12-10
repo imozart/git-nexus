@@ -16,10 +16,11 @@ describe('tokens de fonte', () => {
     expect(decl(darkBlock, 'gn-font-mono-system')).toBe("ui-monospace, 'Cascadia Code', Consolas, 'Courier New', monospace");
   });
 
-  it('o padrão é a JetBrains Mono em tudo, 12px, entrelinha 1,5 e ligaduras desligadas', () => {
+  it('o padrão é a JetBrains Mono em tudo, 12,5px (o texto da escala), entrelinha 1,5 e ligaduras desligadas', () => {
     expect(decl(darkBlock, 'gn-font-ui')).toBe('var(--gn-font-jetbrains)');
     expect(decl(darkBlock, 'gn-font-code')).toBe('var(--gn-font-jetbrains)');
-    expect(decl(darkBlock, 'gn-font-size')).toBe('12px');
+    expect(decl(darkBlock, 'gn-font-size')).toBe('12.5px');
+    expect(decl(darkBlock, 'gn-fs-body')).toBe('12.5px');
     expect(decl(darkBlock, 'gn-line')).toBe('1.5');
     expect(decl(darkBlock, 'gn-ligatures')).toBe('none');
   });
@@ -57,24 +58,6 @@ describe('corpo e elementos de código', () => {
   });
   it('nenhuma fonte literal no corpo: sem Segoe UI fora da definição do token', () => {
     expect(body).not.toMatch(/Segoe|system-ui|monospace/);
-  });
-});
-
-describe('cores intactas', () => {
-  it('os valores de cor do tema escuro continuam os mesmos', () => {
-    const expected: Record<string, string> = {
-      'gn-bg': '#17181b', 'gn-surface': '#1f2023', 'gn-surface-2': '#2a2c31', 'gn-border': '#34363c', 'gn-text': '#e3e5e8', 'gn-muted': '#9097a1',
-      'gn-accent': '#4f86f7', 'gn-accent-hover': '#6a9aff', 'gn-accent-solid': '#4473d4', 'gn-accent-solid-hover': '#3d68bf', 'gn-danger': '#ef6a62',
-      'gn-success': '#4fb56a', 'gn-warn': '#e0a93b', 'gn-diff-add-text': '#8fd7a1', 'gn-diff-del-text': '#f0a09a', 'gn-renamed': '#c678dd', 'gn-untracked': '#d99a54',
-    };
-    for (const [k, v] of Object.entries(expected)) expect(decl(darkBlock, k), k).toBe(v);
-  });
-  it('os valores de cor do tema claro continuam os mesmos', () => {
-    const expected: Record<string, string> = {
-      'gn-bg': '#f4f5f7', 'gn-surface': '#ffffff', 'gn-surface-2': '#e9ebef', 'gn-border': '#ced2d9', 'gn-text': '#1f2328', 'gn-muted': '#5a6370',
-      'gn-accent': '#2a62d1', 'gn-danger': '#c62f2a', 'gn-success': '#1a7f37', 'gn-warn': '#8a5a00',
-    };
-    for (const [k, v] of Object.entries(expected)) expect(decl(lightBlock, k), k).toBe(v);
   });
 });
 

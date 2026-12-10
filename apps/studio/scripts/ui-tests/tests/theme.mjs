@@ -24,7 +24,7 @@ const media = (scheme) => t.send('Emulation.setEmulatedMedia', { features: [{ na
 // 1. padrão: escuro, como sempre foi
 await reload();
 t.check('sem escolha guardada, o tema é o escuro', (await dataTheme()) === 'dark', await dataTheme());
-t.check('fundo escuro (#17181b)', (await bodyBg()) === 'rgb(23, 24, 27)', await bodyBg());
+t.check('fundo escuro (#16171b)', (await bodyBg()) === 'rgb(22, 23, 27)', await bodyBg());
 t.check('o seletor de tema existe ao lado do de idioma', (await t.count('[data-testid="theme-picker"]')) === 1);
 await t.shot('theme-escuro');
 
@@ -39,7 +39,7 @@ await t.ev(`[...document.querySelectorAll('.cbx__opt')].find((e) => e.textConten
 await sleep(500);
 t.check('escolher Claro aplica data-theme=light na hora', (await dataTheme()) === 'light', await dataTheme());
 t.check('fundo claro (#f4f5f7)', (await bodyBg()) === 'rgb(244, 245, 247)', await bodyBg());
-t.check('o texto escurece (#1f2328)', (await t.ev(`getComputedStyle(document.body).color`)) === 'rgb(31, 35, 40)');
+t.check('o texto escurece (#1d2127)', (await t.ev(`getComputedStyle(document.body).color`)) === 'rgb(29, 33, 39)');
 t.check('os campos e barras nativas passam para o esquema claro', (await t.ev(`getComputedStyle(document.documentElement).colorScheme`)) === 'light');
 t.check('a escolha fica guardada', (await t.ev(`localStorage.getItem('gitnexus.theme')`)) === 'light');
 t.check('o botão do seletor mostra Claro', ((await t.text('[data-testid="theme-picker"] .cbx__btn')) ?? '').includes('Claro'));
@@ -58,7 +58,7 @@ const cmds = await t.ev(`[...document.querySelectorAll('.cp__list [role="option"
 t.check('a paleta oferece Sistema e Escuro (e não o tema atual)', cmds.some((x) => x.includes('Tema da interface: Escuro')) && cmds.some((x) => x.includes('Tema da interface: Sistema')) && !cmds.some((x) => x.includes('Tema da interface: Claro')), cmds);
 await t.ev(`[...document.querySelectorAll('.cp__list [role="option"], .cp__list .cp__item')].find((e) => e.textContent.includes('Tema da interface: Escuro'))?.click()`);
 await sleep(500);
-t.check('o comando troca para o escuro', (await dataTheme()) === 'dark' && (await bodyBg()) === 'rgb(23, 24, 27)');
+t.check('o comando troca para o escuro', (await dataTheme()) === 'dark' && (await bodyBg()) === 'rgb(22, 23, 27)');
 
 // 5. "Sistema" acompanha o sistema ao vivo
 await t.ev(`localStorage.setItem('gitnexus.theme', 'system')`);
@@ -67,7 +67,7 @@ await reload();
 t.check('Sistema com o sistema claro: claro', (await dataTheme()) === 'light', await dataTheme());
 await media('dark');
 await sleep(500);
-t.check('o sistema muda para escuro: a interface acompanha sem recarregar', (await dataTheme()) === 'dark' && (await bodyBg()) === 'rgb(23, 24, 27)', await dataTheme());
+t.check('o sistema muda para escuro: a interface acompanha sem recarregar', (await dataTheme()) === 'dark' && (await bodyBg()) === 'rgb(22, 23, 27)', await dataTheme());
 await media('light');
 await sleep(500);
 t.check('e de volta para claro', (await dataTheme()) === 'light');

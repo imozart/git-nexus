@@ -108,7 +108,7 @@ onMounted(async () => {
   }
   &__actions { display: flex; align-items: center; gap: 8px; }
   &__body { display: grid; gap: 8px; align-content: start; padding: 14px 20px 18px; overflow: auto; }
-  &__err { color: var(--gn-danger, #e5646b); }
+  &__err { color: var(--gn-danger); }
 }
 .muted { color: var(--gn-muted); }
 // cada versão é um cartão (o mesmo desenho das linhas da aba Repositórios): fundo, contorno, cantos arredondados e destaque ao passar o mouse e quando aberto

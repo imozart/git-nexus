@@ -35,7 +35,7 @@ t.check('overlay: as abas, o botão Comandos e a engrenagem e os seletores de te
 t.check('overlay: sem os botões nativos (navegador comum) não sobra margem à direita, nem à esquerda', (await style('.core__top', 'padding-right')) === '0px' && (await style('.core__top', 'padding-left')) === '0px');
 t.check('overlay: a faixa mantém os 43 px que o overlay dos botões usa', Math.round(await t.ev(`document.querySelector('.core__top').getBoundingClientRect().height`)) === 43);
 const first = await calls();
-t.check('overlay: as cores do tema escuro foram enviadas ao abrir (#17181b e #e3e5e8)', first.length >= 1 && first.at(-1).color === '#17181b' && first.at(-1).symbolColor === '#e3e5e8', first);
+t.check('overlay: as cores do tema escuro foram enviadas ao abrir (#16171b e #e6e8eb)', first.length >= 1 && first.at(-1).color === '#16171b' && first.at(-1).symbolColor === '#e6e8eb', first);
 
 // 3. o overlay acompanha a troca de tema, na hora e sem recarregar
 await t.ev(`localStorage.setItem('gitnexus.theme', 'system')`);
@@ -45,10 +45,10 @@ const before = (await calls()).length;
 await emulate('light');
 await t.until(`window.__titleBarCalls.length > ${before}`, 8000).catch(() => undefined);
 const light = (await calls()).at(-1);
-t.check('overlay: ao ir para o tema claro enviam-se as cores do claro (#f4f5f7 e #1f2328), sem recarregar', light?.color === '#f4f5f7' && light?.symbolColor === '#1f2328', await calls());
+t.check('overlay: ao ir para o tema claro enviam-se as cores do claro (#f4f5f7 e #1d2127), sem recarregar', light?.color === '#f4f5f7' && light?.symbolColor === '#1d2127', await calls());
 await emulate('dark');
-await t.until(`window.__titleBarCalls.at(-1).color === '#17181b'`, 8000).catch(() => undefined);
-t.check('overlay: e de volta ao escuro', (await calls()).at(-1)?.color === '#17181b', await calls());
+await t.until(`window.__titleBarCalls.at(-1).color === '#16171b'`, 8000).catch(() => undefined);
+t.check('overlay: e de volta ao escuro', (await calls()).at(-1)?.color === '#16171b', await calls());
 await t.ev(`localStorage.removeItem('gitnexus.theme')`);
 await emulate('no-preference');
 

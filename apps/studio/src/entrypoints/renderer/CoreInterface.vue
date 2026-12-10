@@ -195,7 +195,7 @@ const tabs = computed<GnTab[]>(() =>
   &__view { height: 100%; overflow: auto; }
   &__foot { display: flex; align-items: center; gap: 10px; padding: 3px 10px; background: var(--gn-bg); border-top: 1px solid var(--gn-border); font-size: 12px; color: var(--gn-muted); }
   &__file { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  &__encwarn { color: var(--gn-warn, #d6a23a); }
+  &__encwarn { color: var(--gn-warn); }
 }
 @keyframes upd-busy { from { margin-left: 0; } to { margin-left: 65%; } }
 .upd {
@@ -204,15 +204,15 @@ const tabs = computed<GnTab[]>(() =>
   flex-wrap: wrap;
   gap: 8px 10px;
   padding: 7px 14px;
-  background: rgba(79, 134, 247, 0.16);
+  background: color-mix(in srgb, var(--gn-accent) 16%, transparent);
   border-bottom: 1px solid var(--gn-accent);
   font-size: 13px;
   &--info { background: var(--gn-surface-2); border-bottom-color: var(--gn-border); color: var(--gn-muted); }
-  &--error { background: rgba(229, 100, 107, 0.14); border-bottom-color: var(--gn-danger, #e5646b); word-break: break-all; }
+  &--error { background: color-mix(in srgb, var(--gn-danger) 14%, transparent); border-bottom-color: var(--gn-danger); word-break: break-all; }
   &__cur { color: var(--gn-muted); }
   &__sp { flex: 1; }
-  &__err { color: var(--gn-danger, #e5646b); }
-  &__ok { color: var(--gn-success, #4fb477); }
+  &__err { color: var(--gn-danger); }
+  &__ok { color: var(--gn-success); }
   &__prog { display: inline-flex; align-items: center; gap: 8px; }
   &__bar { display: inline-block; width: 140px; height: 6px; background: var(--gn-border); border-radius: 3px; overflow: hidden; }
   &__fill { display: block; height: 100%; background: var(--gn-accent); transition: width var(--gn-motion-slow); }
