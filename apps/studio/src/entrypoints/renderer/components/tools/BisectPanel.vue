@@ -19,12 +19,19 @@ import ConfirmDialog from '../ConfirmDialog.vue';
 
 const props = defineProps<{ repo: RepositoryMeta }>();
 const ws = useWorkspaceStore();
-const actions = useBisectActions(() => props.repo);
-
 const st = ref<BisectState | null>(null);
+// a marca já devolve o estado novo: usa na hora (senão Desfazer fica desabilitado até a releitura)
+const actions = useBisectActions(
+  () => props.repo,
+  (s) => {
+    seq++; // uma releitura que já estava a caminho traria o estado de antes da marca
+    st.value = s;
+  },
+);
 const refs = ref<BranchList | null>(null);
 const error = ref('');
-const note = ref('');
+/** Um aviso só, o mais recente: o do painel (começou, copiou) e o das marcas (feitas aqui ou na faixa) se substituem. */
+const note = actions.note;
 const starting = ref(false);
 /** O começo foi recusado por alterações não commitadas: oferece guardar num stash. */
 const dirty = ref(false);
@@ -78,17 +85,31 @@ async function load(): Promise<void> {
 const running = computed(() => !!st.value?.run?.running);
 const finished = computed(() => !!st.value?.culprit || !!st.value?.ambiguous.length);
 /** Enquanto a automática roda, relê o andamento (a saída vem passo a passo). */
-let poll: ReturnType<typeof setInterval> | undefined;
+// Uma releitura por vez, a próxima só depois de a anterior voltar: num intervalo fixo, num repositório em que ler o estado leva mais que o
+// intervalo, cada leitura descartaria a anterior (ver `seq`) e o painel nunca mudaria, além de empilhar trabalho no Git durante os passos.
+let polling = false;
+let alive = true;
+async function pollRun(): Promise<void> {
+  if (polling) return;
+  polling = true;
+  try {
+    while (alive && running.value) {
+      await new Promise((r) => setTimeout(r, 600));
+      if (alive) await load();
+    }
+  } finally {
+    polling = false;
+  }
+}
 watch(
   running,
   (on) => {
-    clearInterval(poll);
-    if (on) poll = setInterval(() => void load(), 600);
+    if (on) void pollRun();
     else if (st.value?.run) ws.bump(props.repo.id); // terminou: a faixa e as telas do repositório acompanham
   },
   { immediate: true },
 );
-onBeforeUnmount(() => clearInterval(poll));
+onBeforeUnmount(() => (alive = false));
 
 /** O grafo pediu "Achar o commit que quebrou" a partir de um commit: ele é o ruim. */
 function applyTarget(): void {
@@ -106,6 +127,7 @@ onMounted(async () => {
   }
 });
 watch(() => ws.toolsTarget, applyTarget);
+
 watch(() => props.repo.id, load);
 watch(() => ws.versions[props.repo.id], () => void load());
 
@@ -194,7 +216,7 @@ const stoppedText = computed(() => {
     <p class="bs__intro">{{ t('bs.intro') }}</p>
     <p v-if="error" class="bs__err" role="alert" data-testid="bs-error">{{ error }}</p>
     <p v-if="actions.error.value" class="bs__err" role="alert">{{ actions.error.value }}</p>
-    <p class="bs__ok" role="status" data-testid="bs-note">{{ note || actions.note.value }}</p>
+    <p class="bs__ok" role="status" data-testid="bs-note">{{ note }}</p>
 
     <!-- 1. começar -->
     <form v-if="st && !st.active" class="bs__form" data-testid="bs-form" @submit.prevent="start()">

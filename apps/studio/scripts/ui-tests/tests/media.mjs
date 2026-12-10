@@ -1720,6 +1720,94 @@ scenes['stash-recuperar'] = async () => {
   await t.key('Escape');
 };
 
+// ---------- Worktrees (#302): a lista com o estado de cada pasta, o novo worktree, a prévia da remoção e o seletor de branch ----------
+scenes['worktrees'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  const extra = [join(DEMO, 'loja-hotfix'), join(DEMO, 'loja-revisao-pr-42'), join(DEMO, 'loja-feat-checkout')];
+  for (const d of extra) rmSync(d, { recursive: true, force: true });
+  const repo = await openDemo('loja', () => {
+    const r = mkRepo(DEMO, 'loja', { files: { 'src/carrinho.ts': 'export const itens = [];\n', '.gitignore': 'dist/\n' } });
+    git(r, 'branch', 'hotfix/frete');
+    git(r, 'branch', 'revisao/pr-42');
+    git(r, 'worktree', 'add', '-q', extra[0], 'hotfix/frete');
+    git(r, 'worktree', 'add', '-q', extra[1], 'revisao/pr-42');
+    writeFileSync(join(extra[0], 'src/carrinho.ts'), 'export const itens = [];\nexport const frete = 0;\n');
+    git(r, 'worktree', 'lock', '--reason', 'disco externo', extra[1]);
+    return r;
+  });
+  await tool('ferramentas: worktrees');
+  await t.until(`document.querySelectorAll('[data-testid="wt-item"]').length === 3`, 15000);
+  await sleep(500);
+  await frame('worktrees', 1);
+  await t.ev(`document.querySelector('[data-testid="wt-new"]').click()`);
+  await t.until(`document.querySelector('[data-testid="wt-add-name"]')`, 8000);
+  await t.ev(`(() => { const i = document.querySelector('[data-testid="wt-add-name"]'); i.value = 'feat/checkout'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await t.until(`!document.querySelector('[data-testid="wt-add-go"]').disabled`, 8000);
+  await sleep(400);
+  await frame('worktrees', 2);
+  await t.key('Escape');
+  await sleep(300);
+  await t.ev(`[...document.querySelectorAll('[data-testid="wt-item"]')].find((e) => e.dataset.branch === 'hotfix/frete').querySelector('[data-testid="wt-remove"]').click()`);
+  await t.until(`document.querySelector('[data-testid="wt-rm-list"]')`, 8000);
+  await sleep(400);
+  await frame('worktrees', 3);
+  await t.key('Escape');
+  await sleep(300);
+  await t.ev(`document.querySelector('.core__pane:not([style*="display: none"]) .bp__btn').click()`);
+  await t.until(`document.querySelector('[data-testid="bp-worktree"]')`, 8000);
+  await t.ev(`[...document.querySelectorAll('.bp__row')].find((r) => r.dataset.branch === 'local:hotfix/frete').click()`);
+  await t.until(`document.querySelector('.bp__fly')`, 5000);
+  await sleep(400);
+  await frame('worktrees', 4);
+  await t.key('Escape');
+  void repo;
+};
+
+// ---------- Bissecção (#303): começar pelo grafo, a faixa com o passo, a execução automática e o resultado ----------
+scenes['bisect'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  const subjects = ['feat: carrinho', 'feat: cupom', 'fix: arredonda o total', 'refactor: separa o cálculo', 'feat: frete por CEP', 'test: casos de cupom', 'feat: parcela no cartão', 'perf: cache do frete', 'feat: troca o arredondamento', 'docs: README do checkout', 'feat: brinde', 'fix: texto do botão', 'chore: atualiza dependências', 'feat: resumo do pedido'];
+  await openDemo('checkout', () => {
+    const r = mkRepo(DEMO, 'checkout', { files: { 'src/total.js': 'module.exports = (v) => Math.round(v * 100) / 100;\n', 'test.js': "const total = require('./src/total');\nprocess.exit(total(10.005) === 10.01 ? 0 : 1);\n", 'src/log.txt': '0\n' } });
+    subjects.forEach((s, i) => {
+      if (i === 2) git(r, 'tag', 'v2.0');
+      if (s === 'feat: troca o arredondamento') writeFileSync(join(r, 'src/total.js'), 'module.exports = (v) => Math.floor(v * 100) / 100;\n');
+      else writeFileSync(join(r, 'src/log.txt'), `${i + 1}\n`);
+      git(r, 'commit', '-qam', s);
+    });
+    return r;
+  });
+  await tool('ferramentas: achar o commit');
+  await t.until(`document.querySelector('[data-testid="bs-form"]') && document.querySelector('[data-testid="bs-good"] input')?.value`, 15000);
+  await t.ev(`[...document.querySelectorAll('[data-testid="bisect-panel"] .gn-seg button')].find((b) => b.textContent.trim() === 'Com um comando').click()`);
+  await t.until(`document.querySelector('[data-testid="bs-command"]')`, 5000);
+  await t.ev(`(() => { const i = document.querySelector('[data-testid="bs-command"]'); i.value = 'node test.js'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await sleep(400);
+  await frame('bisect', 1);
+  await t.ev(`[...document.querySelectorAll('[data-testid="bisect-panel"] .gn-seg button')].find((b) => b.textContent.trim() === 'À mão').click()`);
+  await sleep(200);
+  await t.ev(`document.querySelector('[data-testid="bs-start"]').click()`);
+  await t.until(`document.querySelector('[data-testid="bisect-bar"]') && document.querySelector('[data-testid="bs-active"]')`, 15000);
+  await sleep(600);
+  await frame('bisect', 2);
+  await t.ev(`(() => { const i = document.querySelector('[data-testid="bs-command-live"]'); i.value = 'node test.js'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await sleep(200);
+  await t.ev(`document.querySelector('[data-testid="bs-run"]').click()`);
+  await t.until(`document.querySelector('[data-testid="bs-result"]')`, 40000);
+  await sleep(600);
+  await t.ev(`document.querySelector('[data-testid="bs-steps"]')?.scrollIntoView({ block: 'center' })`);
+  await sleep(300);
+  await frame('bisect', 3);
+  await t.ev(`document.querySelector('[data-testid="bs-result"]').scrollIntoView({ block: 'start' })`);
+  await t.ev(`document.querySelector('[data-testid="bs-revert"]').click()`);
+  await t.until(`document.querySelector('.dlg__body')`, 5000);
+  await sleep(400);
+  await frame('bisect', 4);
+  await t.key('Escape');
+  await t.ev(`document.querySelector('[data-testid="bs-reset-done"]')?.click()`);
+  await sleep(800);
+};
+
 for (const [name, run] of Object.entries(scenes)) {
   if (ONLY && ONLY !== name) continue;
   await setWindow();

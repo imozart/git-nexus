@@ -109,7 +109,8 @@ describe('parte pura', () => {
   });
 });
 
-describe('manual e automática chegam ao mesmo culpado do git bisect run', () => {
+// cada teste no seu repositório: rodam juntos (no Windows cada `git` custa caro, e em fila o arquivo passava de 2 min)
+describe.concurrent('manual e automática chegam ao mesmo culpado do git bisect run', () => {
   it('100 commits, defeito no 63: manual = automática = git', async () => {
     const { repo, c } = await history(100, 63);
     const git = await gitSaysCulprit(repo, c[0]!);
@@ -138,9 +139,9 @@ describe('manual e automática chegam ao mesmo culpado do git bisect run', () =>
   }, 120_000);
 
   it('com um commit pulado no meio, os dois ainda batem com o git', async () => {
-    const { repo, c } = await history(100, 63, [50]);
+    const { repo, c } = await history(40, 30, [19, 20, 21]); // pulados em volta do meio: a primeira escolha do Git cai neles
     const git = await gitSaysCulprit(repo, c[0]!);
-    expect(git.first).toBe(c[62]);
+    expect(git.first).toBe(c[29]);
     await startBisect(repo, { bad: 'HEAD', good: [c[0]!] });
     expect((await manual(repo)).culprit?.hash).toBe(git.first);
     await resetBisect(repo);
@@ -164,7 +165,29 @@ describe('manual e automática chegam ao mesmo culpado do git bisect run', () =>
   }, 60_000);
 });
 
-describe('segurança: encerrar, desfazer, alterações', () => {
+// cada teste no seu repositório: rodam juntos (no Windows cada `git` custa caro, e em fila o arquivo passava de 2 min)
+describe.concurrent('segurança: encerrar, desfazer, alterações', () => {
+  it('a automática com um comando entre aspas (node -e "…") termina no culpado', async () => {
+    const { repo, c } = await history(20, 13);
+    await startBisect(repo, { bad: 'HEAD', good: [c[2]!] });
+    await startBisectRun(repo, `node -e "process.exit(require('fs').readFileSync('status','utf8').includes('bug') ? 1 : 0)"`, 30);
+    const run = await waitBisectRun(repo, 50_000);
+    expect(run?.running).toBe(false);
+    expect(run?.stopped ?? null).toBeNull();
+    expect((await getBisectState(repo)).culprit?.hash).toBe(c[12]);
+    await resetBisect(repo);
+  }, 60_000);
+
+  it('começando por uma tag e guardando as alterações num stash, a primeira marca já pode ser desfeita', async () => {
+    const { repo, c } = await history(20, 13);
+    await g(repo, 'tag', 'v1.0', c[2]!);
+    writeFileSync(join(repo, 'app.txt'), 'mexido\n');
+    await startBisect(repo, { bad: 'HEAD', good: ['v1.0'], stash: true });
+    const s1 = await markBisect(repo, 'good');
+    expect(s1.undoable).toBe(1);
+    await resetBisect(repo);
+  }, 60_000);
+
   it('Desfazer volta a marca (mesmo commit em teste) e Encerrar ainda volta para o branch original', async () => {
     const { repo, c } = await history(40, 30);
     await startBisect(repo, { bad: 'HEAD', good: [c[0]!] });
@@ -209,6 +232,21 @@ describe('segurança: encerrar, desfazer, alterações', () => {
     expect((await getBisectState(repo)).active).toBe(false);
   });
 
+  it('bom "há N dias" vira o último commit antes da data; sem commit tão antigo, diz isso', async () => {
+    const { repo, c } = await history(10, 99); // commits de 2023, sem defeito
+    for (const i of [1, 2, 3]) {
+      writeFileSync(join(repo, 'status'), 'bug\n');
+      writeFileSync(join(repo, 'app.txt'), `hoje ${i}\n`);
+      await g(repo, 'commit', '-qam', `hoje ${i}`); // data de agora
+    }
+    const st = await startBisect(repo, { bad: 'HEAD', good: ['before:1'] });
+    expect(st.good).toEqual([c[9]]);
+    expect(st.remaining).toBe(3);
+    await resetBisect(repo);
+    await expect(startBisect(repo, { bad: 'HEAD', good: ['before:99999'] })).rejects.toThrow(/antes de|before/i);
+    expect((await getBisectState(repo)).active).toBe(false);
+  }, 60_000);
+
   it('bissecção começada no terminal: o app lê e controla', async () => {
     const { repo, c } = await history(30, 20);
     await g(repo, 'bisect', 'start', 'HEAD', c[0]!);
@@ -221,7 +259,8 @@ describe('segurança: encerrar, desfazer, alterações', () => {
   }, 60_000);
 });
 
-describe('automática: tempo, código e Parar', () => {
+// cada teste no seu repositório: rodam juntos (no Windows cada `git` custa caro, e em fila o arquivo passava de 2 min)
+describe.concurrent('automática: tempo, código e Parar', () => {
   it('passa do limite de tempo: para sem marcar', async () => {
     const { repo, c } = await history(10, 5);
     const before = await startBisect(repo, { bad: 'HEAD', good: [c[0]!] });

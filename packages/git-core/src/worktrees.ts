@@ -54,6 +54,8 @@ function canon(p: string): string {
   }
   return resolve(p);
 }
+/** O caminho canônico (ver `canon`), para quem precisa reconhecer a mesma pasta por caminhos diferentes. */
+export const canonicalPath = canon;
 const fold = (p: string): string => (process.platform === 'win32' || p.startsWith('\\\\') ? p.toLowerCase() : p);
 const samePath = (a: string, b: string): boolean => fold(canon(a)) === fold(canon(b));
 /** `child` fica dentro de `parent` (ou é a mesma pasta)? */

@@ -59,7 +59,7 @@ const panelLabel = () => t.ev(`${q('[role="tabpanel"]#tools-panel')}?.getAttribu
 await openTools('tl-simples');
 t.check('o menu é um tablist vertical com nome', (await t.ev(`(() => { const l = ${q('[data-testid="tools-nav"]')}; return l.getAttribute('role') === 'tablist' && l.getAttribute('aria-orientation') === 'vertical' && !!l.getAttribute('aria-label'); })()`)) === true);
 t.check('os grupos aparecem com nome e na ordem fixa (e "Mais ferramentas" por último)', (await groupsOf()) === 'Desfazer e recuperar|Inspecionar|Reescrever a história|Integração|Publicar|Mais ferramentas', await groupsOf());
-t.check('sem LFS nem submódulos, as ferramentas de cada grupo são as de sempre, na ordem do grupo', (await tabs()) === 'ops,stash,file,health,rebase,rerere,tags,cleanup,hosting,version', await tabs());
+t.check('sem LFS nem submódulos, as ferramentas de cada grupo são as de sempre, na ordem do grupo', (await tabs()) === 'ops,stash,file,bisect,health,rebase,rerere,tags,cleanup,worktrees,hosting,version', await tabs());
 t.check('"Mais ferramentas" começa recolhido, com aria-expanded=false, e esconde LFS e Submódulos', (await t.ev(`${q('[data-testid="tools-more-toggle"]')}.getAttribute('aria-expanded')`)) === 'false' && !(await tabs()).includes('lfs'));
 await t.until(`!!${q('[data-count="stash"]')}`, 10000);
 t.check('o stash mostra o contador (2) com tooltip por extenso', (await t.text(P + '[data-count="stash"]')) === '2' && /2 stashes guardados/.test(await t.ev(`${q('[data-count="stash"]')}.querySelector('[data-tooltip]')?.dataset.tooltip ?? ${q('[data-count="stash"]')}.dataset.tooltip ?? ''`)), await t.text(P + '[data-count="stash"]'));
@@ -105,7 +105,7 @@ for (const id of all) {
   await sleep(350);
   if ((await current()) !== id || !(await panelLabel())) bad.push(id);
 }
-t.check('as doze ferramentas continuam acessíveis pelo menu (cada uma troca o painel)', all.length === 12 && bad.length === 0, [all, bad]);
+t.check('as catorze ferramentas continuam acessíveis pelo menu (cada uma troca o painel)', all.length === 14 && bad.length === 0, [all, bad]);
 
 // paleta: "Ferramentas: stash" ainda funciona
 await t.key('k', 2);
@@ -125,8 +125,8 @@ t.check('outro repositório começa em Operações: a escolha é por repositóri
 
 // --- B: usa LFS e submódulos ------------------------------------------------------------------------------------------------------------------------
 await t.until(`!!${q('[data-group="integration"] [data-tool="lfs"]')}`, 15000); // o que o repositório usa chega logo depois de abrir
-t.check('com LFS e submódulos, eles aparecem em "Integração" e não há "Mais ferramentas"', (await tabs()) === 'ops,stash,file,health,rebase,rerere,tags,cleanup,hosting,submodules,lfs,version' && !(await groupsOf()).includes('Mais ferramentas'), [await tabs(), await groupsOf()]);
-t.check('"Integração" tem PRs / MRs, Submódulos e Git LFS, nessa ordem', (await t.ev(`[...${q('[data-group="integration"]')}.querySelectorAll('[role="tab"]')].map((b) => b.dataset.tool).join(',')`)) === 'hosting,submodules,lfs');
+t.check('com LFS e submódulos, eles aparecem em "Integração" e não há "Mais ferramentas"', (await tabs()) === 'ops,stash,file,bisect,health,rebase,rerere,tags,cleanup,worktrees,hosting,submodules,lfs,version' && !(await groupsOf()).includes('Mais ferramentas'), [await tabs(), await groupsOf()]);
+t.check('"Integração" tem Worktrees, PRs / MRs, Submódulos e Git LFS, nessa ordem', (await t.ev(`[...${q('[data-group="integration"]')}.querySelectorAll('[role="tab"]')].map((b) => b.dataset.tool).join(',')`)) === 'worktrees,hosting,submodules,lfs');
 t.check('o submódulo ainda não inicializado aparece como contador pendente (1)', (await t.text(P + '[data-count="submodules"]')) === '1', await t.text(P + '[data-count="submodules"]'));
 await t.ev(`${q('[role="tab"][data-tool="submodules"]')}.click()`);
 await t.until(`document.querySelector('[data-testid="sub-row"]')`, 30000);

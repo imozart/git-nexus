@@ -1,12 +1,13 @@
 // As ações da bissecção em andamento (#303), iguais no painel (Ferramentas > Achar o commit que quebrou) e na faixa de operação: marcar, desfazer a
 // última marca e encerrar. Depois de cada uma, a tela do repositório relê o estado (a faixa e o painel acompanham).
 import { ref } from 'vue';
-import type { RepositoryMeta } from '@git-nexus/git-core/pure';
+import type { BisectState, RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from './api';
 import { t } from './i18n';
 import { useWorkspaceStore } from './stores/workspace';
 
-export function useBisectActions(repo: () => RepositoryMeta) {
+/** `onState`: quem chamou recebe o estado novo que a marca já devolve (o painel usa na hora, sem esperar uma releitura). */
+export function useBisectActions(repo: () => RepositoryMeta, onState?: (st: BisectState) => void) {
   const ws = useWorkspaceStore();
   const busy = ref(false);
   const error = ref('');
@@ -32,6 +33,7 @@ export function useBisectActions(repo: () => RepositoryMeta) {
     run(async () => {
       const st = await api.markBisect(repo().path, v);
       ws.bisect[repo().id] = st;
+      onState?.(st);
       if (st.culprit) return t('bs.found', { hash: st.culprit.short, subject: st.culprit.subject });
       if (st.ambiguous.length) return t('bs.ambiguousShort', { n: st.ambiguous.length });
       return st.current ? t('bs.nowTesting', { hash: st.current.short, n: st.steps }) : '';
@@ -40,6 +42,7 @@ export function useBisectActions(repo: () => RepositoryMeta) {
     run(async () => {
       const st = await api.undoBisect(repo().path);
       ws.bisect[repo().id] = st;
+      onState?.(st);
       return t('bs.undone', { hash: st.current?.short ?? '' });
     });
   const reset = () =>

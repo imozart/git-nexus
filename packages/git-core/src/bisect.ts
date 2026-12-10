@@ -13,18 +13,23 @@ import { tm } from './messages.js';
 import { operationInProgress } from './operations.js';
 import { runGit } from './runner.js';
 import type { BisectCommit, BisectRunState, BisectStartInput, BisectState } from './types/ipc.js';
-import { worktreeAppPath } from './worktrees.js';
+import { canonicalPath, worktreeAppPath } from './worktrees.js';
 import { parseWslPath } from './wsl.js';
 
 const MARKER = 'gitnexus-bisect.json';
 const MAX_RUN_OUTPUT = 200_000;
 const FS = '\x1f';
 
+const appPath = (repoPath: string, p: string): string => (p.startsWith('/') && parseWslPath(repoPath) ? worktreeAppPath(repoPath, p) : resolve(repoPath, p));
 /** Um arquivo da pasta do Git DESTE worktree (a bissecção é por worktree). */
 async function gitFile(repoPath: string, name: string): Promise<string> {
-  const r = await runGit(repoPath, ['rev-parse', '--git-path', name]);
-  const p = r.stdout.trim();
-  return p.startsWith('/') && parseWslPath(repoPath) ? worktreeAppPath(repoPath, p) : resolve(repoPath, p);
+  return (await gitFiles(repoPath, [name]))[0]!;
+}
+/** Vários de uma vez, num processo só (cada `git` a mais custa caro no Windows, e o estado é relido a cada marca). */
+async function gitFiles(repoPath: string, names: string[]): Promise<string[]> {
+  const r = await runGit(repoPath, ['rev-parse', ...names.flatMap((n) => ['--git-path', n])]);
+  const lines = r.stdout.replace(/\r/g, '').split('\n');
+  return names.map((_, i) => appPath(repoPath, (lines[i] ?? '').trim()));
 }
 
 const readText = (p: string): Promise<string | null> => readFile(p, 'utf8').catch(() => null);
@@ -33,7 +38,9 @@ interface Marker {
   stash: string | null;
 }
 async function readMarker(repoPath: string): Promise<Marker | null> {
-  const t = await readText(await gitFile(repoPath, MARKER));
+  return parseMarker(await readText(await gitFile(repoPath, MARKER)));
+}
+function parseMarker(t: string | null): Marker | null {
   if (t === null) return null;
   try {
     const m = JSON.parse(t) as Partial<Marker>;
@@ -53,6 +60,17 @@ async function commitsInfo(repoPath: string, hashes: string[]): Promise<BisectCo
       const [hash = '', short = '', author = '', date = '', subject = ''] = l.split(FS);
       return { hash, short, author, date, subject };
     });
+}
+
+/** O culpado num processo só: dados, mensagem inteira e arquivos (o \x1e separa a mensagem da lista de arquivos). */
+async function culpritInfo(repoPath: string, hash: string): Promise<BisectState['culprit']> {
+  const r = await runGit(repoPath, ['show', '--no-renames', '--name-only', `--format=%H${FS}%h${FS}%an${FS}%aI${FS}%s${FS}%B\x1e`, hash], { check: false });
+  if (r.code !== 0) return null;
+  const at = r.stdout.indexOf('\x1e');
+  if (at < 0) return null;
+  const [h = '', short = '', author = '', date = '', subject = '', ...body] = r.stdout.slice(0, at).split(FS);
+  const files = r.stdout.slice(at + 1).split('\n').map((l) => l.trim()).filter(Boolean);
+  return { hash: h, short, author, date, subject, message: body.join(FS).trim(), files };
 }
 
 /** As palavras de uma linha do log, com as aspas simples do Git (`'a b'`, `'\''`). */
@@ -127,7 +145,8 @@ interface Runner {
   stop: boolean;
 }
 const runners = new Map<string, Runner>();
-const runKey = (repoPath: string): string => resolve(repoPath).toLowerCase();
+/** A mesma pasta por qualquer caminho (o curto 8.3 do Windows, o longo, com barra no fim): a execução é achada por qualquer um deles. */
+const runKey = (repoPath: string): string => canonicalPath(repoPath).toLowerCase();
 
 function snapshot(repoPath: string): BisectRunState | null {
   const r = runners.get(runKey(repoPath));
@@ -139,17 +158,15 @@ export async function getBisectState(repoPath: string): Promise<BisectState> {
     active: false, original: '', terms: { bad: 'bad', good: 'good' }, bad: null, good: [], skipped: [], current: null, remaining: 0, steps: 0,
     culprit: null, ambiguous: [], stashed: false, log: '', undoable: 0, run: snapshot(repoPath),
   };
-  const start = await readText(await gitFile(repoPath, 'BISECT_START'));
-  if (start === null) return empty;
-  const [termsText, namesText, firstParent, refs, head, logR, marker] = await Promise.all([
-    readText(await gitFile(repoPath, 'BISECT_TERMS')),
-    readText(await gitFile(repoPath, 'BISECT_NAMES')),
-    readText(await gitFile(repoPath, 'BISECT_FIRST_PARENT')),
+  // os arquivos da bissecção num processo só; o log é o próprio BISECT_LOG (o que `git bisect log` imprime)
+  const files = await gitFiles(repoPath, ['BISECT_START', 'BISECT_TERMS', 'BISECT_NAMES', 'BISECT_FIRST_PARENT', 'BISECT_LOG', MARKER]);
+  const [start, termsText, namesText, firstParent, logText, markerText] = await Promise.all(files.map(readText));
+  if (start === null || start === undefined) return empty;
+  const [refs, headInfo] = await Promise.all([
     runGit(repoPath, ['for-each-ref', '--format=%(objectname) %(refname)', 'refs/bisect/'], { check: false }),
-    runGit(repoPath, ['rev-parse', '--verify', '-q', 'HEAD'], { check: false }),
-    runGit(repoPath, ['bisect', 'log'], { check: false }),
-    readMarker(repoPath),
+    commitsInfo(repoPath, ['HEAD']),
   ]);
+  const marker = parseMarker(markerText ?? null);
   const [badTerm = 'bad', goodTerm = 'good'] = (termsText ?? '').split('\n').map((s) => s.trim()).filter(Boolean);
   let bad: string | null = null;
   const good: string[] = [];
@@ -161,7 +178,7 @@ export async function getBisectState(repoPath: string): Promise<BisectState> {
     else if (ref.startsWith(`refs/bisect/${goodTerm}-`)) good.push(sha);
     else if (ref.startsWith('refs/bisect/skip-')) skipped.push(sha);
   }
-  const log = logR.code === 0 ? logR.stdout : '';
+  const log = (logText ?? '').replace(/\r\n/g, '\n');
   const st: BisectState = {
     ...empty,
     active: true,
@@ -174,8 +191,7 @@ export async function getBisectState(repoPath: string): Promise<BisectState> {
     log,
     undoable: logWithoutLastMark(log, { bad: badTerm, good: goodTerm }) !== null ? countMarks(log) : 0,
   };
-  const cur = head.code === 0 ? head.stdout.trim() : '';
-  if (cur) st.current = (await commitsInfo(repoPath, [cur]))[0] ?? null;
+  st.current = headInfo[0] ?? null;
   if (bad && good.length) {
     const names = splitBisectArgs((namesText ?? '').trim());
     const args = ['rev-list', ...(firstParent !== null ? ['--first-parent'] : []), bad, '--not', ...good, ...(names.length ? ['--', ...names] : [])];
@@ -187,12 +203,7 @@ export async function getBisectState(repoPath: string): Promise<BisectState> {
     st.steps = left.length > 1 ? Math.ceil(Math.log2(left.length)) : 0;
     if (left.length === 1 && left[0] === bad) {
       if (cands.length === 1) {
-        const [info] = await commitsInfo(repoPath, [bad]);
-        const [files, msg] = await Promise.all([
-          runGit(repoPath, ['show', '--name-only', '--format=', '--no-renames', bad], { check: false }),
-          runGit(repoPath, ['log', '-1', '--format=%B', bad], { check: false }),
-        ]);
-        if (info) st.culprit = { ...info, files: files.stdout.split('\n').filter(Boolean), message: msg.stdout.trim() };
+        st.culprit = await culpritInfo(repoPath, bad);
       } else st.ambiguous = await commitsInfo(repoPath, cands);
     }
   }
@@ -234,8 +245,10 @@ export async function startBisect(repoPath: string, input: BisectStartInput): Pr
     // "há N dias": o último commit da linha do ruim antes daquela data
     const days = /^before:(\d{1,5})$/.exec(String(g).trim());
     if (days) {
-      const r = await runGit(repoPath, ['rev-list', '-1', `--before=${Number(days[1])}.days.ago`, bad], { check: false });
-      const sha = r.stdout.trim();
+      // a data exata em segundos (o "N.days.ago" do Git, com N grande, cai antes de 1970 e deixa de filtrar)
+      const until = Math.floor(Date.now() / 1000) - Number(days[1]) * 86_400;
+      const r = until > 0 ? await runGit(repoPath, ['rev-list', '-1', `--before=${until}`, bad], { check: false }) : null;
+      const sha = r?.stdout.trim() ?? '';
       if (!sha) throw new Error(tm('bisect.noneBefore', { n: Number(days[1]) }));
       goodShas.push(sha);
     } else goodShas.push(await commitOf(repoPath, g));

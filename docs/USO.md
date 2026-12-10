@@ -667,6 +667,35 @@ Tema claro: [a mesma sequência](media/interface/saude-claro.gif).
 
 Tema claro: [a mesma sequência](media/interface/stash-recuperar-claro.gif).
 
+### Worktrees: várias branches abertas ao mesmo tempo
+
+Um worktree é outra pasta com outra branch do **mesmo** repositório: sem clonar de novo, com os mesmos commits e remotos. Serve para revisar um PR ou corrigir a produção sem largar o que está fazendo. Fica em **Ferramentas › Integração › Worktrees** (ou na paleta: "Ferramentas: worktrees" e "Novo worktree…").
+
+- **A lista** mostra cada pasta com a branch (ou o commit, se destacado), o último commit e o estado: **Principal**, **Aberto aqui**, **Limpo** ou quantas alterações, **Bloqueado** (com o motivo) e **Pasta ausente**. Cada uma abre no GitNexus, no editor, no terminal ou na pasta.
+- **Novo worktree…** cria a partir de uma branch existente, de uma branch nova, de um commit destacado ou do número de um PR (GitHub) ou MR (GitLab). A pasta sugerida fica ao lado do repositório (`../loja-feat-checkout`), ou na pasta-base escolhida em *Configurações › Git*. O app recusa uma pasta dentro do repositório ou de outro worktree e uma pasta que já tem arquivos; uma branch já aberta em outra pasta aparece desabilitada, com o caminho.
+- **Remover** mostra antes o que se perde: arquivos alterados, novos e ignorados (como saídas de build). A branch e os commits ficam. A pasta principal, um worktree bloqueado e o aberto na aba atual não são removidos.
+- **Bloquear…** (com motivo) impede remover e podar, útil num disco externo ou de rede. **Mover…** leva a pasta inteira para outro lugar. **Limpar entradas órfãs** tira o registro dos worktrees cuja pasta foi apagada fora do Git, mostrando antes a lista; nenhum arquivo é apagado.
+- **No seletor de branch,** a branch aberta em outra pasta aparece com o ícone de pasta e "em outra pasta". Em vez do checkout (que o Git recusaria), o menu dela oferece **Abrir a pasta onde ela está (worktree)**, e excluir fica desabilitado.
+- **WSL:** num repositório dentro do WSL, os worktrees ficam na mesma distro (`\\wsl$\…`).
+
+![A lista de worktrees, o novo worktree, a prévia da remoção e a branch aberta em outra pasta no seletor](media/interface/worktrees-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/worktrees-claro.gif).
+
+### Achar o commit que quebrou (bisect)
+
+Diga um ponto em que o defeito já existe e outro em que ainda não, e o Git divide o caminho ao meio a cada passo: 100 commits pedem uns 7 testes. Fica em **Ferramentas › Inspecionar › Achar o commit que quebrou**, ou no menu de um commit do grafo (**Achar o commit que quebrou (este está ruim)…**).
+
+- **Para começar:** o commit ruim (o atual, uma branch, uma tag ou um hash) e o bom: um commit ou tag (a sugestão é a última tag) ou **Há N dias** (o último commit antes dessa data). Com alterações não commitadas, o app explica e oferece **Guardar as alterações e começar**: elas vão para um stash e voltam ao encerrar.
+- **À mão:** o app faz o checkout de cada candidato e você responde **Bom**, **Ruim** ou **Pular** (o commit não dá para testar). A faixa no topo da aba mostra o commit em teste e quantos passos faltam, com os mesmos botões, em qualquer visão. **Desfazer a última marca** volta um passo.
+- **Com um comando:** o app roda o comando de teste em cada commit, como o `git bisect run`: saída 0 é bom, 125 é pular, de 1 a 127 é ruim, e 128 ou mais para a busca. Cada passo tem um limite de tempo (300 s por padrão), aparece na lista com a saída e o tempo, e **Parar** encerra o comando na hora. Se o teste precisa de dependências instaladas, ponha no comando (por exemplo: `npm ci && npm test`).
+- **O resultado** mostra o commit que introduziu o defeito, com autor, data, mensagem e arquivos: **Abrir no grafo**, **Copiar relatório** (texto para colar numa issue) e **Encerrar e reverter este commit** (volta à branch e faz o `git revert`). Se só sobraram commits pulados, o app lista os candidatos em vez de apontar um.
+- **Encerrar** volta sempre para a branch de onde a bissecção começou e devolve as alterações guardadas. Uma bissecção começada no terminal também aparece e pode ser controlada daqui.
+
+![Começar com um comando, a faixa com o passo, a execução automática e o resultado](media/interface/bisect-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/bisect-claro.gif).
+
 ### Operações e Tags com detalhe
 
 Escolha uma operação ou uma tag para ver o que mudou. Com espaço, o detalhe fica ao lado da lista; numa tela estreita, abre abaixo do item. As **setas**, **Home** e **End** trocam de item.
