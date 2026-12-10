@@ -51,6 +51,16 @@ import {
   continueRebase,
   createStash,
   dropStash,
+  getStashSummary,
+  previewStashApply,
+  stashToBranch,
+  findDroppedStashes,
+  recoverStash,
+  getFixupCandidates,
+  commitFixup,
+  getAutosquashPlan,
+  runAutosquash,
+  buildFixupMessage,
   getBlame,
   getCommitDetail,
   getCommitRefs,
@@ -126,6 +136,7 @@ import {
   type GitConfigKey,
   type GitConfigScope,
   type CommitPolicy,
+  type FixupRequest,
   type CloneInput,
   type InitInput,
   type CreateBranchInput,
@@ -219,6 +230,7 @@ import {
   mergePolicy,
   parseRepoConfig,
   validateCommitMessage,
+  validateFixupMessage,
 } from '@git-nexus/governance-policy';
 import { HOOK_REJECTED_PREFIX, type WorkerMethod } from '../shared/channels';
 import { createReleaseTag, getReleaseInfo, writeChangelog } from './release';
@@ -895,6 +907,30 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
       restoreStashFiles(repoPath, ref, [...files], overwrite),
     dropStash: (repoPath: string, ref: string) => dropStash(repoPath, ref),
     renameStash: (repoPath: string, ref: string, message: string) => renameStash(repoPath, ref, message),
+    getStashSummary: (repoPath: string, ref: string) => getStashSummary(repoPath, String(ref)),
+    previewStashApply: (repoPath: string, ref: string) => previewStashApply(repoPath, String(ref)),
+    stashToBranch: (repoPath: string, ref: string, branch: string) => stashToBranch(repoPath, String(ref), String(branch)),
+    findDroppedStashes: (repoPath: string) => findDroppedStashes(repoPath),
+    recoverStash: (repoPath: string, hash: string) => recoverStash(repoPath, String(hash)),
+    getFixupCandidates: (repoPath: string, all?: boolean) => getFixupCandidates(repoPath, all === true),
+    executeFixupCommit: async (repoPath: string, req: FixupRequest, localPolicy?: CommitPolicy) => {
+      const kind = req?.kind;
+      if (kind !== 'fixup' && kind !== 'squash' && kind !== 'amend') throw new Error('invalid kind');
+      const clean: FixupRequest = { target: String(req.target), kind, ...(typeof req.message === 'string' ? { message: req.message } : {}), ...(typeof req.sign === 'boolean' ? { sign: req.sign } : {}) };
+      // a nova mensagem do amend! segue as regras do time (.gitnexus.json prevalece), como o commit comum
+      const team = (await readRepoPolicy(repoPath)).commit;
+      const policy = mergePolicy(localPolicy ?? DEFAULT_POLICY, team);
+      const v = validateFixupMessage(buildFixupMessage(kind, 'x', clean.message), policy);
+      if (!v.isValid) throw new Error(v.errors.join('\n'));
+      try {
+        return await commitFixup(repoPath, clean);
+      } catch (e) {
+        if (e instanceof CommitRejectedError) throw new Error(HOOK_REJECTED_PREFIX + (e.hookOutput || e.message));
+        throw e;
+      }
+    },
+    getAutosquashPlan: (repoPath: string) => getAutosquashPlan(repoPath),
+    runAutosquash: (repoPath: string, confirmPublished?: boolean) => runAutosquash(repoPath, confirmPublished === true),
     getOperations: (repoPath: string, limit?: number) => getOperations(repoPath, limit),
     undoOperation: (repoPath: string, id: string) => undoOperation(repoPath, id),
     getRepoPolicy: (repoPath: string) => readRepoPolicy(repoPath),

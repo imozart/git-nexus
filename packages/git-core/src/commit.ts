@@ -93,12 +93,14 @@ function friendly(kind: Exclude<CommitFailureKind, 'other'>): string {
  * (inclusive qualquer hook) vira `CommitRejectedError` com a saída completa.
  */
 export async function commit(repoPath: string, message: string, opts: CommitOptions = {}): Promise<CommitOutput> {
-  return runCommit(repoPath, ['commit', ...signFlag(opts), '-F', '-'], message);
+  return runCommit(repoPath, ['commit', ...signFlag(opts), ...(opts.allowEmpty ? ['--allow-empty'] : []), '-F', '-'], message);
 }
 
 /** `sign`: `true` assina (`-S`); `false` não assina mesmo com `commit.gpgsign` ligado; `undefined` segue a configuração do git. */
 export interface CommitOptions {
   sign?: boolean;
+  /** Commit sem alteração (o `amend!` que só troca a mensagem, #300). */
+  allowEmpty?: boolean;
 }
 const signFlag = (o: CommitOptions): string[] => (o.sign === true ? ['-S'] : o.sign === false ? ['--no-gpg-sign'] : []);
 

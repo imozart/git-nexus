@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { runGit } from './runner.js';
+import { STASH_DROP_NS, droppedForUndo, parseStashSubject, undoStashDrop } from './stash.js';
 import type { GitOperation, OperationKind, UndoResult } from './types/ipc.js';
 import { tm } from './messages.js';
 
@@ -111,7 +112,20 @@ export async function getOperations(repoPath: string, limit = 60): Promise<GitOp
     }
     op.undoable = true;
   });
-  return ops.slice(0, limit);
+
+  // stashes apagados pelo app (#301): não mexem no HEAD; entram pela data e sempre dá para desfazer (o stash volta à lista)
+  const dropped = await droppedForUndo(repoPath).catch(() => []);
+  const stashOps: GitOperation[] = dropped.map((d) => ({
+    id: `stash-drop:${d.ref.slice(STASH_DROP_NS.length)}`,
+    hash: d.hash,
+    shortHash: d.hash.slice(0, 7),
+    date: d.at,
+    kind: 'stash-drop',
+    summary: tm('ops.stashDrop', { message: parseStashSubject(d.gs).message || d.gs }),
+    stash: { hash: d.hash, message: parseStashSubject(d.gs).message || d.gs },
+    undoable: true,
+  }));
+  return [...ops, ...stashOps].sort((a, b) => b.date - a.date).slice(0, limit);
 }
 
 /** Merge/rebase/cherry-pick em andamento (desfazer nesse estado só atrapalharia). */
@@ -145,6 +159,12 @@ export async function operationInProgress(repoPath: string): Promise<string | nu
  *  - demais: `reset --keep` (preserva alterações locais; aborta se houver conflito com elas).
  */
 export async function undoOperation(repoPath: string, id: string): Promise<UndoResult> {
+  if (id.startsWith('stash-drop:')) {
+    const name = id.slice('stash-drop:'.length);
+    if (!/^\d{1,12}-[0-9a-f]{40,64}$/.test(name)) throw new Error(tm('stash.undoGone'));
+    const message = await undoStashDrop(repoPath, STASH_DROP_NS + name);
+    return { message: tm('ops.stashRestored', { message }) };
+  }
   const busy = await operationInProgress(repoPath);
   if (busy) throw new Error(tm(`Há um ${busy} em andamento. Conclua ou aborte antes de desfazer operações.`, `There is a ${busy} in progress. Finish or abort it before undoing operations.`));
   const ops = await getOperations(repoPath, 200);

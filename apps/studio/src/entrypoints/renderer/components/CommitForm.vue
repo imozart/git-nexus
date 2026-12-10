@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch } from 'vue';
 import { GnButton, GnTooltip } from '@git-nexus/ui-kit';
 import type {
   AmendInfo,
+  FixupKind,
   CommitPolicy,
   ConventionalCommitInput,
   ConventionalCommitType,
@@ -24,6 +25,8 @@ import {
 import { api, errMsg, isHookRejection, stripHookPrefix } from '../api';
 import { locale, t } from '../i18n';
 import ComboBox from './ComboBox.vue';
+import FixupPicker from './FixupPicker.vue';
+import AutosquashBar from './AutosquashBar.vue';
 
 const props = defineProps<{ repoPath: string; branch: string; stagedCount: number }>();
 const emit = defineEmits<{ (e: 'committed', hash: string): void }>();
@@ -171,10 +174,41 @@ watch(amend, async (on) => {
   autoTicket.value = false;
 });
 watch(() => props.repoPath, () => (amend.value = false));
+
+// --- Commit como fixup (#300) -------------------------------------------------------------------
+// Liga um modo em que o stage vira `fixup!`/`squash!`/`amend!` de um commit anterior, juntado depois com "Juntar agora". O amend! usa os campos
+// deste formulário para a nova mensagem (com as regras do time); fixup! não tem mensagem; squash! tem um texto livre no seletor.
+const fixup = ref(false);
+const fixupKind = ref<FixupKind>('fixup');
+const picker = ref<InstanceType<typeof FixupPicker> | null>(null);
+/** Muda a cada commit: a barra "Juntar agora" relê o plano. */
+const commits = ref(0);
+watch(fixup, (on) => {
+  if (on) amend.value = false;
+});
+watch(amend, (on) => {
+  if (on) fixup.value = false;
+});
+watch(() => props.repoPath, () => (fixup.value = false));
+// amend!: começa pela mensagem do alvo (o assunto), se a pessoa ainda não escreveu outra coisa (o que este preenchimento pôs pode ser trocado)
+let prefilled = '';
+watch(
+  () => [fixup.value, fixupKind.value, picker.value?.chosen?.hash] as const,
+  ([on, kind]) => {
+    const c = picker.value?.chosen;
+    if (!on || kind !== 'amend' || !c || (form.subject.trim() && form.subject !== prefilled)) return;
+    const { input: cur } = parseCommitMessage(c.subject);
+    Object.assign(form, { type: cur.type, scope: cur.scope ?? '', subject: cur.subject, breakingChanges: cur.breakingChanges ?? '' });
+    prefilled = cur.subject;
+  },
+);
+const showFields = computed(() => !fixup.value || fixupKind.value === 'amend');
 const needsConfirm = computed(() => amend.value && !!amendInfo.value?.pushed && !confirmRewrite.value);
 
-const canCommit = computed(
-  () =>
+const canCommit = computed(() =>
+  fixup.value
+    ? !!picker.value?.ready && (fixupKind.value !== 'amend' || validation.value.isValid) && !committing.value && !secretReport.value
+    :
     validation.value.isValid &&
     (amend.value ? !!amendInfo.value && !needsConfirm.value : props.stagedCount > 0) &&
     !committing.value &&
@@ -216,6 +250,7 @@ async function commitAnyway(): Promise<void> {
 }
 
 async function doCommit(): Promise<void> {
+  if (fixup.value) return doFixup();
   try {
     const wasAmend = amend.value;
     const r = wasAmend ? await api.executeAmend(props.repoPath, input.value, { ...policy.value }, sign.value) : await api.executeCommit(props.repoPath, input.value, { ...policy.value }, sign.value);
@@ -232,6 +267,7 @@ async function doCommit(): Promise<void> {
     touched.value = false;
     emit('committed', r.commitHash);
     applyBranchHints();
+    commits.value++;
   } catch (e) {
     const msg = errMsg(e);
     output.value = { ok: false, text: isHookRejection(msg) ? stripHookPrefix(msg) : msg };
@@ -239,6 +275,40 @@ async function doCommit(): Promise<void> {
 }
 
 // --- Compartilhar a política com o time -------------------------------------------------------
+async function doFixup(): Promise<void> {
+  const req = picker.value?.request(preview.value, sign.value);
+  if (!req) return;
+  try {
+    const r = await api.executeFixupCommit(props.repoPath, req, { ...policy.value });
+    output.value = { ok: true, text: `${t('fixup.created', { hash: r.commitHash.slice(0, 7), kind: `${req.kind}!` })}\n\n${r.output}`.trim() };
+    if (req.kind === 'amend') {
+      form.subject = '';
+      form.body = '';
+      form.breakingChanges = '';
+      touched.value = false;
+    }
+    picker.value?.reset();
+    commits.value++;
+    emit('committed', r.commitHash);
+  } catch (e) {
+    const msg = errMsg(e);
+    output.value = { ok: false, text: isHookRejection(msg) ? stripHookPrefix(msg) : msg };
+  }
+}
+
+function onSquashed(message: string): void {
+  output.value = { ok: true, text: message };
+  commits.value++;
+  emit('committed', '');
+}
+
+/** Atalhos da paleta (#300): abrir o modo fixup ou a janela de juntar. */
+const bar = ref<InstanceType<typeof AutosquashBar> | null>(null);
+defineExpose({
+  startFixup: () => (fixup.value = true),
+  openAutosquash: () => bar.value?.show(),
+});
+
 async function saveTeamPolicy(): Promise<void> {
   const p = localPolicy;
   try {
@@ -307,6 +377,15 @@ async function saveTeamPolicy(): Promise<void> {
       <small v-if="policyNote" class="muted">{{ policyNote }}</small>
     </fieldset>
 
+    <AutosquashBar ref="bar" :repo-path="repoPath" :version="commits + stagedCount" @done="onSquashed" />
+
+    <label class="cf__amend">
+      <input v-model="fixup" type="checkbox" data-testid="fixup-toggle" /> {{ t('fixup.toggle') }}
+      <GnTooltip :text="t('fixup.toggleHint')" />
+    </label>
+    <FixupPicker v-if="fixup" ref="picker" v-model:kind="fixupKind" :repo-path="repoPath" :staged-count="stagedCount" />
+
+    <template v-if="showFields">
     <div class="cf__field">
       <span class="cf__label">{{ t('commit.type') }}</span>
       <div class="cf__types">
@@ -367,8 +446,9 @@ async function saveTeamPolicy(): Promise<void> {
 
     <details class="cf__preview">
       <summary>{{ t('commit.preview') }}</summary>
-      <pre>{{ preview }}</pre>
+      <pre>{{ fixup ? `amend! …\n\n${preview}` : preview }}</pre>
     </details>
+    </template>
 
     <div v-if="secretReport" class="cf__secrets" role="alert">
       <strong>
@@ -395,7 +475,7 @@ async function saveTeamPolicy(): Promise<void> {
       <GnTooltip :text="t('commit.signHint', { format: t(`commit.signFormat.${signing.format}`) })" />
     </label>
 
-    <label class="cf__amend">
+    <label v-if="!fixup" class="cf__amend">
       <input v-model="amend" type="checkbox" data-testid="amend-toggle" /> {{ t('commit.amend') }}
       <GnTooltip :text="t('commit.amendHint')" />
     </label>
@@ -406,10 +486,10 @@ async function saveTeamPolicy(): Promise<void> {
     <div v-if="amend && amendInfo?.isMerge" class="cf__warn" data-testid="amend-merge">{{ t('commit.amendMerge') }}</div>
 
     <GnButton variant="primary" :tone="amend && amendInfo?.pushed ? 'warn' : 'success'" type="submit" :disabled="!canCommit" data-testid="commit-submit">
-      {{ committing ? (amend ? t('commit.amending') : t('commit.submitting')) : amend ? t('commit.amendSubmit') : t('commit.submit', { n: stagedCount }) }}
+      {{ committing ? (amend ? t('commit.amending') : t('commit.submitting')) : fixup ? t('fixup.submit', { kind: `${fixupKind}!` }) : amend ? t('commit.amendSubmit') : t('commit.submit', { n: stagedCount }) }}
       <GnTooltip text="Ctrl+Enter" />
     </GnButton>
-    <small v-if="stagedCount === 0 && !amend" class="muted">{{ t('commit.needStage') }}</small>
+    <small v-if="stagedCount === 0 && !amend && !(fixup && fixupKind === 'amend')" class="muted">{{ t('commit.needStage') }}</small>
     <small v-if="amend && stagedCount === 0" class="muted">{{ t('commit.amendOnlyMessage') }}</small>
 
     <div v-if="output" class="cf__out" :class="output.ok ? 'cf__out--ok' : 'cf__out--err'">

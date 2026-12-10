@@ -485,7 +485,7 @@ export interface RepoPolicyInfo {
   errors: string[];
 }
 
-export type OperationKind = 'commit' | 'amend' | 'checkout' | 'merge' | 'pull' | 'reset' | 'rebase' | 'cherry-pick' | 'revert' | 'other';
+export type OperationKind = 'commit' | 'amend' | 'checkout' | 'merge' | 'pull' | 'reset' | 'rebase' | 'cherry-pick' | 'revert' | 'stash-drop' | 'other';
 
 /** Uma operação do histórico (reflog do HEAD), da mais nova para a mais antiga. */
 export interface GitOperation {
@@ -505,6 +505,8 @@ export interface GitOperation {
   undoable: boolean;
   /** Por que não dá para desfazer (quando `undoable` é false). */
   undoReason?: string;
+  /** Stash apagado pelo app (#301): não mexe no HEAD; desfazer o devolve à lista, sem afetar as outras operações. */
+  stash?: { hash: string; message: string };
 }
 
 export interface UndoResult {
@@ -532,6 +534,99 @@ export interface StashFile {
   /** A, M ou D (para os não rastreados, sempre A). */
   status: string;
   untracked: boolean;
+}
+
+/** Stash apagado que o Git ainda guarda (achado pelo `git fsck`), para recuperar (#301). */
+export interface DroppedStash {
+  hash: string;
+  /** epoch em segundos */
+  date: number;
+  branch: string;
+  message: string;
+  files: StashFile[];
+  /** Apagado pelo GitNexus: o app guardou o conteúdo (não depende do `gc`) e recuperar devolve a mensagem original. */
+  kept?: boolean;
+}
+export interface DroppedStashes {
+  entries: DroppedStash[];
+  /** Commits soltos examinados (os que não são stash ficam de fora). */
+  scanned: number;
+}
+
+/** O que aplicar o stash vai fazer agora (#301), conferido contra o `git stash apply`. */
+export interface StashApplyPreview {
+  /** Arquivos que o stash muda (rastreados e não rastreados). */
+  files: StashFile[];
+  /** Alterados aqui E no stash: o Git recusa aplicar (nada muda) até você guardar ou descartar essas alterações. */
+  localChanges: string[];
+  /** Não rastreados do stash que já existem no disco: o Git recusa aplicar. */
+  untrackedOverwrite: string[];
+  /** Arquivos que vão entrar em conflito (o código mudou desde o stash). */
+  conflicts: string[];
+  /** O Git vai recusar (`localChanges` ou `untrackedOverwrite`). */
+  blocked: boolean;
+  /** O commit em que o stash foi criado não é o HEAD atual. */
+  baseMoved: boolean;
+}
+
+/** Resumo de um stash para a confirmação de apagar (#301). */
+export interface StashSummary {
+  files: number;
+  added: number;
+  removed: number;
+  date: number;
+  branch: string;
+  message: string;
+}
+
+export type FixupKind = 'fixup' | 'squash' | 'amend';
+/** Um commit que pode receber um fixup (#300). */
+export interface FixupCandidate {
+  hash: string;
+  shortHash: string;
+  subject: string;
+  /** epoch em segundos */
+  date: number;
+  /** Já está num remoto: juntar o fixup reescreve história publicada (push --force). */
+  published: boolean;
+  /** Arquivos do stage que este commit também mudou. */
+  touched: string[];
+}
+export interface FixupSuggestion {
+  hash: string;
+  /** Arquivos do stage que o commit sugerido mudou. */
+  files: string[];
+  /** Fração das linhas alteradas que o `git blame` atribui a este commit (0 a 1). */
+  share: number;
+}
+export interface FixupCandidates {
+  candidates: FixupCandidate[];
+  suggestion: FixupSuggestion | null;
+  staged: string[];
+  /** A lista inclui os commits publicados. */
+  all: boolean;
+  /** Git ≥ 2.32 (`amend!`). */
+  amendSupported: boolean;
+}
+export interface FixupRequest {
+  target: string;
+  kind: FixupKind;
+  /** squash: texto a acrescentar; amend: a nova mensagem inteira do alvo. */
+  message?: string;
+  sign?: boolean;
+}
+export interface AutosquashPlan {
+  /** Commits `fixup!`/`squash!`/`amend!` ainda não juntados. */
+  pending: number;
+  /** O commit a partir do qual o rebase reescreve (`null` = desde o primeiro commit). */
+  base: string | null;
+  items: Array<{ hash: string; subject: string; folded: Array<{ hash: string; subject: string; kind: FixupKind }>; newMessage?: string }>;
+  /** Fixups sem alvo no trecho: ficam como estão. */
+  orphans: Array<{ hash: string; subject: string }>;
+  /** Há commit publicado no trecho: pede confirmação e avisa do push --force. */
+  published: boolean;
+  /** Por que não dá para juntar agora. */
+  blocked: 'dirty' | 'busy' | 'merges' | 'detached' | null;
 }
 
 export interface CreateStashInput {
@@ -1812,8 +1907,21 @@ export interface GitNexusApi extends GitNexusIPC {
   applyStash(repoPath: string, ref: string, drop?: boolean): Promise<StashApplyResult>;
   /** Traz só alguns arquivos do stash; recusa se tiverem alterações locais, salvo `overwrite`. */
   restoreStashFiles(repoPath: string, ref: string, files: string[], overwrite?: boolean): Promise<void>;
+  /** Apaga e guarda o conteúdo para desfazer pelo histórico de operações (#301). */
   dropStash(repoPath: string, ref: string): Promise<void>;
   renameStash(repoPath: string, ref: string, message: string): Promise<void>;
+  getStashSummary(repoPath: string, ref: string): Promise<StashSummary>;
+  previewStashApply(repoPath: string, ref: string): Promise<StashApplyPreview>;
+  /** `git stash branch`: cria a branch no commit do stash, aplica e apaga o stash. */
+  stashToBranch(repoPath: string, ref: string, branch: string): Promise<void>;
+  findDroppedStashes(repoPath: string): Promise<DroppedStashes>;
+  recoverStash(repoPath: string, hash: string): Promise<StashEntry>;
+
+  // Commits fixup e autosquash guiado (#300)
+  getFixupCandidates(repoPath: string, all?: boolean): Promise<FixupCandidates>;
+  executeFixupCommit(repoPath: string, req: FixupRequest, localPolicy?: CommitPolicy): Promise<{ commitHash: string; output: string }>;
+  getAutosquashPlan(repoPath: string): Promise<AutosquashPlan>;
+  runAutosquash(repoPath: string, confirmPublished?: boolean): Promise<RebaseResult>;
 
   // GitHub / GitLab (inclusive instâncias próprias): PRs/MRs, status de CI e criação a partir dos commits
   hostingInfo(repoPath: string): Promise<HostingInfo>;

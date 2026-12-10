@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, triggerRef, watch } from 'vue';
 import { GnBadge, GnButton, GnDialog, GnIcon, GnIconButton, GnSegmented, GnSkeleton, GnTooltip, rowsThatFit } from '@git-nexus/ui-kit';
-import { createGraphBuilder, filterBreaksGraph, wantsCommitGraph, type HistoryFilter, type CommitInfo, type FileAtRevision, type GraphRow, type HistoryHit, type HistoryQuery, type RepoSummary, type RepositoryMeta } from '@git-nexus/git-core/pure';
+import { createGraphBuilder, filterBreaksGraph, parseFixupSubject, wantsCommitGraph, type HistoryFilter, type CommitInfo, type FileAtRevision, type GraphRow, type HistoryHit, type HistoryQuery, type RepoSummary, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { asksBefore } from '../prefs';
 import { useWorkspaceStore } from '../stores/workspace';
@@ -39,6 +39,22 @@ const PAGE = 2000;
 const RELOAD_MAX = 4000;
 const commits = shallowRef<CommitInfo[]>([]);
 const rows = shallowRef<GraphRow[]>([]);
+/** Selo "fixup de abc1234" (#300): o alvo é o commit mais novo, abaixo do fixup, com aquele assunto (ou aquele hash), como o Git procura. */
+const fixupTargets = computed(() => {
+  const out = new Map<string, { kind: string; target: string }>();
+  const list = commits.value;
+  list.forEach((c, i) => {
+    const fx = parseFixupSubject(c.subject);
+    if (!fx) return;
+    let target = '';
+    for (let j = i + 1; j < list.length && !target; j++) {
+      const o = list[j]!;
+      if (o.subject === fx.target || (/^[0-9a-f]{4,64}$/i.test(fx.target) && o.hash.startsWith(fx.target.toLowerCase()))) target = o.shortHash;
+    }
+    out.set(c.hash, { kind: fx.kind, target });
+  });
+  return out;
+});
 const lanes = ref(1);
 const hasMore = ref(false);
 const error = ref('');
@@ -702,6 +718,7 @@ async function createBranchHere(): Promise<void> {
                   <span v-if="chipsOf(c).hidden.length" class="chip chip--more" data-testid="gv-chip-more">+{{ chipsOf(c).hidden.length }}<GnTooltip :text="hiddenText(chipsOf(c).hidden)" /></span>
                   <SyncIndicator v-if="isHeadRow(c) && summary && !hits" :sync="summary" hide-no-upstream />
                   <span v-if="commitState(c).merge" class="row__merge">merge<GnTooltip :text="stateText(c)" /></span>
+                  <GnBadge v-if="fixupTargets.get(c.hash)" tone="accent" data-testid="gv-fixup">{{ fixupTargets.get(c.hash)!.target ? t('fixup.badge', { kind: fixupTargets.get(c.hash)!.kind, hash: fixupTargets.get(c.hash)!.target }) : `${fixupTargets.get(c.hash)!.kind}!` }}<GnTooltip :text="t('fixup.badgeTip')" /></GnBadge>
                   <span class="row__subject">{{ c.subject }}</span>
                 </span>
                 <span v-if="visible.includes('author')" class="row__author muted">

@@ -22,11 +22,11 @@ const keyOf = (o: GitOperation): string => o.id;
 const { split, selected, tabStop, toggle, onKey } = useListDetail(ops, keyOf, root);
 
 const ICON: Record<OperationKind, string> = {
-  commit: '●', amend: '✎', checkout: '⎇', merge: '⑂', pull: '⇣', reset: '↶', rebase: '⇅', 'cherry-pick': '🍒', revert: '↺', other: '•',
+  commit: '●', amend: '✎', checkout: '⎇', merge: '⑂', pull: '⇣', reset: '↶', rebase: '⇅', 'cherry-pick': '🍒', revert: '↺', 'stash-drop': '🗑', other: '•',
 };
 type Tone = 'warn' | 'accent' | 'danger' | 'neutral' | 'success';
 const TONE: Record<OperationKind, Tone> = {
-  commit: 'accent', amend: 'accent', checkout: 'neutral', merge: 'success', pull: 'success', reset: 'warn', rebase: 'warn', 'cherry-pick': 'accent', revert: 'warn', other: 'neutral',
+  commit: 'accent', amend: 'accent', checkout: 'neutral', merge: 'success', pull: 'success', reset: 'warn', rebase: 'warn', 'cherry-pick': 'accent', revert: 'warn', 'stash-drop': 'danger', other: 'neutral',
 };
 
 async function load(): Promise<void> {
@@ -42,16 +42,22 @@ async function load(): Promise<void> {
   }
 }
 
-/** Operações que seriam desfeitas junto (a escolhida e todas as mais novas). */
+/** Operações que seriam desfeitas junto (a escolhida e todas as mais novas do HEAD). O stash apagado (#301) é independente: só ele volta. */
 const affected = computed(() => {
-  const i = ops.value.findIndex((o) => o.id === confirm.value?.id);
-  return i < 0 ? [] : ops.value.slice(0, i + 1);
+  const c = confirm.value;
+  if (!c) return [];
+  if (c.kind === 'stash-drop') return [c];
+  const i = ops.value.findIndex((o) => o.id === c.id);
+  return i < 0 ? [] : ops.value.slice(0, i + 1).filter((o) => o.kind !== 'stash-drop');
 });
+/** O botão "Desfazer" (o mais novo) × "Voltar para antes": vale só entre as operações do HEAD. */
+const firstHead = computed(() => ops.value.find((o) => o.kind !== 'stash-drop')?.id);
 
 const explain = computed(() => {
   const k = confirm.value?.kind;
   if (k === 'commit' || k === 'amend') return t('ops.explainCommit');
   if (k === 'checkout') return t('ops.explainCheckout');
+  if (k === 'stash-drop') return t('ops.explainStash');
   return t('ops.explainOther');
 });
 
@@ -183,14 +189,25 @@ watch(() => ws.versions[props.repo.id], load);
           </div>
         </div>
         <GnButton
+          v-if="o.kind === 'stash-drop'"
           size="sm"
-          :variant="i === 0 ? 'primary' : 'ghost'"
+          variant="ghost"
+          tone="warn"
+          data-testid="op-stash-restore"
+          @click="confirm = o"
+        >
+          {{ t('ops.restoreStash') }}<GnTooltip :text="t('ops.restoreStashTip')" />
+        </GnButton>
+        <GnButton
+          v-else
+          size="sm"
+          :variant="o.id === firstHead ? 'primary' : 'ghost'"
           tone="warn"
           :disabled="!o.undoable"
           :title="o.undoable ? t('ops.undoTip') : o.undoReason"
           @click="confirm = o"
         >
-          {{ i === 0 ? t('rv.undo') : t('ops.backBefore') }}
+          {{ o.id === firstHead ? t('rv.undo') : t('ops.backBefore') }}
         </GnButton>
         <ToolDetail v-if="!split && selected && keyOf(selected) === keyOf(o)" class="op__detail" :repo="repo" :name="o.summary" :hash="o.hash" :before="o.prevHash ?? null" />
       </li>
@@ -200,10 +217,10 @@ watch(() => ws.versions[props.repo.id], load);
 
     <ConfirmDialog
       v-if="confirm"
-      :title="affected.length > 1 ? t('ops.confirmMany', { n: affected.length }) : t('ops.confirmOne')"
-      :lines="[...affected.map((a) => `• ${a.summary}`), explain, t('ops.redoHint')]"
-      :confirm-label="t('rv.undo')"
-      danger
+      :title="confirm.kind === 'stash-drop' ? t('ops.confirmStash') : affected.length > 1 ? t('ops.confirmMany', { n: affected.length }) : t('ops.confirmOne')"
+      :lines="confirm.kind === 'stash-drop' ? [`• ${confirm.summary}`, explain] : [...affected.map((a) => `• ${a.summary}`), explain, t('ops.redoHint')]"
+      :confirm-label="confirm.kind === 'stash-drop' ? t('ops.restoreStash') : t('rv.undo')"
+      :danger="confirm.kind !== 'stash-drop'"
       @confirm="run"
       @cancel="confirm = null"
     />

@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnTooltip } from '@git-nexus/ui-kit';
-import type { FileEntry, RepositoryMeta, StashEntry, StashFile } from '@git-nexus/git-core/pure';
+import { GnBadge, GnButton, GnDialog, GnTooltip } from '@git-nexus/ui-kit';
+import type { FileEntry, RepositoryMeta, StashApplyPreview, StashEntry, StashFile } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { useWorkspaceStore } from '../../stores/workspace';
 import { dateLocale, t, type MessageKey } from '../../i18n';
 import ConfirmDialog from '../ConfirmDialog.vue';
+import StashRecoverDialog from './StashRecoverDialog.vue';
 
 const props = defineProps<{ repo: RepositoryMeta }>();
 const ws = useWorkspaceStore();
@@ -23,12 +24,33 @@ const loading = ref(false);
 // criar
 const form = reactive({ message: '', includeUntracked: true, keepIndex: false });
 const changed = ref<FileEntry[]>([]);
+const branch = ref('');
 const only = ref(new Set<string>());
 const showOnly = ref(false);
 
 // diálogos
 const confirm = ref<{ title: string; lines: string[]; label: string; danger?: boolean; run: () => Promise<void> } | null>(null);
 const renaming = ref('');
+const recovering = ref(false);
+/** Prévia de aplicar (#301): o que muda, o que o Git vai recusar e o que vai conflitar, antes de mexer em qualquer arquivo. */
+const preview = ref<{ entry: StashEntry; data: StashApplyPreview } | null>(null);
+const newBranch = ref('');
+const filter = ref('');
+
+/** Stash velho (#301): passou de 30 dias, a chance de o código ter mudado embaixo dele é grande. */
+const OLD_DAYS = 30;
+const ageDays = (s: StashEntry) => Math.max(0, Math.floor((Date.now() / 1000 - s.date) / 86400));
+const shown = computed(() => {
+  const q = filter.value.trim().toLowerCase();
+  if (!q) return stashes.value;
+  return stashes.value.filter((s) => s.message.toLowerCase().includes(q) || s.branch.toLowerCase().includes(q));
+});
+/** Sugestão de nome: a branch e o primeiro arquivo alterado, para o stash não virar mais um "WIP on main". */
+const suggestedName = computed(() => {
+  const first = (only.value.size ? [...only.value][0] : changed.value[0]?.path) ?? '';
+  const file = first.split('/').pop() ?? '';
+  return file ? t('stash.suggest', { branch: branch.value, file }) : t('stash.namePh');
+});
 
 const when = (s: number) => new Date(s * 1000).toLocaleString(dateLocale.value);
 const STATUS: Record<string, MessageKey> = { A: 'gv.st.A', M: 'gv.st.M', D: 'gv.st.D' };
@@ -39,6 +61,7 @@ async function load(): Promise<void> {
     const [list, st] = await Promise.all([api.listStashes(props.repo.path), api.getGitStatus(props.repo.path)]);
     stashes.value = list;
     changed.value = st.entries;
+    branch.value = st.branch;
     const keep = list.find((s) => s.hash === selected.value?.hash);
     if (keep) selected.value = keep;
     else {
@@ -110,13 +133,50 @@ const togglePick = (p: string) => (pick.value = (toggle(pick.value, p), new Set(
 const allPicked = computed(() => files.value.length > 0 && files.value.every((f) => pick.value.has(f.path)));
 const pickAll = () => (pick.value = allPicked.value ? new Set() : new Set(files.value.map((f) => f.path)));
 
-function apply(drop: boolean): Promise<void> {
+/** Aplicar passa pela prévia: só abre a janela quando há algo a dizer (recusa, conflito, código que mudou); limpo, aplica direto. */
+async function apply(drop: boolean): Promise<void> {
   const s = selected.value;
-  if (!s) return Promise.resolve();
+  if (!s) return;
+  error.value = '';
+  try {
+    const data = await api.previewStashApply(props.repo.path, s.ref);
+    if (data.blocked || data.conflicts.length || data.baseMoved) {
+      newBranch.value = '';
+      preview.value = { entry: s, data };
+      return;
+    }
+  } catch (e) {
+    error.value = errMsg(e);
+    return;
+  }
+  await doApply(s, drop);
+}
+function doApply(s: StashEntry, drop: boolean): Promise<void> {
+  preview.value = null;
+  return act(async () => (await api.applyStash(props.repo.path, s.ref, drop)).message);
+}
+function toBranch(): Promise<void> {
+  const p = preview.value;
+  const name = newBranch.value.trim();
+  if (!p || !name) return Promise.resolve();
+  preview.value = null;
   return act(async () => {
-    const r = await api.applyStash(props.repo.path, s.ref, drop);
-    return r.message;
+    await api.stashToBranch(props.repo.path, p.entry.ref, name);
+    return t('stash.toBranchDone', { name });
   });
+}
+function onlyFiles(): void {
+  // "Aplicar só estes arquivos": a restauração por arquivo, já existente, com os arquivos do stash para marcar
+  preview.value = null;
+  pick.value = new Set();
+  info.value = t('stash.pickHint');
+}
+async function onRecovered(message: string): Promise<void> {
+  recovering.value = false;
+  info.value = t('stash.recovered', { name: message });
+  ws.bump(props.repo.id); // o contador do stash nas ferramentas e o cartão do início
+  await load();
+  if (stashes.value[0]) await select(stashes.value[0]);
 }
 
 async function restore(overwrite = false): Promise<void> {
@@ -143,12 +203,17 @@ async function restore(overwrite = false): Promise<void> {
   }
 }
 
-function askDrop(): void {
+async function askDrop(): Promise<void> {
   const s = selected.value;
   if (!s) return;
+  // o resumo diz o que se perde: quantos arquivos e linhas, de quando e de qual branch
+  const sum = await api.getStashSummary(props.repo.path, s.ref).catch(() => null);
+  const lines = [t('stash.dropBody', { name: s.message, ref: s.ref })];
+  if (sum) lines.push(t('stash.dropSummary', { files: sum.files, added: sum.added, removed: sum.removed, days: ageDays(s), branch: sum.branch }));
+  lines.push(t('stash.dropUndo'));
   confirm.value = {
     title: t('stash.dropTitle'),
-    lines: [t('stash.dropBody', { name: s.message, ref: s.ref })],
+    lines,
     label: t('stash.drop'),
     danger: true,
     run: () => act(async () => { await api.dropStash(props.repo.path, s.ref); return t('stash.dropped'); }),
@@ -188,9 +253,10 @@ watch(() => ws.versions[props.repo.id], load);
       <section class="box">
         <h3>{{ t('stash.saveChanges') }}</h3>
         <form @submit.prevent="create">
-          <input v-model="form.message" :placeholder="t('stash.namePh')" spellcheck="false" />
-          <label class="chk"><input v-model="form.includeUntracked" type="checkbox" /> {{ t('stash.includeUntracked') }}</label>
-          <label class="chk"><input v-model="form.keepIndex" type="checkbox" /> {{ t('stash.keepIndex') }}</label>
+          <input v-model="form.message" :placeholder="suggestedName" :aria-label="t('stash.nameLabel')" spellcheck="false" data-testid="stash-name" />
+          <GnButton v-if="!form.message && changed.length" size="sm" variant="ghost" type="button" class="suggest" data-testid="stash-use-suggest" @click="form.message = suggestedName">{{ t('stash.useSuggest') }}</GnButton>
+          <label class="chk"><input v-model="form.includeUntracked" type="checkbox" /> {{ t('stash.includeUntracked') }}<GnTooltip :text="t('stash.untrackedTip')" /></label>
+          <label class="chk"><input v-model="form.keepIndex" type="checkbox" /> {{ t('stash.keepIndex') }}<GnTooltip :text="t('stash.keepIndexTip')" /></label>
           <button type="button" class="link" @click="showOnly = !showOnly">
             {{ showOnly ? '▾' : '▸' }} {{ t('stash.onlySome') }}{{ only.size ? ` (${only.size})` : '' }}
           </button>
@@ -206,13 +272,19 @@ watch(() => ws.versions[props.repo.id], load);
         </form>
       </section>
 
-      <h3 class="list-title">{{ t('stash.saved', { n: stashes.length }) }}</h3>
+      <div class="list-head">
+        <h3 class="list-title">{{ t('stash.saved', { n: stashes.length }) }}</h3>
+        <GnButton size="sm" variant="ghost" data-testid="stash-recover-open" @click="recovering = true">{{ t('stash.recoverOpen') }}</GnButton>
+      </div>
+      <input v-if="stashes.length > 3" v-model="filter" type="text" :placeholder="t('stash.filterPh')" :aria-label="t('stash.filterPh')" spellcheck="false" data-testid="stash-filter" />
       <p v-if="!stashes.length && !loading" class="muted">{{ t('stash.none') }}</p>
+      <p v-else-if="!shown.length" class="muted">{{ t('stash.noMatch') }}</p>
       <ul class="list">
-        <li v-for="s in stashes" :key="s.hash" class="item" :class="{ 'item--on': selected?.hash === s.hash }" @click="select(s)">
+        <li v-for="s in shown" :key="s.hash" class="item" :class="{ 'item--on': selected?.hash === s.hash }" @click="select(s)">
           <div class="item__top">
             <strong class="item__name">{{ s.message }}<GnTooltip :text="s.message" /></strong>
             <GnBadge v-if="!s.named" tone="neutral">WIP</GnBadge>
+            <GnBadge v-if="ageDays(s) > OLD_DAYS" tone="warn" data-testid="stash-old">{{ t('stash.ageDays', { n: ageDays(s) }) }}<GnTooltip :text="t('stash.oldTip')" /></GnBadge>
           </div>
           <div class="muted item__meta">{{ s.ref }} · ⎇ {{ s.branch }} · {{ when(s.date) }}</div>
         </li>
@@ -270,6 +342,41 @@ watch(() => ws.versions[props.repo.id], load);
       @confirm="runConfirm"
       @cancel="confirm = null"
     />
+    <StashRecoverDialog v-if="recovering" :repo-path="repo.path" @close="recovering = false" @recovered="onRecovered" />
+    <GnDialog v-if="preview" width="min(600px, 94vw)" labelledby="stash-prev-title" initial-focus="[data-cancel]" @close="preview = null">
+      <div class="pv" data-testid="stash-preview">
+        <h3 id="stash-prev-title">{{ t('stash.pv.title', { name: preview.entry.message }) }}</h3>
+        <p class="muted">{{ t('stash.pv.files', { n: preview.data.files.length }) }}</p>
+        <div v-if="preview.data.localChanges.length" class="pv__box pv__box--bad" role="alert" data-testid="stash-pv-local">
+          <strong>{{ t('stash.pv.localTitle') }}</strong>
+          <p>{{ t('stash.pv.localBody') }}</p>
+          <ul><li v-for="f in preview.data.localChanges" :key="f">{{ f }}</li></ul>
+        </div>
+        <div v-if="preview.data.untrackedOverwrite.length" class="pv__box pv__box--bad" role="alert" data-testid="stash-pv-untracked">
+          <strong>{{ t('stash.pv.untrackedTitle') }}</strong>
+          <p>{{ t('stash.pv.untrackedBody') }}</p>
+          <ul><li v-for="f in preview.data.untrackedOverwrite" :key="f">{{ f }}</li></ul>
+        </div>
+        <div v-if="!preview.data.blocked && preview.data.conflicts.length" class="pv__box pv__box--warn" data-testid="stash-pv-conflicts">
+          <strong>{{ t('stash.pv.conflictsTitle', { n: preview.data.conflicts.length }) }}</strong>
+          <p>{{ t('stash.pv.conflictsBody') }}</p>
+          <ul><li v-for="f in preview.data.conflicts" :key="f">{{ f }}</li></ul>
+        </div>
+        <p v-if="!preview.data.blocked && !preview.data.conflicts.length && preview.data.baseMoved" class="pv__ok" data-testid="stash-pv-clean">{{ t('stash.pv.movedClean') }}</p>
+        <div class="pv__branch">
+          <label for="stash-pv-branch">{{ t('stash.pv.branchLabel') }}</label>
+          <input id="stash-pv-branch" v-model="newBranch" spellcheck="false" :placeholder="t('stash.pv.branchPh')" data-testid="stash-pv-branch" @keydown.enter="toBranch" />
+          <GnButton size="sm" :disabled="!newBranch.trim()" data-testid="stash-pv-tobranch" @click="toBranch">{{ t('stash.pv.toBranch') }}</GnButton>
+        </div>
+        <p class="muted">{{ t('stash.pv.branchHint') }}</p>
+        <div class="pv__btns">
+          <GnButton data-cancel @click="preview = null">{{ t('dlg.cancel') }}</GnButton>
+          <GnButton data-testid="stash-pv-only" @click="onlyFiles">{{ t('stash.pv.only') }}</GnButton>
+          <GnButton :disabled="preview.data.blocked" data-testid="stash-pv-keep" @click="doApply(preview.entry, false)">{{ t('stash.applyKeep') }}</GnButton>
+          <GnButton tone="accent" :disabled="preview.data.blocked" data-testid="stash-pv-apply" @click="doApply(preview.entry, true)">{{ t('stash.applyDrop') }}</GnButton>
+        </div>
+      </div>
+    </GnDialog>
   </div>
 </template>
 
@@ -286,6 +393,19 @@ watch(() => ws.versions[props.repo.id], load);
 }
 h3 { margin: 0 0 8px; font-size: 13px; }
 .list-title { margin: 6px 0 0; }
+.suggest { justify-self: start; }
+.list-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
+.pv {
+  padding: 18px 20px; display: flex; flex-direction: column; gap: 8px;
+  h3 { margin: 0; font-size: 15px; overflow-wrap: anywhere; }
+  p { margin: 0; }
+  &__box { border: 1px solid var(--gn-border); border-radius: var(--gn-radius); padding: 8px 10px; font-size: 12px; ul { margin: 4px 0 0; padding-left: 18px; font-family: var(--gn-mono); max-height: 120px; overflow: auto; } }
+  &__box--bad { border-color: var(--gn-danger); }
+  &__box--warn { border-color: var(--gn-warn); }
+  &__ok { color: var(--gn-success); font-size: 12px; }
+  &__branch { display: flex; align-items: center; gap: 8px; font-size: 12px; input { flex: 1; } }
+  &__btns { display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 8px; margin-top: 6px; }
+}
 .box { border: 1px solid var(--gn-border); border-radius: var(--gn-radius); padding: 10px 12px; form { display: grid; gap: 8px; } }
 .chk { display: flex; align-items: center; gap: 6px; font-size: 12px; }
 .link { background: none; border: none; color: var(--gn-accent); font: inherit; font-size: 12px; text-align: left; cursor: pointer; padding: 0; }

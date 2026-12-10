@@ -10,7 +10,7 @@ import type { GitOrigin } from '@git-nexus/git-core/pure';
  */
 export const BACKGROUND_METHODS: ReadonlySet<string> = new Set([
   'getGitStatus', 'getInProgress', 'getRebaseState', 'getRepoSummary', 'planBatch', 'exportRepoGroups', 'planRepoGroupsImport', 'importRepoGroups', 'listBranches', 'compareWithBase', 'getSyncCommits', 'getAmendInfo',
-  'getHistory', 'getHistoryCount', 'ensureCommitGraph', 'getAuthors', 'listStashes', 'listTags', 'getOperations', 'getRepoPolicy', 'getReleaseInfo', 'getMergeConflicts', 'getResolvedConflictFiles', 'getRerereState', 'getRerereOverview', 'getLockfilePlan',
+  'getHistory', 'getHistoryCount', 'ensureCommitGraph', 'getAuthors', 'listStashes', 'listTags', 'getOperations', 'getRepoPolicy', 'getReleaseInfo', 'getMergeConflicts', 'getResolvedConflictFiles', 'getRerereState', 'getRerereOverview', 'getLockfilePlan', 'getFixupCandidates', 'getAutosquashPlan', 'getStashSummary', 'previewStashApply',
   'getSigningInfo', 'getGitConfig', 'getLfsInfo', 'getToolsUsage', 'getSubmodules', 'getFileEncoding', 'listTrackedFiles',
   'startSearch', 'startMultiSearch', 'startHistorySearch', 'searchHistory', 'getSearchIndex', 'getSearchIndexDefaults', 'setSearchIndexDefaults', 'listSearchIndexes', 'deleteAllSearchIndexes', 'controlSearchIndex', 'configureSearchIndex',
 ]);
