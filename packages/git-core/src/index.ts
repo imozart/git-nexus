@@ -9,6 +9,8 @@ export * from './merge-tool.js';
 export * from './rerere.js';
 export * from './lockfiles-pure.js';
 export * from './lockfiles.js';
+export * from './fixup-pure.js';
+export * from './fixup.js';
 export * from './commit.js';
 export * from './history.js';
 export * from './staging.js';

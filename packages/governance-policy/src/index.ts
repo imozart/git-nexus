@@ -1,4 +1,4 @@
-import { MAX_PROTECTED, getMessageLocale, isValidPattern, tm, type CommitPolicy, type ConventionalCommitInput, type ConventionalCommitType, type MessageLocale, type SecretsConfig } from '@git-nexus/git-core/pure';
+import { MAX_PROTECTED, getMessageLocale, isValidPattern, parseFixupSubject, tm, type CommitPolicy, type ConventionalCommitInput, type ConventionalCommitType, type MessageLocale, type SecretsConfig } from '@git-nexus/git-core/pure';
 
 /** Texto no idioma pedido (padrão: o idioma atual do processo). */
 const tl = (loc: MessageLocale, pt: string, en: string): string => (loc === 'en' ? en : pt);
@@ -78,6 +78,26 @@ export function validateCommitMessage(
   }
 
   return { isValid: errors.length === 0, errors };
+}
+
+/**
+ * Mensagens que o `git rebase --autosquash` reconhece (#300): `fixup! <assunto>`, `squash! <assunto>` e `amend! <assunto>`. O linter as aceita por regra
+ * própria (não são `tipo(escopo): título`): o assunto é o do commit alvo. No `amend!`, o texto depois da linha em branco é a NOVA mensagem do alvo e passa
+ * pelas mesmas regras do time.
+ */
+export function validateFixupMessage(message: string, policy: CommitPolicy = DEFAULT_POLICY, locale: MessageLocale = getMessageLocale()): ValidationResult {
+  const text = message.replace(/\r\n/g, '\n').trim();
+  const nl = text.indexOf('\n');
+  const head = nl < 0 ? text : text.slice(0, nl);
+  const body = nl < 0 ? '' : text.slice(nl + 1).trim();
+  const fx = parseFixupSubject(head);
+  if (!fx) return { isValid: false, errors: [tm('policy.fixup.prefix')] };
+  if (fx.kind === 'fixup' && body) return { isValid: false, errors: [tm('policy.fixup.noText')] };
+  if (fx.kind !== 'amend') return { isValid: true, errors: [] };
+  if (!body) return { isValid: false, errors: [tm('policy.fixup.amendEmpty')] };
+  const { input, parsed } = parseCommitMessage(body);
+  if (!parsed) return { isValid: false, errors: [tm('policy.fixup.amendFormat')] };
+  return validateCommitMessage(input, policy, locale);
 }
 
 /**

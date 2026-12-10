@@ -1618,6 +1618,108 @@ scenes['rerere-gestao'] = async () => {
   await t.key('Escape');
 };
 
+// ---------- Commit como fixup (#300): a sugestão, o selo no grafo e "Juntar agora" com a prévia ----------
+scenes.fixup = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  const precos = (base, frete, taxa) => `export const base = ${base};\nexport const frete = ${frete};\nexport const taxa = ${taxa};\n\nexport function total(qtd: number): number {\n  return qtd * base + frete + taxa;\n}\n`;
+  let repo = '';
+  await openDemo('loja', (dir) => {
+    const r = mkRepo(DEMO, 'loja', { files: { 'src/precos.ts': precos(10, 5, 1), 'README.md': '# loja\n' } });
+    const remote = join(DEMO, 'loja-remoto.git');
+    rmSync(remote, { recursive: true, force: true });
+    git(DEMO, 'init', '-q', '--bare', '-b', 'main', remote);
+    git(r, 'remote', 'add', 'origin', remote);
+    git(r, 'push', '-q', '-u', 'origin', 'main');
+    git(r, 'checkout', '-qb', 'feat/frete');
+    cm(r, 'src/frete.ts', 'export function frete(cep: string): number {\n  return cep.startsWith("0") ? 0 : 12;\n}\n', 'feat: frete por CEP');
+    cm(r, 'README.md', '# loja\n\nFrete grátis na capital.\n', 'docs: frete grátis');
+    // a correção de agora: o frete de fora da capital estava errado
+    writeFileSync(join(r, 'src/frete.ts'), 'export function frete(cep: string): number {\n  return cep.startsWith("0") ? 0 : 15;\n}\n');
+    git(r, 'add', '.');
+    repo = r;
+    void dir;
+    return r;
+  });
+  await t.until(`document.querySelector('[data-testid="fixup-toggle"]')`, 15000);
+  await t.ev(`document.querySelector('[data-testid="fixup-toggle"]').click()`);
+  await t.until(`document.querySelector('[data-testid="fixup-suggestion"]')`, 15000);
+  await sleep(500);
+  await frame('fixup', 1);
+  await t.ev(`document.querySelector('[data-testid="commit-submit"]').click()`);
+  await t.until(`document.querySelector('[data-testid="autosquash-bar"]')`, 15000);
+  await sleep(400);
+  await frame('fixup', 2);
+  await t.ev(`document.querySelector('.core__pane:not([style*="display: none"]) [data-view="graph"]').click()`);
+  await t.until(`document.querySelector('[data-testid="gv-fixup"]')`, 15000);
+  await sleep(600);
+  await frame('fixup', 3);
+  await t.ev(`document.querySelector('.core__pane:not([style*="display: none"]) [data-view="repo"]').click()`);
+  await t.until(`document.querySelector('[data-testid="autosquash-open"]')`, 15000);
+  await t.ev(`document.querySelector('[data-testid="autosquash-open"]').click()`);
+  await t.until(`document.querySelector('[data-testid="autosquash-dialog"]')`, 10000);
+  await frame('fixup', 4);
+  await t.ev(`document.querySelector('[data-testid="autosquash-run"]').click()`);
+  await t.until(`!document.querySelector('[data-testid="autosquash-dialog"]')`, 20000);
+  await t.ev(`document.querySelector('.core__pane:not([style*="display: none"]) [data-view="graph"]').click()`);
+  await t.until(`!document.querySelector('[data-testid="gv-fixup"]')`, 15000);
+  await sleep(600);
+  await frame('fixup', 5);
+  void repo;
+};
+
+// ---------- Stash (#301): excluir com resumo, desfazer em Operações, recuperar o apagado pelo terminal e a prévia de conflito ----------
+scenes['stash-recuperar'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  await openDemo('cadastro', () => {
+    const r = mkRepo(DEMO, 'cadastro', { files: { 'src/form.ts': 'export const campos = ["nome", "email"];\n', 'src/valida.ts': 'export const minimo = 3;\n' } });
+    const st = (msg, files) => {
+      for (const [f, c] of Object.entries(files)) writeFileSync(join(r, f), c);
+      git(r, 'stash', 'push', '-q', '-m', msg);
+    };
+    st('telefone no cadastro', { 'src/form.ts': 'export const campos = ["nome", "email", "telefone"];\n' });
+    st('teste rápido', { 'src/valida.ts': 'export const minimo = 1;\n' });
+    git(r, 'stash', 'drop', '-q'); // apagado no terminal
+    st('validação mais rígida', { 'src/valida.ts': 'export const minimo = 5;\n', 'src/form.ts': 'export const campos = ["nome", "email"]; // revisar\n' });
+    writeFileSync(join(r, 'src/form.ts'), 'export const campos = ["nome", "email", "cpf"];\n');
+    git(r, 'commit', '-qam', 'feat: CPF no cadastro');
+    return r;
+  });
+  await tool('ferramentas: stash');
+  await t.until(`document.querySelectorAll('.st .item').length === 2`, 15000);
+  await t.ev(`[...document.querySelectorAll('.st .item')].find((e) => /validação/.test(e.textContent)).click()`);
+  await sleep(500);
+  await t.ev(`[...document.querySelectorAll('.st__actions button')].find((b) => /^Excluir/.test(b.textContent.trim())).click()`);
+  await t.until(`document.querySelector('.dlg__body')`, 5000);
+  await frame('stash-recuperar', 1);
+  await t.ev(`[...document.querySelectorAll('.dlg__btns button')].find((b) => b.textContent.trim() === 'Excluir').click()`);
+  await t.until(`document.querySelectorAll('.st .item').length === 1`, 10000);
+  await tool('ferramentas: operações');
+  await t.until(`document.querySelector('[data-testid="op-stash-restore"]')`, 10000);
+  await sleep(400);
+  await frame('stash-recuperar', 2);
+  await t.ev(`document.querySelector('[data-testid="op-stash-restore"]').click()`);
+  await t.until(`document.querySelector('.dlg__body')`, 5000);
+  await t.ev(`[...document.querySelectorAll('.dlg__btns button')].find((b) => b.textContent.trim() === 'Recuperar stash').click()`);
+  await sleep(1000);
+  await tool('ferramentas: stash');
+  await t.until(`document.querySelectorAll('.st .item').length === 2`, 15000);
+  await t.ev(`document.querySelector('[data-testid="stash-recover-open"]').click()`);
+  await t.until(`document.querySelector('[data-testid="stash-rec-entry"]')`, 20000);
+  await sleep(400);
+  await frame('stash-recuperar', 3);
+  await t.ev(`document.querySelector('[data-testid="stash-rec-go"]').click()`);
+  await t.until(`!document.querySelector('[data-testid="stash-recover"]')`, 10000);
+  await t.until(`document.querySelectorAll('.st .item').length === 3`, 10000);
+  await t.ev(`[...document.querySelectorAll('.st .item')].find((e) => /telefone/.test(e.textContent)).click()`);
+  await sleep(500);
+  await t.ev(`[...document.querySelectorAll('.st__actions button')].find((b) => /^Aplicar e remover/.test(b.textContent.trim())).click()`);
+  await t.until(`document.querySelector('[data-testid="stash-preview"]')`, 10000);
+  await t.ev(`(() => { const i = document.querySelector('[data-testid="stash-pv-branch"]'); i.value = 'cadastro-telefone'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await sleep(300);
+  await frame('stash-recuperar', 4);
+  await t.key('Escape');
+};
+
 for (const [name, run] of Object.entries(scenes)) {
   if (ONLY && ONLY !== name) continue;
   await setWindow();

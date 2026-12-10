@@ -355,6 +355,8 @@ function repoCommands(): Command[] {
     { id: 'rv.toggleCommit', title: t('rv.cmd.toggleCommit'), group: gStaging, shortcut: 'Mod+Shift+B', when, run: () => (showCommit.value = !showCommit.value) },
     { id: 'rv.toggleFiles', title: t('rv.cmd.toggleFiles'), group: gStaging, shortcut: 'Mod+Shift+E', keywords: 'arquivos files lista list painel panel', when, run: () => (showFiles.value = !showFiles.value) },
     { id: 'rv.toggleLog', title: t('log.cmd.toggle'), group: gRepo, shortcut: 'Mod+Shift+L', keywords: 'log comandos commands console', when, run: () => (showLog.value = !showLog.value) },
+    { id: 'rv.fixup', title: t('fixup.cmd.commit'), group: gStaging, keywords: 'fixup squash amend autosquash corrigir commit anterior', when, run: () => withCommitForm((f) => f.startFixup()) },
+    { id: 'rv.autosquash', title: t('fixup.cmd.squash'), group: gRepo, keywords: 'fixup autosquash juntar squash rebase', when, run: () => withCommitForm((f) => f.openAutosquash()) },
     { id: 'rv.fetch', title: t('rv.cmd.fetch'), group: gRepo, keywords: 'remoto', when, run: () => syncBtn.value?.doFetch() },
     { id: 'rv.pull', title: t('rv.cmd.pull'), group: gRepo, keywords: 'remoto', when, run: () => syncBtn.value?.doUpdate('ff') },
     { id: 'rv.push', title: t('rv.cmd.push'), group: gRepo, keywords: 'remoto enviar publicar', when, run: () => syncBtn.value?.doPush() },
@@ -415,6 +417,13 @@ function onMove(paths: string[], target: 'changes' | 'unversioned'): Promise<voi
     return;
   }
   return onToggle(added, false);
+}
+
+const commitForm = ref<InstanceType<typeof CommitForm> | null>(null);
+/** Os comandos de fixup (#300) abrem o painel de commit, se estiver fechado, e falam com ele. */
+function withCommitForm(fn: (f: InstanceType<typeof CommitForm>) => void): void {
+  showCommit.value = true;
+  void nextTick(() => commitForm.value && fn(commitForm.value));
 }
 
 async function onCommitted(): Promise<void> {
@@ -830,7 +839,7 @@ watch(() => ws.versions[props.repo.id], () => void refresh());
         </main>
 
         <aside v-show="showCommit" class="rv__commit">
-          <CommitForm :repo-path="repo.path" :branch="branch" :staged-count="stagedCount" @committed="onCommitted" />
+          <CommitForm ref="commitForm" :repo-path="repo.path" :branch="branch" :staged-count="stagedCount" @committed="onCommitted" />
         </aside>
       </div>
       <ToolStripe side="right" :items="rightStripe" @toggle="onStripe" />

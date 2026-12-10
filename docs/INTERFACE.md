@@ -487,6 +487,21 @@ O mesmo arquivo trava a **tipografia** (bloco `tipografia`): `font-family` e `fo
 - **Fica de fora:** desfazer o esquecimento e a poda (o Git apaga as pastas) e o nome do arquivo de resoluções sem conflito aberto (o Git não guarda).
 - **Testes:** `rerere-gestao.test.ts` (núcleo) e `rerere-gestao.mjs` (a tela).
 
+## Commits fixup e autosquash guiado (#300)
+
+- **Núcleo:** `fixup-pure.ts` (sem Node) reconhece os prefixos (`parseFixupSubject`, que tira prefixos repetidos como o Git), monta a mensagem (`buildFixupMessage`) e reproduz o todo do `rebase -i --autosquash` (`planAutosquash`: alvo pelo assunto exato, depois pelo hash, depois pelo começo do assunto; fixup de fixup vai para o alvo original; a nova mensagem é a do último amend!). `fixup.ts` faz `getFixupCandidates` (commits sem merge não enviados, ou todos; a sugestão vem do `git blame --line-porcelain` das linhas do `diff --cached -U0`, e só sai com 60% das linhas ou mais e de um commit da lista), `commitFixup` (valida alvo e ancestralidade, usa o `commit()` comum, com hooks e assinatura), `getAutosquashPlan` e `runAutosquash` (backup em `refs/gitnexus/rebase-backup/…`, depois o próprio `git rebase -i --autosquash` com o editor de sequência `true`).
+- **Política:** `validateFixupMessage` (governance-policy): `fixup!` sem texto, `squash!` com texto livre, `amend!` com a nova mensagem validada pelas regras do time. O handler do worker valida antes de chamar o núcleo, como no commit comum.
+- **Tela:** `FixupPicker.vue` (tipo, lista com busca, sugestão, aviso de commit enviado e de arquivos que o alvo nunca mexeu) e `AutosquashBar.vue` (faixa e janela da prévia) ficam no `CommitForm.vue`; o amend! reaproveita os campos do formulário. O grafo calcula o selo em `GraphView.vue` (`fixupTargets`). Comandos da paleta: `rv.fixup` e `rv.autosquash` (`RepoView.vue`).
+- **Testes:** `fixup.test.ts` (a prévia é igual ao todo que o Git monta e o resultado igual ao autosquash feito à mão num clone; cinco cenários de sugestão e três sem sugestão; commit enviado pede confirmação; hook, árvore suja e conflito) e `fixup.mjs` (a tela).
+
+## Stash com recuperação e prévia (#301)
+
+- **Desfazer o excluir:** `dropStash` guarda o stash em `refs/gitnexus/stash-drop/<data>-<hash>` (com o reflog guardando a mensagem) antes do `git stash drop`, e mantém os últimos 30. `getOperations` lista esses stashes como operações `stash-drop`, independentes das operações do HEAD; `undoOperation` devolve com `git stash store`.
+- **Recuperar apagado:** `findDroppedStashes` junta os guardados pelo app e os soltos que o `git fsck --unreachable --no-reflogs` acha, e fica só com o que tem forma de stash (dois ou três pais, assunto "WIP on"/"On", segundo pai "index on"). `recoverStash` confere a forma antes do `git stash store`.
+- **Prévia de aplicar:** `previewStashApply` dá os mesmos bloqueios do `git stash apply` (arquivo do stash com alteração local; não rastreado que já existe) e, quando a base do stash não é o HEAD, os conflitos pelo `git merge-tree --write-tree --merge-base=<stash>^1 HEAD <stash>`. `stashToBranch` valida o nome com `check-ref-format --branch`.
+- **Tela:** `StashPanel.vue` (resumo ao excluir via `getStashSummary`, prévia, selo de idade, filtro, nome sugerido) e `StashRecoverDialog.vue`. Em `OperationsPanel.vue`, a operação de stash tem o próprio botão e não leva as operações do HEAD junto.
+- **Testes:** `stash-recuperar.test.ts` (excluir e desfazer devolvem o mesmo stash; achar só stashes de verdade depois de um `git stash drop` real; a prévia conferida contra o `git stash apply` real em cada cenário) e `stash-recuperar.mjs` (a tela).
+
 ## Avisos de PR e CI (#313)
 
 - **A regra:** `ci-alerts-core.ts` (puro, sem Vue nem Electron).
