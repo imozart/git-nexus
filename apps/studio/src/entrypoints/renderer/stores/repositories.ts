@@ -5,7 +5,7 @@ import { api, errMsg } from '../api';
 import { t } from '../i18n';
 import { clearSavedSets, savedSets, saveSets } from '../multi-search-core';
 import { startTaskbarTask } from '../taskbar';
-import { cardCount, familyHealth, filterRepos, homeSections, needsAttention as summaryNeedsAttention, nextSort, parseHomePrefs, sortRepos, type HomeDensity, type HomeFilter, type HomeHealth, type HomeSort, type HomeView } from '../home-core';
+import { cardCount, familyHealth, safeToPull, filterRepos, homeSections, needsAttention as summaryNeedsAttention, nextSort, parseHomePrefs, sortRepos, type HomeDensity, type HomeFilter, type HomeHealth, type HomeSort, type HomeView } from '../home-core';
 
 const HOME_PREFS_KEY = 'gitnexus.home';
 /** Quantos repositórios havia da última vez: é quanto espaço a lista reserva enquanto o catálogo carrega. */
@@ -77,7 +77,9 @@ export const useRepositoriesStore = defineStore('repositories', () => {
   const groups = ref<RepoGroups>(emptyRepoGroups());
   const isFavorite = (id: string): boolean => groups.value.favorites.includes(id);
   /** A lista dividida em seções (favoritos, grupos…), conforme a visão escolhida. */
-  const sections = computed(() => homeSections(filtered.value, groups.value, view.value, !!query.value.trim() || filters.value.length > 0));
+  /** O grupo escolhido na lateral (#410): a visão Grupos mostra só ele. Null: todos os grupos. */
+  const groupFocus = ref<string | null>(null);
+  const sections = computed(() => homeSections(filtered.value, groups.value, view.value, !!query.value.trim() || filters.value.length > 0, groupFocus.value));
   async function changeGroups(action: RepoGroupAction): Promise<void> {
     groups.value = await api.changeRepoGroups(action);
   }
@@ -157,8 +159,6 @@ export const useRepositoriesStore = defineStore('repositories', () => {
     await pool([...repos.value], SUMMARY_CONCURRENCY, summarize);
   }
 
-  const isOk = (s: Summary | undefined): s is RepoSummary => !!s && !('error' in s);
-  const isDirty = (s: RepoSummary) => s.staged + s.unstaged + s.conflicted > 0;
   /** Precisa de atenção: alterações locais, commits para enviar/receber ou conflitos. */
   const needsAttention = (r: RepositoryMeta) => summaryNeedsAttention(summaries.value[r.id]);
 
@@ -200,14 +200,12 @@ export const useRepositoriesStore = defineStore('repositories', () => {
 
   const fetchAll = () => runBatch(t('batch.fetch'), [...repos.value], 'fetch');
 
-  /** Pull só onde é seguro: tem upstream, está atrás, não está à frente (sem divergência) e a árvore está limpa. */
-  function pullSafe(): Promise<void> {
-    const safe = repos.value.filter((r) => {
-      const s = summaries.value[r.id];
-      return isOk(s) && !!s.upstream && !s.detached && s.behind > 0 && s.ahead === 0 && !isDirty(s);
-    });
-    return runBatch(t('batch.pull'), safe, 'pull');
+  /** Pull só onde é seguro: tem upstream, está atrás, não está à frente (sem divergência) e a árvore está limpa. `list`: só nesses (a faixa de dica de um grupo). */
+  function pullSafe(list: RepositoryMeta[] = repos.value): Promise<void> {
+    return runBatch(t('batch.pull'), list.filter((r) => safeToPull(summaries.value[r.id])), 'pull');
   }
+  /** Busca em vários (a barra da seleção, #410). */
+  const fetchSome = (list: RepositoryMeta[]) => runBatch(t('batch.fetch'), list, 'fetch');
 
   async function run<T>(fn: () => Promise<T>): Promise<T | undefined> {
     busy.value = true;
@@ -258,5 +256,5 @@ export const useRepositoriesStore = defineStore('repositories', () => {
     await load();
   }
 
-  return { cloneUrl, teamScope, scoped, health, loadHealth, groups, view, collapsed, sections, isFavorite, changeGroups, loadGroups, toggleSection, families, opened, toggleFamily, loaded, loadFailed, expected, createDialog, batch, cleanupGroup, summaries, working, progress, report, sort, dir, density, filters, setSort, toggleFilter, needsAttention, refreshSummaries, fetchAll, pullSafe, syncOne, repos, query, busy, message, filtered, load, scanRoots, scanPaths, addRepository, addPath, remove, touch };
+  return { groupFocus, fetchSome, cloneUrl, teamScope, scoped, health, loadHealth, groups, view, collapsed, sections, isFavorite, changeGroups, loadGroups, toggleSection, families, opened, toggleFamily, loaded, loadFailed, expected, createDialog, batch, cleanupGroup, summaries, working, progress, report, sort, dir, density, filters, setSort, toggleFilter, needsAttention, refreshSummaries, fetchAll, pullSafe, syncOne, repos, query, busy, message, filtered, load, scanRoots, scanPaths, addRepository, addPath, remove, touch };
 });

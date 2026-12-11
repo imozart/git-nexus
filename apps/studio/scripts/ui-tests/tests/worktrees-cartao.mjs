@@ -94,7 +94,7 @@ await sleep(150);
 await t.ev(`document.querySelector('[data-testid="groups-create"]').click()`);
 await sleep(400);
 await t.key('Escape');
-await t.ev(`[...document.querySelectorAll('[data-testid="home-view"] .gn-seg__opt')].find((o) => o.textContent.trim() === 'Grupos').click()`);
+await t.homeView('Grupos');
 await t.until(`document.querySelector('[data-group="Viagem"] li.repo')`, 5000);
 await sleep(300);
 t.check('na visão de grupos também é um cartão só', (await cards('Viagem')) === 'tour' && (await data()).groups[0].repoIds.length === 3, await cards('Viagem'));
@@ -109,14 +109,14 @@ t.check('selecionar o cartão seleciona as três', /3 selecionados/.test(await t
 await t.ev(`document.querySelector('[data-testid="home-select"]').click()`);
 
 // --- busca, densidades e o que sai do catálogo ---
-await t.ev(`[...document.querySelectorAll('[data-testid="home-view"] .gn-seg__opt')].find((o) => o.textContent.trim() === 'Todos').click()`);
+await t.homeView('Todos');
 await t.ev(`(() => { const e = document.querySelector('.conn__search'); e.value = 'mapa'; e.dispatchEvent(new Event('input', { bubbles: true })); })()`);
 await sleep(400);
 t.check('a busca acha a pasta escondida, num cartão comum', (await cards()) === 'tour-mapa' && (await t.count('[data-testid="home-worktrees"]')) === 0, await cards());
 await t.ev(`(() => { const e = document.querySelector('.conn__search'); e.value = ''; e.dispatchEvent(new Event('input', { bubbles: true })); })()`);
 await sleep(400);
 for (const d of ['Compacto', 'Tabela']) {
-  await t.ev(`[...document.querySelectorAll('[data-testid="home-density"] .gn-seg__opt')].find((o) => o.textContent.trim() === ${lit(d)}).click()`);
+  await t.homeDensity(d);
   await sleep(350);
   const fits = await t.ev(`(() => { const c = document.querySelector('li.repo[data-repo="tour"] .repo__c--name'); const b = c.querySelector('.repo__wt').getBoundingClientRect(); const n = c.getBoundingClientRect(); return b.right <= n.right + 1 && c.querySelector('strong').getBoundingClientRect().width > 20; })()`);
   t.check(`${d}: o botão cabe ao lado do nome`, fits);

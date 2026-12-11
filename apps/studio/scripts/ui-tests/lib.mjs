@@ -180,9 +180,50 @@ export async function connect(OUT, results) {
     await sleep(2200);
     return ok;
   }
+  // Tela inicial (#410): a visão vem da lateral; densidade e ordem, do menu "Exibir". Aceitam o id ou o texto em português.
+  const HOME_VIEW_IDS = { Todos: 'all', Grupos: 'groups', Favoritos: 'favorites', Recentes: 'recent', Saúde: 'health' };
+  const HOME_DENSITY_IDS = { Cartões: 'comfortable', Confortável: 'comfortable', Compacto: 'compact', Tabela: 'table' };
+  /** Escolhe a visão na lateral (todos, grupos, favoritos, recentes, saúde) ou um grupo pelo nome (`{ group: 'Backend' }`). */
+  async function homeView(v) {
+    const sel = typeof v === 'object' ? `[data-side-group=${JSON.stringify(v.group)}]` : `[data-view="${HOME_VIEW_IDS[v] ?? v}"]`;
+    const ok = await ev(`(() => { const b = document.querySelector(${lit(`[data-testid="home-side"] ${sel}`)}); b?.click(); return !!b; })()`);
+    await sleep(250);
+    return ok;
+  }
+  /** Um item do menu "Exibir": `d:<densidade>`, `s:<ordem>` ou `dir:asc|desc`. */
+  async function homeDisplay(id) {
+    await ev(`document.querySelector('[data-testid="home-display"]').click()`);
+    await until(`document.querySelector('.ctx [data-id]')`, 3000);
+    const ok = await ev(`(() => { const b = document.querySelector(${lit(`.ctx [data-id="${id}"]`)}); b?.click(); return !!b; })()`);
+    await sleep(250);
+    return ok;
+  }
+  const homeDensity = (d) => homeDisplay(`d:${HOME_DENSITY_IDS[d] ?? d}`);
+  /** Abre um menu pelo botão `opener` (seletor) e escolhe o item `id`. */
+  async function menuPick(opener, id) {
+    await until(`document.querySelector(${lit(opener)})`, 20000);
+    await ev(`document.querySelector(${lit(opener)}).click()`);
+    await until(`document.querySelector('.ctx [data-id]')`, 3000);
+    const ok = await ev(`(() => { const b = document.querySelector(${lit(`.ctx [data-id="${id}"]`)}); b?.click(); return !!b && !b.disabled; })()`);
+    await sleep(200);
+    return ok;
+  }
+  /** "Adicionar ▾" da tela inicial: folder, clone, init, scan, import. */
+  const homeAdd = (id) => menuPick('[data-testid="home-add-menu"]', id);
+  /** "···" do cabeçalho da tela inicial: fetchAll, pullSafe, select, newGroup, export, import. */
+  const homeMore = (id) => menuPick('[data-testid="home-actions-more"]', id);
+  /** Ajuda > Novidades (saiu da tela inicial no #410). */
+  const openChangelog = () => menuPick('[data-nav="help"]', 'changelog');
   return {
     base,
     need,
+    homeView,
+    homeDisplay,
+    homeDensity,
+    menuPick,
+    homeAdd,
+    homeMore,
+    openChangelog,
     send,
     ev,
     shot,

@@ -26,8 +26,7 @@ const reload = async () => {
 await reload();
 
 const view = async (label) => {
-  await t.ev(`[...document.querySelectorAll('[data-testid="home-view"] .gn-seg__opt')].find((o) => o.textContent.trim() === ${lit(label)}).click()`);
-  await sleep(250);
+  await t.homeView(label);
 };
 /** As seções na tela: nome (ou '' sem título), repositórios e resumo. */
 const secs = () => t.ev(`[...document.querySelectorAll('.sec')].map((s) => ({ name: s.getAttribute('aria-label') ?? '', tag: s.tagName, repos: [...s.querySelectorAll('li.repo')].map((r) => r.dataset.repo), sum: s.querySelector('[data-testid="home-section-sum"]')?.textContent.trim() ?? '' }))`);
@@ -76,7 +75,7 @@ await sleep(250);
 // --- grupos ---
 await view('Grupos');
 t.check('sem grupos: os que não são favoritos ficam em "Sem grupo"', (await secs()).map((s) => s.name).join() === 'Favoritos,Sem grupo', await secs());
-await t.ev(`document.querySelector('[data-testid="home-new-group"]').click()`);
+await t.ev(`document.querySelector('[data-testid="home-side-new-group"]').click()`);
 await t.until(`document.querySelector('[data-testid="groups-dialog"]')`, 5000);
 t.check('o diálogo abre com o foco no nome', (await t.ev(`document.activeElement.dataset.testid`)) === 'groups-name');
 await type('Backend');

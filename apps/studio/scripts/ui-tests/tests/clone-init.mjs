@@ -19,7 +19,7 @@ const destino = join(root, 'destino');
 mkdirSync(destino);
 
 await t.ev('location.reload()');
-await t.until(`document.querySelector('[data-testid="home-clone"]')`, 20000);
+await t.until(`document.querySelector('[data-testid="home-add-menu"]')`, 20000);
 await sleep(500);
 
 const fill = (testid, v) => t.ev(`(() => { const i = document.querySelector('[data-testid="${testid}"]'); i.value = ${lit(v)}; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
@@ -28,7 +28,7 @@ const target = () => t.text('[data-testid="create-target"]');
 const dialogOpen = () => t.ev(`!!document.querySelector('[data-testid="create-clone"], [data-testid="create-init"]')`);
 
 // --- clonar ------------------------------------------------------------------------------------------------
-await t.ev(`document.querySelector('[data-testid="home-clone"]').click()`);
+await t.homeAdd('clone');
 await t.until(`document.querySelector('[data-testid="create-clone"]')`, 5000);
 t.check('o diálogo de clonar abre', await dialogOpen());
 t.check('sem endereço e sem pasta o botão Clonar fica desligado', (await submitState()).disabled === true);
@@ -71,9 +71,9 @@ t.check('o repositório foi aberto numa aba', !!(await t.ev(`[...document.queryS
 // --- novo repositório ---------------------------------------------------------------------------------------
 await t.ev(`document.querySelector('[data-nav="repos"]').click()`);
 await t.ev('location.reload()');
-await t.until(`document.querySelector('[data-testid="home-new"]')`, 20000);
+await t.until(`document.querySelector('[data-testid="home-add-menu"]')`, 20000);
 await sleep(500);
-await t.ev(`document.querySelector('[data-testid="home-new"]').click()`);
+await t.homeAdd('init');
 await t.until(`document.querySelector('[data-testid="create-init"]')`, 5000);
 t.check('o diálogo de novo repositório abre com a branch padrão main', (await t.ev(`document.querySelector('[data-testid="create-branch"]').value`)) === 'main');
 t.check('sem pasta o botão Criar fica desligado', (await submitState()).disabled === true);

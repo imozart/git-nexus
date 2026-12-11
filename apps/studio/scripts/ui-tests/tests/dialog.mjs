@@ -1,4 +1,4 @@
-// GnDialog nos diálogos migrados (aqui, o de Novidades, aberto pelo botão da tela inicial): papel e nome acessível, fundo (#app) inerte, foco preso
+// GnDialog nos diálogos migrados (aqui, o de Novidades, aberto pelo menu Ajuda): papel e nome acessível, fundo (#app) inerte, foco preso
 // (Tab e Shift+Tab), Esc, clique no fundo (mousedown E mouseup no fundo), foco devolvido a quem abriu, sombra e fundo pelos tokens, e Ctrl+K quieto.
 import { connect, sleep } from '../lib.mjs';
 
@@ -13,10 +13,11 @@ await sleep(1500);
 // navegador headless: sem foco de janela o focus() não vira :focus nem activeElement; a emulação de foco do CDP resolve
 await t.send('Emulation.setFocusEmulationEnabled', { enabled: true });
 
-const btn = `[...document.querySelectorAll('.conn__actions button')].find((b) => b.textContent.trim() === 'Novidades')`;
+const btn = `document.querySelector('[data-nav="help"]')`;
 const box = `document.querySelector('[role="dialog"][aria-modal="true"]')`;
 const open = async () => {
-  await t.ev(`(${btn}).focus(); (${btn}).click()`);
+  await t.ev(`(${btn}).focus()`);
+  await t.openChangelog();
   await t.until(`${box} && document.querySelectorAll('.ver').length > 0`, 15000);
   await sleep(300);
 };
@@ -46,7 +47,7 @@ await t.key('Escape');
 await sleep(300);
 t.check('Esc fecha o diálogo', (await t.count('[role="dialog"]')) === 0);
 t.check('ao fechar, #app deixa de estar inerte', (await inert()) === false);
-t.check('o foco volta ao botão "Novidades" que abriu', await t.ev(`document.activeElement === (${btn})`));
+t.check('o foco volta ao botão Ajuda, de onde saiu o menu que abriu', await t.ev(`document.activeElement === (${btn})`));
 
 // clique no fundo: fecha só quando mousedown E mouseup foram no fundo
 await open();

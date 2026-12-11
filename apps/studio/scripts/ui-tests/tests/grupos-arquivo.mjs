@@ -22,7 +22,7 @@ const click = async (id, wait = 300) => {
   await sleep(wait);
 };
 const menu = async (item) => {
-  await click('home-groups-more');
+  await click('home-actions-more');
   await t.until(`document.querySelector('.ctx__item')`, 5000);
   await t.ev(`[...document.querySelectorAll('.ctx__item')].find((i) => i.textContent.trim() === ${lit(item)}).click()`);
   await t.until(`document.querySelector(${lit(q('groups-transfer'))})`, 5000);
@@ -133,7 +133,7 @@ t.check('importar de novo não repete nada', (await secs()) === 'Favoritos:web ;
 // --- tema claro, em inglês, janela estreita ---
 await t.ev(`localStorage.setItem('gitnexus.locale', 'en'); localStorage.setItem('gitnexus.theme', 'light')`);
 await t.ev('location.reload()');
-await t.until(`document.querySelector(${lit(q('home-groups-more'))})`, 20000);
+await t.until(`document.querySelector(${lit(q('home-actions-more'))})`, 20000);
 await menu('Import groups…');
 await setFile(good);
 await t.until(`document.querySelector('.rt__list li')`, 10000);

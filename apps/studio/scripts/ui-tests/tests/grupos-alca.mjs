@@ -23,7 +23,6 @@ const grip = (repo) => `${card(repo)}.querySelector('[data-testid="home-grip"]')
 /** As seções: nome e repositórios. */
 const secs = () => t.ev(`[...document.querySelectorAll('.sec')].map((s) => (s.getAttribute('aria-label') ?? '') + ':' + [...s.querySelectorAll('li.repo')].map((r) => r.dataset.repo).join(',')).join(' | ')`);
 const groups = async () => (await t.ev('window.gitNexus.getRepoGroups()')).groups.map((g) => g.name);
-const viewNow = () => t.ev(`[...document.querySelectorAll('[data-testid="home-view"] .gn-seg__opt')].find((o) => o.getAttribute('aria-checked') === 'true' || o.classList.contains('gn-seg__opt--on'))?.textContent.trim()`);
 
 /**
  * Começa a arrastar `repo` pela alça e para em cima de `to` (uma expressão do elemento), sem soltar. Devolve o que a tela mostra nesse momento.

@@ -2,7 +2,7 @@
 // Os menus da moldura (#408): Avisos (o que chegou de CI e PR e ainda não foi visto, por repositório), Times (trocar de time, entrar num time,
 // gerenciar: #409) e Ajuda. Abrem pelo botão (o foco
 // vai ao primeiro item e volta ao botão ao fechar) ou pelo atalho Ctrl+4 / Ctrl+5.
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { ALERT_TAB, worstAlert } from '../ci-alerts-core';
 import { t } from '../i18n';
 import { useCiAlertsStore } from '../stores/ci-alerts';
@@ -13,6 +13,7 @@ import { useSettingsStore } from '../stores/settings';
 import { useTeamsStore } from '../stores/teams';
 import { useTourStore } from '../stores/tour';
 import { useWorkspaceStore } from '../stores/workspace';
+import ChangelogDialog from './ChangelogDialog.vue';
 import ContextMenu, { type MenuItem } from './ContextMenu.vue';
 
 const frame = useFrameStore();
@@ -23,6 +24,8 @@ const cmds = useCommandsStore();
 const tour = useTourStore();
 const teams = useTeamsStore();
 const ws = useWorkspaceStore();
+/** "Novidades" (#410: saiu da tela inicial e veio para a Ajuda). */
+const changelog = ref(false);
 
 const items = computed<MenuItem[]>(() => {
   const kind = frame.menu?.kind;
@@ -45,6 +48,8 @@ const items = computed<MenuItem[]>(() => {
     { id: 'palette', label: t('cmd.palette') },
     { id: 'shortcuts', label: t('cmd.shortcuts') },
     { id: 'tour', label: t('cmd.tour') },
+    { id: 'sep', separator: true },
+    { id: 'changelog', label: t('home.changelog') },
   ];
 });
 
@@ -55,6 +60,7 @@ function pick(id: string): void {
   else if (id === 'palette') cmds.open();
   else if (id === 'shortcuts') cmds.sheetOpen = true;
   else if (id === 'tour') tour.start(true);
+  else if (id === 'changelog') changelog.value = true;
   else if (id.startsWith('team:')) void teams.use(id.slice('team:'.length) || null);
   else if (id === 'join') {
     ws.openTeams();
@@ -65,4 +71,5 @@ function pick(id: string): void {
 
 <template>
   <ContextMenu v-if="frame.menu" :key="frame.menu.kind" :x="frame.menu.x" :y="frame.menu.y" :items="items" focus-first @select="pick" @close="frame.menu = null" />
+  <ChangelogDialog v-if="changelog" @close="changelog = false" />
 </template>

@@ -145,17 +145,33 @@ Tema claro: [a mesma sequência](media/interface/avisos-pr-claro.gif).
 
 ![A tela inicial: um cartão por repositório, com o último commit, as setas de sincronização, o stash e o conflito](media/interface/inicio-confortavel-escuro.png)
 
-Cada repositório é um **cartão** em três linhas: nome, branch e selos (alterações, **↓ atrás / ↑ à frente** do remoto, **stash**, **conflito**, "sem upstream", "em dia"); o **último commit** (assunto, autor e há quanto tempo, com o texto completo na dica); e o caminho inteiro (cortado no começo, copiável) com a **última busca no remoto**. Os dados são os do Git, lidos em lotes de seis repositórios por vez: os cartões aparecem logo e os selos chegam em seguida, sem travar a rolagem.
+![A tela inicial, antes e depois da #410: lateral, cartões limpos, chips, faixa de dica, tabela e saúde](media/interface/inicio-escuro.gif)
 
-**Densidade.** O seletor ao lado da ordem escolhe entre **Confortável** (os cartões acima), **Compacto** (uma linha por repositório) e **Tabela** (colunas alinhadas, cujo cabeçalho ordena: clique no nome da coluna; clicar de novo inverte). A escolha fica lembrada, como a ordem e os filtros.
+Tema claro: [antes e depois](media/interface/inicio-claro.gif).
+
+**A lateral** escolhe o que a lista mostra, cada item com a contagem: **Todos os repositórios**, **Favoritos**, **Abertos recentemente** (os 10 últimos que você abriu, do mais recente para trás), os grupos (**Meus grupos**, ou **Grupos do time** com um time em uso: veja [Times e espaços de trabalho](#times-e-espaços-de-trabalho)) e a **Saúde dos repositórios**. **Todos os grupos** mostra todos, em seções; clicar num grupo mostra só ele. O **＋** ao lado de "Meus grupos" cria um grupo. Com um time em uso, um quadro no fim da lateral diz a política do time e leva à tela Times.
+
+Cada repositório é um **cartão** limpo: o nome (o caminho inteiro e a última busca no remoto ficam na dica do nome), a branch e os selos (alterações, **stash**, **conflito**, "sem upstream", "vale otimizar"); no rodapé, a situação em texto (**↓ 2 atrás do remoto**, **↑ 1 para enviar**, **Em dia**, **Local**) e quem fez o último commit, com há quanto tempo. **Clicar no cartão abre o repositório.** As ações aparecem só com o mouse em cima ou com o foco do teclado no cartão: **Abrir**, **Pull** (só quando o repositório está atrás), **Buscar**, **Terminal**, a saúde (quando vale otimizar), a estrela e **⋯**. Os dados são os do Git, lidos em lotes de seis repositórios por vez: os cartões aparecem logo e os selos chegam em seguida, sem travar a rolagem.
+
+**Exibir.** O botão **Exibir**, ao lado da busca, reúne a densidade, a ordem e a direção. A densidade é **Cartões** (a grade acima), **Compacto** (uma linha por repositório) ou **Tabela** (colunas alinhadas, cujo cabeçalho ordena: clique no nome da coluna; clicar de novo inverte). A escolha fica lembrada, como a ordem e os filtros.
 
 ![Modo compacto](media/interface/inicio-compacto-escuro.png)
 
 ![Modo tabela](media/interface/inicio-tabela-escuro.png)
 
-**Ordem.** Última abertura (padrão), nome, branch, mais alterações, **mais atrasado** (mais commits a receber), última atividade (data do último commit), **tamanho do .git** e **mais a compactar** (veja [Saúde do repositório](#saúde-do-repositório)). O botão ao lado inverte a direção. Quem ainda não tem dados (carregando ou com erro) fica no fim, em qualquer ordem, para a lista não pular enquanto os resumos chegam.
+**Ordem.** Última abertura (padrão), nome, branch, mais alterações, **mais atrasado** (mais commits a receber), última atividade (data do último commit), **tamanho do .git** e **mais a compactar** (veja [Saúde do repositório](#saúde-do-repositório)). **Ordem crescente** e **Ordem decrescente**, no mesmo menu, invertem a direção. Quem ainda não tem dados (carregando ou com erro) fica no fim, em qualquer ordem, para a lista não pular enquanto os resumos chegam.
 
-**Filtros** (valem juntos, e o contador "Mostrando N de M" diz o resultado): **Só com pendências** (alterações, commits para enviar ou receber, remota apagada), **Atrás do remoto**, **Sem upstream**, **Com conflito** e **Vale otimizar**. A busca por nome ou caminho continua.
+**Filtros** são chips, cada um com quantos repositórios mostraria (valem juntos, e o contador "Mostrando N de M" diz o resultado): **Só com pendências** (alterações, commits para enviar ou receber, remota apagada), **Atrás do remoto**, **Sem upstream**, **Com conflito** e **Vale otimizar**.
+
+**Um campo só** busca por nome, branch ou caminho. Se o texto é um caminho (`C:\projetos\app`, `/home/ana/app`, `~/app` ou `\\wsl$\…`), aparece **Adicionar caminho**, e **Enter** adiciona o repositório.
+
+**Adicionar.** O botão azul **Adicionar** escolhe uma pasta; a seta ao lado abre **Clonar…**, **Novo repositório…**, **Varrer pasta…** e **Importar grupos…**. O **⋯** do cabeçalho tem **Buscar todos**, **Atualizar seguros**, **Selecionar vários**, **Novo grupo…** e exportar e importar grupos.
+
+**Faixa de dica.** Quando há repositórios atrás do remoto que podem ser atualizados sem risco, uma faixa no topo diz quantos ("2 repositórios estão atrás do remoto e podem ser atualizados sem risco") com **Atualizar os 2**. O **×** esconde a faixa; ela volta quando muda quem está atrás.
+
+**Selecionar vários.** Na tabela, cada linha tem a caixa de marcar (e o cabeçalho marca todos). Nos cartões, use **Selecionar**. Com algum marcado, uma barra flutuante no pé da lista diz quantos e quais e oferece **Buscar**, **Atualizar seguros**, **Ações em lote…**, **Limpar branches** e **Grupos…**. Pelo teclado: **Tab** até a caixa e **Espaço** para marcar; **Concluir** desmarca e fecha a barra.
+
+**Saúde dos repositórios.** Na lateral, mostra quatro indicadores (espaço total, objetos soltos, quantos vale otimizar e quantos estão saudáveis, somando só os que já foram analisados) e uma tabela, maiores primeiro, com o tamanho, a observação e a sugestão de cada um. **Analisar** ou **Ver** abre a [Saúde do repositório](#saúde-do-repositório) daquele.
 
 **Catálogo vazio.** Sem nenhum repositório, a tela explica as quatro formas de começar, cada uma com o botão: adicionar uma pasta que já é repositório, clonar de um endereço, varrer uma pasta raiz e importar grupos.
 
@@ -167,12 +183,12 @@ Cada repositório é um **cartão** em três linhas: nome, branch e selos (alter
 
 A tela inicial mostra, para cada repositório catalogado: **branch**, o **indicador de sincronização** (veja [Sincronização com o remoto](#sincronização-com-o-remoto): ↓ commits para receber, ↑ commits para enviar, divergida, remota apagada), **alterações locais**, **conflitos** ou "em dia" (só quando está mesmo em dia: uma branch cuja remota foi apagada não diz "em dia"). O status carrega em segundo plano (4 por vez).
 
-- **Buscar todos:** `git fetch --all --prune` em todos, com relatório de sucessos e falhas (remoto inacessível, credencial necessária…). Em lote nunca abre diálogo de credencial (seriam vários de uma vez): o repositório que pede senha falha com a explicação "o servidor recusou o acesso"; busque nele pelo botão **Buscar** da linha (ou dentro do repositório) para digitar as credenciais.
-- **Atualizar seguros:** pull **somente por fast-forward**, e só onde é seguro: há upstream, o repositório está atrás, não divergiu e a árvore está limpa. Nada de merge automático nem reescrita de histórico; o relatório diz quantos foram atualizados.
-- **Buscar / Pull** individuais em cada linha (o pull recusa quando a branch divergiu e explica o motivo).
+- **Buscar todos** (no **⋯** do cabeçalho): `git fetch --all --prune` em todos, com relatório de sucessos e falhas (remoto inacessível, credencial necessária…). Em lote nunca abre diálogo de credencial (seriam vários de uma vez): o repositório que pede senha falha com a explicação "o servidor recusou o acesso"; busque nele pelo botão **Buscar** da linha (ou dentro do repositório) para digitar as credenciais.
+- **Atualizar seguros** (no mesmo menu e na faixa de dica): pull **somente por fast-forward**, e só onde é seguro: há upstream, o repositório está atrás, não divergiu e a árvore está limpa. Nada de merge automático nem reescrita de histórico; o relatório diz quantos foram atualizados.
+- **Buscar / Pull** individuais em cada cartão, com o mouse em cima ou o foco (o pull recusa quando a branch divergiu e explica o motivo).
 - **Mais ações** (o botão **⋯** de cada cartão, também pelo teclado: Enter abre, setas percorrem, Esc fecha e devolve o foco): **Mostrar a pasta**, **Abrir no terminal**, **Copiar o caminho** e **Remover do catálogo** (só tira da lista; os arquivos não são tocados).
-- **Clonar…** (`git clone`): informe o endereço (`https://…` ou `git@servidor:grupo/projeto.git`), a pasta onde o repositório será criado e, se quiser, o nome da pasta (o padrão é o nome do projeto no endereço) e uma branch. O diálogo mostra o caminho final antes de você confirmar, mostra o andamento do `git` (porcentagem) e, ao terminar, abre o repositório numa aba. Se o clone falhar, a mensagem diz a causa (não encontrado, sem acesso, sem conexão, pasta já existe) e a pasta que ele tinha começado a criar é apagada; uma pasta que já tinha arquivos nunca é tocada. Para endereços privados o app **pergunta usuário e senha** (veja [Credenciais](#credenciais-usuário-senha-token-e-chaves-ssh)). Endereços do tipo `ext::` (que executam comandos) são recusados.
-- **Novo…** (`git init`): escolha a pasta, um nome de subpasta (opcional; vazio usa a própria pasta), a **branch inicial** (padrão `main`) e um modelo de `.gitignore` (Node.js, Java, Python, .NET, Go, Rust ou só IDEs e sistema). Um `.gitignore` que já exista na pasta é mantido. Os dois também estão na paleta (Ctrl+K, "clonar" e "novo repositório").
+- **Clonar…** (na seta de **Adicionar**, `git clone`): informe o endereço (`https://…` ou `git@servidor:grupo/projeto.git`), a pasta onde o repositório será criado e, se quiser, o nome da pasta (o padrão é o nome do projeto no endereço) e uma branch. O diálogo mostra o caminho final antes de você confirmar, mostra o andamento do `git` (porcentagem) e, ao terminar, abre o repositório numa aba. Se o clone falhar, a mensagem diz a causa (não encontrado, sem acesso, sem conexão, pasta já existe) e a pasta que ele tinha começado a criar é apagada; uma pasta que já tinha arquivos nunca é tocada. Para endereços privados o app **pergunta usuário e senha** (veja [Credenciais](#credenciais-usuário-senha-token-e-chaves-ssh)). Endereços do tipo `ext::` (que executam comandos) são recusados.
+- **Novo repositório…** (na seta de **Adicionar**, `git init`): escolha a pasta, um nome de subpasta (opcional; vazio usa a própria pasta), a **branch inicial** (padrão `main`) e um modelo de `.gitignore` (Node.js, Java, Python, .NET, Go, Rust ou só IDEs e sistema). Um `.gitignore` que já exista na pasta é mantido. Os dois também estão na paleta (Ctrl+K, "clonar" e "novo repositório").
 
 ### Favoritos e grupos
 
@@ -181,24 +197,24 @@ A tela inicial mostra, para cada repositório catalogado: **branch**, o **indica
 | marcar um favorito | clique na **estrela** do repositório |
 | criar um grupo arrastando | pegue um cartão pela alça **⠿** (à esquerda) e solte sobre outro: os dois viram um grupo |
 | criar um grupo com um só | arraste pela alça e solte em **＋ Novo grupo**, que aparece no fim da lista enquanto você arrasta |
-| criar um grupo pelo menu | escolha a visão **Grupos** e clique em **Novo grupo…** |
+| criar um grupo pelo menu | clique no **＋** ao lado de **Meus grupos**, na lateral (ou em **Novo grupo…**, no **⋯** do cabeçalho) |
 | pôr um repositório em grupos | no menu **Mais ações** do repositório, clique em **Grupos…** e marque |
 | mover um repositório para um grupo | arraste-o pela alça até o grupo; com **Ctrl** (⌥ no macOS) ele fica nos dois |
 | tirar de um grupo | arraste até **Sem grupo** ou desmarque em **Grupos…** |
 | desfazer o que arrastou | clique em **Desfazer** no aviso, logo depois de soltar |
 | arrastar pelo teclado | vá até a alça com **Tab** e aperte **Espaço**; as setas escolhem o destino, **Espaço** solta, **Esc** cancela |
 | mudar a ordem dos grupos | arraste a alça ao lado do nome do grupo; pelo teclado, **↑** e **↓** nessa alça |
-| mexer em vários de uma vez | clique em **Selecionar**, marque e use **Grupos…** ou arraste um deles |
+| mexer em vários de uma vez | clique em **Selecionar** (na tabela, as caixas já estão lá), marque e use **Grupos…** na barra flutuante, ou arraste um deles |
 | renomear um grupo | clique duas vezes no nome, ou no lápis ao lado dele; o campo abre ali mesmo |
 | pôr um emoji no nome | com o campo aberto, clique no botão de emoji ao lado (ou use o do sistema: **Win + .** no Windows) |
 | excluir um grupo | use o menu ao lado do nome do grupo |
-| levar os grupos para outro computador | na visão **Grupos**, abra o menu **…** e clique em **Exportar grupos…** |
+| levar os grupos para outro computador | abra o **⋯** do cabeçalho e clique em **Exportar grupos…** |
 | trazer grupos de um arquivo | no mesmo menu, **Importar grupos…** (com o catálogo vazio, o botão fica na tela inicial) |
 | esconder uma parte da lista | clique no nome dela |
 
 - **Favoritos:** ficam no topo da tela e sobem na paleta (Ctrl+K).
 - **Grupos:** um repositório pode estar em vários. Excluir um grupo não tira os repositórios do catálogo nem do disco.
-- **Visões:** **Todos**, **Grupos** ou **Favoritos**. O app lembra a visão e o que está escondido.
+- **Visões:** escolhidas na lateral: **Todos os repositórios**, **Favoritos**, **Abertos recentemente**, **Todos os grupos**, um grupo ou a **Saúde**. O app lembra a visão e o que está escondido.
 - **Busca e filtros:** valem dentro dos grupos. Um grupo sem resultado some.
 - **Pesquisa:** os mesmos grupos aparecem em [Pesquisar em vários repositórios](#pesquisar-em-vários-repositórios).
 
@@ -1056,7 +1072,7 @@ Poucas, discretas e dispensáveis: uma faixa (`role="note"`) sob a barra do repo
 
 ### Novidades
 
-O botão **Novidades** da tela inicial abre as notas das versões e marca com **novo** (e abre) as que vieram **depois da última versão cujas notas você viu**. A primeira abertura só marca o ponto de partida; ao fechar, a versão em uso fica como vista.
+**Ajuda › Novidades**, na barra da esquerda, abre as notas das versões e marca com **novo** (e abre) as que vieram **depois da última versão cujas notas você viu**. A primeira abertura só marca o ponto de partida; ao fechar, a versão em uso fica como vista.
 
 ![Novidades com o selo "novo"](media/interface/uso-novidades-novo-escuro.png)
 
@@ -1212,7 +1228,7 @@ O app avisa quando existe uma versão nova: **8 segundos depois de abrir** (para
 - **Log de erros do app:** exceções inesperadas (da interface, do processo principal e do worker do git) e processos que caíram são registrados em **`gitnexus-app.log`**, na mesma pasta `logs` do log da atualização. Quando a interface tem um erro, aparece um aviso discreto com o caminho do arquivo (o app continua aberto). O mesmo erro repetido é registrado uma vez a cada 5 segundos. Confira o arquivo antes de compartilhar: ele tem caminhos das suas pastas.
 - **Segurança:** a interface não informa endereço nenhum: o processo principal consulta a release, escolhe o pacote e só baixa de `https://github.com/imozart/git-nexus/…`. O nome do arquivo é validado e há um limite de tamanho.
 - **Privacidade:** a verificação é uma única requisição GET à API pública do GitHub, sem enviar nenhum dado seu nem identificador (só o `User-Agent` genérico `GitNexus-update-check`). O download só acontece quando você clica em *Atualizar agora* ou *Baixar*.
-- **Novidades** (botão na página principal): abre dentro do app o `CHANGELOG.md` que acompanha esta versão, com a lista de versões (a mais recente aberta, as outras recolhíveis, a que você usa marcada como *em uso*) e links dos commits. O botão **Ver no GitHub** (com a marca do GitHub) abre o `CHANGELOG.md` no repositório. Funciona sem internet; só os links e o botão abrem o navegador.
+- **Novidades** (menu **Ajuda**, na barra da esquerda): abre dentro do app o `CHANGELOG.md` que acompanha esta versão, com a lista de versões (a mais recente aberta, as outras recolhíveis, a que você usa marcada como *em uso*) e links dos commits. O botão **Ver no GitHub** (com a marca do GitHub) abre o `CHANGELOG.md` no repositório. Funciona sem internet; só os links e o botão abrem o navegador.
 - Pela paleta (Ctrl+K): *Verificar atualizações do GitNexus* (consulta na hora, mesmo para uma versão ignorada) e *Desligar/Ligar a verificação automática*.
 - Precisa que o repositório seja **público**; com repositório privado a consulta retorna "não encontrado" e o app segue normalmente, sem avisos. Em desenvolvimento a verificação fica desativada.
 

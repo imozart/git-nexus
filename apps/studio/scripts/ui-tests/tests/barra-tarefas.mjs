@@ -32,7 +32,7 @@ t.check('ao abrir, o app informa a preferência (ligada) sem tarefas', first?.en
 // --- buscar em todos ---
 const fetchAll = async () => {
   await clear();
-  await t.ev(`[...document.querySelectorAll('button')].find((b) => /Buscar todos/.test(b.textContent)).click()`);
+  await t.homeMore('fetchAll');
   await ended();
   return calls();
 };
@@ -47,7 +47,7 @@ t.check('uma busca que falha avisa o erro, e a barra não fica presa', c2.at(-1)
 // --- clone ---
 const clone = async (url, name) => {
   await clear();
-  await t.ev(`document.querySelector('[data-testid="home-clone"]').click()`);
+  await t.homeAdd('clone');
   await t.until(`document.querySelector('[data-testid="create-clone"]')`, 8000);
   const set = (id, v) => t.ev(`(() => { const e = document.querySelector('[data-testid="${id}"]'); e.value = ${lit(v)}; e.dispatchEvent(new Event('input', { bubbles: true })); })()`);
   await set('create-url', url);

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HealthBrief, RepoSummary, RepositoryMeta } from '@git-nexus/git-core/pure';
-import { DEFAULT_HOME_PREFS, cardCount, familyHealth, filterRepos, homeRows, homeSections, needsAttention, nextSort, parseHomePrefs, rowTargets, sectionTotals, sortRepos, type HomeSummaries } from '../src/entrypoints/renderer/home-core';
+import { DEFAULT_HOME_PREFS, RECENT_MAX, cardCount, familyHealth, filterCounts, filterRepos, healthOverview, homeRows, looksLikePath, safeToPull, homeSections, needsAttention, nextSort, parseHomePrefs, rowTargets, sectionTotals, sortRepos, type HomeSummaries } from '../src/entrypoints/renderer/home-core';
 
 const meta = (id: string, name: string, lastOpenedAt = 0): RepositoryMeta => ({ id, name, path: `C:\\r\\${name}`, lastOpenedAt, isWsl: false }) as RepositoryMeta;
 const sum = (o: Partial<RepoSummary> = {}): RepoSummary => ({
@@ -147,3 +147,63 @@ describe('worktrees num cartão só', () => {
   });
   it('conta cartões para reservar o espaço', () => expect([cardCount(list, fam), cardCount(list, {})]).toEqual([2, 4]));
 });
+
+describe('tela inicial com lateral, chips e saúde (#410)', () => {
+  const groups = { favorites: ['2'], groups: [{ id: 'g1', name: 'Checkout', repoIds: ['1', '3'] }, { id: 'g2', name: 'Vazio', repoIds: [] }] };
+
+  it('a busca acha também pela branch atual', () => {
+    expect(ids(filterRepos(repos, sums, [], 'feat/'))).toBe('2');
+    expect(ids(filterRepos(repos, sums, [], 'FEAT/X'))).toBe('2');
+  });
+
+  it('cada chip conta quantos o filtro mostraria sozinho, com a busca valendo', () => {
+    expect(filterCounts(repos, sums, '')).toEqual({ pending: 4, behind: 1, 'no-upstream': 1, conflict: 0, optimize: 0 });
+    expect(filterCounts(repos, sums, 'zeta')).toEqual({ pending: 1, behind: 1, 'no-upstream': 0, conflict: 0, optimize: 0 });
+    const health = { '3': { at: 1, gitBytes: 10, looseBytes: 5, reasons: ['loose' as const] } };
+    expect(filterCounts(repos, sums, '', health).optimize).toBe(1);
+  });
+
+  it('o texto da busca é um caminho: Windows, rede, WSL, Unix e a pasta pessoal', () => {
+    for (const p of ['C:\\projetos\\app', 'd:/src', '\\\\wsl$\\Ubuntu\\home', '/home/ana/app', '~/app', '  C:\\x  ']) expect(looksLikePath(p), p).toBe(true);
+    for (const p of ['api', 'feat/login', 'C:', 'origin/main', '']) expect(looksLikePath(p), p).toBe(false);
+  });
+
+  it('atualizar sem risco: atrás, sem enviar, sem alteração, com upstream e sem HEAD solto', () => {
+    expect(safeToPull(sums['1'])).toBe(true);
+    expect(safeToPull(sum({ behind: 2, ahead: 1 }))).toBe(false);
+    expect(safeToPull(sum({ behind: 2, staged: 1 }))).toBe(false);
+    expect(safeToPull(sum({ behind: 2, detached: true }))).toBe(false);
+    expect(safeToPull(sum({ behind: 2, upstream: null }))).toBe(false);
+    expect(safeToPull(sums['4'])).toBe(false);
+    expect(safeToPull(undefined)).toBe(false);
+  });
+
+  it('abertos recentemente: os abertos, do mais recente para trás, até o limite; a ordem escolhida não vale', () => {
+    const list = [...repos, meta('6', 'nunca', 0)];
+    expect(homeSections(list, groups, 'recent', false).map((s) => ids(s.repos))).toEqual(['52314']);
+    const many = Array.from({ length: RECENT_MAX + 5 }, (_, i) => meta(`m${i}`, `r${i}`, i + 1));
+    expect(homeSections(many, groups, 'recent', false)[0]!.repos).toHaveLength(RECENT_MAX);
+    expect(homeSections([meta('x', 'x', 0)], groups, 'recent', false)).toEqual([]);
+  });
+
+  it('um grupo escolhido na lateral: só ele, mesmo vazio, sem favoritos nem "sem grupo"', () => {
+    const one = homeSections(repos, groups, 'groups', false, 'g1');
+    expect(one.map((s) => [s.key, ids(s.repos)])).toEqual([['g:g1', '13']]);
+    expect(homeSections(repos, groups, 'groups', true, 'g2').map((s) => [s.key, s.repos.length])).toEqual([['g:g2', 0]]);
+    // grupo que não existe mais: volta a mostrar todos
+    expect(homeSections(repos, groups, 'groups', false, 'sumiu').map((s) => s.key)).toEqual(['fav', 'g:g1', 'g:g2', 'none']);
+  });
+
+  it('saúde: soma só o que foi medido, conta quem vale otimizar e os saudáveis; maiores primeiro, nunca analisados no fim', () => {
+    const health = {
+      '1': { at: 1, gitBytes: 100, looseBytes: 40, reasons: ['loose' as const] },
+      '2': { at: 1, gitBytes: 300, looseBytes: 0, reasons: [] },
+      '3': { at: 1, gitBytes: 200, looseBytes: 10, reasons: ['packs' as const] },
+    };
+    const o = healthOverview(repos, health);
+    expect([o.total, o.loose, o.measured, o.optimize, o.healthy]).toEqual([600, 50, 3, 2, 1]);
+    // delta (5) e gama (4) nunca foram analisados: vão para o fim, em ordem de nome
+    expect(o.rows.map((r) => `${r.repo.id}:${r.suggestion}`)).toEqual(['2:ok', '3:optimize', '1:optimize', '5:none', '4:none']);
+  });
+});
+

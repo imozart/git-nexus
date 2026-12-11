@@ -83,6 +83,7 @@ onBeforeUnmount(() => {
           class="ctx__item"
           :class="{ 'ctx__item--danger': it.danger, 'ctx__item--wide': grid && it.disabled }"
           type="button"
+          :data-id="it.id"
           :role="it.checked === undefined ? 'menuitem' : 'menuitemcheckbox'"
           :aria-checked="it.checked"
           :disabled="it.disabled"

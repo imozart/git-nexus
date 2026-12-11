@@ -50,11 +50,18 @@ const batch = async (label) => {
   await t.until(`document.querySelector(${lit(q('batch-run'))})`, 30000);
   await sleep(150);
 };
+// ordem e direção ficam no menu "Exibir" (#410)
+const SORT_IDS = { 'Tamanho do .git': 'size', 'Mais a compactar': 'gain' };
 const sortBy = async (label) => {
-  await t.ev(`document.querySelector('[data-testid="home-sort"] .cbx__btn').click()`);
-  await t.until(`document.querySelector('.cbx__opt')`, 5000);
-  await t.ev(`[...document.querySelectorAll('.cbx__opt')].find((o) => o.textContent.trim() === ${lit(label)}).dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))`);
-  await sleep(300);
+  await t.homeDisplay(`s:${SORT_IDS[label]}`);
+  await sleep(150);
+};
+/** Inverte a direção: escolhe no "Exibir" a que não está marcada. */
+const flipDir = async () => {
+  await t.ev(`document.querySelector('[data-testid="home-display"]').click()`);
+  await t.until(`document.querySelector('.ctx [data-id^="dir:"]')`, 3000);
+  await t.ev(`[...document.querySelectorAll('.ctx [data-id^="dir:"]')].find((b) => b.getAttribute('aria-checked') !== 'true').click()`);
+  await sleep(400);
 };
 
 await reload();
@@ -74,7 +81,8 @@ await t.shot('saude-lote-analisar');
 await click('batch-close', 600);
 t.check('fechou: a lista já mostra o tamanho, e a maior vem primeiro', (await t.count(q('home-size'))) === 2 && (await order()) === 'loja,api', await order());
 t.check('o selo "vale otimizar" aparece só na loja', (await t.count(q('home-health'))) === 1 && /vale otimizar/.test(await cardText('loja')), await cardText('loja'));
-t.check('a dica do selo diz o tamanho e quando foi medido', /A pasta \.git ocupa .*Medido em/.test(await t.ev(`document.querySelector(${lit(q('home-health'))}).getAttribute('aria-description')`)));
+// #410: o selo virou o botão da saúde nas ações do cartão; a dica (GnTooltip) fica em data-tooltip
+t.check('a dica do botão da saúde diz o tamanho e quando foi medido', /A pasta \.git ocupa .*Medido em/.test(await t.ev(`document.querySelector(${lit(q('home-health'))}).dataset.tooltip ?? ''`)));
 
 // um repositório que entrou depois: não analisado, e vai para o fim em qualquer direção
 const mapa = mkRepo(root, 'mapa', { files: { 'a.txt': 'a\n' }, branch: 'main' });
@@ -82,9 +90,9 @@ await t.ev(`window.gitNexus.addRepositoryPath(${lit(mapa)})`);
 await reload();
 await t.until(`document.querySelectorAll('li.repo').length === 3`, 10000);
 t.check('quem não foi analisado fica no fim', (await order()) === 'loja,api,mapa' && /não analisado/.test(await cardText('mapa')), [await order(), await cardText('mapa')]);
-await click('home-dir', 400);
+await flipDir();
 t.check('…também na ordem inversa', (await order()) === 'api,loja,mapa', await order());
-await click('home-dir', 400);
+await flipDir();
 await sortBy('Mais a compactar');
 t.check('"mais a compactar": a loja primeiro', (await order()).startsWith('loja,'), await order());
 await t.shot('saude-inicio');

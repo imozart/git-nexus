@@ -96,7 +96,7 @@ t.check('depois de dispensada, não volta nem na próxima sessão', (await tip()
 // --- Novidades: o selo "novo" -----------------------------------------------------------------------------------------------------------------------------------------
 await home();
 await t.ev(`localStorage.setItem('gitnexus.changelogSeen', '0.0.1')`);
-await t.ev(`[...document.querySelectorAll('.conn__actions button')].find((b) => /Novidades/.test(b.textContent)).click()`);
+await t.openChangelog();
 await t.until(`document.querySelector('.ver')`, 8000);
 const nNew = await t.count('[data-testid="changelog-new"]');
 t.check('"Novidades" marca com "novo" as versões que vieram depois da última vista (e as abre)', nNew >= 1 && (await t.ev(`[...document.querySelectorAll('.ver[data-new]')].every((d) => d.open)`)) === true, nNew);
@@ -104,7 +104,7 @@ await t.shot('novidades-novo');
 await t.key('Escape');
 await sleep(400);
 t.check('ao fechar, a versão em uso fica gravada como vista', /^\d+\.\d+\.\d+/.test((await t.ev(`localStorage.getItem('gitnexus.changelogSeen')`)) ?? ''), await t.ev(`localStorage.getItem('gitnexus.changelogSeen')`));
-await t.ev(`[...document.querySelectorAll('.conn__actions button')].find((b) => /Novidades/.test(b.textContent)).click()`);
+await t.openChangelog();
 await t.until(`document.querySelector('.ver')`, 8000);
 t.check('abrindo de novo, nada é "novo" (já foi visto)', (await t.count('[data-testid="changelog-new"]')) === 0);
 await t.key('Escape');

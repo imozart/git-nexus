@@ -67,6 +67,19 @@ Tema claro: [antes e depois](media/interface/moldura-claro.gif).
 
 Tema claro: [antes e depois](media/interface/times-claro.gif).
 
+## Tela inicial com lateral, cartões limpos, chips e tabela (#410)
+
+- **Onde está:** `views/ConnectionInterface.vue` (lista, cabeçalho, busca, chips, faixa de dica, barra flutuante), `components/HomeSidebar.vue` (lateral) e `components/HomeHealth.vue` (saúde dos repositórios). As contas novas ficam em `home-core.ts`, com teste: `filterCounts` (a contagem de cada chip, com a busca valendo), `looksLikePath` (o texto da busca é um caminho), `safeToPull` (a mesma regra de "Atualizar seguros", usada pela faixa de dica e pelo botão Pull do cartão), `healthOverview` (indicadores e linhas da saúde) e as visões `recent` e `health` de `homeSections`, além do foco num grupo (`groupFocus` na store).
+- **Lateral:** `nav` com nome; cada item é um `GnButton` ghost com `data-view` (`all`, `favorites`, `recent`, `groups`, `health`) ou `data-side-group` e `aria-current="page"` no atual. A contagem é texto do botão, não só um número solto. `data-group` fica só nas seções da lista (os testes usam as duas).
+- **Cartão:** um botão no máximo à mostra sem o mouse (o de worktrees, quando há). As ações (`.repo__btns`) têm `opacity: 0` e aparecem com `:hover`, `:focus-within` ou o cartão marcado, então seguem no Tab e no leitor de tela. **Abrir** continua o primeiro botão de `.repo__btns` em qualquer densidade. O caminho e a última busca saem do cartão para a dica do nome.
+- **Exibir e Adicionar:** menus (`ContextMenu`) com itens `checked` (`d:<densidade>`, `s:<ordem>`, `dir:asc|desc`) e `data-id` em cada item, para os testes. "Adicionar" é um `GnSplitButton`: o clique escolhe uma pasta; a seta abre Clonar, Novo, Varrer e Importar. "Novidades" foi para o menu Ajuda (`FrameMenus`).
+- **Testes de interface:** `lib.mjs` ganhou `homeView`, `homeDisplay`, `homeDensity`, `homeAdd`, `homeMore` e `openChangelog`, para os testes não dependerem de onde cada controle mora. `inicio.mjs` cobre a lateral, o limite de um botão por cartão, os chips, o caminho na busca, a faixa de dica, a tabela pelo teclado, a barra flutuante, a saúde e os abertos recentemente.
+- **Desempenho:** a contagem dos chips é uma passada pela lista (`filterCounts`), e a lateral só conta (nada de Git a mais). `home-200.mjs` continua medindo a abertura e a rolagem com 200 repositórios.
+
+![Tela inicial, antes e depois da #410](media/interface/inicio-escuro.gif)
+
+Tema claro: [antes e depois](media/interface/inicio-claro.gif).
+
 ## Cores, espaços e escala de texto (#405)
 
 A base do redesenho (marco 16). Tudo em `apps/ui-kit/src/styles/tokens.scss`, nos dois temas. **Nenhuma tela escreve cor literal:** hex, `rgb()`/`rgba()` de cor e a reserva de `var(--gn-x, #hex)` reprovam no `ui-conventions.test.ts`. Tom mais fraco de uma cor é `color-mix(in srgb, var(--gn-<tom>) N%, transparent)`.
@@ -414,13 +427,13 @@ Regras de acessibilidade que valem para essa tela (e para qualquer lista de resu
 
 ## Tela inicial: cartões, ordem e densidade
 
-A lista de repositórios (`views/ConnectionInterface.vue`) tem **um só HTML** para as três densidades (`comfortable`, `compact`, `table`); o CSS de `.conn__list--<densidade>` muda o desenho. Quem escreve teste de interface conta com `li.repo`, `strong` (nome) e `.repo__btns button` (o primeiro é **Abrir**) em qualquer densidade.
+A lista de repositórios (`views/ConnectionInterface.vue`) tem **um só HTML** para as três densidades (`comfortable`, que a tela chama de **Cartões**, `compact` e `table`); o CSS de `.conn__list--<densidade>` muda o desenho. Quem escreve teste de interface conta com `li.repo`, `strong` (nome) e `.repo__btns button` (o primeiro é **Abrir**) em qualquer densidade.
 
 - **As contas ficam em `home-core.ts`** (sem Vue, com `home-core.test.ts`): `sortRepos`, `filterRepos`, `nextSort`, `parseHomePrefs`. A ordem é estável (empate pelo nome) e o que ainda não tem resumo vai para o fim em qualquer direção. A escolha (ordem, direção, densidade, filtros) fica em `localStorage` (`gitnexus.home`), lida campo a campo: valor desconhecido volta ao padrão.
 - **Estado em texto, nunca só cor ou ícone:** selos com texto ("1 alteração", "⚠ 1 conflito", "2 stash", "sem upstream", "em dia"), o indicador de sincronização é um `img` com o texto por extenso, e a lista tem nome acessível. Os filtros são botões com `aria-pressed`; o contador é `role="status"`.
 - **Tabela:** o cabeçalho de cada coluna ordenável é um `GnButton` ghost (`aria-description` = ascending/descending). A ordem das colunas no CSS (`order`) difere da ordem do HTML, que lê melhor no cartão.
 - **Desempenho com centenas de repositórios:** `content-visibility: auto` em cada cartão (o navegador só desenha o que está na tela), resumo em lotes de 6 (`SUMMARY_CONCURRENCY`) e nenhum processo do Git além do `status` e do `log -1` por repositório (`getRepoSummary` lê `FETCH_HEAD` e o registro do stash direto dos arquivos). `home-200.mjs` mede e grava `medidas-home-200.json`.
-- **Menu "mais":** `ContextMenu` com `focus-first` (o foco vai ao primeiro item, as setas, Home e End percorrem, Esc fecha e o foco volta ao botão). `GnSegmented` agora move o foco junto com a seleção quando se usa as setas.
+- **Menu "mais":** `ContextMenu` com `focus-first` (o foco vai ao primeiro item, as setas, Home e End percorrem, Esc fecha e o foco volta ao botão). `GnSegmented` move o foco junto com a seleção quando se usa as setas. A densidade e a ordem ficam no menu **Exibir** (#410).
 
 ## Tela inicial: favoritos e grupos
 
