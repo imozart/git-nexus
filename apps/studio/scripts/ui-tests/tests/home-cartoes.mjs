@@ -105,29 +105,36 @@ const [atrasBehind, atrasAhead] = lr(atras.repo);
 const [adBehind, adAhead] = lr(adiante.repo);
 t.check('atrás: as setas batem com o git (↓ atrás, sem ↑)', atrasBehind === 2 && atrasAhead === 0 && (await chips('hc-atras')) === `↓${atrasBehind}`, [atrasBehind, atrasAhead, await chips('hc-atras')]);
 t.check('à frente: ↑ bate com o git e a alteração pendente aparece', adAhead === 1 && adBehind === 0 && (await chips('hc-adiante')) === `↑${adAhead}` && /1 alteração/.test(await cell('hc-adiante', '.repo__state')), [await chips('hc-adiante'), await cell('hc-adiante', '.repo__state')]);
-t.check('em dia com stash: "em dia" e quantos stashes há (2)', /em dia/.test(await cell('hc-limpo', '.repo__state')) && (await cell('hc-limpo', '[data-testid="home-stash"]')) === '2 stash', await cell('hc-limpo', '.repo__state'));
+// no cartão, "Em dia" está no rodapé (a situação em texto); o selo fica para o compacto e a tabela
+t.check('em dia com stash: "Em dia" no rodapé e quantos stashes há (2)', /Em dia/.test(await cell('hc-limpo', '[data-testid="home-foot"]')) && (await cell('hc-limpo', '[data-testid="home-stash"]')) === '2 stash', await cell('hc-limpo', '.repo__state'));
 t.check('sem upstream: a etiqueta "sem upstream" e nenhuma seta', /sem upstream/.test(await cell('hc-solto', '.repo__state')) && (await chips('hc-solto')) === '');
 t.check('conflito: o selo de conflito aparece', /^1 conflito$/.test(await cell('hc-conflito', '.repo__state .gn-badge--danger')) && (await t.ev(`!!${row('hc-conflito')}.querySelector('.repo__state .gn-badge--danger svg[data-icon="alert"]')`)), await cell('hc-conflito', '.repo__state'));
 t.check('sem stash não mostra o selo', (await t.ev(`!${row('hc-atras')}.querySelector('[data-testid="home-stash"]')`)) === true);
-t.check('o caminho inteiro está no cartão (copiável) e a linha do pé diz a última busca', /^([A-Za-z]:|[/]).*gn-home-.*hc-atras$/.test(await cell('hc-atras', '.repo__path')) && /Última busca no remoto: (agora há pouco|há \d+)/.test(await cell('hc-atras', '.repo__time')), [await cell('hc-atras', '.repo__path'), await cell('hc-atras', '.repo__time')]);
-t.check('quem nunca buscou diz isso, em vez de inventar uma hora', /Ainda não buscou/.test(await cell('hc-adiante', '.repo__time')) && !/Última busca|Ainda não buscou/.test(await cell('hc-solto', '.repo__time')), [await cell('hc-adiante', '.repo__time'), await cell('hc-solto', '.repo__time')]);
+const nameTip = (n) => t.ev(`${row(n)}.querySelector('.repo__nameline strong')?.dataset.tooltip ?? ''`);
+t.check('o cartão é limpo: o caminho inteiro e a última busca ficam na dica do nome', /^([A-Za-z]:|[/]).*gn-home-.*hc-atras\n/.test(await nameTip('hc-atras')) && /Última busca no remoto: (agora há pouco|há \d+)/.test(await nameTip('hc-atras')) && !(await t.ev(`!!${row('hc-atras')}.querySelector('.repo__path')`)), await nameTip('hc-atras'));
+t.check('quem nunca buscou diz isso, em vez de inventar uma hora', /Ainda não buscou/.test(await nameTip('hc-adiante')) && !/Última busca|Ainda não buscou/.test(await nameTip('hc-solto')), [await nameTip('hc-adiante'), await nameTip('hc-solto')]);
 t.check('a lista é nomeada e o contador diz "Mostrando 6 de 6"', (await t.ev(`document.querySelector('[data-testid="home-list"]')?.getAttribute('aria-label')`)) === 'Repositórios' && (await t.text('[data-testid="home-count"]')) === 'Mostrando 6 de 6', await t.text('[data-testid="home-count"]'));
 t.check('a coluna passa de 1100 px em tela larga', (await t.ev(`document.querySelector('.conn').getBoundingClientRect().width`)) > 1100);
 await t.shot('home-confortavel');
 
 // --- ordenar ------------------------------------------------------------------------------------------------------------------------------------------------
-const pickSort = async (label) => {
-  await t.ev(`document.querySelector('[data-testid="home-sort"] .cbx__btn').click()`);
-  await t.until(`document.querySelector('.cbx__list')`, 3000);
-  await t.ev(`[...document.querySelectorAll('.cbx__opt')].find((o) => o.textContent.trim() === ${lit(label)}).dispatchEvent(new MouseEvent('mousedown', { bubbles: true }))`);
-  await sleep(250);
+// ordem, direção e densidade ficam no menu "Exibir" (#410)
+const SORTS = { Nome: 'name', 'Mais atrasado': 'behind', 'Mais alterações': 'changes', 'Última atividade': 'activity' };
+const pickSort = (label) => t.homeDisplay(`s:${SORTS[label]}`);
+/** O item marcado do "Exibir" com o prefixo dado (d:, s:, dir:), e fecha o menu. */
+const shown = async (prefix) => {
+  await t.ev(`document.querySelector('[data-testid="home-display"]').click()`);
+  await t.until(`document.querySelector('.ctx [data-id]')`, 3000);
+  const v = await t.ev(`[...document.querySelectorAll(${lit(`.ctx [data-id^="${prefix}"]`)})].find((b) => b.getAttribute('aria-checked') === 'true')?.textContent.trim()`);
+  await t.key('Escape');
+  await sleep(150);
+  return v;
 };
 t.check('padrão: última abertura (ninguém foi aberto: empate pelo nome)', (await order()) === NAMES.join(','), await order());
 await pickSort('Nome');
 t.check('por nome: de A a Z', (await order()) === NAMES.join(','), await order());
-await t.ev(`document.querySelector('[data-testid="home-dir"]').click()`);
-await sleep(200);
-t.check('o botão de direção inverte (Z a A) e diz a ordem por extenso', (await order()) === [...NAMES].reverse().join(',') && /decrescente/.test(await t.ev(`document.querySelector('[data-testid="home-dir"]').getAttribute('aria-label')`)), await order());
+await t.homeDisplay('dir:desc');
+t.check('"Exibir" › Decrescente inverte (Z a A) e fica marcada', (await order()) === [...NAMES].reverse().join(',') && /Ordem decrescente/.test(await shown('dir:')), await order());
 await pickSort('Mais atrasado');
 t.check('mais atrasado: o repositório atrás do remoto vem primeiro', (await order()).startsWith('hc-atras,'), await order());
 await pickSort('Mais alterações');
@@ -141,7 +148,7 @@ await t.ev('location.reload()');
 await t.until(`document.querySelectorAll('li.repo').length >= 6`, 25000);
 await t.until(`[...document.querySelectorAll('li.repo')].every((r) => !/carregando/i.test(r.textContent))`, 30000);
 await sleep(300);
-t.check('ordem e filtros ficam lembrados depois de recarregar', (await order()).startsWith('hc-atras,') && /Mais atrasado/.test(await t.text('[data-testid="home-sort"] .cbx__btn')), [await order(), await t.text('[data-testid="home-sort"] .cbx__btn')]);
+t.check('ordem e filtros ficam lembrados depois de recarregar', (await order()).startsWith('hc-atras,') && /Mais atrasado/.test(await shown('s:')), [await order(), await shown('s:')]);
 
 const errosAntes = t.errors().length; // as requisições em voo quando a página recarrega falham sozinhas: só valem os erros daqui para a frente
 // --- filtrar ------------------------------------------------------------------------------------------------------------------------------------------------
@@ -181,28 +188,27 @@ await sleep(250);
 t.check('teclado: o chip de filtro liga com a barra de espaço', (await t.ev(`document.querySelector('[data-filter="behind"]').getAttribute('aria-pressed')`)) === 'true' && (await sorted()) === 'hc-atras');
 await t.key(' ');
 await sleep(250);
-const dens = () => t.ev(`document.querySelector('[data-testid="home-density"] [aria-checked="true"]')?.textContent.trim()`);
-t.check('a densidade é um grupo de opções nomeado, com "Confortável" marcada', (await dens()) === 'Confortável' && (await t.ev(`document.querySelector('[data-testid="home-density"]').getAttribute('role')`)) === 'radiogroup');
-await t.ev(`document.querySelector('[data-testid="home-density"] [aria-checked="true"]').focus()`);
-await t.key('ArrowRight');
+const dens = () => shown('d:');
+t.check('"Exibir" marca a densidade escolhida: "Cartões" por padrão', (await dens()) === 'Cartões', await dens());
+t.check('o botão "Exibir" diz que abre um menu', (await t.ev(`document.querySelector('[data-testid="home-display"]').getAttribute('aria-haspopup')`)) === 'menu');
+const hCard = await t.ev(`document.querySelector('li.repo').getBoundingClientRect().height`);
+// pelo teclado: abre o menu com Enter, desce até "Compacto" e escolhe com Enter
+await t.ev(`document.querySelector('[data-testid="home-display"]').focus()`);
+await t.key('Enter');
+await t.until(`document.querySelector('.ctx [data-id]')`, 3000);
+await t.ev(`document.querySelector('.ctx [data-id="d:compact"]').focus()`);
+await t.key('Enter');
 await sleep(300);
-t.check('seta para a direita: modo Compacto (uma linha por repositório, sem a linha do caminho)', (await dens()) === 'Compacto' && (await t.ev(`!!document.querySelector('.conn__list--compact') && getComputedStyle(document.querySelector('li.repo .repo__foot')).display === 'none'`)) === true);
+t.check('teclado: modo Compacto (uma linha por repositório, sem o rodapé)', (await dens()) === 'Compacto' && (await t.ev(`!!document.querySelector('.conn__list--compact') && getComputedStyle(document.querySelector('li.repo .repo__foot')).display === 'none'`)) === true);
 const hCompact = await t.ev(`document.querySelector('li.repo').getBoundingClientRect().height`);
-await t.ev('document.activeElement?.blur()'); // sem a dica da densidade na captura
+await t.ev('document.activeElement?.blur()');
 await sleep(300);
 await t.shot('home-compacto');
-await t.ev(`document.querySelector('[data-testid="home-density"] [aria-checked="true"]').focus()`);
-await t.key('ArrowRight');
-await sleep(300);
+await t.homeDensity('table');
 const hTable = await t.ev(`document.querySelector('li.repo').getBoundingClientRect().height`);
-t.check('modo Tabela: cabeçalho com as colunas e cada linha mais baixa que o cartão', (await dens()) === 'Tabela' && (await t.count('[data-testid="home-thead"] .th')) === 7 && hTable < 60, [await dens(), hTable]);
+t.check('modo Tabela: cabeçalho com as colunas e cada linha mais baixa que o cartão', (await dens()) === 'Tabela' && (await t.count('[data-testid="home-thead"] .th:not(.th--pick)')) === 7 && hTable < 60, [await dens(), hTable]);
 t.check('a tabela cabe na tela larga: sem rolagem lateral na página', (await t.ev(`document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1`)) === true);
-await t.ev(`document.querySelector('[data-testid="home-density"] [role=radio]').click()`);
-await sleep(300);
-const hComfortable = await t.ev(`document.querySelector('li.repo').getBoundingClientRect().height`);
-t.check('o cartão confortável tem as três linhas (mais alto que o compacto)', hComfortable > hCompact + 20, [hComfortable, hCompact]);
-await t.ev(`document.querySelector('[data-testid="home-density"] [role=radio]:last-child').click()`);
-await sleep(300);
+t.check('o cartão tem nome, selos e rodapé (mais alto que o compacto)', hCard > hCompact + 20, [hCard, hCompact]);
 await t.ev('document.activeElement?.blur()');
 await sleep(300);
 await t.shot('home-tabela');
@@ -213,9 +219,8 @@ t.check('tabela: clicar em "Nome" ordena de A a Z e mostra a seta', (await order
 await t.ev(`document.querySelector('[data-sort-col="name"]').click()`);
 await sleep(250);
 t.check('tabela: clicar de novo inverte (Z a A, seta para baixo, aria-description descendente)', (await order()) === [...NAMES].reverse().join(',') && (await t.count('[data-sort-col="name"] svg[data-icon="down"]')) === 1 && (await t.ev(`document.querySelector('[data-sort-col="name"]').getAttribute('aria-description')`)) === 'descending', await order());
-t.check('o seletor de ordem acima acompanha o cabeçalho (mesma fonte)', /Nome/.test(await t.text('[data-testid="home-sort"] .cbx__btn')));
-await t.ev(`document.querySelector('[data-testid="home-density"] [role=radio]').click()`);
-await sleep(300);
+t.check('o "Exibir" acompanha o cabeçalho (mesma fonte)', /Nome/.test(await shown('s:')));
+await t.homeDensity('comfortable');
 
 // --- menu "mais" ----------------------------------------------------------------------------------------------------------------------------------------------
 const more = (name) => `${row(name)}.querySelector('[data-testid="home-more"]')`;

@@ -51,7 +51,8 @@ await t.until(`[...document.querySelectorAll('li.repo')].every((r) => !/carregan
 await sleep(500);
 
 const row = `[...document.querySelectorAll('li.repo')].find((x) => x.querySelector('strong')?.textContent.trim() === 'protegido')`;
-const clickRowBtn = (label) => t.ev(`${row}.querySelectorAll('.repo__btns button')` + `.forEach((b) => { if (b.textContent.trim() === ${lit(label)}) b.click(); })`);
+// #410: as ações do cartão são botões de ícone; o nome acessível começa pela ação ("Buscar protegido")
+const clickRowBtn = (label) => t.ev(`${row}.querySelectorAll('.repo__btns button')` + `.forEach((b) => { const n = (b.getAttribute('aria-label') ?? b.textContent).trim(); if (n === ${lit(label)} || n.startsWith(${lit(label + ' ')})) b.click(); })`);
 const dlg = () => t.ev(`(() => { const d = document.querySelector('[data-testid="askpass"]'); return d ? { title: d.querySelector('h3').textContent.trim(), prompt: d.querySelector('[data-testid="askpass-prompt"]').textContent.trim(), type: d.querySelector('[data-testid="askpass-input"]')?.type ?? null } : null; })()`);
 const typeAnswer = (v) => t.ev(`(() => { const i = document.querySelector('[data-testid="askpass-input"]'); i.value = ${lit(v)}; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
 const press = (testid) => t.ev(`document.querySelector('[data-testid="${testid}"]').click()`);
@@ -105,7 +106,7 @@ t.check('cancelar fecha o diálogo e mostra a mensagem de autenticação', /recu
 await t.ev(`location.reload()`);
 await t.until(`document.querySelectorAll('li.repo').length >= 1`, 20000);
 await sleep(800);
-await t.ev(`[...document.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Buscar todos').click()`);
+await t.homeMore('fetchAll');
 await t.until(`document.querySelector('.report')`, 30000);
 await sleep(500);
 t.check('o lote não abre diálogo de credencial', (await t.count('[data-testid="askpass"]')) === 0);

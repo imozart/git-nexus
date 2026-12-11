@@ -33,7 +33,7 @@ const measure = (sel) =>
     const [hi, lo] = [lum(rgb(getComputedStyle(svg).color)), lum(bg)].sort((a, b) => b - a);
     return { dots: dots.length, px: Math.round(Math.min(...dots) * 100) / 100, contrast: Math.round(((hi + 0.05) / (lo + 0.05)) * 100) / 100 };
   })()`);
-const PLACES = [['cartão', '[data-testid="home-more"]'], ['grupo', '[data-testid="home-group-more"]'], ['visão Grupos', '[data-testid="home-groups-more"]']];
+const PLACES = [['cartão', '[data-testid="home-more"]'], ['grupo', '[data-testid="home-group-more"]'], ['cabeçalho', '[data-testid="home-actions-more"]']];
 
 for (const theme of ['dark', 'light']) {
   for (const density of ['comfortable', 'compact', 'table']) {

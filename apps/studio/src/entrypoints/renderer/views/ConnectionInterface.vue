@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import { GnBadge, GnButton, GnChip, GnIcon, GnIconButton, GnSegmented, GnSkeleton, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnChip, GnIcon, GnIconButton, GnSkeleton, GnSplitButton, GnTooltip, type GnIconName } from '@git-nexus/ui-kit';
 import { MAX_GROUP_NAME, formatBytes, freeGroupName, nameLength, syncState, type HealthBrief, type RepoGroup, type RepoGroupAction, type RepoGroups, type RepoSummary, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
-import { HOME_DENSITIES, HOME_FILTERS, HOME_SORTS, HOME_VIEWS, changesOf, defaultDir, homeRows, rowTargets, sectionTotals, type HomeDensity, type HomeFilter, type HomeRow, type HomeSection, type HomeSort, type HomeView } from '../home-core';
+import { HOME_DENSITIES, HOME_FILTERS, HOME_SORTS, RECENT_MAX, changesOf, defaultDir, filterCounts, homeRows, looksLikePath, rowTargets, safeToPull, sectionTotals, type HomeDensity, type HomeFilter, type HomeRow, type HomeSection, type HomeSort, type HomeView } from '../home-core';
 import { dateLocale, t, type MessageKey } from '../i18n';
 import { agoText, lastFetchText } from '../sync';
+import { initials } from '../app-frame-core';
 import { chosen } from '../external-tools';
 import { useRepositoriesStore } from '../stores/repositories';
 import { HOME_TAB, useWorkspaceStore } from '../stores/workspace';
@@ -13,8 +14,8 @@ import { useTeamsStore } from '../stores/teams';
 import { teamCounts } from '../teams-core';
 import BatchDialog from '../components/BatchDialog.vue';
 import GroupCleanupDialog from '../components/GroupCleanupDialog.vue';
-import ChangelogDialog from '../components/ChangelogDialog.vue';
-import ComboBox from '../components/ComboBox.vue';
+import HomeHealth from '../components/HomeHealth.vue';
+import HomeSidebar from '../components/HomeSidebar.vue';
 import ConfirmDialog from '../components/ConfirmDialog.vue';
 import ContextMenu, { type MenuItem } from '../components/ContextMenu.vue';
 import RepoCreateDialog from '../components/RepoCreateDialog.vue';
@@ -28,8 +29,6 @@ const ws = useWorkspaceStore();
 const teams = useTeamsStore();
 /** Com um time em uso (#409), a tela inicial mostra só os repositórios dele: quantos estão nesta máquina. */
 const teamHere = computed(() => (teams.active ? teamCounts(teams.active) : { here: 0, total: 0 }));
-const manualPath = ref('');
-const showChangelog = ref(false);
 
 onMounted(() => store.load());
 // voltou de um repositório: pode ter analisado ou otimizado lá
@@ -64,11 +63,13 @@ async function pullOne(r: RepositoryMeta): Promise<void> {
   store.message = { kind: res.ok ? 'info' : 'error', text: `${r.name}: ${res.message}` };
 }
 
-async function addManual(): Promise<void> {
-  const p = manualPath.value.trim();
-  if (!p) return;
+// --- um campo só (#410): busca por nome, branch ou caminho; se o texto é um caminho, oferece "Adicionar" ---
+const isPath = computed(() => looksLikePath(store.query));
+async function addQueryPath(): Promise<void> {
+  const p = store.query.trim();
+  if (!p || !isPath.value) return;
   await store.addPath(p);
-  if (store.message?.kind === 'info') manualPath.value = '';
+  if (store.message?.kind === 'info') store.query = '';
 }
 
 /** Resumo pronto do repositório (ou `null` enquanto carrega / se deu erro). */
@@ -115,14 +116,108 @@ const FILTER_KEYS: Record<HomeFilter, MessageKey> = {
   optimize: 'home.f.optimize',
 };
 const DENSITY_KEYS: Record<HomeDensity, MessageKey> = { comfortable: 'home.density.comfortable', compact: 'home.density.compact', table: 'home.density.table' };
-const sortOptions = computed(() => HOME_SORTS.map((s) => ({ value: s, label: t(SORT_KEYS[s]) })));
-const densityOptions = computed(() => HOME_DENSITIES.map((d) => ({ value: d, label: t(DENSITY_KEYS[d]) })));
-const dirLabel = computed(() => t(store.dir === 'asc' ? 'home.dir.asc' : 'home.dir.desc'));
-/** Outra ordenação pelo seletor: começa na direção natural dela (nomes de A a Z; o resto, o maior primeiro). */
-function pickSort(v: string): void {
-  store.sort = v as HomeSort;
+/** Outra ordenação pelo menu Exibir: começa na direção natural dela (nomes de A a Z; o resto, o maior primeiro). */
+function pickSort(v: HomeSort): void {
+  store.sort = v;
   store.dir = defaultDir(store.sort);
 }
+// "Exibir" (#410): cartões, compacto ou tabela; a ordem; e a direção, num menu só
+const displayMenu = ref<{ x: number; y: number } | null>(null);
+const displayItems = computed<MenuItem[]>(() => [
+  ...HOME_DENSITIES.map((d) => ({ id: `d:${d}`, label: t(DENSITY_KEYS[d]), checked: store.density === d })),
+  { id: 'sep1', separator: true },
+  ...HOME_SORTS.map((s) => ({ id: `s:${s}`, label: t('home.display.sort', { label: t(SORT_KEYS[s]) }), checked: store.sort === s })),
+  { id: 'sep2', separator: true },
+  { id: 'dir:asc', label: t('home.display.asc'), checked: store.dir === 'asc' },
+  { id: 'dir:desc', label: t('home.display.desc'), checked: store.dir === 'desc' },
+]);
+function openDisplay(e: MouseEvent): void {
+  const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+  displayMenu.value = { x: Math.max(8, r.right - 240), y: r.bottom + 4 };
+}
+function onDisplay(id: string): void {
+  displayMenu.value = null;
+  const [kind, v] = id.split(':') as [string, string];
+  if (kind === 'd') store.density = v as HomeDensity;
+  else if (kind === 's') pickSort(v as HomeSort);
+  else if (kind === 'dir') store.dir = v as 'asc' | 'desc';
+}
+// "Adicionar" (#410): a ação principal escolhe uma pasta; a seta abre clonar, criar e varrer
+const addMenu = ref<{ x: number; y: number } | null>(null);
+const addItems = computed<MenuItem[]>(() => [
+  { id: 'folder', label: t('home.add') },
+  { id: 'clone', label: t('home.clone') },
+  { id: 'init', label: t('home.new') },
+  { id: 'scan', label: t('home.scan') },
+  { id: 'sep', separator: true },
+  { id: 'import', label: t('groups.import.menu') },
+]);
+function openAdd(anchor: HTMLElement): void {
+  const r = anchor.getBoundingClientRect();
+  addMenu.value = { x: Math.max(8, r.right - 220), y: r.bottom + 4 };
+}
+function onAdd(id: string): void {
+  addMenu.value = null;
+  if (id === 'folder') void store.addRepository();
+  else if (id === 'clone' || id === 'init') store.createDialog = id;
+  else if (id === 'scan') void store.scanRoots();
+  else if (id === 'import') transfer.value = 'import';
+}
+// "···" do topo: o que vale para todos (buscar, atualizar os seguros), selecionar vários e os grupos
+const actionsMenu = ref<{ x: number; y: number } | null>(null);
+const actionItems = computed<MenuItem[]>(() => [
+  { id: 'fetchAll', label: t('home.fetchAll'), disabled: !!store.progress || !store.repos.length },
+  { id: 'pullSafe', label: t('home.pullSafe'), disabled: !!store.progress || !store.repos.length },
+  { id: 'sep', separator: true },
+  { id: 'select', label: t(selecting.value ? 'home.pickDone' : 'home.selectMany') },
+  { id: 'newGroup', label: t('groups.newBtn'), disabled: !!teams.active },
+  { id: 'export', label: t('groups.export.menu'), disabled: !store.groups.groups.length && !store.groups.favorites.length },
+  { id: 'import', label: t('groups.import.menu') },
+]);
+function openActions(e: MouseEvent): void {
+  const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
+  actionsMenu.value = { x: Math.max(8, r.right - 220), y: r.bottom + 4 };
+}
+function onAction(id: string): void {
+  actionsMenu.value = null;
+  if (id === 'fetchAll') void store.fetchAll();
+  else if (id === 'pullSafe') void store.pullSafe();
+  else if (id === 'select') toggleSelecting();
+  else if (id === 'newGroup') dialog.value = {};
+  else if (id === 'export' || id === 'import') transfer.value = id;
+}
+
+// --- chips com a contagem, título da tela e a faixa de dica (#410) ---
+const counts = computed(() => filterCounts(store.scoped, store.summaries, store.query, store.health));
+const focusGroup = computed(() => (store.view === 'groups' && store.groupFocus ? (store.groups.groups.find((g) => g.id === store.groupFocus) ?? null) : null));
+const headTitle = computed(() => {
+  if (focusGroup.value) return focusGroup.value.name;
+  const keys: Record<HomeView, MessageKey> = { all: 'home.title', favorites: 'home.side.favorites', recent: 'home.side.recent', groups: 'home.side.allGroups', health: 'home.side.health' };
+  return t(keys[store.view]);
+});
+const subText = computed(() => {
+  const n = store.scoped.length;
+  const g = store.groups.groups.length;
+  if (focusGroup.value) return t('home.sub.group', { n: focusGroup.value.repoIds.filter((id) => store.scoped.some((r) => r.id === id)).length });
+  if (store.view === 'favorites') return t('home.sub.favorites');
+  if (store.view === 'recent') return t('home.sub.recent', { n: RECENT_MAX });
+  if (store.view === 'groups') return t('home.sub.groups');
+  if (store.view === 'health') return t('home.sub.health');
+  if (!n) return t('home.subtitle');
+  // o plural de cada parte segue o próprio número ("1 grupo", "2 grupos")
+  const repos = teams.active ? t('home.sub.team', { n, name: teams.active.name }) : t('home.sub.all', { n });
+  return g ? `${repos} ${t('home.sub.inGroups', { n: g })}.` : `${repos}.`;
+});
+/** A faixa de dica: o que a lista mostra e dá para atualizar sem risco ("3 repositórios do grupo Checkout estão atrás do remoto · Atualizar os 3"). */
+const hidden = ref('');
+const hint = computed(() => {
+  if (store.view === 'health' || store.progress) return null;
+  const list = [...new Map(store.sections.flatMap((s) => s.repos).map((r) => [r.id, r])).values()].filter((r) => safeToPull(store.summaries[r.id]));
+  const key = list.map((r) => r.id).sort().join();
+  if (!list.length || key === hidden.value) return null;
+  const text = focusGroup.value ? t('home.hint.group', { n: list.length, group: focusGroup.value.name }) : t('home.hint.all', { n: list.length });
+  return { list, key, text };
+});
 
 /** Colunas do modo Tabela: o cabeçalho de cada uma que dá para ordenar é um botão. */
 const COLUMNS: { key: string; sort?: HomeSort; label: MessageKey; cls: string }[] = [
@@ -172,8 +267,6 @@ const shownCount = computed(() => new Set(store.sections.flatMap((s) => s.repos.
 const countText = computed(() => t('home.count', { n: shownCount.value, total: store.scoped.length }));
 
 // --- favoritos e grupos ------------------------------------------------------------------------------------------------------------------------------
-const VIEW_KEYS: Record<HomeView, MessageKey> = { all: 'home.view.all', groups: 'home.view.groups', favorites: 'home.view.favorites' };
-const viewOptions = computed(() => HOME_VIEWS.map((v) => ({ value: v, label: t(VIEW_KEYS[v]) })));
 const sectionName = (s: HomeSection): string => (s.group ? s.group.name : t(s.kind === 'favorites' ? 'home.sec.favorites' : s.kind === 'ungrouped' ? 'home.sec.ungrouped' : 'home.sec.rest'));
 /** "6 repositórios · 2 com alterações · 1 atrás" */
 function sectionText(s: HomeSection): string {
@@ -230,6 +323,8 @@ const dialog = ref<{ repos?: RepositoryMeta[]; group?: RepoGroup } | null>(null)
 // --- selecionar vários: um clique no cartão marca em vez de abrir ---
 const selecting = ref(false);
 const selected = ref<string[]>([]);
+/** Com caixa de marcar: no modo de selecionar e sempre na tabela (#410). */
+const picking = computed(() => selecting.value || store.density === 'table');
 /** Só o que existe no catálogo e aparece na lista agora: o que a busca ou o filtro escondeu não é alterado sem a pessoa ver. */
 const picked = computed(() => {
   const visible = new Set(store.sections.flatMap((s) => s.repos.map((r) => r.id)));
@@ -237,6 +332,11 @@ const picked = computed(() => {
 });
 function toggleSelecting(): void {
   selecting.value = !selecting.value;
+  selected.value = [];
+}
+/** "Concluir" da barra: sai do modo de selecionar e desmarca tudo (na tabela as caixas continuam, vazias). */
+function endPick(): void {
+  selecting.value = false;
   selected.value = [];
 }
 const isPicked = (w: HomeRow): boolean => rowTargets(w).every((r) => selected.value.includes(r.id));
@@ -304,7 +404,7 @@ const ghost = ref<HTMLElement | null>(null);
 let openTimer: ReturnType<typeof setTimeout> | undefined;
 /** O que sai deste cartão: ele, ou todos os selecionados, se ele é um deles. */
 function dragOf(w: HomeRow, s: HomeSection): RepoDrag {
-  const many = selecting.value && selected.value.includes(w.repo.id) && picked.value.length > 1;
+  const many = selected.value.includes(w.repo.id) && picked.value.length > 1;
   return { ids: (many ? picked.value : rowTargets(w)).map((x) => x.id), from: s.group?.id };
 }
 /** "api" ou "3 repositórios". */
@@ -591,7 +691,7 @@ function seeTip(): void {
     /* sem armazenamento: some só nesta sessão */
   }
 }
-const showTip = computed(() => !tipSeen.value && store.loaded && store.repos.length >= 3 && !store.groups.groups.length);
+const showTip = computed(() => !tipSeen.value && store.loaded && store.repos.length >= 3 && !store.groups.groups.length && !teams.active);
 // quem já criou um grupo (por qualquer caminho) não precisa mais da dica, nem se apagar os grupos depois
 watch(() => store.groups.groups.length, (n) => {
   if (n && !tipSeen.value) seeTip();
@@ -722,19 +822,6 @@ onBeforeUnmount(() => {
 const removing = ref<RepoGroup | null>(null);
 /** Exportar ou importar grupos. */
 const transfer = ref<'export' | 'import' | null>(null);
-const viewMenu = ref<{ x: number; y: number } | null>(null);
-const viewItems = computed<MenuItem[]>(() => [
-  { id: 'export', label: t('groups.export.menu'), disabled: !store.groups.groups.length && !store.groups.favorites.length },
-  { id: 'import', label: t('groups.import.menu') },
-]);
-function openViewMenu(e: MouseEvent): void {
-  const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
-  viewMenu.value = { x: Math.max(8, r.right - 200), y: r.bottom + 4 };
-}
-function onViewMenu(id: string): void {
-  viewMenu.value = null;
-  transfer.value = id === 'export' ? 'export' : 'import';
-}
 const groupMenu = ref<{ x: number; y: number; group: RepoGroup; index: number } | null>(null);
 /** Os repositórios de um grupo que aparecem na lista (a busca e os filtros valem). */
 const groupRepos = (g?: RepoGroup): RepositoryMeta[] => store.sections.find((s) => s.group && s.group.id === g?.id)?.repos ?? [];
@@ -790,6 +877,11 @@ function openMenu(e: MouseEvent, row: HomeRow): void {
   const r = (e.currentTarget as HTMLElement).getBoundingClientRect();
   menu.value = { x: Math.max(8, r.right - 200), y: r.bottom + 4, row };
 }
+/** Uma ação do menu "mais" feita direto por um botão do cartão (o terminal). */
+const onMenuFor = (id: string, row: HomeRow): Promise<void> => {
+  menu.value = { x: 0, y: 0, row };
+  return onMenu(id);
+};
 async function onMenu(id: string): Promise<void> {
   const row = menu.value?.row;
   menu.value = null;
@@ -808,21 +900,37 @@ async function onMenu(id: string): Promise<void> {
     store.message = { kind: 'error', text: `${r.name}: ${errMsg(e)}` };
   }
 }
+// --- o rodapé do cartão (#410): a situação em texto e quem mexeu por último ---
+function footStatus(r: RepositoryMeta): { icon: GnIconName; cls: string; text: string } | null {
+  const s = sum(r);
+  if (!s) return null;
+  if (s.conflicted) return { icon: 'alert', cls: 'bad', text: t('home.st.conflict') };
+  if (!s.upstream && !s.detached) return { icon: 'circle', cls: 'muted', text: t('home.st.local') };
+  if (s.gone) return { icon: 'alert', cls: 'warn', text: t('home.st.gone') };
+  if (s.behind > 0) return { icon: 'arrow-down', cls: 'warn', text: t('home.st.behind', { n: s.behind }) };
+  if (s.ahead > 0) return { icon: 'arrow-up', cls: 'accent', text: t('home.st.ahead', { n: s.ahead }) };
+  if (changesOf(s)) return { icon: 'point', cls: 'warn', text: t('home.st.changes') };
+  return { icon: 'success', cls: 'ok', text: t('home.st.ok') };
+}
+/** O nome do cartão: o caminho e as datas ficam na dica (o cartão não mostra mais o caminho). */
+const nameTip = (r: RepositoryMeta): string => [r.path, footText(r)].filter(Boolean).join('\n');
 </script>
 
 <template>
-  <div ref="connEl" class="conn">
+  <div class="home">
+  <HomeSidebar @new-group="dialog = {}" />
+  <div ref="connEl" class="conn" :class="`conn--${store.density}`">
     <header class="conn__head">
-      <div>
-        <h1>{{ t('home.title') }}</h1>
-        <p class="muted">{{ t('home.subtitle') }}</p>
+      <div class="conn__title">
+        <h1>{{ headTitle }}</h1>
+        <!-- carregando: uma linha de esqueleto, da altura do texto, para nada pular quando o catálogo chega -->
+        <p class="muted" data-testid="home-sub"><GnSkeleton v-if="catalogLoading && store.expected" width="220px" /><template v-else>{{ subText }}</template></p>
       </div>
       <div class="conn__actions" data-tour="repos">
-        <GnButton variant="primary" :disabled="store.busy" @click="store.addRepository()">{{ t('home.add') }}</GnButton>
-        <GnButton :disabled="store.busy" data-testid="home-clone" @click="store.createDialog = 'clone'">{{ t('home.clone') }}<GnTooltip :text="t('clone.tip')" /></GnButton>
-        <GnButton :disabled="store.busy" data-testid="home-new" @click="store.createDialog = 'init'">{{ t('home.new') }}<GnTooltip :text="t('create.tip')" /></GnButton>
-        <GnButton :disabled="store.busy" @click="store.scanRoots()">{{ t('home.scan') }}</GnButton>
-        <GnButton @click="showChangelog = true">{{ t('home.changelog') }}<GnTooltip :text="t('home.changelogTitle')" /></GnButton>
+        <GnButton variant="ghost" :disabled="!!store.progress || !store.repos.length" data-testid="home-refresh" @click="store.refreshSummaries()"><GnIcon name="refresh" /> {{ t('home.refreshStatus') }}<GnTooltip :text="t('home.refreshTip')" /></GnButton>
+        <GnButton :disabled="!rowTotal" data-testid="home-batch" @click="openBatch">{{ t('batch.menu') }}<GnTooltip :text="t('batch.tip')" /></GnButton>
+        <GnIconButton icon="more" variant="secondary" size="md" :label="t('home.moreActions')" aria-haspopup="menu" :aria-expanded="!!actionsMenu" data-testid="home-actions-more" @click="openActions" />
+        <GnSplitButton variant="primary" :menu-label="t('home.addMenu')" :expanded="!!addMenu" :disabled="store.busy" data-testid="home-add" :menu-attrs="{ 'data-testid': 'home-add-menu' }" @click="store.addRepository()" @menu="openAdd"><GnIcon name="plus" /> {{ t('home.addShort') }}</GnSplitButton>
       </div>
     </header>
 
@@ -832,45 +940,29 @@ async function onMenu(id: string): Promise<void> {
       <GnButton size="sm" variant="ghost" data-testid="home-team-open" @click="ws.openTeams()">{{ t('home.teamOpen') }}</GnButton>
     </p>
 
-    <form class="conn__manual" @submit.prevent="addManual">
-      <input v-model="manualPath" :placeholder="t('home.pathPlaceholder')" />
-      <GnButton type="submit" :disabled="store.busy || !manualPath.trim()">{{ t('home.addPath') }}</GnButton>
-    </form>
-
-    <div v-if="store.repos.length || (catalogLoading && store.expected)" class="conn__bar">
-      <input v-model="store.query" class="conn__search" :placeholder="t('home.search')" :aria-label="t('home.search')" />
-      <div class="conn__sort" data-testid="home-sort">
-        <span class="muted conn__lbl">{{ t('home.sortBy') }}</span>
-        <ComboBox class="conn__sortbox" :options="sortOptions" :model-value="store.sort" :aria-label="t('home.sortBy')" @update:model-value="pickSort" />
-        <GnIconButton :icon="store.dir === 'asc' ? 'up' : 'down'" :label="dirLabel" :title="t('home.dirToggle', { dir: dirLabel })" data-testid="home-dir" @click="store.dir = store.dir === 'asc' ? 'desc' : 'asc'" />
-      </div>
-      <GnSegmented :model-value="store.view" :options="viewOptions" :aria-label="t('home.view')" data-testid="home-view" @update:model-value="store.view = $event as HomeView" />
-      <GnSegmented :model-value="store.density" :options="densityOptions" :aria-label="t('home.density')" :title="t('home.density')" data-testid="home-density" @update:model-value="store.density = $event as HomeDensity" />
+    <!-- um campo só: busca; se o texto é um caminho, oferece "Adicionar" (Enter também adiciona) -->
+    <div class="conn__bar">
+      <form class="conn__find" role="search" @submit.prevent="addQueryPath">
+        <GnIcon name="search" class="conn__findicon" />
+        <input v-model="store.query" class="conn__search" :placeholder="t('home.search')" :aria-label="t('home.searchLabel')" :aria-describedby="isPath ? 'conn-path-tip' : undefined" spellcheck="false" data-testid="home-search" />
+        <span v-if="isPath" id="conn-path-tip" class="gn-sr">{{ t('home.pathTip') }}</span>
+        <GnButton v-if="isPath" type="submit" size="sm" variant="primary" :disabled="store.busy" data-testid="home-add-path">{{ t('home.addPath') }}</GnButton>
+      </form>
+      <GnButton v-if="store.view !== 'health'" aria-haspopup="menu" :aria-expanded="!!displayMenu" data-testid="home-display" @click="openDisplay"><GnIcon name="layout" /> {{ t('home.display') }} <GnIcon name="chevron-down" /></GnButton>
     </div>
-    <div v-if="store.repos.length || (catalogLoading && store.expected)" class="conn__bar conn__bar--filters">
+    <div v-if="store.view !== 'health' && (store.repos.length || (catalogLoading && store.expected))" class="conn__bar conn__bar--filters">
       <div class="conn__chips" role="group" :aria-label="t('home.filter')">
-        <GnChip v-for="f in HOME_FILTERS" :key="f" :model-value="store.filters.includes(f)" :data-filter="f" @update:model-value="store.toggleFilter(f)">{{ t(FILTER_KEYS[f]) }}</GnChip>
+        <GnChip v-for="f in HOME_FILTERS" :key="f" :model-value="store.filters.includes(f)" :count="store.loaded ? counts[f] : undefined" :data-filter="f" @update:model-value="store.toggleFilter(f)">{{ t(FILTER_KEYS[f]) }}</GnChip>
       </div>
+      <span class="conn__grow" />
       <span class="muted conn__count" :style="catalogLoading ? { visibility: 'hidden' } : undefined" role="status" data-testid="home-count">{{ countText }}</span>
-      <span class="conn__grow" />
       <GnChip :model-value="selecting" data-testid="home-select" @update:model-value="toggleSelecting">{{ t('home.select') }}</GnChip>
-      <GnButton v-if="store.view === 'groups'" size="sm" data-testid="home-new-group" @click="dialog = {}">{{ t('groups.newBtn') }}</GnButton>
-      <GnIconButton v-if="store.view === 'groups'" icon="more" :label="t('groups.moreAll')" data-testid="home-groups-more" @click="openViewMenu" />
-      <GnButton size="sm" :disabled="!rowTotal" data-testid="home-batch" @click="openBatch">{{ t('batch.menu') }}<GnTooltip :text="t('batch.tip')" /></GnButton>
-      <GnButton size="sm" :disabled="!!store.progress" @click="store.refreshSummaries()">{{ t('home.refreshStatus') }}</GnButton>
-      <GnButton size="sm" tone="accent" :disabled="!!store.progress" @click="store.fetchAll()">{{ t('home.fetchAll') }}<GnTooltip :text="t('home.fetchAllTitle')" /></GnButton>
-      <GnButton size="sm" variant="primary" :disabled="!!store.progress" @click="store.pullSafe()">
-        {{ t('home.pullSafe') }}
-        <GnTooltip :text="t('home.pullSafeTitle')" />
-      </GnButton>
     </div>
-    <div v-if="selecting" class="conn__bar conn__pick" role="group" :aria-label="t('home.select')" data-testid="home-pick">
-      <span role="status" data-testid="home-picked">{{ t('home.picked', { n: picked.length }) }}</span>
-      <GnButton size="sm" data-testid="home-pick-all" @click="selectAll">{{ t('home.pickAll') }}</GnButton>
-      <GnButton size="sm" :disabled="!picked.length" data-testid="home-pick-none" @click="selected = []">{{ t('home.pickNone') }}</GnButton>
-      <GnButton size="sm" variant="primary" :disabled="!picked.length" data-testid="home-pick-groups" @click="dialog = { repos: picked }">{{ t('home.groups') }}</GnButton>
-      <span class="conn__grow" />
-      <GnButton size="sm" @click="toggleSelecting">{{ t('home.pickDone') }}</GnButton>
+    <div v-if="hint" class="conn__hint" role="status" data-testid="home-hint">
+      <GnIcon name="info" />
+      <span>{{ hint.text }}</span>
+      <GnButton size="sm" data-testid="home-hint-pull" @click="store.pullSafe(hint.list)"><GnIcon name="pull" /> {{ t('home.hint.pull', { n: hint.list.length }) }}</GnButton>
+      <GnIconButton icon="x" :label="t('home.hint.close')" data-testid="home-hint-close" @click="hidden = hint.key" />
     </div>
     <p v-if="store.progress" class="muted">{{ t('home.progress', { label: store.progress.label, done: store.progress.done, total: store.progress.total }) }}</p>
     <div v-if="store.report" class="report">
@@ -919,8 +1011,10 @@ async function onMenu(id: string): Promise<void> {
         </div>
       </div>
     </section>
+    <HomeHealth v-else-if="store.view === 'health'" :repos="store.filtered" />
     <p v-else-if="store.loaded && store.view === 'favorites' && !store.groups.favorites.length && !store.busy" class="muted empty" data-testid="home-no-favorites">{{ t('home.noFavorites') }}</p>
-    <p v-else-if="store.loaded && !rowTotal && !store.busy" class="muted empty">{{ t('home.noMatch') }}</p>
+    <p v-else-if="store.loaded && store.view === 'recent' && !rowTotal && !store.busy" class="muted empty" data-testid="home-no-recent">{{ t('home.noRecent') }}</p>
+    <p v-else-if="store.loaded && !rowTotal && !store.busy && !(store.view === 'groups' && focusGroup)" class="muted empty">{{ t('home.noMatch') }}</p>
 
     <div v-if="showTip" class="firsttip" role="note" data-testid="home-groups-tip">
       <GnIcon name="grip" />
@@ -928,9 +1022,12 @@ async function onMenu(id: string): Promise<void> {
       <GnButton size="sm" data-testid="home-groups-tip-ok" @click="seeTip">{{ t('home.groupsTipOk') }}</GnButton>
     </div>
     <span class="gn-sr" role="status">{{ catalogLoading ? t('home.loading') : '' }}</span>
-    <div v-if="store.sections.length || (catalogLoading && store.expected)" class="conn__wrap">
-      <!-- cabeçalho do modo Tabela: cada coluna ordenável é um botão (a ordem também está no seletor acima, para quem não usa a tabela) -->
+    <div v-if="store.view !== 'health' && (store.sections.length || (catalogLoading && store.expected))" class="conn__wrap">
+      <!-- cabeçalho do modo Tabela: cada coluna ordenável é um botão (a ordem também está em Exibir, para quem não usa a tabela) -->
       <div v-if="store.density === 'table'" class="conn__thead" data-testid="home-thead">
+        <span class="th th--pick">
+          <input type="checkbox" class="repo__pick" :checked="!!picked.length && picked.length === shownCount" :indeterminate="!!picked.length && picked.length < shownCount" :aria-label="t('home.pickAll')" data-testid="home-pick-head" @change="picked.length ? (selected = []) : selectAll()" />
+        </span>
         <template v-for="c in COLUMNS" :key="c.key">
           <GnButton v-if="c.sort" size="sm" variant="ghost" :class="['th', `th--${c.cls}`]" :aria-label="t('home.sortCol', { col: t(c.label) })" :data-sort-col="c.sort" :aria-description="ariaSort(c)" @click="store.setSort(c.sort)">
             {{ t(c.label) }}<span v-if="c.sort === store.sort" class="th__arrow" aria-hidden="true"><GnIcon :name="store.dir === 'asc' ? 'up' : 'down'" /></span>
@@ -943,17 +1040,17 @@ async function onMenu(id: string): Promise<void> {
       <!-- os mesmos cartões, sem dados: o CSS de cada densidade dá a altura -->
       <div v-if="catalogLoading" class="conn__list" :class="`conn__list--${store.density}`" aria-hidden="true" data-testid="home-skeleton">
         <div v-for="i in store.expected" :key="i" class="repo">
-          <span class="repo__grip" />
           <div class="repo__main">
-            <div class="repo__c repo__c--name"><strong class="repo__skname"><GnSkeleton width="100%" /></strong></div>
+            <div class="repo__c repo__c--name"><span class="repo__title"><strong class="repo__skname"><GnSkeleton width="100%" /></strong></span></div>
             <div class="repo__c repo__c--branch"><GnBadge class="repo__skbadge" aria-hidden="true">&nbsp;</GnBadge></div>
             <div class="repo__c repo__c--sync" />
             <div class="repo__c repo__c--state repo__state"><GnBadge class="repo__skbadge" aria-hidden="true">&nbsp;</GnBadge></div>
             <div class="repo__c repo__c--commit"><GnSkeleton width="45%" /></div>
             <div class="repo__c repo__c--age"><GnSkeleton v-if="store.density !== 'comfortable'" width="70%" /></div>
-            <div class="repo__foot"><span class="repo__path"><GnSkeleton width="30%" /></span></div>
+            <div class="repo__foot"><span class="repo__status"><GnSkeleton width="30%" /></span></div>
           </div>
-          <div class="repo__btns repo__btns--skel"><GnButton size="sm" tabindex="-1" disabled>{{ t('home.open') }}</GnButton><GnButton size="sm" tabindex="-1" disabled>{{ t('home.fetch') }}</GnButton></div>
+          <!-- a linha das ações tem a altura dos botões de ícone; um invisível (fora do Tab e do leitor de tela) guarda essa altura -->
+          <div class="repo__btns repo__btns--skel"><GnIconButton icon="more" :label="t('home.moreActions')" tabindex="-1" /></div>
         </div>
       </div>
       <template v-else>
@@ -975,27 +1072,33 @@ async function onMenu(id: string): Promise<void> {
         <p v-if="p.group && editingId === p.group.id && editError" id="home-group-err" class="sec__err" role="alert" data-testid="home-group-error">{{ editError }}</p>
       </header>
       <p v-if="p.open && p.group && !p.repos.length" class="muted sec__empty">{{ t('groups.empty') }}</p>
-      <ul v-if="p.open && p.repos.length" class="conn__list" :class="`conn__list--${store.density}`" :aria-label="titled ? sectionName(p) : t('home.title')" :aria-busy="listBusy" data-testid="home-list">
+      <ul v-if="p.open && p.repos.length" class="conn__list" :class="`conn__list--${store.density}`" :aria-label="titled ? sectionName(p) : headTitle" :aria-busy="listBusy" data-testid="home-list">
         <li
           v-for="w in p.rows"
           :key="w.repo.id"
           class="repo"
-          :class="{ 'repo--picked': selecting && isPicked(w), 'repo--child': w.child, 'repo--dragging': rowTargets(w).some((x) => dragIds.includes(x.id)) }"
+          :class="{ 'repo--picked': picking && isPicked(w), 'repo--child': w.child, 'repo--dragging': rowTargets(w).some((x) => dragIds.includes(x.id)) }"
           :data-repo="w.repo.name"
           :data-id="w.repo.id"
-          @dblclick="selecting || open(w.repo)"
           @dragover="onCardOver($event, w, p)"
           @dragleave="onDragLeave($event, `card:${w.repo.id}`)"
           @drop="onCardDrop($event, w, p)"
         >
           <template v-for="r in [w.repo]" :key="r.id">
-          <!-- só a alça arrasta: o resto do cartão continua abrindo o repositório. Pelo teclado: Espaço na alça pega, as setas escolhem, Espaço solta -->
+          <!-- só a alça arrasta: o resto do cartão abre o repositório. Pelo teclado: Espaço na alça pega, as setas escolhem, Espaço solta -->
           <GnIconButton icon="grip" class="repo__grip" draggable="true" :label="t('home.drag.label', { name: r.name })" :title="t('home.drag.tip')" :aria-pressed="kbd?.repoId === r.id ? 'true' : undefined" data-testid="home-grip" @dragstart="onDragStart($event, w, p)" @dragend="onDragEnd" @click.stop @dblclick.stop @keydown="onGripKey($event, w, p)" @blur="kbd && cancelKbd()" />
-          <input v-if="selecting" type="checkbox" class="repo__pick" :checked="isPicked(w)" :indeterminate="isPartly(w)" :aria-label="t('home.pickOne', { name: r.name })" @change="toggleSelected(w)" />
+          <input v-if="picking" type="checkbox" class="repo__pick" :checked="isPicked(w)" :indeterminate="isPartly(w)" :aria-label="t('home.pickOne', { name: r.name })" @change="toggleSelected(w)" />
           <div class="repo__main" @click="onCard(w)">
             <div class="repo__c repo__c--name">
-              <strong>{{ r.name }}</strong>
-              <GnBadge v-if="r.isWsl" tone="accent">WSL2</GnBadge>
+              <span class="repo__icon" aria-hidden="true"><GnIcon name="git-branch" /></span>
+              <span class="repo__title">
+                <span class="repo__nameline">
+                  <strong>{{ r.name }}<GnTooltip :text="nameTip(r)" /></strong>
+                  <GnIcon v-if="starred(w)" name="star" class="repo__fav" :aria-label="t('home.isFavorite')" role="img" data-testid="home-fav" />
+                  <GnBadge v-if="r.isWsl" tone="accent">WSL2</GnBadge>
+                </span>
+                <small class="repo__sub">{{ sum(r)?.branch ?? '' }}</small>
+              </span>
               <GnButton v-if="w.members" size="sm" class="repo__wt" :tone="wtChanged(w) ? 'warn' : 'neutral'" aria-haspopup="menu" :aria-label="t('home.wt.label', { name: r.name, n: w.members.length })" :aria-description="wtTip(w)" data-testid="home-worktrees" @click.stop="openWtMenu($event, w)" @dblclick.stop><GnIcon name="git-branch" />{{ w.members.length }}<span class="repo__wtword">worktrees</span><GnTooltip :text="wtTip(w)" /></GnButton>
             </div>
             <div class="repo__c repo__c--branch">
@@ -1009,7 +1112,7 @@ async function onMenu(id: string): Promise<void> {
                 <GnBadge v-if="sum(r)!.conflicted" tone="danger" icon="alert">{{ t('home.conflicts', { n: sum(r)!.conflicted }) }}</GnBadge>
                 <GnBadge v-if="sum(r)!.stash" tone="neutral" data-testid="home-stash">{{ t('home.stash', { n: sum(r)!.stash }) }}</GnBadge>
                 <GnBadge v-if="!sum(r)!.upstream && !sum(r)!.detached" tone="neutral">{{ t('home.noUpstreamBadge') }}</GnBadge>
-                <GnBadge v-if="syncState(sum(r)!) === 'in-sync' && !changesOf(sum(r)!) && !sum(r)!.conflicted" tone="success">{{ t('home.upToDate') }}</GnBadge>
+                <GnBadge v-if="store.density !== 'comfortable' && syncState(sum(r)!) === 'in-sync' && !changesOf(sum(r)!) && !sum(r)!.conflicted" tone="success">{{ t('home.upToDate') }}</GnBadge>
               </template>
               <span v-else-if="sumError(r)" class="state-err">{{ t('home.noStatus') }}<GnTooltip :text="sumError(r)" /></span>
               <template v-else><span class="gn-sr">{{ t('home.loadingStatus') }}</span><GnBadge class="repo__skbadge" aria-hidden="true">&nbsp;</GnBadge></template>
@@ -1017,7 +1120,7 @@ async function onMenu(id: string): Promise<void> {
                 <GnBadge v-if="health(r)" tone="neutral" data-testid="home-size">{{ formatBytes(health(r)!.gitBytes, dateLocale) }}<GnTooltip :text="healthTip(health(r)!)" /></GnBadge>
                 <span v-else class="muted repo__none" data-testid="home-no-size">{{ t('home.health.none') }}<GnTooltip :text="t('home.health.noneTip')" /></span>
               </template>
-              <GnButton v-if="health(r)?.reasons.length" size="sm" class="repo__wt" :aria-label="t('home.health.open', { name: r.name })" :aria-description="healthTip(health(r)!)" data-testid="home-health" @click.stop="openHealth(r)" @dblclick.stop>{{ t('home.health.worth') }}<GnTooltip :text="healthTip(health(r)!)" /></GnButton>
+              <GnBadge v-if="health(r)?.reasons.length" tone="warn" data-testid="home-worth">{{ t('home.health.worth') }}<GnTooltip :text="healthTip(health(r)!)" /></GnBadge>
               <span v-if="store.working[r.id]" class="muted">{{ store.working[r.id] === 'fetch' ? t('home.fetching') : t('home.updating') }}</span>
             </div>
             <div class="repo__c repo__c--commit" data-testid="home-commit">
@@ -1032,15 +1135,24 @@ async function onMenu(id: string): Promise<void> {
               <GnSkeleton v-else-if="!sumError(r)" width="45%" />
             </div>
             <div class="repo__c repo__c--age muted" data-testid="home-age">{{ sum(r)?.lastCommit ? agoText(sum(r)!.lastCommit!.date) : '' }}</div>
-            <div class="repo__foot">
-              <span class="repo__path"><bdi dir="ltr">{{ r.path }}</bdi><GnTooltip :text="r.path" /></span>
-              <span class="muted repo__time">{{ footText(r) }}</span>
+            <div class="repo__foot" data-testid="home-foot">
+              <span v-if="footStatus(r)" class="repo__status" :class="`repo__status--${footStatus(r)!.cls}`"><GnIcon :name="footStatus(r)!.icon" /> {{ footStatus(r)!.text }}</span>
+              <span class="conn__grow" />
+              <span v-if="sum(r)?.lastCommit" class="repo__who">
+                <!-- o leitor de tela ouve o nome do autor (as iniciais são só desenho) -->
+                <span class="repo__avatar" role="img" :aria-label="sum(r)!.lastCommit!.author">{{ initials(sum(r)!.lastCommit!.author) }}</span>
+                {{ agoText(sum(r)!.lastCommit!.date) }}
+                <GnTooltip :text="commitTip(sum(r)!)" />
+              </span>
             </div>
           </div>
-          <div class="repo__btns">
+          <!-- só com o mouse em cima ou o foco do teclado (#410); "Abrir" vem primeiro: é por ele que o teclado abre o repositório -->
+          <div class="repo__btns" data-testid="home-actions">
             <GnButton size="sm" tone="accent" @click="open(r)">{{ t('home.open') }}</GnButton>
-            <GnButton size="sm" :disabled="!!store.working[r.id]" @click="fetchOne(r)">{{ t('home.fetch') }}<GnTooltip :text="t('home.fetchTitle')" /></GnButton>
-            <GnButton size="sm" tone="accent" :disabled="!!store.working[r.id] || !sum(r)?.upstream" @click="pullOne(r)">{{ t('home.pull') }}<GnTooltip :text="t('home.pullTitle')" /></GnButton>
+            <GnIconButton v-if="sum(r)?.upstream && sum(r)!.behind > 0" icon="pull" :disabled="!!store.working[r.id]" :label="t('home.pullOne', { name: r.name })" :title="t('home.pullTitle')" data-testid="home-pull" @click.stop="pullOne(r)" />
+            <GnIconButton icon="refresh" :disabled="!!store.working[r.id]" :label="t('home.fetchOne', { name: r.name })" :title="t('home.fetchTitle')" data-testid="home-fetch" @click.stop="fetchOne(r)" />
+            <GnIconButton icon="terminal" :label="t('home.terminalOne', { name: r.name })" :title="t('home.openTerminal')" data-testid="home-terminal" @click.stop="onMenuFor('terminal', w)" />
+            <GnIconButton v-if="health(r)?.reasons.length" icon="heartbeat" :label="t('home.health.open', { name: r.name })" :title="healthTip(health(r)!)" data-testid="home-health" @click.stop="openHealth(r)" @dblclick.stop />
             <GnIconButton icon="star" class="repo__star" :class="{ 'repo__star--on': starred(w) }" :label="t('home.favorite', { name: r.name })" :title="t(starred(w) ? 'home.unstar' : 'home.star')" :aria-pressed="starred(w)" data-testid="home-star" @click.stop="star(w)" />
             <GnIconButton icon="more" :label="t('home.more')" data-testid="home-more" @click.stop="openMenu($event, w)" />
           </div>
@@ -1051,12 +1163,29 @@ async function onMenu(id: string): Promise<void> {
       <div v-if="dragIds.length" class="newzone" data-testid="home-new-zone" @dragover="onNewOver" @dragleave="onDragLeave($event, 'new')" @drop="onNewDrop"><GnIcon name="plus" /> {{ t('home.drop.new') }}</div>
       </template>
     </div>
+
+    <!-- a seleção (#410): flutua embaixo, com as ações nos marcados -->
+    <div v-if="store.view !== 'health' && (selecting || picked.length)" class="conn__pick" role="region" :aria-label="t('home.pickBar')" data-testid="home-pick">
+      <strong role="status" data-testid="home-picked">{{ t('home.picked', { n: picked.length }) }}</strong>
+      <span class="conn__picknames muted">{{ picked.map((r) => r.name).join(', ') }}</span>
+      <GnButton size="sm" variant="ghost" data-testid="home-pick-all" @click="selectAll">{{ t('home.pickAll') }}</GnButton>
+      <GnButton size="sm" variant="ghost" :disabled="!picked.length" data-testid="home-pick-none" @click="selected = []">{{ t('home.pickNone') }}</GnButton>
+      <span class="conn__picksep" aria-hidden="true" />
+      <GnButton size="sm" variant="ghost" :disabled="!picked.length || !!store.progress" data-testid="home-pick-fetch" @click="store.fetchSome(picked)"><GnIcon name="refresh" /> {{ t('home.fetch') }}</GnButton>
+      <GnButton size="sm" variant="ghost" :disabled="!picked.length || !!store.progress" data-testid="home-pick-pull" @click="store.pullSafe(picked)"><GnIcon name="pull" /> {{ t('home.pickPull') }}<GnTooltip :text="t('home.pullSafeTitle')" /></GnButton>
+      <GnButton size="sm" variant="ghost" :disabled="!picked.length" data-testid="home-pick-batch" @click="store.batch = picked">{{ t('batch.menu') }}</GnButton>
+      <GnButton size="sm" variant="ghost" :disabled="!picked.length" data-testid="home-pick-cleanup" @click="store.cleanupGroup = { repos: picked, group: t('gc.selection') }">{{ t('home.pickCleanup') }}<GnTooltip :text="t('gc.menu')" /></GnButton>
+      <GnButton size="sm" variant="ghost" :disabled="!picked.length || !!teams.active" data-testid="home-pick-groups" @click="dialog = { repos: picked }">{{ t('home.groups') }}</GnButton>
+      <GnButton size="sm" data-testid="home-pick-done" @click="endPick">{{ t('home.pickDone') }}</GnButton>
+    </div>
     <!-- o texto vem de `say` (fora do Vue) -->
     <span ref="dragStatus" class="gn-sr" role="status" data-testid="home-drag-status" />
     <div ref="ghost" class="ghost" aria-hidden="true" />
     <ContextMenu v-if="groupMenu" focus-first :x="groupMenu.x" :y="groupMenu.y" :items="groupItems" @select="onGroupMenu" @close="groupMenu = null" />
     <ContextMenu v-if="wtMenu" focus-first :x="wtMenu.x" :y="wtMenu.y" :items="wtItems" @select="onWtMenu" @close="wtMenu = null" />
-    <ContextMenu v-if="viewMenu" focus-first :x="viewMenu.x" :y="viewMenu.y" :items="viewItems" @select="onViewMenu" @close="viewMenu = null" />
+    <ContextMenu v-if="displayMenu" focus-first :x="displayMenu.x" :y="displayMenu.y" :items="displayItems" @select="onDisplay" @close="displayMenu = null" />
+    <ContextMenu v-if="addMenu" focus-first :x="addMenu.x" :y="addMenu.y" :items="addItems" @select="onAdd" @close="addMenu = null" />
+    <ContextMenu v-if="actionsMenu" focus-first :x="actionsMenu.x" :y="actionsMenu.y" :items="actionItems" @select="onAction" @close="actionsMenu = null" />
     <BatchDialog v-if="store.batch" :repos="store.batch" @close="store.batch = null" />
     <GroupCleanupDialog v-if="store.cleanupGroup" :repos="store.cleanupGroup.repos" :group="store.cleanupGroup.group" @close="store.cleanupGroup = null" />
     <RepoGroupsTransfer v-if="transfer" :mode="transfer" @close="transfer = null" />
@@ -1064,29 +1193,54 @@ async function onMenu(id: string): Promise<void> {
     <RepoGroupsDialog v-if="dialog" :repos="dialog.repos" :group="dialog.group" @close="dialog = null" />
     <ConfirmDialog v-if="removing" :title="t('groups.deleteTitle', { name: removing.name })" :lines="[t('groups.deleteText')]" :confirm-label="t('groups.delete')" danger @confirm="removeGroup" @cancel="removing = null" />
     <ContextMenu v-if="menu" focus-first :x="menu.x" :y="menu.y" :items="menuItems" @select="onMenu" @close="menu = null" />
-    <ChangelogDialog v-if="showChangelog" @close="showChangelog = false" />
     <RepoCreateDialog v-if="store.createDialog" :mode="store.createDialog" :initial-url="store.cloneUrl" @cancel="(store.createDialog = null), (store.cloneUrl = '')" @done="(created($event, store.createDialog!), (store.cloneUrl = ''))" />
+  </div>
   </div>
 </template>
 
 <style scoped lang="scss">
-// A tela cresce com a janela (até ~1400 px): em monitor largo não sobra uma coluna estreita com as laterais vazias.
+// A lateral (#410) à esquerda e a lista à direita, cada uma com a sua rolagem.
+.home { display: flex; height: 100%; min-height: 0; }
 .conn {
-  padding: 20px 28px;
-  max-width: 1400px;
-  margin: 0 auto;
-  h1 { margin: 0 0 4px; font-size: 20px; }
+  flex: 1;
+  min-width: 0;
+  overflow: auto;
+  padding: 20px 24px;
+  h1 { margin: 0 0 4px; font-size: var(--gn-fs-title); }
   &__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; align-items: flex-start; margin-bottom: 14px; }
-  &__actions { display: flex; flex-wrap: wrap; gap: 8px; }
-  &__manual { display: flex; gap: 8px; margin-bottom: 10px; input { flex: 1; } }
+  &__title { flex: 1 1 320px; min-width: 0; }
+  &__actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 8px; }
+  &__find {
+    flex: 1;
+    min-width: 240px;
+    display: flex;
+    align-items: center;
+    gap: var(--gn-space-2);
+    padding: 0 var(--gn-space-1) 0 var(--gn-space-3);
+    border: 1px solid var(--gn-border);
+    border-radius: var(--gn-radius);
+    background: var(--gn-bg);
+    &:focus-within { border-color: var(--gn-accent); box-shadow: 0 0 0 1px var(--gn-accent); }
+  }
+  &__findicon { color: var(--gn-muted); }
+  &__find &__search { flex: 1; min-width: 0; border: 0; background: transparent; box-shadow: none; outline: none; padding-left: 0; }
+  &__hint {
+    display: flex; align-items: center; gap: var(--gn-space-2); margin-bottom: 12px; padding: 6px 6px 6px 12px;
+    border: 1px solid color-mix(in srgb, var(--gn-accent) 45%, var(--gn-border)); border-radius: var(--gn-radius);
+    background: color-mix(in srgb, var(--gn-accent) 8%, transparent); color: var(--gn-text);
+    > span { flex: 1; }
+    > .gn-icon { color: var(--gn-t-accent); }
+  }
   &__team { display: flex; align-items: center; gap: var(--gn-space-2); margin: 0 0 10px; padding: var(--gn-space-2) var(--gn-space-3); border-radius: var(--gn-radius); background: color-mix(in srgb, var(--gn-teal) 12%, transparent); color: var(--gn-text); span { flex: 1; } }
   &__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
   &__bar--filters { margin-bottom: 12px; }
-  &__pick { padding: 6px 10px; border: 1px solid var(--gn-border); border-radius: var(--gn-radius); font-size: 12px; }
-  &__search { flex: 1; min-width: 220px; }
-  &__sort { display: inline-flex; align-items: center; gap: 6px; }
-  &__lbl { font-size: 12px; }
-  &__sortbox { min-width: 170px; }
+  // a seleção flutua no pé da lista, por cima dos cartões
+  &__pick {
+    position: sticky; bottom: 12px; z-index: 2; display: flex; align-items: center; gap: 4px 6px; margin-top: 12px; padding: 6px 8px 6px 14px;
+    border: 1px solid var(--gn-border); border-radius: var(--gn-radius-lg); background: var(--gn-surface-2); box-shadow: var(--gn-shadow-lg); font-size: var(--gn-fs-detail);
+  }
+  &__picknames { flex: 1; min-width: 80px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  &__picksep { width: 1px; align-self: stretch; margin: 2px 4px; background: var(--gn-divider); }
   &__chips { display: inline-flex; flex-wrap: wrap; gap: 6px; }
   &__count { font-size: 12px; }
   &__grow { flex: 1; }
@@ -1192,8 +1346,23 @@ async function onMenu(id: string): Promise<void> {
   &:hover &__grip.gn-btn { opacity: 0.8; }
   &--dragging { opacity: 0.4; }
   &__wt { flex-shrink: 0; gap: 4px; font-weight: 400; }
-  &__btns { display: flex; flex-shrink: 0; gap: 6px; }
+  // as ações só aparecem com o mouse em cima ou com o foco dentro do cartão (#410); continuam no Tab
+  &__btns { display: flex; flex-shrink: 0; align-items: center; gap: 2px; opacity: 0; transition: opacity var(--gn-motion-fast); }
+  &:hover &__btns, &:focus-within &__btns, &--picked &__btns { opacity: 1; }
   &__btns--skel { visibility: hidden; }
+  &__fav { color: var(--gn-warn); fill: currentColor; --gn-icon-size: 13px; }
+  &__icon { display: none; }
+  &__title { display: flex; flex-direction: column; min-width: 0; }
+  &__nameline { display: inline-flex; align-items: center; gap: 6px; min-width: 0; strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } }
+  &__sub { display: none; color: var(--gn-muted); font-family: var(--gn-mono); font-size: var(--gn-fs-detail); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  &__status { display: inline-flex; align-items: center; gap: 4px; font-size: var(--gn-fs-detail); }
+  &__status--ok { color: var(--gn-t-green); }
+  &__status--bad { color: var(--gn-danger); }
+  &__status--warn { color: var(--gn-t-amber); }
+  &__status--accent { color: var(--gn-t-accent); }
+  &__status--muted { color: var(--gn-text-2); }
+  &__who { display: inline-flex; align-items: center; gap: 6px; color: var(--gn-muted); font-size: var(--gn-fs-detail); white-space: nowrap; }
+  &__avatar { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: var(--gn-accent-solid); color: var(--gn-on-accent); font-size: 9px; font-weight: var(--gn-fw-section); }
   &__none { font-size: 12px; white-space: nowrap; }
   &__star--on { color: var(--gn-warn); :deep(svg) { fill: currentColor; } }
   &__path .gn-skel { direction: ltr; }
@@ -1210,14 +1379,27 @@ async function onMenu(id: string): Promise<void> {
   &__time { font-size: 11px; flex-shrink: 0; white-space: nowrap; }
 }
 
-// confortável (padrão): linha 1 nome, branch, sincronização e selos; linha 2 último commit; linha 3 caminho e "última busca"
-.conn__list--comfortable .repo__main {
-  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px;
-  .repo__c--name { display: inline-flex; align-items: center; gap: 6px; }
-  .repo__c--commit { flex: 1 0 100%; display: flex; gap: 6px; font-size: 12px; }
-  .repo__c--age { display: none; }
-  .repo__foot { flex: 1 0 100%; }
-  .repo__c:empty { display: none; }
+// cartões (padrão, #410): uma grade; no cartão, o nome e a branch, os selos e, no rodapé, a situação e quem mexeu por último e quando
+.conn__list--comfortable {
+  grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
+  gap: 10px;
+  // 18 px à esquerda: a margem onde fica a alça
+  .repo { position: relative; align-items: stretch; padding: 12px 14px 10px 18px; border-radius: var(--gn-radius-lg); contain-intrinsic-size: auto 126px; }
+  .repo__main { display: flex; flex-direction: column; gap: 8px; min-height: 100px; }
+  .repo__c--name { display: flex; align-items: center; gap: 10px; padding-right: 8px; }
+  .repo__icon { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 30px; height: 30px; border-radius: var(--gn-radius); background: var(--gn-surface); color: var(--gn-text-2); }
+  .repo__sub { display: block; }
+  .repo__c--branch, .repo__c--sync, .repo__c--commit, .repo__c--age { display: none; }
+  .repo__c--state { flex: 1; align-content: flex-start; min-height: 22px; }
+  .repo__foot { display: flex; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--gn-divider); }
+  // a alça e as ações ficam por cima do canto, sem empurrar o conteúdo
+  // na margem esquerda do cartão, antes do conteúdo (que começa em 18 px); 16 px de largura: cabe o ícone da alça
+  .repo__grip.gn-btn.gn-icon-btn { position: absolute; left: 1px; top: 12px; width: 16px; min-width: 16px; height: 28px; margin: 0; opacity: 0; }
+  .repo:hover .repo__grip.gn-btn.gn-icon-btn, .repo__grip.gn-btn.gn-icon-btn:focus-visible { opacity: 0.8; }
+  .repo__pick { position: absolute; left: 26px; top: 20px; z-index: 1; } // no lugar do ícone (escondido enquanto se marca)
+  .repo--picked .repo__icon, .repo:has(.repo__pick) .repo__icon { visibility: hidden; }
+  .repo__btns { position: absolute; top: 8px; right: 8px; padding: 2px; border-radius: var(--gn-radius); background: var(--gn-surface-2); box-shadow: var(--gn-shadow-sm); }
+  .repo__c--name .repo__wt { margin-left: auto; }
 }
 
 // compacto: uma linha por repositório
@@ -1231,14 +1413,15 @@ async function onMenu(id: string): Promise<void> {
   .repo__c--commit { flex: 1 1 0; display: flex; font-size: 12px; }
   .repo__by, .repo__foot { display: none; }
   .repo__c--age { flex: 0 0 104px; text-align: right; font-size: 12px; white-space: nowrap; }
+  .repo__btns { margin-left: auto; }
   .repo__c:empty { display: none; }
 }
 
 // tabela: colunas alinhadas, com cabeçalho que ordena. Em janela estreita rola na horizontal em vez de espremer.
 $cols: minmax(150px, 1.2fr) minmax(100px, 0.8fr) minmax(210px, 1.5fr) minmax(70px, 0.5fr) minmax(170px, 1.6fr) minmax(100px, 0.6fr);
 .conn__thead {
-  display: grid; grid-template-columns: $cols 284px; align-items: center; gap: 0 10px; min-width: 1172px;
-  // a alça ocupa 8 px, mais o espaço de 10 px: o cabeçalho começa 18 px depois, para as colunas ficarem alinhadas
+  display: grid; grid-template-columns: 16px $cols 230px; align-items: center; gap: 0 10px; min-width: 1150px;
+  // a alça ocupa 8 px, mais o espaço de 10 px: o cabeçalho começa 18 px depois; a 1ª coluna (16 px) é a caixa de marcar de cada linha
   padding: 0 15px 0 33px; margin-bottom: 4px; font-size: 12px; color: var(--gn-muted);
   // o cabeçalho é texto que se clica, não uma fileira de botões com moldura
   .th { text-align: left; justify-content: flex-start; padding: 2px 0; border: none; background: none; color: var(--gn-muted); font-size: 12px; min-width: 0; }
@@ -1246,11 +1429,13 @@ $cols: minmax(150px, 1.2fr) minmax(100px, 0.8fr) minmax(210px, 1.5fr) minmax(70p
   .th__arrow { margin-left: 4px; display: inline-flex; vertical-align: middle; color: var(--gn-accent); --gn-icon-size: 12px; }
 }
 .conn__list--table {
-  gap: 2px; min-width: 1172px;
+  gap: 2px; min-width: 1150px;
   .repo { padding: 6px 14px; gap: 10px; contain-intrinsic-size: auto 42px; }
   .repo__main { display: grid; grid-template-columns: $cols; align-items: center; gap: 0 10px; }
-  .repo__btns { flex: 0 0 284px; }
+  .repo__btns { flex: 0 0 230px; justify-content: flex-end; }
   .repo__wtword { display: none; }
+  // a caixa de marcar ocupa a mesma largura da coluna do cabeçalho (16 px)
+  .repo__pick { width: 16px; }
   // sem recuo: as colunas continuam alinhadas com o cabeçalho
   .repo--child { margin-left: 0; box-shadow: inset 3px 0 0 var(--gn-accent); }
   // no HTML o selo de sincronização vem antes dos selos de estado (leitura do cartão); a coluna "Alterações" vem antes de "Remoto"

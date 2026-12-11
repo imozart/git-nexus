@@ -64,7 +64,7 @@ const scrollRun = async (label) => {
 };
 const conf = await scrollRun('rolagemConfortavel');
 t.check('a lista de 200 cartões rola (há o que rolar) e acompanha a taxa de quadros: mais de 30 por segundo, mesmo sem placa de vídeo', conf.max > 2000 && conf.frames > 20 && conf.fps >= 30, conf);
-await t.ev(`document.querySelector('[data-testid="home-density"] [role=radio]:last-child').click()`);
+await t.homeDensity('table');
 await sleep(500);
 const tab = await scrollRun('rolagemTabela');
 t.check('a tabela de 200 linhas também rola sem engasgar', tab.frames > 20 && tab.fps >= 30, tab);

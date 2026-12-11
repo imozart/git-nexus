@@ -1,4 +1,4 @@
-// "Novidades": botão na página principal → diálogo com o CHANGELOG.md, botão do GitHub, links e teclado.
+// "Novidades": item do menu Ajuda (desde o #410; antes era um botão na tela inicial) → diálogo com o CHANGELOG.md, botão do GitHub, links e teclado.
 import { connect, sleep } from '../lib.mjs';
 
 const OUT = process.argv[2];
@@ -16,10 +16,9 @@ const baseErrors = t.errors().length; // o reload aborta chamadas em andamento; 
 // o que o app mandaria abrir no navegador (o `api` do renderer é o próprio window.gitNexus)
 await t.ev(`window.__opened = []; window.gitNexus.openExternal = async (u) => { window.__opened.push(u); }`);
 
-const btn = `[...document.querySelectorAll('.conn__actions button')].find((b) => b.textContent.trim() === 'Novidades')`;
-t.check('botão "Novidades" na página principal', await t.ev(`!!(${btn})`));
+t.check('"Novidades" saiu da tela inicial', !(await t.ev(`[...document.querySelectorAll('.conn button')].some((b) => b.textContent.trim() === 'Novidades')`)));
 t.check('sem diálogo antes de clicar', (await t.count('[role="dialog"]')) === 0);
-await t.ev(`(${btn}).click()`);
+t.check('"Novidades" no menu Ajuda', await t.openChangelog());
 await t.until(`document.querySelector('[role="dialog"]') && document.querySelectorAll('.ver').length > 0`, 10000);
 await sleep(300);
 await t.shot('changelog-aberto');
@@ -63,7 +62,7 @@ t.check('a janela do app não navegou', (await t.ev('location.href')) === before
 await t.key('Escape');
 await sleep(300);
 t.check('Esc fecha', (await t.count('[role="dialog"]')) === 0);
-await t.ev(`(${btn}).click()`);
+await t.openChangelog();
 await t.until(`document.querySelector('[role="dialog"]')`, 5000);
 // o GnDialog fecha por clique no fundo quando o mousedown E o mouseup acontecem nele
 await t.ev(`(() => { const f = document.querySelector('.gn-dlg'); for (const type of ['mousedown', 'mouseup']) f.dispatchEvent(new MouseEvent(type, { bubbles: true })); })()`);
@@ -78,6 +77,9 @@ await t.ev(`localStorage.setItem('gitnexus.locale', 'en')`);
 await t.ev('location.reload()');
 await sleep(2500);
 await t.until(`document.querySelector('.conn__actions')`, 15000);
-t.check('botão em inglês', await t.ev(`[...document.querySelectorAll('.conn__actions button')].some((b) => b.textContent.trim() === "What's new")`));
+await t.ev(`document.querySelector('[data-nav="help"]').click()`);
+await t.until(`document.querySelector('.ctx [data-id="changelog"]')`, 3000);
+t.check('item do menu Ajuda em inglês', (await t.ev(`document.querySelector('.ctx [data-id="changelog"]').textContent.trim()`)) === "What's new");
+await t.key('Escape');
 await t.ev(`localStorage.setItem('gitnexus.locale', 'pt-BR')`); // estado compartilhado entre os testes
 t.close();
