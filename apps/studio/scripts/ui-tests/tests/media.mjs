@@ -412,6 +412,66 @@ scenes['fundamentos'] = async () => {
   await t.ev(`localStorage.removeItem('gitnexus.home')`);
 };
 
+// ---------- Ícones da Tabler (#407): selos da tela inicial, indicador de sincronização e histórico de operações ----------
+scenes['icones'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  for (const r of await t.ev('window.gitNexus.getKnownRepositories()')) await t.ev(`window.gitNexus.removeRepository(${lit(r.id)})`);
+  for (const g of (await t.ev('window.gitNexus.getRepoGroups()')).groups) await t.ev(`window.gitNexus.changeRepoGroups({ type: 'delete', id: ${lit(g.id)} })`);
+  await t.ev(`localStorage.setItem('gitnexus.home', JSON.stringify({ sort: 'name', density: 'compact' }))`);
+  mkdirSync(DEMO, { recursive: true });
+  for (const n of ['api-pedidos', 'loja-web', 'loja-web.git', 'loja-web-outro', 'documentos']) rmSync(join(DEMO, n), { recursive: true, force: true });
+  const loja = mkRepo(DEMO, 'loja-web', { files: { 'README.md': '# loja-web\n', 'src/app.ts': 'export const versao = 1;\n' }, branch: 'main' });
+  // operações no reflog: troca de branch, commits, merge e reset
+  git(loja, 'checkout', '-q', '-b', 'feat/checkout');
+  writeFileSync(join(loja, 'src', 'checkout.ts'), 'export const pagar = () => true;\n');
+  git(loja, 'add', '.');
+  git(loja, 'commit', '-qm', 'feat: checkout');
+  git(loja, 'checkout', '-q', 'main');
+  writeFileSync(join(loja, 'src', 'app.ts'), 'export const versao = 2;\n');
+  git(loja, 'commit', '-qam', 'fix: versão');
+  git(loja, 'merge', '-q', '--no-ff', '-m', 'Merge feat/checkout', 'feat/checkout');
+  writeFileSync(join(loja, 'src', 'tmp.ts'), 'x\n');
+  git(loja, 'add', '.');
+  git(loja, 'commit', '-qm', 'chore: rascunho');
+  git(loja, 'reset', '-q', '--hard', 'HEAD~1');
+  // remoto com um commit a mais (fica atrás) e um commit local a mais (fica à frente): divergida
+  const bare = join(DEMO, 'loja-web.git');
+  git(DEMO, 'clone', '-q', '--bare', loja, bare);
+  git(loja, 'remote', 'add', 'origin', bare);
+  git(loja, 'fetch', '-q', 'origin');
+  git(loja, 'branch', '-q', '--set-upstream-to=origin/main', 'main');
+  const outro = join(DEMO, 'loja-web-outro');
+  git(DEMO, 'clone', '-q', bare, outro);
+  writeFileSync(join(outro, 'LEIAME.md'), 'leia\n');
+  git(outro, 'add', '.');
+  git(outro, '-c', 'user.name=Equipe', '-c', 'user.email=equipe@exemplo.com', '-c', 'commit.gpgsign=false', 'commit', '-qm', 'docs: leia-me');
+  git(outro, 'push', '-q', 'origin', 'main');
+  rmSync(outro, { recursive: true, force: true });
+  git(loja, 'fetch', '-q', 'origin');
+  writeFileSync(join(loja, 'src', 'frete.ts'), 'export const frete = 0;\n');
+  git(loja, 'add', '.');
+  git(loja, 'commit', '-qm', 'feat: frete');
+  writeFileSync(join(loja, 'src', 'app.ts'), 'export const versao = 3;\n'); // alteração pendente
+  await t.ev(`window.gitNexus.addRepositoryPath(${lit(loja)})`);
+  for (const n of ['api-pedidos', 'documentos']) await t.ev(`window.gitNexus.addRepositoryPath(${lit(mkRepo(DEMO, n, { files: { 'README.md': `# ${n}\n` }, branch: 'main' }))})`);
+  await reload();
+  await t.until(`document.querySelectorAll('li.repo').length >= 3`, 15000);
+  await t.until(`[...document.querySelectorAll('li.repo')].every((r) => !/carregando/i.test(r.textContent))`, 20000);
+  await sleep(800);
+  await frame('icones', 1);
+  await t.ev(`document.querySelector('li.repo[data-repo="loja-web"] .repo__btns button').click()`);
+  await t.until(`document.querySelector('[data-testid="repo-views"]')`, 20000);
+  await sleep(800);
+  await t.ev(`document.querySelector('[data-view="tools"]').click()`);
+  await t.until(`document.querySelector('[role="tab"][data-tool="ops"]')`, 10000);
+  await t.ev(`document.querySelector('[role="tab"][data-tool="ops"]').click()`);
+  await t.until(`document.querySelectorAll('.ops__list .op').length >= 5`, 10000);
+  await sleep(600);
+  await frame('icones', 2);
+  await t.ev(`localStorage.removeItem('gitnexus.home')`);
+  return loja;
+};
+
 // ---------- Arrastar para um grupo e selecionar vários (#307) ----------
 scenes['grupos-arrastar'] = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);

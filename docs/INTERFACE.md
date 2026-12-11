@@ -17,12 +17,25 @@ Tudo o que é botão, seletor, ícone, etiqueta e aba vem do **ui-kit** (`apps/u
 | `GnDialog` | Diálogo modal | overlay, caixa com elevação, foco preso, Esc, clique no fundo, foco devolvido e fundo inerte; `width`, `maxHeight`, `role`, `labelledby`/`label`, `describedby`, `dismissable`, `initialFocus`; emite `close` (`'escape'` ou `'backdrop'`) o Esc fecha antes uma lista aberta de dentro (combobox) e o pai segue dono do estado (`v-if`); `isDialogOpen()` diz se há algum aberto |
 | `GnTooltip` | Dica de um elemento ao passar o mouse ou focar | `text` (obrigatório), `placement` (`top`/`bottom`), `delay` (500 ms), `disabled`; fica como **filho** do elemento descrito (não o envolve: o `GnButtonGroup` depende de `:first-child`/`:last-child`); o pai ganha `data-tooltip` e não deve ter `title` nativo |
 | `GnSearchField` | Campo de pesquisa de texto | **um** campo com `✕ Aa ab .*` **dentro** dele (ver "Campo de pesquisa" abaixo); `v-model` do texto e de `case-sensitive`, `whole-word` e `regex`; `label` **obrigatório**, `labels`, `error`, `history`, `variant="replace"` |
-| `GnIcon` | Ícone decorativo | `name` (ver `components/icons.ts`); herda a cor do texto; sem `v-html` |
+| `GnIcon` | Ícone decorativo | `name` (ver `components/icons.ts`, gerado da Tabler); traço 1,75; 16 px (`--gn-icon`) ou `size`; herda a cor do texto; `aria-hidden` e `data-icon` com o nome; sem `v-html` |
 | `GnBadge` | Selo de estado | fundo tingido, sem borda; `tone` com o vocabulário do botão e mais `merge` e `teal`; `icon` opcional |
 | `GnStatusLetter` | Letra de estado de arquivo | `letter` (M, A, D, R, C, T, `?` vira +, `U` vira !) num quadrado tingido de 16 px |
 | `GnTabs` | Abas | sublinhado azul de 2 px na escolhida, sem caixa; teclado pronto (setas, Home, End, Enter e espaço; só a aba ativa entra no Tab) |
 
-Os ícones são traços próprios (grade 24x24), uma linha em `icons.ts` por ícone. Acrescentar um é só incluir o nome e o caminho.
+Os ícones vêm de um conjunto só, a [Tabler Icons](https://tabler.io/icons) (MIT), detalhado em "Ícones (#407)" abaixo.
+
+## Ícones (#407)
+
+- **Origem:** `scripts/sync-icons.mjs` copia da versão **fixa** do pacote `@tabler/icons` (só de desenvolvimento, no `package.json` da raiz) os desenhos que o app usa para `apps/ui-kit/src/components/icons.ts`. O arquivo é gerado: não se edita à mão. O CI roda `pnpm check:icons` e reprova se ele não for o que o script gera. A licença está no `THIRD_PARTY_NOTICES.md`, que vai junto com o app.
+- **Acrescentar um ícone:** uma linha em `scripts/lib/icons.mjs` (nome do app → nome na Tabler) e `pnpm icons`. O app mantém os próprios nomes (`git-branch`, `history`, `up`…), então trocar o desenho não mexe nas telas. Um teste reprova nome usado sem desenho e desenho gerado que ninguém usa.
+- **Traço e tamanho:** traço 1,75. **16 px** em barras, botões e listas (`--gn-icon`, o padrão); **20 px** em cartões e estados vazios (`--gn-icon-lg`, ou `size="20"`); 12 px dentro dos selos. Quem contém o ícone pode mudar o tamanho com a variável `--gn-icon-size`.
+- **Única mudança nos desenhos:** os pontos da Tabler (um traço de comprimento quase zero, como o do sinal de alerta) viram um círculo pequeno no mesmo lugar, para não sumirem nos ícones de 12 e 16 px (#384).
+- **Nenhum símbolo de texto faz papel de ícone:** ●, ⚠, ✔, ✖, ⎇, ⇅, ⋯, ▲, ▸ e afins viraram `GnIcon`. O significado fica no texto ao lado, no tooltip ou no `aria-label`, nunca só no desenho. Continuam como texto: seta no meio de frase ("A → B", "Enviar origin ↑1"), nome de tecla (↑ ↓, Alt+←) e os caracteres que mostram espaço e quebra de linha (·, →, ↵). `ui-conventions.test.ts` reprova símbolo de ícone em tela e em texto traduzido.
+- **Onde mudou:** histórico de operações (cada tipo com o seu ícone: commit, merge, reset, checkout, rebase, cherry-pick, revert, stash apagado, limpeza de branches), indicador de sincronização (setas, alerta e nuvem cortada no lugar de ↓ ↑ ! ∅), selos da tela inicial (branch, alterações, conflitos), resumo da comparação, mensagens de sucesso e de aviso das ferramentas, menu de colunas do grafo (item de marcar com `menuitemcheckbox`), achados de segredos no commit e ordem da tabela.
+
+![Ícones da Tabler no app, tema escuro](media/interface/icones-escuro.gif)
+
+![Ícones da Tabler no app, tema claro](media/interface/icones-claro.gif)
 
 ## Cores, espaços e escala de texto (#405)
 
@@ -113,8 +126,8 @@ A cor tem significado, não é enfeite. Sólido = a ação que a pessoa veio faz
 Ícone em todos os botões pesa; em poucos, melhora. Regra:
 
 - **Só ícone** (navegação, fechar, reordenar, histórico/blame): sempre `GnIconButton`, com `label`.
-- **Confirma ou destrói** (verde e vermelho): ícone à esquerda do texto (✓, ✕, lixeira), para a cor não ser a única pista. No máximo um de cada lado por barra.
-- **Reescreve histórico, irreversível:** `⚠` só no botão sólido âmbar.
+- **Confirma ou destrói** (verde e vermelho): ícone à esquerda do texto (`check`, `x`, `trash`), para a cor não ser a única pista. No máximo um de cada lado por barra.
+- **Reescreve histórico, irreversível:** o ícone `alert` só no botão sólido âmbar.
 - **Texto de rotina** (Atualizar, Abrir, Cancelar): sem ícone.
 - **Lista repetida:** texto nas ações comuns; só ícone na destrutiva.
 
