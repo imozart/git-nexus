@@ -24,6 +24,7 @@ import {
 } from '@git-nexus/governance-policy';
 import { api, errMsg, isHookRejection, stripHookPrefix } from '../api';
 import { locale, t } from '../i18n';
+import { useTeamsStore } from '../stores/teams';
 import ComboBox from './ComboBox.vue';
 import FixupPicker from './FixupPicker.vue';
 import AutosquashBar from './AutosquashBar.vue';
@@ -48,6 +49,9 @@ watch(localPolicy, (p) => localStorage.setItem(POLICY_KEY, JSON.stringify(p)), {
 const team = ref<RepoPolicyInfo | null>(null);
 const policy = computed<CommitPolicy>(() => mergePolicy({ ...localPolicy }, team.value?.commit ?? {}));
 const teamLocked = computed(() => !!team.value?.found);
+const teams = useTeamsStore();
+/** A política vem do arquivo do time (#409), não do .gitnexus.json do repositório. */
+const fromTeam = computed(() => team.value?.source === 'team');
 const showPolicy = ref(false);
 const patternValid = computed(() => compileTicketPattern(localPolicy.ticketPattern) !== null);
 const allowedTypes = computed(() => COMMIT_TYPES.filter((t) => !policy.value.types?.length || policy.value.types.includes(t)));
@@ -101,6 +105,11 @@ watch(
   (v) => {
     if (autoTicket.value && v !== ticketFromBranch(props.branch, policy.value.ticketPattern)) autoTicket.value = false;
   },
+);
+// trocar de time ou o arquivo do time mudar (#409) pode trocar a política deste repositório
+watch(
+  () => teams.rev,
+  () => void loadTeamPolicy().then(applyBranchHints),
 );
 watch(
   () => props.repoPath,
@@ -338,10 +347,10 @@ async function saveTeamPolicy(): Promise<void> {
     </div>
 
     <div v-if="teamLocked" class="cf__team">
-      <GnIcon name="shield" /> {{ t('commit.teamActive') }}
+      <GnIcon name="shield" /> <span data-testid="commit-policy-source">{{ fromTeam ? t('commit.teamActiveTeam', { name: team?.team ?? '' }) : t('commit.teamActive') }}</span>
       <small v-if="policy.types?.length">{{ t('commit.teamTypes', { list: policy.types.join(', ') }) }}</small>
       <small v-if="policy.scopes?.length">{{ t('commit.teamScopes', { list: policy.scopes.join(', ') }) }}</small>
-      <GnTooltip :text="t('commit.teamTitle')" />
+      <GnTooltip :text="fromTeam ? t('commit.teamTitleTeam') : t('commit.teamTitle')" />
     </div>
     <ul v-if="team?.errors.length" class="cf__teamerr">
       <li v-for="er in team.errors" :key="er"><GnIcon name="alert" /> {{ er }}</li>
@@ -349,7 +358,7 @@ async function saveTeamPolicy(): Promise<void> {
 
     <fieldset v-if="showPolicy" class="cf__policy">
       <template v-if="teamLocked">
-        <small class="muted">{{ t('commit.teamNote') }}</small>
+        <small class="muted">{{ fromTeam ? t('commit.teamNoteTeam', { name: team?.team ?? '' }) : t('commit.teamNote') }}</small>
         <small>
           {{
             t('commit.teamSummary', {

@@ -33,6 +33,12 @@ export const WORKER_METHODS = [
   'exportRepoGroups',
   'planRepoGroupsImport',
   'importRepoGroups',
+  'getTeams',
+  'importTeam',
+  'refreshTeams',
+  'setActiveTeam',
+  'removeTeam',
+  'exportTeam',
   'getSigningInfo',
   'getGitConfig',
   'setGitConfig',
@@ -192,7 +198,7 @@ export const WORKER_METHODS = [
 export type WorkerMethod = (typeof WORKER_METHODS)[number];
 
 /** Métodos tratados pelo processo principal (APIs nativas do Electron). */
-export const MAIN_METHODS = ['pickDirectories', 'copyText', 'openInTerminal', 'openInEditor', 'listExternalTools', 'testExternalTool', 'openMergeTool', 'notify', 'setAttention', 'setTaskbarProgress', 'setZoom', 'getZoom', 'setTitleBar', 'setWindowMaterial', 'logRendererError', 'showItemInFolder', 'openPath', 'openAppFolder', 'checkForUpdate', 'openExternal', 'downloadUpdate', 'installUpdate', 'getChangelog', 'hostingInfo', 'hostingSaveToken', 'hostingRemoveToken', 'listChangeRequests', 'getCiStatus', 'branchStatus', 'suggestChangeRequest', 'createChangeRequest', 'hostingOpen', 'getGitAvailability', 'recheckGit', 'pickGitExecutable', 'clearGitExecutable', 'installGit', 'cancelGitInstall', 'openGitDownloadPage'] as const satisfies readonly (keyof GitNexusApi)[];
+export const MAIN_METHODS = ['pickDirectories', 'copyText', 'openInTerminal', 'openInEditor', 'listExternalTools', 'testExternalTool', 'openMergeTool', 'notify', 'setAttention', 'setTaskbarProgress', 'setZoom', 'getZoom', 'setTitleBar', 'setWindowMaterial', 'logRendererError', 'showItemInFolder', 'openPath', 'openAppFolder', 'checkForUpdate', 'openExternal', 'downloadUpdate', 'installUpdate', 'getChangelog', 'hostingInfo', 'hostingSaveToken', 'hostingRemoveToken', 'hostingHosts', 'listChangeRequests', 'getCiStatus', 'branchStatus', 'suggestChangeRequest', 'createChangeRequest', 'hostingOpen', 'getGitAvailability', 'recheckGit', 'pickGitExecutable', 'clearGitExecutable', 'installGit', 'cancelGitInstall', 'openGitDownloadPage'] as const satisfies readonly (keyof GitNexusApi)[];
 export type MainMethod = (typeof MAIN_METHODS)[number];
 
 export const channel = (m: string) => `gitnexus:${m}`;

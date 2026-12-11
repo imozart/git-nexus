@@ -252,20 +252,26 @@ import {
 } from '@git-nexus/governance-policy';
 import { HOOK_REJECTED_PREFIX, type WorkerMethod } from '../shared/channels';
 import { createReleaseTag, getReleaseInfo, writeChangelog } from './release';
+import { createTeams } from './teams';
 import { createBatchRunner } from './batch-runner';
 import { createHealthStore } from './health-store';
 import { createMultiSearcher, defaultConcurrency, MAX_REPOS, subId } from './multi-search';
 
-/** Lê o `.gitnexus.json` da raiz do repositório (ausente = sem política do time). */
-export async function readRepoPolicy(repoPath: string): Promise<RepoPolicyInfo> {
+/**
+ * Lê o `.gitnexus.json` da raiz do repositório. Sem ele, vale a política do time do repositório (#409), se `teamPolicy` a achar;
+ * sem nenhuma das duas, não há política do time.
+ */
+export async function readRepoPolicy(repoPath: string, teamPolicy?: (repoPath: string) => Promise<Pick<RepoPolicyInfo, 'commit' | 'secrets' | 'branches' | 'lockfiles' | 'team'> | null>): Promise<RepoPolicyInfo> {
   let text: string;
   try {
     text = await readFile(join(repoPath, REPO_CONFIG_FILE), 'utf8');
   } catch {
-    return { found: false, commit: {}, secrets: { ...DEFAULT_SECRETS, ignorePaths: [] }, branches: { protected: [] }, lockfiles: { regenerate: true }, errors: [] };
+    const team = teamPolicy ? await teamPolicy(repoPath).catch(() => null) : null;
+    if (team) return { found: true, ...team, errors: [], source: 'team' };
+    return { found: false, commit: {}, secrets: { ...DEFAULT_SECRETS, ignorePaths: [] }, branches: { protected: [] }, lockfiles: { regenerate: true }, errors: [], source: null };
   }
   const p = parseRepoConfig(text.replace(/^﻿/, ''));
-  return { found: true, commit: p.commit, secrets: p.secrets, branches: p.branches, lockfiles: p.lockfiles, errors: p.errors };
+  return { found: true, commit: p.commit, secrets: p.secrets, branches: p.branches, lockfiles: p.lockfiles, errors: p.errors, source: 'repo' };
 }
 
 /** O pedido de worktree que veio da tela, só com os campos e tipos esperados. */
@@ -461,6 +467,10 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
     });
     return [...new Set(list.sort((a, b) => Number(b.first) - Number(a.first)).map((x) => x.key))];
   }
+  /** Times (#409): os grupos, a política e as contas de cada time. */
+  const teams = createTeams({ dataDir, loadRepos, remotesOf, personalGroups: async () => (await serial(loadGroups)).data });
+  /** A política do repositório: o `.gitnexus.json` dele ou, sem ele, a do time a que o repositório pertence. */
+  const policyOf = (repoPath: string): Promise<RepoPolicyInfo> => readRepoPolicy(repoPath, teams.policyFor);
   async function remotesOfAll(repos: readonly RepositoryMeta[]): Promise<Record<string, string[]>> {
     const out: Record<string, string[]> = {};
     let i = 0;
@@ -558,7 +568,7 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
       previews.get(String(repoPath))?.abort();
     },
     listCleanableBranches: async (repoPath: string, opts: CleanupOptions) => {
-      const team = (await readRepoPolicy(repoPath)).branches.protected;
+      const team = (await policyOf(repoPath)).branches.protected;
       return listCleanableBranches(repoPath, { ...opts, protected: [...team, ...(Array.isArray(opts?.protected) ? opts.protected : [])] });
     },
     cleanBranches: async (repoPath: string, targets: CleanupTarget[], base: string, id: string): Promise<CleanupRunDone> => {
@@ -608,7 +618,7 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
             await access(r.path).catch(() => {
               throw new Error(tm('cleanup.group.missing'));
             });
-            const team = (await readRepoPolicy(r.path)).branches.protected;
+            const team = (await policyOf(r.path)).branches.protected;
             const ask = (scope: CleanupOptions['scope']) => listCleanableBranches(r.path, { scope, includeSquashed: !!opts?.includeSquashed, prune: !!opts?.prune, protected: [...team, ...extra] });
             // "as duas" num repositório sem remoto: vale só a parte local
             const list = await ask(opts?.scope ?? 'local').catch((e: unknown) => (opts?.scope === 'both' ? ask('local') : Promise.reject(e)));
@@ -761,13 +771,28 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
       for (const path of job.paths) health.stop(path);
     },
     getRepoFamilies: async () => repoFamilies(await loadRepos()),
-    getRepoGroups: () => serial(async () => (await loadGroups()).data),
-    changeRepoGroups: (action: RepoGroupAction) =>
-      serial(async () => {
+    // com um time em uso, a tela inicial mostra os grupos do time (vêm do arquivo dele); os de Pessoal ficam guardados como estão
+    getRepoGroups: async () => (await teams.activeGroups()) ?? (await serial(async () => (await loadGroups()).data)),
+    changeRepoGroups: async (action: RepoGroupAction) => {
+      // os conjuntos antigos da pesquisa sempre viram grupos de Pessoal (a migração roda uma vez, com qualquer time em uso)
+      const team = action.type === 'importSets' ? null : await teams.activeGroups();
+      if (team) {
+        if (action.type !== 'favorite') throw new Error(tm('team.err.groupsReadOnly'));
+        await teams.favorite(action.repoId, action.on);
+        return (await teams.activeGroups()) ?? team;
+      }
+      return serial(async () => {
         const { data, newer } = await loadGroups();
         if (newer) throw new Error(tm('groups.err.newer'));
         return saveGroups(applyRepoGroupAction(data, action, randomUUID));
-      }),
+      });
+    },
+    getTeams: () => teams.state(),
+    importTeam: (path: string) => teams.importTeam(String(path ?? '')),
+    refreshTeams: () => teams.refreshTeams(),
+    setActiveTeam: (id: string | null) => teams.setActive(id === null ? null : String(id)),
+    removeTeam: (id: string) => teams.remove(String(id)),
+    exportTeam: (id: string | null, dir: string, name?: string) => teams.exportTeam(id === null ? null : String(id), String(dir ?? ''), name === undefined ? undefined : String(name)),
     exportRepoGroups: async (root: string | null) => {
       const { data } = await serial(loadGroups);
       const used = new Set([...data.favorites, ...data.groups.flatMap((g) => g.repoIds)]);
@@ -948,7 +973,7 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
       if (kind !== 'fixup' && kind !== 'squash' && kind !== 'amend') throw new Error('invalid kind');
       const clean: FixupRequest = { target: String(req.target), kind, ...(typeof req.message === 'string' ? { message: req.message } : {}), ...(typeof req.sign === 'boolean' ? { sign: req.sign } : {}) };
       // a nova mensagem do amend! segue as regras do time (.gitnexus.json prevalece), como o commit comum
-      const team = (await readRepoPolicy(repoPath)).commit;
+      const team = (await policyOf(repoPath)).commit;
       const policy = mergePolicy(localPolicy ?? DEFAULT_POLICY, team);
       const v = validateFixupMessage(buildFixupMessage(kind, 'x', clean.message), policy);
       if (!v.isValid) throw new Error(v.errors.join('\n'));
@@ -985,7 +1010,7 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
     stopBisectRun: (repoPath: string) => stopBisectRun(repoPath),
     getOperations: (repoPath: string, limit?: number) => getOperations(repoPath, limit),
     undoOperation: (repoPath: string, id: string) => undoOperation(repoPath, id),
-    getRepoPolicy: (repoPath: string) => readRepoPolicy(repoPath),
+    getRepoPolicy: (repoPath: string) => policyOf(repoPath),
     saveRepoConfig: async (repoPath: string, config: RepoConfig) => {
       // Só grava campos conhecidos e já validados; o arquivo é pensado para ser versionado pelo time.
       const clean = parseRepoConfig(JSON.stringify(config));
@@ -994,7 +1019,7 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
       await writeFile(join(repoPath, REPO_CONFIG_FILE), JSON.stringify(body, null, 2) + '\n', 'utf8');
     },
     scanStagedSecrets: async (repoPath: string): Promise<SecretScanResult> => {
-      const { secrets } = await readRepoPolicy(repoPath);
+      const { secrets } = await policyOf(repoPath);
       return { mode: secrets.mode, findings: await scanStagedSecrets(repoPath, secrets) };
     },
     setLocale: async (locale: string) => {
@@ -1002,7 +1027,7 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
     },
     executeCommit: async (repoPath: string, input: ConventionalCommitInput, localPolicy?: CommitPolicy, sign?: boolean) => {
       // A política do time (.gitnexus.json) é obrigatória: sobrepõe o que a interface enviou.
-      const team = (await readRepoPolicy(repoPath)).commit;
+      const team = (await policyOf(repoPath)).commit;
       const policy = mergePolicy(localPolicy ?? DEFAULT_POLICY, team);
       const v = validateCommitMessage(input, policy);
       if (!v.isValid) throw new Error(v.errors.join('\n'));
@@ -1028,7 +1053,7 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
     abortOperation: (repoPath: string) => abortOperation(repoPath),
     executeAmend: async (repoPath: string, input: ConventionalCommitInput, localPolicy?: CommitPolicy, sign?: boolean) => {
       // mesma regra do commit: a política do time (.gitnexus.json) prevalece
-      const team = (await readRepoPolicy(repoPath)).commit;
+      const team = (await policyOf(repoPath)).commit;
       const policy = mergePolicy(localPolicy ?? DEFAULT_POLICY, team);
       const v = validateCommitMessage(input, policy);
       if (!v.isValid) throw new Error(v.errors.join('\n'));
@@ -1059,9 +1084,9 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
     reapplyRerere: (repoPath: string) => reapplyRerere(repoPath),
     pruneRerere: (repoPath: string) => pruneRerere(repoPath),
     setRerereAutoupdate: (repoPath: string, on: boolean) => setRerereAutoupdate(repoPath, on === true),
-    getLockfilePlan: async (repoPath: string, filePath: string) => getLockfilePlan(repoPath, String(filePath), { allowed: (await readRepoPolicy(repoPath)).lockfiles.regenerate }),
+    getLockfilePlan: async (repoPath: string, filePath: string) => getLockfilePlan(repoPath, String(filePath), { allowed: (await policyOf(repoPath)).lockfiles.regenerate }),
     regenerateLockfile: async (repoPath: string, filePath: string, start: 'ours' | 'theirs') =>
-      regenerateLockfile(repoPath, String(filePath), start === 'theirs' ? 'theirs' : 'ours', { allowed: (await readRepoPolicy(repoPath)).lockfiles.regenerate }),
+      regenerateLockfile(repoPath, String(filePath), start === 'theirs' ? 'theirs' : 'ours', { allowed: (await policyOf(repoPath)).lockfiles.regenerate }),
     acceptLockfile: (repoPath: string, filePath: string) => acceptLockfile(repoPath, String(filePath)),
     listBranches: (repoPath: string) => listBranches(repoPath),
     compareWithBase: (repoPath: string) => compareWithBase(repoPath),

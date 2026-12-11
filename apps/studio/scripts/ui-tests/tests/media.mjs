@@ -421,6 +421,67 @@ scenes['fundamentos'] = () => fundamentos('fundamentos');
 // ---------- Moldura do app (#408): tela inicial, Staging e Grafo, para as capturas de antes e depois ----------
 scenes['moldura'] = () => fundamentos('moldura');
 
+// ---------- Times e espaços de trabalho (#409): tela Times, tela inicial do time e painel de commit com a política do time ----------
+// Serve também à captura de "antes" (sem times): cada passo só usa o que existe na versão em uso.
+scenes['times'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  const hasTeams = await t.ev(`typeof window.gitNexus.importTeam === 'function'`);
+  if (hasTeams) for (const x of (await t.ev('window.gitNexus.getTeams()')).teams) await t.ev(`window.gitNexus.removeTeam(${lit(x.id)})`);
+  for (const r of await t.ev('window.gitNexus.getKnownRepositories()')) await t.ev(`window.gitNexus.removeRepository(${lit(r.id)})`);
+  for (const g of (await t.ev('window.gitNexus.getRepoGroups()')).groups) await t.ev(`window.gitNexus.changeRepoGroups({ type: 'delete', id: ${lit(g.id)} })`);
+  await t.ev(`localStorage.setItem('gitnexus.home', JSON.stringify({ sort: 'name', density: 'compact' }))`);
+  mkdirSync(DEMO, { recursive: true });
+  const remotes = { 'api-pedidos': 'https://github.com/pagamentos-org/api-pedidos.git', 'loja-web': 'git@github.com:pagamentos-org/loja-web.git', 'painel-dados': 'https://gitlab.com/dados/painel-dados.git', anotacoes: null };
+  for (const [n, url] of Object.entries(remotes)) {
+    rmSync(join(DEMO, n), { recursive: true, force: true });
+    const repo = mkRepo(DEMO, n, { files: { 'README.md': `# ${n}\n`, 'src/app.ts': 'export const versao = 1;\n' }, branch: 'main' });
+    if (url) git(repo, 'remote', 'add', 'origin', url);
+    if (n === 'api-pedidos') writeFileSync(join(repo, 'src', 'app.ts'), 'export const versao = 2;\nexport const pix = true;\n');
+    await t.ev(`window.gitNexus.addRepositoryPath(${lit(repo)})`);
+  }
+  const cfg = join(DEMO, 'cfg-pagamentos');
+  rmSync(cfg, { recursive: true, force: true });
+  mkdirSync(cfg, { recursive: true });
+  writeFileSync(
+    join(cfg, '.gitnexus-time.json'),
+    JSON.stringify(
+      {
+        app: 'gitnexus',
+        kind: 'team',
+        version: 1,
+        name: 'Pagamentos',
+        description: 'Pedidos, checkout e Pix.',
+        groups: [
+          { name: 'Backend', repos: ['https://github.com/pagamentos-org/api-pedidos.git', 'git@gitlab.empresa.com.br:pagamentos/gateway-pix.git'] },
+          { name: 'Front', repos: ['https://github.com/pagamentos-org/loja-web.git'] },
+        ],
+        policy: { commit: { types: ['feat', 'fix'], ticketRequired: true, ticketPattern: 'PAG-\\d+' }, branches: { protected: ['release/*'] }, secrets: { mode: 'block' } },
+        accounts: [{ host: 'github.com', org: 'pagamentos-org' }, { host: 'gitlab.empresa.com.br', org: 'pagamentos' }],
+        people: [{ name: 'Ana Nunes', role: 'Mantenedora' }, { name: 'Bruno Lima', role: 'Dev' }, { name: 'Carla Dias', role: 'Revisora' }],
+      },
+      null,
+      2,
+    ),
+  );
+  if (hasTeams) await t.ev(`window.gitNexus.importTeam(${lit(cfg)})`);
+  await reload();
+  await t.until(`document.querySelectorAll('li.repo').length >= 2`, 15000);
+  await t.until(`[...document.querySelectorAll('li.repo')].every((r) => !/carregando/i.test(r.textContent))`, 20000);
+  await t.ev(`document.querySelector('[data-nav="teams"]')?.click()`);
+  await sleep(1200);
+  await frame('times', 1);
+  await t.key('Escape');
+  await t.ev(`document.querySelector('[data-nav="repos"]')?.click()`);
+  await sleep(800);
+  await frame('times', 2);
+  await t.ev(`document.querySelector('li.repo[data-repo="api-pedidos"] .repo__btns button').click()`);
+  await t.until(`document.querySelector('.rv__btns')`, 20000);
+  await sleep(1500);
+  await frame('times', 3);
+  if (hasTeams) await t.ev(`window.gitNexus.setActiveTeam(null)`);
+  await t.ev(`localStorage.removeItem('gitnexus.home')`);
+};
+
 // ---------- Ícones da Tabler (#407): selos da tela inicial, indicador de sincronização e histórico de operações ----------
 scenes['icones'] = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);

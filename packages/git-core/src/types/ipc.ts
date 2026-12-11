@@ -440,6 +440,23 @@ export interface GitNexusIPC {
   planRepoGroupsImport(text: string, root: string | null): Promise<GroupsImportPlan>;
   /** Grava: `paths[i]` é o repositório daqui para o item `i` do arquivo (nulo: fica de fora). Quem não está no catálogo entra nele. */
   importRepoGroups(text: string, paths: (string | null)[], favorites: boolean): Promise<RepoGroups>;
+
+  // Times (#409): o arquivo .gitnexus-time.json de cada time, o time em uso e a política do time como padrão
+  /** Os times importados e o que está em uso (null: Pessoal). */
+  getTeams(): Promise<TeamsState>;
+  /** Entra num time: `path` é o arquivo do time ou uma pasta (um repositório, por exemplo) com ele na raiz. Recusa, explicando, um arquivo com problema grave. */
+  importTeam(path: string): Promise<TeamsImport>;
+  /** Lê de novo o arquivo de cada time; o que mudou passa a valer. Um arquivo que sumiu ou estragou mantém a última versão boa (e diz o motivo). */
+  refreshTeams(): Promise<TeamsRefresh>;
+  /** Troca o time em uso (null: Pessoal). Os grupos e a política de cada um continuam guardados. */
+  setActiveTeam(id: string | null): Promise<TeamsState>;
+  /** Sai do time (o arquivo não é apagado). */
+  removeTeam(id: string): Promise<TeamsState>;
+  /**
+   * Grava `.gitnexus-time.json` na pasta `dir`: o arquivo do time `id` ou, com `id` nulo, um time novo chamado `name` com os grupos de Pessoal
+   * (os endereços vêm dos remotos). Nunca grava por cima de um arquivo que existe. Devolve o caminho gravado.
+   */
+  exportTeam(id: string | null, dir: string, name?: string): Promise<{ path: string }>;
   /** Como os commits deste repositório são assinados (commit.gpgsign, gpg.format, user.signingkey). */
   getSigningInfo(repoPath: string): Promise<SigningInfo>;
   /** As chaves editáveis do `git config` nos escopos global e do repositório (`repoPath` null: só o global). */
@@ -646,6 +663,49 @@ export interface RepoPolicyInfo {
   lockfiles: { regenerate: boolean };
   /** Problemas encontrados ao ler o arquivo (JSON inválido, campo desconhecido, regex inválida…). */
   errors: string[];
+  /** De onde veio (#409): o `.gitnexus.json` do repositório, o arquivo do time (o repositório é do time e não tem arquivo próprio) ou nenhum. */
+  source?: 'repo' | 'team' | null;
+  /** O nome do time, quando a política é a do time. */
+  team?: string;
+}
+
+/** Um repositório do time e o clone dele nesta máquina (`repoId` nulo: não está no catálogo). */
+export interface TeamRepoInfo {
+  name: string;
+  url: string;
+  key: string;
+  repoId: string | null;
+}
+/** Um time importado, pronto para a tela (#409). Nunca traz token nem senha: o arquivo do time não os aceita. */
+export interface TeamInfo {
+  id: string;
+  name: string;
+  description: string;
+  /** De onde o arquivo é lido: o próprio arquivo ou uma pasta com ele na raiz. */
+  source: { kind: 'file' | 'folder'; path: string };
+  /** Quando o arquivo foi lido com mudança pela última vez (ISO). */
+  updatedAt: string;
+  groups: { name: string; repos: TeamRepoInfo[] }[];
+  policy: { commit: Partial<CommitPolicy>; secrets: SecretsConfig; branches: { protected: string[] }; lockfiles: { regenerate: boolean } };
+  accounts: { host: string; provider: 'github' | 'gitlab' | null; org: string }[];
+  people: { name: string; role: string }[];
+  /** Partes do arquivo ignoradas, com o motivo. */
+  problems: string[];
+  /** A última leitura falhou (o arquivo sumiu ou ficou com problema grave): vale a versão anterior, e este é o motivo. */
+  stale: string | null;
+}
+export interface TeamsState {
+  /** O time em uso; null: Pessoal. */
+  active: string | null;
+  teams: TeamInfo[];
+}
+export interface TeamsImport extends TeamsState {
+  /** O id do time importado (ou atualizado, se já estava na lista). */
+  imported: string;
+}
+export interface TeamsRefresh extends TeamsState {
+  /** Os nomes dos times cujo arquivo mudou. */
+  changed: string[];
 }
 
 export type OperationKind = 'commit' | 'amend' | 'checkout' | 'merge' | 'pull' | 'reset' | 'rebase' | 'cherry-pick' | 'revert' | 'stash-drop' | 'other';
@@ -2093,6 +2153,8 @@ export interface GitNexusApi extends GitNexusIPC {
   /** Valida o token no provedor e o guarda criptografado (`kind` só é necessário para hosts não reconhecidos). */
   hostingSaveToken(repoPath: string, token: string, kind?: ProviderKind): Promise<{ login: string }>;
   hostingRemoveToken(repoPath: string): Promise<void>;
+  /** Os servidores com conta conectada no app (só os nomes, nunca o token). */
+  hostingHosts(): Promise<string[]>;
   listChangeRequests(repoPath: string, state: ChangeRequestState): Promise<ChangeRequest[]>;
   getCiStatus(repoPath: string, sha: string): Promise<CiStatus>;
   /** PR/MR e CI de um branch (padrão: o atual). Sem integração não faz pedido nenhum; os erros voltam como resultado, não como exceção. */

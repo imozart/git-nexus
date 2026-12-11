@@ -52,6 +52,21 @@ Os ícones vêm de um conjunto só, a [Tabler Icons](https://tabler.io/icons) (M
 
 Tema claro: [antes e depois](media/interface/moldura-claro.gif).
 
+## Times e espaços de trabalho (#409)
+
+- **Onde está:** o formato e a validação do arquivo do time ficam em `packages/governance-policy/src/team.ts` (`parseTeamFile`, `serializeTeamFile`, `matchTeamRepos`), com teste. O worker guarda os times em `teams.json` (`apps/studio/src/worker/teams.ts`): o texto do arquivo, de onde veio, os favoritos de cada time e o time em uso. A tela é `views/TeamsView.vue`, numa aba fixa (`TEAMS_TAB`) que não aparece na faixa; a store é `stores/teams.ts`; a parte pura (linhas da política, conta conectada, contagem) fica em `teams-core.ts`, com teste.
+- **O arquivo vale, a cópia segue:** importar guarda o texto do arquivo. "Atualizar" e o foco da janela (no máximo uma vez por minuto) leem de novo. Arquivo sumido ou estragado não derruba o time: fica a última versão boa, com o motivo na tela (`stale`).
+- **Grupos do time:** vêm do arquivo e casam com o catálogo pelo endereço do remoto (`host/caminho`, igual para ssh e https; primeiro o `origin`, depois qualquer remoto). Não se editam no app, só o favorito, que é guardado por time. Os grupos de Pessoal não são tocados: trocar de time e voltar não perde nada.
+- **Tela inicial:** com um time em uso, `repos.teamScope` filtra a lista pelos repositórios do time, e um aviso diz quantos estão na máquina.
+- **Política:** `readRepoPolicy` procura primeiro o `.gitnexus.json` do repositório, depois o time em uso e, por fim, os outros times que têm o repositório. `RepoPolicyInfo.source` diz de onde veio (`repo` ou `team`, com o nome do time). Commit, fixup, segredos, lockfiles e limpeza de branches usam a mesma leitura, no worker.
+- **Contas:** o arquivo diz só o servidor (e a organização). `hostingHosts` (processo principal) devolve os servidores com token guardado, só os nomes, para mostrar "conectada" ou "sem conta". Conectar leva a PRs / MRs de um repositório do time naquele servidor.
+- **Segurança:** campo com nome de credencial (token, password, senha, secret, api_key…), valor com cara de token (`ghp_`, `github_pat_`, `glpat-`, chave privada) ou endereço com usuário e senha recusam o arquivo inteiro, com o motivo em texto e sem repetir o valor. Exportar nunca grava por cima de um arquivo que já existe.
+- **Acessibilidade:** a lista de times é de botões com `aria-current`. Cada regra da política diz em texto se está ativa, não só pelo ícone. Os avisos usam `role="status"`, e os erros, `role="alert"`.
+
+![Tela Times, tela inicial do time e painel de commit, antes e depois da #409](media/interface/times-escuro.gif)
+
+Tema claro: [antes e depois](media/interface/times-claro.gif).
+
 ## Cores, espaços e escala de texto (#405)
 
 A base do redesenho (marco 16). Tudo em `apps/ui-kit/src/styles/tokens.scss`, nos dois temas. **Nenhuma tela escreve cor literal:** hex, `rgb()`/`rgba()` de cor e a reserva de `var(--gn-x, #hex)` reprovam no `ui-conventions.test.ts`. Tom mais fraco de uma cor é `color-mix(in srgb, var(--gn-<tom>) N%, transparent)`.

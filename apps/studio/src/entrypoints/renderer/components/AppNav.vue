@@ -11,7 +11,7 @@ import { useCiAlertsStore } from '../stores/ci-alerts';
 import { shortcutLabel, useCommandsStore } from '../stores/commands';
 import { useFrameStore } from '../stores/frame';
 import { useSettingsStore } from '../stores/settings';
-import { HOME_TAB, useWorkspaceStore } from '../stores/workspace';
+import { HOME_TAB, TEAMS_TAB, useWorkspaceStore } from '../stores/workspace';
 
 const frame = useFrameStore();
 const alerts = useCiAlertsStore();
@@ -20,7 +20,9 @@ const cmds = useCommandsStore();
 const ws = useWorkspaceStore();
 
 /** A área na frente: a tela inicial e as abas de repositório são "Repositórios"; a ferramenta de PRs, "Pull requests". */
-const current = computed<NavArea>(() => (ws.activeId !== HOME_TAB && ws.active?.view === 'tools' && ws.toolsTarget?.section === 'hosting' && ws.toolsTarget.repoId === ws.active.repo?.id ? 'prs' : 'repos'));
+const current = computed<NavArea>(() =>
+  ws.activeId === TEAMS_TAB ? 'teams' : ws.activeId !== HOME_TAB && ws.active?.view === 'tools' && ws.toolsTarget?.section === 'hosting' && ws.toolsTarget.repoId === ws.active.repo?.id ? 'prs' : 'repos',
+);
 /** Dica com o atalho que vale agora (a pessoa pode ter remapeado em Configurações > Atalhos). */
 const tip = (label: string, command: string, sc: string) => {
   const now = cmds.shortcutOf({ id: command, shortcut: sc });
@@ -53,8 +55,8 @@ const accountLabel = computed(() => (account.value ? t('nav.account', { name: ac
           :title="tip(itemLabel(it.id, t(it.label)), it.command, it.shortcut)"
           :data-nav="it.id"
           :aria-current="current === it.id ? 'page' : undefined"
-          :aria-haspopup="it.id === 'alerts' || it.id === 'teams' ? 'menu' : undefined"
-          :aria-expanded="it.id === 'alerts' || it.id === 'teams' ? frame.menu?.kind === it.id : undefined"
+          :aria-haspopup="it.id === 'alerts' ? 'menu' : undefined"
+          :aria-expanded="it.id === 'alerts' ? frame.menu?.kind === it.id : undefined"
           @click="frame.go(it.id, $event.currentTarget as Element)"
         />
         <span v-if="it.id === 'alerts' && alerts.total" class="nav__dot" aria-hidden="true" data-testid="nav-alerts-dot" />

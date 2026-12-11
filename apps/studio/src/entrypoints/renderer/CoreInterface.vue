@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { encodingLabel, type EncodingChoice } from '@git-nexus/git-core/pure';
 import { GnButton, GnIcon, GnTabs, GnTooltip, type GnTab } from '@git-nexus/ui-kit';
 import { t } from './i18n';
@@ -12,8 +12,11 @@ import { useCiAlertsStore } from './stores/ci-alerts';
 import { useFileEncodingStore } from './stores/file-encoding';
 import { useCommandsStore, shortcutLabel } from './stores/commands';
 import { useUpdateStore } from './stores/update';
+import { useTeamsStore } from './stores/teams';
+import { useRepositoriesStore } from './stores/repositories';
 import { HOME_TAB, useWorkspaceStore } from './stores/workspace';
 import ConnectionInterface from './views/ConnectionInterface.vue';
+import TeamsView from './views/TeamsView.vue';
 import RepoViewSwitch from './components/RepoViewSwitch.vue';
 import AppNav from './components/AppNav.vue';
 import FrameMenus from './components/FrameMenus.vue';
@@ -32,6 +35,20 @@ const upd = useUpdateStore();
 const fileEnc = useFileEncodingStore();
 const appErrors = useAppErrorsStore();
 const alerts = useCiAlertsStore();
+const teams = useTeamsStore();
+const repoList = useRepositoriesStore();
+// times (#409): carregam com o app; o arquivo de cada time é relido quando a janela volta ao foco (no máximo a cada minuto)
+const onFocus = (): void => teams.refreshSoon();
+onMounted(() => {
+  void teams.load().then(() => teams.refresh(true));
+  window.addEventListener('focus', onFocus);
+});
+onBeforeUnmount(() => window.removeEventListener('focus', onFocus));
+// repositório novo no catálogo (clonado do time, por exemplo): ele pode ser de um time e entrar na tela inicial do time
+watch(
+  () => repoList.repos.map((r) => r.id).join(),
+  () => void (teams.state.teams.length && teams.load()),
+);
 
 const mb = (bytes: number) => (bytes / 1048576).toFixed(1);
 
@@ -76,7 +93,7 @@ const alertDot = (repoId: string): Pick<GnTab, 'dot' | 'dotLabel'> => {
 /** Só as abas de repositório: a tela inicial é o item "Repositórios" da barra da esquerda (#408). */
 const tabs = computed<GnTab[]>(() =>
   ws.tabs
-    .filter((tab) => tab.kind !== 'home')
+    .filter((tab) => tab.kind === 'repo')
     .map((tab) => ({ id: tab.id, title: tab.repo?.name ?? '?', subtitle: LABEL.value[tab.view ?? 'repo'] + conflictBadge(tab), closable: true, ...alertDot(tab.repo?.id ?? '') })),
 );
 </script>
@@ -150,6 +167,7 @@ const tabs = computed<GnTab[]>(() =>
       <!-- v-show: mantém o estado (editor, seleção, rascunho do commit) ao alternar entre abas -->
       <section v-for="t in ws.tabs" v-show="t.id === ws.activeId" :key="t.id" class="core__pane">
         <ConnectionInterface v-if="t.id === HOME_TAB" />
+        <TeamsView v-else-if="t.kind === 'teams'" />
         <!-- uma aba por repositório: o seletor troca a visão e cada visão só monta na primeira visita (depois guarda o estado) -->
         <div v-else-if="t.repo" class="core__repo">
           <RepoViewSwitch :repo="t.repo" :view="t.view ?? 'repo'" :conflicts="ws.ops[t.repo.id]?.conflicts ?? 0" :with-conflicts="ws.hasConflictView(t.repo.id)" @select="ws.open($event, t.repo)" />

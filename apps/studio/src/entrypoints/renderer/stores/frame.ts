@@ -20,8 +20,6 @@ export const useFrameStore = defineStore('frame', () => {
 
   /** Menu aberto e onde (canto do elemento que o abriu). */
   const menu = ref<{ kind: 'alerts' | 'teams' | 'help'; x: number; y: number } | null>(null);
-  /** O time em uso. Sem times da empresa ainda (#409), é sempre o espaço pessoal. */
-  const team = ref<{ id: string; name: string | null }>({ id: 'personal', name: null });
 
   /** O repositório para as áreas que precisam de um: o da aba ativa ou, se a tela inicial estiver na frente, o da última aba aberta. */
   function currentRepo(): RepositoryMeta | null {
@@ -60,8 +58,8 @@ export const useFrameStore = defineStore('frame', () => {
       return;
     }
     if (area === 'alerts') return openMenu('alerts', anchor ?? document.querySelector('[data-nav="alerts"]'));
-    openMenu('teams', anchor ?? document.querySelector('[data-testid="team-picker"]'));
+    ws.openTeams(); // a tela Times (#409); o seletor no alto abre o menu para trocar de time
   }
 
-  return { menu, team, currentRepo, openMenu, go };
+  return { menu, currentRepo, openMenu, go };
 });

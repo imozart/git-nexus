@@ -10,3 +10,9 @@ useDefault = true
 # description = "token de exemplo da documentação"
 # paths = ['''docs/EXEMPLO\.md''']
 # regexes = ['''ghp_EXEMPLO0000000000000000000000000000''']
+
+[[allowlists]]
+description = "tokens falsos dos testes de arquivo de time (#409): o teste confere que o arquivo com token é recusado"
+condition = "AND"
+paths = ['''packages/governance-policy/test/team\.test\.ts''', '''apps/studio/test/times\.test\.ts''', '''apps/studio/scripts/ui-tests/tests/times\.mjs''']
+regexes = ['''ghp_abcdefghijklmnopqrstuvwxyz0123(45)?''', '''glpat-abcdefghijklmnopqrst''', '''ghp_0123456789abcdefghijABCDEFGHIJ012345''']

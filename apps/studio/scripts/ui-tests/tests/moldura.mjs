@@ -70,10 +70,15 @@ await sleep(200);
 t.check('Esc fecha o menu e o foco volta ao botão', (await t.count('.ctx')) === 0 && (await t.ev(`document.activeElement?.dataset.nav`)) === 'alerts');
 await t.ev(`document.body.focus()`);
 await t.key('5', 2); // Ctrl+5
+await t.until(`document.querySelector('[data-testid="teams-view"]')`, 3000);
+t.check('Ctrl+5 abre a tela Times, marcada na barra', (await t.ev(`document.querySelector('[data-nav="teams"]').getAttribute('aria-current')`)) === 'page');
+await t.ev(`document.querySelector('[data-testid="team-picker"]').click()`);
 await t.until(`document.querySelector('.ctx')`, 3000);
-const teams = await t.ev(`[...document.querySelectorAll('.ctx [role^="menuitem"]')].map((b) => ({ l: b.textContent.trim(), role: b.getAttribute('role'), on: b.getAttribute('aria-checked'), off: b.disabled }))`);
-t.check('Ctrl+5 abre os times: Pessoal marcado (menuitemcheckbox) e os times da empresa ainda desligados', teams[0]?.l === 'Pessoal' && teams[0].role === 'menuitemcheckbox' && teams[0].on === 'true' && teams.some((x) => /em breve/.test(x.l) && x.off), teams);
+const teams = await t.ev(`[...document.querySelectorAll('.ctx [role^="menuitem"]')].map((b) => ({ l: b.textContent.trim(), role: b.getAttribute('role'), on: b.getAttribute('aria-checked') }))`);
+t.check('o seletor de time abre o menu: Pessoal marcado (menuitemcheckbox), entrar num time e gerenciar', teams[0]?.l === 'Pessoal' && teams[0].role === 'menuitemcheckbox' && teams[0].on === 'true' && teams.some((x) => /Entrar num time/.test(x.l)) && teams.some((x) => /Gerenciar times/.test(x.l)), teams);
 await t.key('Escape');
+await sleep(200);
+await t.ev(`document.querySelector('[data-nav="repos"]').click()`);
 await sleep(200);
 await t.ev(`document.querySelector('[data-nav="help"]').click()`);
 await t.until(`document.querySelector('.ctx')`, 3000);
