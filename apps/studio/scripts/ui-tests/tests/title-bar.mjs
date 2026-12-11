@@ -57,7 +57,7 @@ await open('?titlebar=inset');
 t.check('inset: data-titlebar="inset", região de arrasto e margem de 78 px à esquerda para o semáforo', (await t.ev(`document.documentElement.dataset.titlebar`)) === 'inset' && (await region('.core__top')) === 'drag' && (await style('.core__top', 'padding-left')) === '78px', await style('.core__top', 'padding-left'));
 t.check('inset: o seletor de time continua clicável (fora do arrasto), o logo sai do canto do semáforo e nenhuma cor é enviada (só o overlay usa)', (await region('[data-testid="team-picker"]')) === 'no-drag' && (await style('.core__logo', 'display')) === 'none' && (await calls()).length === 0, await calls());
 
-// 5. a interface segue funcionando: a aba do início abre e o botão Comandos abre a paleta
+// 5. a interface segue funcionando: o "Ir para…" abre a paleta
 await t.ev(`document.querySelector('.core__cmd').click()`);
 await t.until(`document.querySelector('[role="dialog"], .cp')`, 5000).catch(() => undefined);
 t.check('com a barra integrada o "Ir para…" ainda abre a paleta', (await t.count('[role="dialog"], .cp')) >= 1);

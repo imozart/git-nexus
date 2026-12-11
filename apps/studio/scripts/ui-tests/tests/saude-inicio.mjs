@@ -27,11 +27,11 @@ const click = async (id, wait = 250) => {
 const reload = async () => {
   await t.ev('location.reload()');
   await t.until(`document.querySelectorAll('li.repo').length >= 2`, 20000);
-  await t.ev(`[...document.querySelectorAll('[role="tab"]')].find((x) => /Repositórios|Repositories/.test(x.textContent))?.click()`);
+  await t.ev(`document.querySelector('[data-nav="repos"]').click()`);
   await t.until(`[...document.querySelectorAll('li.repo')].every((r) => !/carregando|loading/i.test(r.textContent))`, 30000);
 };
 const home = async () => {
-  await t.ev(`[...document.querySelectorAll('[role="tab"]')].find((x) => /Repositórios|Repositories/.test(x.textContent)).click()`);
+  await t.ev(`document.querySelector('[data-nav="repos"]').click()`);
   await sleep(600);
 };
 const order = () => t.ev(`[...document.querySelectorAll('li.repo')].map((r) => r.dataset.repo).join()`);

@@ -104,14 +104,14 @@ await t.until(`document.querySelectorAll('[role="tab"]').length >= 4 || document
 const tabs = await t.ev(`document.body.innerText.slice(0, 400)`);
 t.check('abre os quatro em abas e fecha o diálogo', names.every((n) => tabs.includes(n)) && (await t.count(q('batch'))) === 0, tabs);
 await reload().catch(() => undefined);
-await t.ev(`[...document.querySelectorAll('[role="tab"]')].find((x) => /Repositórios/.test(x.textContent))?.click()`);
+await t.ev(`document.querySelector('[data-nav="repos"]').click()`);
 await sleep(600);
 for (let i = 0; i < 6; i++) {
   const p = mkRepo(root, `x${i}`, { files: { 'a.txt': 'a\n' }, branch: 'main' });
   await t.ev(`window.gitNexus.addRepositoryPath(${lit(p)})`);
 }
 await reload().catch(() => undefined);
-await t.ev(`[...document.querySelectorAll('[role="tab"]')].find((x) => /Repositórios/.test(x.textContent))?.click()`);
+await t.ev(`document.querySelector('[data-nav="repos"]').click()`);
 await t.until(`document.querySelectorAll('li.repo').length >= 10`, 20000);
 await click('home-batch');
 await click('batch-open-all');
@@ -121,7 +121,7 @@ await sleep(300);
 await click('batch-close');
 for (const r of await t.ev('window.gitNexus.getKnownRepositories()')) if (/^x\d$/.test(r.name)) await t.ev(`window.gitNexus.removeRepository(${lit(r.id)})`);
 await reload().catch(() => undefined);
-await t.ev(`[...document.querySelectorAll('[role="tab"]')].find((x) => /Repositórios/.test(x.textContent))?.click()`);
+await t.ev(`document.querySelector('[data-nav="repos"]').click()`);
 await sleep(600);
 
 // --- a senha uma vez por servidor ---

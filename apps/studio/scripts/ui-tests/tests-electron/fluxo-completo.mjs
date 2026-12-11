@@ -92,10 +92,10 @@ await sleep(400);
 await t.key('ArrowDown');
 await t.key('Enter');
 await sleep(500);
-t.check('trocar para English muda a interface', await t.until(`/Commands/.test(document.querySelector('.core__cmd')?.innerText ?? '')`, 6000));
+t.check('trocar para English muda a interface', await t.until(`/Go to…/.test(document.querySelector('.core__cmd')?.innerText ?? '')`, 6000));
 await t.ev('location.reload()');
 await sleep(2500);
-t.check('o idioma escolhido persiste depois de recarregar', await t.until(`/Commands/.test(document.querySelector('.core__cmd')?.innerText ?? '')`, 15000));
+t.check('o idioma escolhido persiste depois de recarregar', await t.until(`/Go to…/.test(document.querySelector('.core__cmd')?.innerText ?? '')`, 15000));
 
 // --- saúde: nada quebrou no caminho ------------------------------------------------------------------------------------------
 t.check('nenhum erro no console da janela durante o fluxo', t.errors().length === 0, t.errors().slice(0, 3));

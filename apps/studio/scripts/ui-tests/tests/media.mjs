@@ -1294,7 +1294,7 @@ scenes['avisos-pr'] = async () => {
   await sleep(600);
   await frame('avisos-pr', 2);
   // 3. da tela inicial, a aba continua avisando
-  await t.ev(`document.querySelector('[role="tab"]').click()`);
+  await t.ev(`document.querySelector('[data-nav="repos"]').click()`);
   await sleep(700);
   await frame('avisos-pr', 3);
   // 4. o clique na notificação abre o repositório e os detalhes do selo
