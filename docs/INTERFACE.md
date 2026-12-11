@@ -6,16 +6,21 @@ Tudo o que é botão, seletor, ícone, etiqueta e aba vem do **ui-kit** (`apps/u
 
 | Componente | Para quê | Detalhes |
 |---|---|---|
-| `GnButton` | Botão com texto | `variant` (preenchimento: `primary` sólido, `ghost` leve) e `tone` (cor: `neutral`, `accent`, `success`, `warn`, `danger`), `size` `sm`/`md` |
-| `GnIconButton` | Botão só de ícone | `icon` e `label` **obrigatório** (vira `aria-label` e a dica do `GnTooltip`); leve por padrão |
+| `GnButton` | Botão com texto | quatro tipos pelo `variant` (`primary` principal, sem `variant` secundário, `ghost` discreto, `danger` perigo), `tone` (cor: `neutral`, `accent`, `success`, `warn`, `danger`), `size` `sm` 24 / `md` 28 (padrão) / `lg` 32 px; o tipo sai em `data-kind` |
+| `GnIconButton` | Botão só de ícone | `icon` e `label` **obrigatório** (vira `aria-label` e a dica do `GnTooltip`); leve por padrão; quadrado em cada tamanho |
+| `GnSplitButton` | Ação com variações (▾) | a ação à esquerda e a seta colada; `menuLabel` **obrigatório** (nome da seta), `popup` (`menu` ou `dialog`), `expanded`; emite `click` e `menu` (com o elemento para ancorar o menu do app) |
 | `GnButtonGroup` | Par ou conjunto de botões colados | anterior/próximo; serve para `GnButton` e `GnIconButton` |
-| `GnSegmented` | Escolher **uma** opção entre poucas | `v-model`, `options`, teclado e `aria` prontos; ativo em azul tingido |
+| `GnSegmented` | Escolher **uma** opção entre poucas | `v-model`, `options`, teclado e `aria` prontos; a escolhida fica em relevo sobre o trilho |
+| `GnChip` | Filtro e opção de liga/desliga | `v-model` (`aria-pressed`), `count` dentro do chip, `icon`, `tip`; com `remove-label` vira o "filtro aplicado" com × (`@remove`) |
+| `GnField` | Campo com rótulo e motivo do erro | `label`, `error`, `hint`; o slot recebe `attrs` (`id`, `aria-invalid`, `aria-describedby`) para o `<input>` |
+| `GnSwitch` | Interruptor de preferência | `v-model`; caixa nativa com `role="switch"` |
 | `GnDialog` | Diálogo modal | overlay, caixa com elevação, foco preso, Esc, clique no fundo, foco devolvido e fundo inerte; `width`, `maxHeight`, `role`, `labelledby`/`label`, `describedby`, `dismissable`, `initialFocus`; emite `close` (`'escape'` ou `'backdrop'`) o Esc fecha antes uma lista aberta de dentro (combobox) e o pai segue dono do estado (`v-if`); `isDialogOpen()` diz se há algum aberto |
 | `GnTooltip` | Dica de um elemento ao passar o mouse ou focar | `text` (obrigatório), `placement` (`top`/`bottom`), `delay` (500 ms), `disabled`; fica como **filho** do elemento descrito (não o envolve: o `GnButtonGroup` depende de `:first-child`/`:last-child`); o pai ganha `data-tooltip` e não deve ter `title` nativo |
 | `GnSearchField` | Campo de pesquisa de texto | **um** campo com `✕ Aa ab .*` **dentro** dele (ver "Campo de pesquisa" abaixo); `v-model` do texto e de `case-sensitive`, `whole-word` e `regex`; `label` **obrigatório**, `labels`, `error`, `history`, `variant="replace"` |
 | `GnIcon` | Ícone decorativo | `name` (ver `components/icons.ts`); herda a cor do texto; sem `v-html` |
-| `GnBadge` | Etiqueta de estado | `tone` com o mesmo vocabulário do botão |
-| `GnTabs` | Abas | barra principal, Ferramentas e Configurações; teclado pronto (setas, Home, End, Enter e espaço; só a aba ativa entra no Tab) |
+| `GnBadge` | Selo de estado | fundo tingido, sem borda; `tone` com o vocabulário do botão e mais `merge` e `teal`; `icon` opcional |
+| `GnStatusLetter` | Letra de estado de arquivo | `letter` (M, A, D, R, C, T, `?` vira +, `U` vira !) num quadrado tingido de 16 px |
+| `GnTabs` | Abas | sublinhado azul de 2 px na escolhida, sem caixa; teclado pronto (setas, Home, End, Enter e espaço; só a aba ativa entra no Tab) |
 
 Os ícones são traços próprios (grade 24x24), uma linha em `icons.ts` por ícone. Acrescentar um é só incluir o nome e o caminho.
 
@@ -79,6 +84,30 @@ A cor tem significado, não é enfeite. Sólido = a ação que a pessoa veio faz
 - **"Buscar" é fetch** (Início); a pesquisa no Grafo se chama **Pesquisar**.
 - **Contraste:** o azul sólido usa `--gn-accent-solid` (texto branco com 4,5:1) e **escurece** no hover. O azul de bordas, links e foco continua `--gn-accent`. O teste do ui-kit confere o contraste de todos os tons.
 
+## Botões, selos, campos e abas (#406)
+
+![Antes e depois do kit, tema escuro](media/interface/kit-escuro.gif)
+
+**Quatro tipos.** Todo botão é um destes; o tipo sai em `data-kind` (os testes leem dali):
+
+| Tipo | Como | Quando |
+|---|---|---|
+| Principal | `variant="primary"` | a ação que a pessoa veio fazer nesta tela (uma por área) |
+| Secundário | sem `variant` | o resto das ações: sem fundo, borda clara |
+| Discreto | `variant="ghost"` | apoio, repetido em listas e barras: sem fundo nem borda até o mouse chegar |
+| Perigo | `variant="danger"` | o que apaga ou desfaz sem volta: vermelho tingido |
+
+**Cinco estados**, iguais em todos os tipos: **normal**; **mouse em cima**, que clareia o fundo (`--gn-hover`) e **nunca** troca a borda por azul; **pressionado**, um degrau a mais (`--gn-press`; no principal, uma sombra interna); **foco do teclado**, anel azul de 2 px só no `:focus-visible`; **desligado**, esmaecido e sem cursor de clique. O azul fica para o foco, a seleção e a ação principal.
+
+- **Tamanhos:** 24, 28 (padrão) e 32 px. O botão só de ícone é quadrado. Ação com variações é o `GnSplitButton` (o botão de sincronizar usa).
+- **Selos:** fundo tingido a 16% e sem borda; o texto vem do token de texto do tom (`--gn-t-*`), que passa de 4,5:1 sobre o tingido. Letra de estado de arquivo é o `GnStatusLetter`.
+- **Filtros são chips, não botões:** liga/desliga é o `GnChip` (azul tingido quando ligado, nunca o sólido), com a contagem dentro. Filtro aplicado com × também é o `GnChip` (`remove-label`). Vale para as opções de liga/desliga (Na seleção, Manter maiúsculas, Lado a lado, Linha em branco).
+- **Campos:** borda clara em repouso, azul no foco (com o anel `--gn-ring`) e vermelha com `aria-invalid="true"`, com o motivo embaixo ligado por `aria-describedby`. O `GnField` faz as ligações. A caixa de marcar é a nativa, no azul dos botões principais.
+- **Abas e segmentado:** a aba escolhida tem só o sublinhado azul de 2 px; o segmentado põe a opção escolhida em relevo sobre o trilho.
+- **Menus e dicas:** o item do menu clareia com o mouse (nada de azul sólido); o destrutivo é vermelho tingido. Raio e sombra pelos tokens de elevação.
+
+![Antes e depois do kit, tema claro](media/interface/kit-claro.gif)
+
 ## Ícones nos botões
 
 Ícone em todos os botões pesa; em poucos, melhora. Regra:
@@ -92,7 +121,8 @@ A cor tem significado, não é enfeite. Sólido = a ação que a pessoa veio faz
 ## Navegação e seletores
 
 - Pares de navegação (arquivo anterior/próximo, diferença anterior/próxima) são `GnButtonGroup` com dois `GnIconButton`, **cada contador junto do seu par**, em neutro.
-- Seletor de visão ou filtro é `GnSegmented`, nunca botões com CSS próprio. O ativo é azul **tingido**, nunca o sólido, para não parecer a ação principal.
+- Seletor de visão (uma entre poucas) é `GnSegmented`, nunca botões com CSS próprio. A escolhida fica em relevo, nunca no azul sólido, para não parecer a ação principal.
+- Filtro de liga/desliga é `GnChip`, nunca `GnButton` com `aria-pressed`.
 
 ## Tipografia
 
@@ -440,7 +470,7 @@ A lista de repositórios (`views/ConnectionInterface.vue`) tem **um só HTML** p
 
 ## O que impede regressão
 
-`apps/studio/test/ui-conventions.test.ts` reprova `<button>` cru novo nas telas, `<input type="search">`/`role="searchbox"` cru novo (campo de busca é o `GnSearchField`), o CSS de seletor copiado, emoji como ícone e "Atualizar" colorido. A lista de exceções ali tem o motivo de cada uma e só deve encolher.
+`apps/studio/test/ui-conventions.test.ts` reprova `<button>` cru novo nas telas, `<input type="search">`/`role="searchbox"` cru novo (campo de busca é o `GnSearchField`), o CSS de seletor copiado, emoji como ícone e "Atualizar" colorido. Desde a #406 reprova também o selo desenhado no CSS de uma tela (canto de pílula com letra miúda: use `GnBadge`, `GnStatusLetter` ou `GnChip`), o liga/desliga feito com `GnButton` que troca de cor pelo estado (use `GnChip`) e a borda azul no `:hover`. A lista de exceções ali tem o motivo de cada uma e só deve encolher.
 
 Também trava a **elevação, as camadas e o foco** (bloco `elevação, camadas e foco`): `box-shadow` com desfoque só por `var(--gn-shadow-*)`, nenhum `z-index` literal de 3 dígitos ou mais, nenhum `background: rgba(0, 0, 0, …)` literal (use `var(--gn-backdrop)`), `z-index: var(--gn-z-dialog)` só no `GnDialog` e os tokens de sombra e de fundo definidos nos dois temas. E as **dicas** (bloco `dicas vêm do GnTooltip`): nenhum `title=` nativo em elemento ou componente das telas, fora das exceções registradas com o motivo. As mensagens apontam o arquivo e o token certo; o `apps/ui-kit/test/tokens.test.ts` segue congelando os valores de cor.
 
