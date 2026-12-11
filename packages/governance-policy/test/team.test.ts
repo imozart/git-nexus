@@ -128,6 +128,9 @@ describe('arquivo do time (#409): montar, id e casar com os repositórios daqui'
   it('id curto e estável a partir do nome', () => {
     expect(teamId('Pagamentos')).toBe('pagamentos');
     expect(teamId('  Antifraude & Risco ')).toBe('antifraude-risco');
+    const t0 = performance.now();
+    expect(teamId('a' + '-'.repeat(50_000) + 'b' + ' -'.repeat(50_000))).toBe('a-b'); // sem regex lenta com muitos hífens
+    expect(performance.now() - t0).toBeLessThan(500);
     expect(teamId('Ação Única')).toBe('acao-unica');
     expect(teamId('🚀')).toBe('time');
   });
