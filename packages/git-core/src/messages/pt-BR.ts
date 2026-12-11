@@ -352,6 +352,14 @@ const messages = {
   'team.err.groupsReadOnly': 'Os grupos do time vêm do arquivo do time. Para mudá-los, edite o arquivo (ou volte para Pessoal).',
   'team.err.exists': 'Já existe {file} em {path}. Escolha outra pasta ou apague o arquivo antes.',
   'team.err.newerStore': 'Os times foram gravados por uma versão mais nova do GitNexus. Atualize o app para mudá-los.',
+  // renomear branch (branches.ts)
+  'branch.rename.empty': 'Informe o nome novo.',
+  'branch.rename.same': 'O nome novo é igual ao atual.',
+  'branch.rename.invalid': '"{name}" não é um nome de branch válido.',
+  'branch.rename.missing': 'Não encontrei a branch "{name}".',
+  'branch.rename.exists': 'Já existe uma branch chamada "{name}".',
+  'branch.rename.failed': 'Não foi possível renomear.',
+  'branch.rename.done': 'Branch "{from}" renomeada para "{name}".',
 } as const;
 
 export default messages;

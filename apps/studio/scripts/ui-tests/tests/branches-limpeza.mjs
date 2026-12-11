@@ -192,6 +192,8 @@ const askLocal = await confirmDlg();
 await t.until(`/voltaram/.test(document.querySelector('.ops .ok')?.textContent ?? '')`, 20000);
 t.check('desfazer a limpeza das locais: pergunta antes, com os nomes', /Recriar as branches locais\?/.test(askLocal ?? '') && /feat\/login, feat\/squash/.test(askLocal ?? ''), askLocal);
 t.check('as locais voltam no mesmo commit', shaOf('feat/login') === before0.login && shaOf('feat/squash') === before0.squash && /2 branches voltaram/.test((await t.text('.ops .ok')) ?? ''), await t.text('.ops .ok'));
+// o aviso sai antes de o painel recarregar a lista (e a barra lateral, #411, recarrega junto): espera a linha mudar
+await t.until(`/Desfeita/.test(document.querySelectorAll('[data-testid="ops-cleanup"]')[1]?.innerText ?? '')`, 8000);
 t.check('a linha fica como desfeita', /Desfeita/.test((await t.ev(`document.querySelectorAll('[data-testid="ops-cleanup"]')[1].innerText`)) ?? ''));
 await t.ev(`document.querySelectorAll('[data-testid="ops-cleanup"]')[0].querySelector('[data-testid="ops-cleanup-undo"]').click()`);
 await t.until(`document.querySelector('[role="alertdialog"]')`, 5000);
@@ -214,8 +216,8 @@ await t.ev(`document.documentElement.dataset.theme = 'dark'`);
 // o seletor de branch: a entrada nova abre o mesmo painel
 await t.ev(`document.querySelector('.bp__btn').click()`);
 await t.until(q('bp-cleanup'), 5000);
-const entry = await t.ev(`${q('bp-cleanup')}.textContent.trim()`);
-t.check('o seletor de branch tem a entrada "Limpar branches mergeadas…"', entry === 'Limpar branches mergeadas…', entry);
+const entry = await t.ev(`({ txt: ${q('bp-cleanup')}.textContent.trim(), name: ${q('bp-cleanup')}.getAttribute('aria-label') })`);
+t.check('o rodapé do seletor de branch tem "Limpar mergeadas…" (nome completo para o leitor de tela)', entry.txt === 'Limpar mergeadas…' && entry.name === 'Limpar branches mergeadas…', entry);
 await click('bp-cleanup', 600);
 t.check('e ela abre o mesmo painel', !!(await t.ev(q('cleanup-panel'))) && !(await t.ev(q('bp-cleanup'))));
 // inglês: abre de novo pela paleta, com a palavra em inglês

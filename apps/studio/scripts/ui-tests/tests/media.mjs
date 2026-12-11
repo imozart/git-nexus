@@ -2047,6 +2047,51 @@ scenes['bisect'] = async () => {
   await sleep(800);
 };
 
+// ---------- barra lateral do repositório e cabeçalho refeito (#411): a tela, o seletor de branch com as ações na linha, o menu de uma branch e a barra dobrada ----------
+scenes['repo-lateral'] = async () => {
+  const remote = join(DEMO, 'api-pedidos-remoto.git');
+  const wt = join(DEMO, 'api-pedidos-hotfix');
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  await openDemo('api-pedidos', () => {
+    for (const d of [remote, wt]) rmSync(d, { recursive: true, force: true });
+    const r = mkRepo(DEMO, 'api-pedidos', { files: { 'src/relatorios/vendas.ts': 'export const vendas = [];\n', 'README.md': '# api-pedidos\n' } });
+    git(DEMO, 'init', '-q', '--bare', '-b', 'main', remote);
+    git(r, 'remote', 'add', 'origin', remote);
+    git(r, 'push', '-q', '-u', 'origin', 'main');
+    git(r, 'tag', 'v2.0.0');
+    for (const b of ['feat/relatorio-vendas', 'fix/arredondamento', 'chore/deps-dez']) git(r, 'branch', b);
+    git(r, 'push', '-q', 'origin', 'feat/relatorio-vendas');
+    writeFileSync(join(r, 'src/relatorios/vendas.ts'), 'export const vendas = [];\nexport const porRegiao = () => [];\n');
+    git(r, 'stash', 'push', '-q', '-m', 'wip: filtro de região');
+    git(r, 'worktree', 'add', '-q', '-b', 'hotfix/frete', wt);
+    git(r, 'checkout', '-q', 'feat/relatorio-vendas');
+    writeFileSync(join(r, 'src/relatorios/vendas.ts'), 'export const vendas = [];\nexport const total = () => 0;\n');
+    return r;
+  });
+  await t.until(`document.querySelector('[data-section="worktrees"] [data-row]') || !document.querySelector('[data-testid="repo-sidebar"]')`, 10000);
+  await sleep(600);
+  await frame('repo-lateral', 1); // a tela: cabeçalho numa linha e a barra lateral
+  await t.ev(`document.querySelector('.bp__btn').click()`);
+  await t.until(`document.querySelector('.bp__panel .bp__row')`, 8000);
+  const row = await t.ev(`(() => { const r = [...document.querySelectorAll('.bp__row')].find((x) => x.dataset.branch === 'local:fix/arredondamento'); if (!r) return null; const b = r.getBoundingClientRect(); return { x: b.left + 60, y: b.top + b.height / 2 }; })()`);
+  if (row) await t.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: row.x, y: row.y });
+  await frame('repo-lateral', 2); // o seletor: busca no topo, ações na linha, rodapé
+  await t.key('Escape');
+  await sleep(300);
+  if (await t.ev(`!!document.querySelector('[data-row="local:fix/arredondamento"]')`)) {
+    await t.ev(`(() => { const b = document.querySelector('[data-row="local:fix/arredondamento"]'); const r = b.getBoundingClientRect(); b.dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: r.left + 40, clientY: r.top + 10 })); })()`);
+    await t.until(`document.querySelector('[role="menu"]')`, 4000);
+    await frame('repo-lateral', 3); // o menu de uma branch na lateral
+    await t.key('Escape');
+    await sleep(200);
+    await t.ev(`document.querySelector('[data-testid="rsb-toggle"]').click()`);
+    await sleep(400);
+    await frame('repo-lateral', 4); // a barra dobrada: só os ícones, com a contagem
+    await t.ev(`document.querySelector('[data-testid="rsb-toggle"]').click()`);
+    await t.ev(`localStorage.removeItem('gitnexus.repoSidebar')`);
+  }
+};
+
 for (const [name, run] of Object.entries(scenes)) {
   if (ONLY && ONLY !== name) continue;
   await setWindow();

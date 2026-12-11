@@ -1,5 +1,5 @@
-// Cabeçalho do repositório (#283): ações (ícone + texto) separadas da identidade, o caminho inteiro numa linha própria (copiável, cortado no começo), o texto dos
-// botões some visualmente abaixo de 1100 px e o grupo vira o menu "Mais ações" abaixo de 800 px, sem sobreposição nem rolagem lateral nas três larguras.
+// Cabeçalho do repositório (#283, refeito na #411): uma linha só, com o nome (que copia o caminho), as ações Pull, Push, Fetch e Stash (ícone + texto) e Terminal
+// e Editor; o texto dos botões some abaixo de 1100 px e o grupo vai para o menu "Mais ações" abaixo de 800 px, sem sobreposição nem rolagem lateral nas três larguras.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { connect, git, lit, mkRepo, sleep, tmpRoot } from '../lib.mjs';
@@ -35,46 +35,48 @@ const noScroll = () => t.ev(`(() => { const e = ${q('.rv__head')}; return e.scro
 await width(1500);
 t.check('as ações são uma barra de ferramentas nomeada, separada da identidade', (await t.ev(`(() => { const b = ${q('[data-testid="repo-actions"]')}; return b?.getAttribute('role') === 'toolbar' && !!b.getAttribute('aria-label') && !b.closest('.rv__id'); })()`)) === true);
 const names = await t.ev(`[...${q('[data-testid="repo-actions"]')}.querySelectorAll('button')].map((b) => (b.getAttribute('aria-label') || b.textContent).replace(/\\s+/g, ' ').trim())`);
-t.check('cada ação tem nome acessível (Recarregar, Terminal, Editor, Copiar caminho, Abrir a pasta)', names.length === 5 && ['Recarregar', 'Terminal', 'Editor', 'Copiar caminho', 'Abrir a pasta'].every((n, i) => names[i].startsWith(n)), names);
-t.check('larga: o texto dos botões aparece e o menu "mais" não', (await box('.rv__lbl')).w > 20 && (await box('[data-testid="more-actions"]')).shown === false);
-t.check('o caminho inteiro está numa linha própria, com o texto completo e o nome acessível', (await t.ev(`(() => { const b = ${q('[data-testid="repo-path"]')}; return b.textContent.includes(${lit(R)}) && b.getAttribute('aria-label').includes('Clique para copiar'); })()`)) === true || (await t.ev(`${q('[data-testid="repo-path"]')}.textContent.trim().length`)) > 20);
+t.check('cada ação tem nome acessível (Pull, Push, Fetch, Stash, Terminal, Editor) (#411)', names.join('|') === 'Pull|Push|Fetch|Stash|Terminal|Editor', names);
+t.check('larga: o texto dos botões aparece e "Mais ações" fica sempre à direita', (await box('.rv__lbl')).w > 20 && (await box('[data-testid="more-actions"]')).shown === true);
+t.check('o nome do repositório tem o caminho no nome acessível (o cabeçalho é uma linha só)', (await t.ev(`(() => { const b = ${q('[data-testid="repo-path"]')}; const a = b.getAttribute('aria-label'); return b.querySelector('strong').textContent.trim() === 'cabecalho-com-um-nome-bem-comprido-de-repositorio' && a.startsWith('Caminho do repositório: ') && a.includes('cabecalho-com-um-nome-bem-comprido-de-repositorio. Clique para copiar'); })()`)) === true);
 t.check('sem sobreposição e sem rolagem lateral a 1500 px', !overlap(await box('.rv__id'), await box('[data-testid="repo-actions"]')) && (await noScroll()) === true);
 await t.shot('cabecalho-1500');
 
-// copiar
-await t.ev(`${q('[data-testid="copy-path"]')}.click()`);
-await sleep(250);
-t.check('copiar o caminho avisa "Caminho copiado" numa região viva', (await t.text(P + '[data-testid="path-copied"]')) === 'Caminho copiado' && (await t.ev(`${q('[data-testid="path-copied"]')}.getAttribute('role')`)) === 'status');
-await sleep(2300);
-t.check('o aviso some sozinho', (await t.text(P + '[data-testid="path-copied"]')) === '');
+// copiar: o próprio nome copia o caminho
 await t.ev(`${q('[data-testid="repo-path"]')}.click()`);
 await sleep(250);
-t.check('clicar no próprio caminho também copia', (await t.text(P + '[data-testid="path-copied"]')) === 'Caminho copiado');
-await t.ev(`${q('[data-testid="open-folder"]')}.click()`);
-await sleep(300);
-t.check('abrir a pasta não dá erro', (await t.count(P + '.rv__error')) === 0);
+t.check('clicar no nome copia o caminho e avisa "Caminho copiado" numa região viva', (await t.text(P + '[data-testid="path-copied"]')) === 'Caminho copiado' && (await t.ev(`${q('[data-testid="path-copied"]')}.getAttribute('role')`)) === 'status');
+await sleep(2300);
+t.check('o aviso some sozinho', (await t.text(P + '[data-testid="path-copied"]')) === '');
 
 // ---- média (1000): só ícones ---------------------------------------------------------------------------------------------------------------------------------------
 await width(1000);
-t.check('abaixo de 1100 px o texto dos botões some e o nome continua no aria-label', (await box('.rv__lbl')).shown === false && (await t.ev(`${q('[data-testid="open-terminal"]')}.getAttribute('aria-label')`)) === 'Terminal');
+t.check('abaixo de 1100 px o texto dos botões some e o nome continua no aria-label', (await box('.rv__lbl')).shown === false && (await t.ev(`${q('[data-testid="head-pull"]')}.getAttribute('aria-label')`)) === 'Pull');
 t.check('sem sobreposição e sem rolagem lateral a 1000 px', !overlap(await box('.rv__id'), await box('[data-testid="repo-actions"]')) && (await noScroll()) === true);
 await t.shot('cabecalho-1000');
 
 // ---- estreita (760): menu "mais" -----------------------------------------------------------------------------------------------------------------------------------
 await width(760);
-t.check('abaixo de 800 px as ações viram o botão "Mais ações"', (await box('[data-testid="repo-actions"]')).shown === false && (await box('[data-testid="more-actions"]')).shown === true);
+t.check('abaixo de 800 px as ações vão para o botão "Mais ações"', (await box('[data-testid="repo-actions"]')).shown === false && (await box('[data-testid="more-actions"]')).shown === true);
 t.check('sem sobreposição e sem rolagem lateral a 760 px', (await noScroll()) === true);
 await t.ev(`${q('[data-testid="more-actions"]')}.click()`);
 await t.until(`document.querySelector('[role="menu"]')`, 4000);
 const items = await t.ev(`[...document.querySelectorAll('[role="menu"] [role="menuitem"], [role="menu"] button')].map((b) => b.textContent.trim())`);
-t.check('o menu tem as cinco ações', ['Recarregar', 'Terminal', 'Editor', 'Copiar caminho', 'Abrir a pasta'].every((n) => items.includes(n)), items);
+t.check('o menu tem as ações do cabeçalho e as do repositório', ['Pull', 'Push', 'Fetch', 'Stash', 'Recarregar', 'Terminal', 'Editor', 'Copiar caminho', 'Abrir a pasta'].every((n) => items.includes(n)), items);
 await t.shot('cabecalho-760');
 await t.ev(`[...document.querySelectorAll('[role="menu"] [role="menuitem"], [role="menu"] button')].find((b) => b.textContent.trim() === 'Copiar caminho').click()`);
 await sleep(300);
 t.check('"Copiar caminho" do menu copia e avisa', (await t.text(P + '[data-testid="path-copied"]')) === 'Caminho copiado');
+await t.ev(`${q('[data-testid="more-actions"]')}.click()`);
+await t.until(`document.querySelector('[role="menu"]')`, 4000);
+await t.ev(`[...document.querySelectorAll('[role="menu"] [role="menuitem"], [role="menu"] button')].find((b) => b.textContent.trim() === 'Abrir a pasta').click()`);
+await sleep(300);
+t.check('abrir a pasta pelo menu não dá erro', (await t.count(P + '.rv__error')) === 0);
 
 // ---- pela largura da parte, não da janela (#330): a janela fica igual, e só o painel muda --------------------------------------------------------------------------------
-await width(1200);
+// +44 px nas larguras daqui: a barra lateral do repositório (#411), dobrada, ocupa essa faixa em qualquer largura
+await width(1244);
+if ((await t.ev(`${q('[data-testid="repo-sidebar"]')}.dataset.collapsed`)) === 'false') await t.ev(`${q('[data-testid="rsb-toggle"]')}.click()`);
+await sleep(200);
 await t.ev(`document.querySelector(${lit(P + '.file[data-path]')}).click()`);
 await t.until(q('.rv__optlbl'), 10000);
 await sleep(600);
@@ -90,7 +92,7 @@ t.check('com o painel aberto a barra do diff fica compacta; fechando, o texto vo
 t.check('sem o texto, a opção continua com nome para o leitor de tela', (await t.ev(`${q('.rv__toolbar input[type="checkbox"]')}.getAttribute('aria-label')`))?.length > 3);
 await panel();
 const tall = () => t.ev(`Math.round(${q('.rv__toolbar')}.getBoundingClientRect().height)`);
-for (const w of [1000, 760]) {
+for (const w of [1044, 804]) {
   await width(w);
   const d = await t.ev(`(() => { const e = ${q('.rv__diff')}, b = ${q('.rv__toolbar')}; return { diff: e.clientWidth, sobra: b.scrollWidth - b.clientWidth }; })()`);
   t.check(`a ${w} px, com os dois painéis abertos, sobra espaço para o diff e a barra não transborda`, d.diff >= 240 && d.sobra <= 0 && (await tall()) <= 100, { ...d, altura: await tall() });
@@ -124,7 +126,7 @@ await t.ev(`document.querySelector('li.repo .repo__btns button').click()`);
 await t.until(`document.querySelector('[data-testid="repo-actions"]')`, 20000);
 await sleep(600);
 const en = await t.ev(`[...${q('[data-testid="repo-actions"]')}.querySelectorAll('button')].map((b) => (b.getAttribute('aria-label') || b.textContent).replace(/\\s+/g, ' ').trim())`);
-t.check('em inglês: os nomes das ações', ['Reload', 'Terminal', 'Editor', 'Copy path', 'Open the folder'].every((n, i) => en[i]?.startsWith(n)), en);
+t.check('em inglês: os nomes das ações', en.join('|') === 'Pull|Push|Fetch|Stash|Terminal|Editor', en);
 await t.shot('cabecalho-claro-en');
 await t.send('Emulation.clearDeviceMetricsOverride');
 

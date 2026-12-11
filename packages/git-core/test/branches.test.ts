@@ -16,6 +16,7 @@ import {
   parseTrack,
   pullBranch,
   rebaseOntoBranch,
+  renameBranch,
   runGit,
 } from '../src/index.js';
 
@@ -232,6 +233,26 @@ describe('deleteBranch', () => {
     await g(repo, 'branch', 'vazia');
     expect((await deleteBranch(repo, 'vazia')).ok).toBe(true);
     expect((await listBranches(repo)).locals.map((b) => b.name)).toEqual(['main']);
+  });
+});
+
+describe('renameBranch', () => {
+  it('renomeia a local (inclusive a atual), leva o upstream junto e recusa nome inválido, repetido ou igual', async () => {
+    const { repo } = await withRemote();
+    await g(repo, 'checkout', '-b', 'feat/velha');
+    await g(repo, 'push', '-q', '-u', 'origin', 'feat/velha');
+    const r = await renameBranch(repo, 'feat/velha', 'feat/nova');
+    expect(r.ok).toBe(true);
+    expect((await g(repo, 'branch', '--show-current')).stdout.trim()).toBe('feat/nova');
+    expect((await g(repo, 'config', 'branch.feat/nova.remote')).stdout.trim()).toBe('origin');
+    expect((await renameBranch(repo, 'feat/nova', 'main')).message).toMatch(/Já existe|already exists/);
+    expect((await renameBranch(repo, 'feat/nova', 'feat/nova')).ok).toBe(false);
+    expect((await renameBranch(repo, 'feat/nova', 'a..b')).message).toMatch(/válido|valid/);
+    expect((await renameBranch(repo, 'feat/nova', '  ')).ok).toBe(false);
+    expect((await renameBranch(repo, 'nao-existe', 'outra')).message).toMatch(/encontrei|find/);
+    await g(repo, 'checkout', 'main');
+    expect((await renameBranch(repo, 'feat/nova', 'feat/outra')).ok).toBe(true);
+    expect((await listBranches(repo)).locals.map((b) => b.name).sort()).toEqual(['feat/outra', 'main']);
   });
 });
 

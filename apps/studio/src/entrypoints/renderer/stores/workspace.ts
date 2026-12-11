@@ -36,6 +36,15 @@ export const TEAMS_TAB = 'teams';
 const VIEW_KEY = 'gitnexus.repoView.';
 
 /** A visão que o repositório tinha na última vez (lembrada entre aberturas do app); `repo` (Staging) se não houver. */
+export type BranchRequestAction = 'checkout' | 'merge' | 'rebase' | 'delete' | 'compare' | 'rename' | 'new';
+export interface BranchRequest {
+  repoId: string;
+  action: BranchRequestAction;
+  name: string;
+  kind: 'local' | 'remote';
+  n: number;
+}
+
 export function rememberedView(repoId: string): RepoViewKind {
   try {
     const v = localStorage.getItem(VIEW_KEY + repoId);
@@ -60,6 +69,12 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   /** Pedido para a aba Ferramentas abrir numa seção (e arquivo) específicos, ex.: "Blame" a partir do menu. */
   /** Pedido para a tela do repositório mostrar ou esconder o Log do Git (a barra de status pede; a RepoView alterna). */
   const logRequest = ref<{ repoId: string; n: number } | null>(null);
+  /** A barra lateral do repositório (#411) pede uma ação de branch; o seletor de branch daquele repositório a executa (confirmações e avisos dele). */
+  const branchRequest = ref<BranchRequest | null>(null);
+  let branchN = 0;
+  function requestBranch(repo: RepositoryMeta, action: BranchRequestAction, name: string, kind: 'local' | 'remote'): void {
+    branchRequest.value = { repoId: repo.id, action, name, kind, n: ++branchN };
+  }
   function toggleLog(repo: RepositoryMeta): void {
     open('repo', repo);
     logRequest.value = { repoId: repo.id, n: (logRequest.value?.n ?? 0) + 1 };
@@ -165,5 +180,5 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     versions.value[repoId] = (versions.value[repoId] ?? 0) + 1;
   }
 
-  return { tabs, activeId, active, activeView, versions, ops, hasConflictView, logRequest, toggleLog, openTeams, toolsTarget, historyTarget, compareTarget, graphTarget, bisect, isViewActive, open, openRepo, openTools, openHistory, openCompare, openCommit, setView, close, closeRepo, bump };
+  return { tabs, activeId, active, activeView, versions, ops, hasConflictView, logRequest, toggleLog, branchRequest, requestBranch, openTeams, toolsTarget, historyTarget, compareTarget, graphTarget, bisect, isViewActive, open, openRepo, openTools, openHistory, openCompare, openCommit, setView, close, closeRepo, bump };
 });

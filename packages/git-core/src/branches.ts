@@ -249,6 +249,21 @@ export async function createBranch(repoPath: string, input: CreateBranchInput): 
   return { ok: true, message: tm(`Branch '${name}' criada ${from}.`, `Branch '${name}' created ${from}.`), ...(warning ? { warning } : {}) };
 }
 
+/** Renomeia uma branch LOCAL (`git branch -m`), inclusive a atual. O nome novo passa pela mesma regra de criar; a configuração de upstream vai junto. */
+export async function renameBranch(repoPath: string, from: string, to: string): Promise<BranchActionResult> {
+  assertRef(from);
+  const name = to.trim();
+  if (!name) return { ok: false, message: tm('branch.rename.empty') };
+  if (name === from) return { ok: false, message: tm('branch.rename.same') };
+  const valid = await runGit(repoPath, ['check-ref-format', '--branch', name], { check: false });
+  if (valid.code !== 0 || !isSafeRef(name)) return { ok: false, message: tm('branch.rename.invalid', { name }) };
+  if (!(await hasLocal(repoPath, from))) return { ok: false, message: tm('branch.rename.missing', { name: from }) };
+  if (await hasLocal(repoPath, name)) return { ok: false, message: tm('branch.rename.exists', { name }) };
+  const r = await runGit(repoPath, ['branch', '-m', from, name], { check: false });
+  if (r.code !== 0) return { ok: false, message: explain(r.stderr + r.stdout, tm('branch.rename.failed')) };
+  return { ok: true, message: tm('branch.rename.done', { from, name }) };
+}
+
 /** Exclui uma branch LOCAL (a atual não). Se tiver commits que não estão em outra branch, pede confirmação extra (`needsForce`). */
 export async function deleteBranch(repoPath: string, name: string, force = false): Promise<BranchActionResult> {
   assertRef(name);

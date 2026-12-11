@@ -1,7 +1,7 @@
 // Log do Git: barra recolhida, lista de comandos, "Minhas ações" por padrão e "Tudo" com as consultas, falha com saída, copiar e limpar.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { connect, mkRepo, sleep, tmpRoot, lit } from '../lib.mjs';
+import { connect, lit, mkRepo, repoPathOf, sleep, tmpRoot } from '../lib.mjs';
 
 const OUT = process.argv[2];
 const report = {};
@@ -14,7 +14,7 @@ writeFileSync(join(repo, 'a.txt'), 'um\ndois\n');
 await t.openRepo(repo, 'logrepo');
 await t.until(`document.querySelector('.log')`, 15000);
 // caminho como o app o guardou (o tmpdir do Windows pode vir no formato curto 8.3)
-const tabRepo = await t.text('.rv__path');
+const tabRepo = await repoPathOf(t);
 const filter = (label) => t.ev(`[...document.querySelectorAll('[data-testid="log-filter"] [role="radio"]')].find((b) => b.textContent.trim().startsWith(${lit(label)}))?.click()`);
 t.check('barra do log existe e começa recolhida', (await t.count('.log')) === 1 && (await t.count('.log__body')) === 0);
 t.check('barra mostra a contagem em ações', /\d+ aç(ão|ões)/.test((await t.text('.log__count')) ?? ''), await t.text('.log__count'));

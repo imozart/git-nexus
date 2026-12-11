@@ -347,6 +347,14 @@ const messages: Partial<Record<MessageKey, string>> = {
   'team.err.groupsReadOnly': 'The team groups come from the team file. To change them, edit the file (or go back to Personal).',
   'team.err.exists': '{file} already exists in {path}. Pick another folder or delete the file first.',
   'team.err.newerStore': 'The teams were saved by a newer version of GitNexus. Update the app to change them.',
+  // rename branch (branches.ts)
+  'branch.rename.empty': 'Enter the new name.',
+  'branch.rename.same': 'The new name is the same as the current one.',
+  'branch.rename.invalid': '"{name}" is not a valid branch name.',
+  'branch.rename.missing': 'Could not find the branch "{name}".',
+  'branch.rename.exists': 'A branch named "{name}" already exists.',
+  'branch.rename.failed': 'Could not rename.',
+  'branch.rename.done': 'Branch "{from}" renamed to "{name}".',
 };
 
 export default messages;

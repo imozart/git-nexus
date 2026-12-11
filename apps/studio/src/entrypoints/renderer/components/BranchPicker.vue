@@ -8,7 +8,7 @@ import type { BaseComparison, BranchActionResult, BranchInfo, BranchList, PullMo
 import { api, errMsg } from '../api';
 import { autoFetchEnabled } from '../auto-fetch';
 import { t } from '../i18n';
-import { baseChip, baseText, lastFetchText, syncText } from '../sync';
+import { agoText, baseChip, baseText, lastFetchText, syncText } from '../sync';
 import { runSyncOp } from '../sync-ops';
 import { useWorkspaceStore } from '../stores/workspace';
 import { openWorktreeFolder } from '../worktree-open';
@@ -119,7 +119,7 @@ async function load(): Promise<void> {
 function placePanel(): void {
   const r = trigger.value?.getBoundingClientRect();
   if (!r) return;
-  const width = 380;
+  const width = 430;
   panelPos.value = { left: Math.max(8, Math.min(r.left, window.innerWidth - width - 8)), top: r.bottom + 6, maxHeight: Math.max(240, window.innerHeight - r.bottom - 20) };
 }
 
@@ -184,6 +184,7 @@ const flyActions = computed<FlyAction[]>(() => {
   }
   // o que esta branch tem a mais (e a menos) que a atual, no grafo (#344)
   out.push({ id: 'compare', label: t('bp.compare', { ref, cur: curLabel.value }), disabled: here || detached, sepBefore: true, run: () => compareWith(b) });
+  if (b.kind === 'local') out.push({ id: 'rename', label: t('bp.rename'), run: () => startRename(b.name) });
   if (b.kind === 'local') out.push({ id: 'delete', label: t('bp.delete'), disabled: here || !!b.worktree, danger: true, sepBefore: true, run: () => askDelete(b) });
   return out;
 });
@@ -321,7 +322,7 @@ async function doConfirm(): Promise<void> {
 }
 
 // ---------------------------------------------------------------- diálogos (nova branch, ir para tag ou commit)
-const dialog = ref<{ mode: 'new' | 'revision'; initialBase?: string } | null>(null);
+const dialog = ref<{ mode: 'new' | 'revision' | 'rename'; initialBase?: string; from?: string } | null>(null);
 const dlgBusy = ref(false);
 const dlgError = ref('');
 
@@ -330,6 +331,12 @@ function startNew(initialBase?: string): void {
   open.value = false;
   dlgError.value = '';
   dialog.value = { mode: 'new', ...(initialBase ? { initialBase } : {}) };
+}
+function startRename(name: string): void {
+  fly.value = null;
+  open.value = false;
+  dlgError.value = '';
+  dialog.value = { mode: 'rename', from: name };
 }
 function startRevision(): void {
   open.value = false;
@@ -355,6 +362,28 @@ async function runDialog(fn: () => Promise<BranchActionResult>): Promise<void> {
 }
 const submitNew = (v: NewBranchSubmit) => runDialog(() => api.createBranch(props.repo.path, v));
 const submitRevision = (rev: string) => runDialog(() => api.checkoutRevision(props.repo.path, rev));
+const submitRename = (to: string) => runDialog(() => api.renameBranch(props.repo.path, dialog.value?.from ?? '', to));
+// ---------------------------------------------------------------- pedidos da barra lateral (#411)
+// A barra lateral do repositório lista as branches e pede a ação aqui: as confirmações, os diálogos, os avisos e o caminho até os conflitos
+// são os mesmos do seletor, sem uma segunda cópia das regras.
+watch(
+  () => ws.branchRequest,
+  async (rq) => {
+    if (!rq || rq.repoId !== props.repo.id) return;
+    await load();
+    const list = rq.kind === 'local' ? data.value?.locals : data.value?.remotes;
+    const info = list?.find((b) => b.name === rq.name);
+    if (!info) return emit('notice', t('bp.gone', { name: rq.name }));
+    if (rq.action === 'checkout') {
+      if (!(await doCheckout(info)) && error.value) emit('notice', error.value);
+    } else if (rq.action === 'merge') askMerge(info);
+    else if (rq.action === 'rebase') askRebase(info);
+    else if (rq.action === 'delete') askDelete(info);
+    else if (rq.action === 'compare') compareWith(info);
+    else if (rq.action === 'rename') startRename(info.name);
+    else if (rq.action === 'new') startNew(`${info.kind}:${info.name}`);
+  },
+);
 function closeDialog(): void {
   dialog.value = null;
   (trigger.value?.querySelector('button') ?? trigger.value)?.focus?.();
@@ -454,10 +483,7 @@ onBeforeUnmount(() => {
               <GnIcon name="update" /> {{ t('bp.update') }}
               <GnTooltip :text="t('bp.updateTip')" />
             </button>
-            <button type="button" class="bp__item" data-nav :disabled="!data" @click="startNew()"><GnIcon name="plus" /> {{ t('bp.new') }}</button>
             <button type="button" class="bp__item" data-nav :disabled="!data" @click="startRevision()"><GnIcon name="tag" /> {{ t('bp.revision') }}</button>
-            <!-- o menu já tem os botões crus que pode ter: este é um GnButton com a mesma cara de item -->
-            <GnButton variant="ghost" class="bp__item" data-nav data-testid="bp-cleanup" @click="openCleanup()"><GnIcon name="trash" /> {{ t('bp.cleanup') }}</GnButton>
             <template v-if="base">
               <p class="bp__baseinfo" data-testid="base-info">{{ t('bp.baseInfo', { base: base.base, ahead: base.ahead, behind: base.behind }) }}<GnTooltip :text="baseLine" /></p>
               <template v-if="base.behind > 0">
@@ -481,9 +507,9 @@ onBeforeUnmount(() => {
             <template v-if="isOpen(s.id)">
               <div v-for="g in s.groups" :key="g.key" class="bp__group">
                 <div v-if="g.title" class="bp__remote"><GnIcon name="folder" /> {{ g.title }}</div>
+                <!-- a linha: o botão (só o nome, abre o menu da branch; Enter troca) e, ao lado, a data ou "atual" e as ações que aparecem com o mouse por cima (#411) -->
+                <div v-for="b in g.rows" :key="b.kind + ':' + b.name" class="bp__line">
                 <button
-                  v-for="b in g.rows"
-                  :key="b.kind + ':' + b.name"
                   type="button"
                   class="bp__row"
                   :class="{ 'bp__row--cur': b.current, 'bp__row--open': fly?.info === b }"
@@ -504,13 +530,29 @@ onBeforeUnmount(() => {
                     </template>
                   </span>
                   <SyncIndicator v-if="b.kind === 'local'" :sync="b" hide-no-upstream />
-                  <GnIcon class="bp__more" name="chevron-right" />
                   <span v-if="b.worktree" class="bp__sr" data-testid="bp-worktree">{{ t('bp.inWorktree') }}</span>
                   <GnTooltip :text="b.worktree ? `${t('bp.worktreeAt', { path: b.worktree })}\n${b.subject} · ${b.hash}` : `${b.subject} · ${b.hash}`" />
                 </button>
+                <span class="bp__meta" aria-hidden="true">
+                  <GnBadge v-if="b.current" tone="accent" data-testid="bp-current">{{ t('bp.current') }}</GnBadge>
+                  <template v-else-if="b.date && !b.worktree">{{ agoText(b.date * 1000) }}</template>
+                </span>
+                <!-- atalhos do mouse: o teclado tem o Enter (trocar) e o menu da branch (todas as ações), por isso ficam fora do Tab -->
+                <span class="bp__acts">
+                  <GnButton v-if="!b.current && !b.worktree" size="sm" class="bp__switch" tabindex="-1" :disabled="busy" data-testid="bp-switch" @click="doCheckout(b)">{{ t('bp.switch') }}</GnButton>
+                  <GnIconButton icon="more" size="sm" tabindex="-1" :label="t('bp.moreFor', { name: b.name })" data-testid="bp-row-more" @click="openFly(b, ($event.currentTarget as HTMLElement).closest('.bp__line')!.querySelector<HTMLElement>('.bp__row')!)" />
+                </span>
+                </div>
               </div>
             </template>
           </section>
+        </div>
+        <!-- rodapé fixo (#411): criar e limpar, e a dica do teclado -->
+        <div class="bp__foot">
+          <button type="button" class="bp__item bp__fbtn" data-nav :disabled="!data" @click="startNew()"><GnIcon name="plus" /> {{ t('bp.new') }}</button>
+          <!-- o menu já tem os botões crus que pode ter: este é um GnButton com a mesma cara de item -->
+          <GnButton variant="ghost" class="bp__item bp__fbtn" data-nav data-testid="bp-cleanup" :aria-label="t('bp.cleanup')" @click="openCleanup()"><GnIcon name="trash" /> {{ t('bp.cleanupShort') }}<GnTooltip :text="t('bp.cleanup')" /></GnButton>
+          <span class="bp__keys" aria-hidden="true">{{ t('bp.keysHint') }}</span>
         </div>
       </div>
 
@@ -530,10 +572,12 @@ onBeforeUnmount(() => {
     :mode="dialog.mode"
     :data="data"
     :initial-base="dialog.initialBase"
+    :from="dialog.from"
     :busy="dlgBusy"
     :error="dlgError"
     @new="submitNew"
     @revision="submitRevision"
+    @rename="submitRename"
     @cancel="closeDialog"
   />
   <ConfirmDialog v-if="confirmView" :title="confirmView.title" :lines="confirmView.lines" :confirm-label="confirmView.label" :danger="confirmView.danger" @confirm="doConfirm" @cancel="confirm = null">
@@ -557,7 +601,7 @@ onBeforeUnmount(() => {
   box-shadow: var(--gn-shadow-md);
   animation: gn-fade-in var(--gn-enter) ease-out;
 }
-.bp__panel { width: 380px; overflow: hidden; }
+.bp__panel { width: 430px; overflow: hidden; }
 .bp__fly { width: 320px; padding: 6px; z-index: calc(var(--gn-z-popover) + 1); hr { margin: 4px 0; } }
 .bp__search {
   display: flex; align-items: center; gap: 8px; margin: 10px 10px 6px; padding: 2px 6px 2px 10px;
@@ -566,7 +610,7 @@ onBeforeUnmount(() => {
   input { flex: 1; min-width: 0; padding: 4px 0; background: none; border: none; color: var(--gn-text); &:focus { outline: none; } &:focus-visible { box-shadow: none; } }
 }
 .bp__err { margin: 0 10px 6px; padding: 6px 8px; font-size: 12px; color: var(--gn-danger); background: color-mix(in srgb, var(--gn-danger) 12%, transparent); border-radius: var(--gn-radius); word-break: break-word; }
-.bp__scroll { overflow: auto; padding: 4px 6px 8px; hr { margin: 6px 0; border: none; border-top: 1px solid var(--gn-border); } }
+.bp__scroll { flex: 1; min-height: 0; overflow: auto; padding: 4px 6px 8px; hr { margin: 6px 0; border: none; border-top: 1px solid var(--gn-border); } }
 .bp__muted { margin: 8px; color: var(--gn-muted); font-size: 12px; }
 .bp__item, .bp__sec, .bp__row, .bp__fitem {
   display: flex; align-items: center; gap: 8px; width: 100%; padding: var(--gn-gap-row) 10px; font: inherit; text-align: left;
@@ -585,7 +629,30 @@ onBeforeUnmount(() => {
   &--open { background: color-mix(in srgb, var(--gn-accent) 22%, var(--gn-surface-2)); }
 }
 .bp__label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; mark { background: color-mix(in srgb, var(--gn-warn) 45%, transparent); color: inherit; border-radius: 2px; } }
-.bp__more { color: var(--gn-muted); }
+.bp__line {
+  position: relative;
+  display: flex;
+  align-items: center;
+  // espaço à direita para a data (ou "atual"), que fica por cima
+  .bp__row { flex: 1; min-width: 0; padding-right: 84px; }
+  &:hover .bp__row:not(:disabled) { background: var(--gn-surface-2); }
+}
+.bp__meta { position: absolute; right: 10px; display: flex; align-items: center; color: var(--gn-muted); font-size: 12px; white-space: nowrap; pointer-events: none; }
+// as ações cobrem a data quando o mouse está na linha (ou o menu dela está aberto)
+.bp__acts { position: absolute; right: 4px; display: none; align-items: center; gap: 2px; padding-left: 8px; background: var(--gn-surface-2); }
+.bp__line:hover {
+  .bp__acts { display: flex; }
+  .bp__meta { visibility: hidden; }
+}
+.bp__foot {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px;
+  border-top: 1px solid var(--gn-border);
+  .bp__fbtn { width: auto; flex: none; }
+}
+.bp__keys { flex: 1; min-width: 0; padding-right: 6px; color: var(--gn-muted); font-size: 11px; line-height: 1.3; text-align: right; }
 .bp__fitem { white-space: nowrap; &--danger { color: var(--gn-danger); } }
 .bp__sr { font-size: 11px; color: var(--gn-muted); white-space: nowrap; }
 </style>

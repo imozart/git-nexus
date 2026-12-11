@@ -2,7 +2,7 @@
 // fetch automático); filtros, busca, copiar comando e saída, exportar (com e sem máscara), ponto de erro novo, segredos que nunca entram, limite configurável.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { connect, git, lit, mkRepo, sleep, tmpRoot } from '../lib.mjs';
+import { connect, git, lit, mkRepo, repoPathOf, sleep, tmpRoot } from '../lib.mjs';
 
 const OUT = process.argv[2];
 const report = {};
@@ -23,7 +23,7 @@ writeFileSync(join(repo, 'a.txt'), 'um\ndois\n');
 
 await t.openRepo(repo, 'origem');
 await t.until(`document.querySelector('.log')`, 15000);
-const tabRepo = await t.text('.rv__path');
+const tabRepo = await repoPathOf(t);
 const rows = () => t.ev(`[...document.querySelectorAll('.log__row')].map((r) => ({ cmd: r.querySelector('.log__cmd').textContent, origin: r.dataset.origin, fail: r.classList.contains('log__row--fail') }))`);
 const filter = async (label) => {
   await t.ev(`[...document.querySelectorAll('[data-testid="log-filter"] [role="radio"]')].find((b) => b.textContent.trim().startsWith(${lit(label)}))?.click()`);

@@ -205,7 +205,7 @@ const unpublished = computed(() => state.value === 'no-upstream' || state.value 
 const nothing = computed(() => !loading.value && !!commits.value && !commits.value.incoming.length && !commits.value.outgoing.length);
 const rebaseVars = computed(() => ({ ref: upstream.value || remote.value, cur: props.sync?.branch ?? '' }));
 
-defineExpose({ doFetch, doUpdate, doPush, doPushLease });
+defineExpose({ doFetch, doUpdate, doPush, doPushLease, busy });
 </script>
 
 <template>

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Diálogo do seletor de branch: "Nova branch" (nome + de onde criar) e "Ir para tag ou commit". A criação pode nascer da versão MAIS RECENTE
+// Diálogo do seletor de branch: "Nova branch" (nome + de onde criar), "Ir para tag ou commit" e "Renomear" (#411). A criação pode nascer da versão MAIS RECENTE
 // do remoto (origin/main): nesse caso o app busca a base antes de criar, para não partir de uma cópia local velha.
 import { computed, ref } from 'vue';
 import { GnButton, GnDialog } from '@git-nexus/ui-kit';
@@ -17,16 +17,18 @@ export interface NewBranchSubmit {
 }
 
 const props = defineProps<{
-  mode: 'new' | 'revision';
+  mode: 'new' | 'revision' | 'rename';
+  /** No modo `rename`: a branch que muda de nome. */
+  from?: string;
   data: BranchList;
   /** Base escolhida de início: "latest" (mais recente do remoto), "head", "local:x" ou "remote:origin/x". */
   initialBase?: string;
   busy?: boolean;
   error?: string;
 }>();
-const emit = defineEmits<{ (e: 'new', v: NewBranchSubmit): void; (e: 'revision', rev: string): void; (e: 'cancel'): void }>();
+const emit = defineEmits<{ (e: 'new', v: NewBranchSubmit): void; (e: 'revision', rev: string): void; (e: 'rename', to: string): void; (e: 'cancel'): void }>();
 
-const name = ref('');
+const name = ref(props.mode === 'rename' ? (props.from ?? '') : '');
 const rev = ref('');
 const checkout = ref(true);
 const hasLatest = computed(() => !!props.data.defaultRemoteBranch);
@@ -47,15 +49,20 @@ const baseRef = computed(() => {
   return base.value.slice(base.value.indexOf(':') + 1);
 });
 const needsFetch = computed(() => base.value === 'latest' || base.value.startsWith('remote:'));
-const canSubmit = computed(() => !props.busy && (props.mode === 'new' ? !!name.value.trim() : !!rev.value.trim()));
+const canSubmit = computed(() => {
+  if (props.busy) return false;
+  if (props.mode === 'rename') return !!name.value.trim() && name.value.trim() !== props.from;
+  return props.mode === 'new' ? !!name.value.trim() : !!rev.value.trim();
+});
 
 function submit(): void {
   if (!canSubmit.value) return;
   if (props.mode === 'revision') emit('revision', rev.value.trim());
+  else if (props.mode === 'rename') emit('rename', name.value.trim());
   else emit('new', { name: name.value.trim(), base: baseRef.value, fetch: needsFetch.value, checkout: checkout.value });
 }
 
-const title = computed(() => (props.mode === 'new' ? t('bd.newTitle') : t('bd.revTitle')));
+const title = computed(() => (props.mode === 'new' ? t('bd.newTitle') : props.mode === 'rename' ? t('bd.renameTitle', { name: props.from ?? '' }) : t('bd.revTitle')));
 </script>
 
 <template>
@@ -75,6 +82,10 @@ const title = computed(() => (props.mode === 'new' ? t('bd.newTitle') : t('bd.re
           <label class="bd__chk"><input v-model="checkout" type="checkbox" /> {{ t('bd.checkout') }}</label>
         </template>
 
+        <label v-else-if="mode === 'rename'" class="bd__field">
+          <span>{{ t('bd.newName') }}</span>
+          <input v-model="name" spellcheck="false" autocomplete="off" data-testid="bd-rename" />
+        </label>
         <template v-else>
           <div class="bd__field">
             <span>{{ t('bd.revLabel') }}</span>
@@ -87,7 +98,7 @@ const title = computed(() => (props.mode === 'new' ? t('bd.newTitle') : t('bd.re
         <div class="bd__btns">
           <GnButton type="button" @click="emit('cancel')">{{ t('dlg.cancel') }}</GnButton>
           <GnButton type="submit" variant="primary" :disabled="!canSubmit">
-            {{ mode === 'new' ? (busy ? t('bd.creating') : t('bd.create')) : t('bd.go') }}
+            {{ mode === 'new' ? (busy ? t('bd.creating') : t('bd.create')) : mode === 'rename' ? t('bd.rename') : t('bd.go') }}
           </GnButton>
         </div>
       </form>

@@ -123,9 +123,10 @@ async function pass(locale, fontUi) {
     await audit('seletor-de-branch', locale, w, h, fontUi);
     await closeFloating();
     // abas: grafo, ferramentas (algumas seções) e conflitos
-    for (const [screen, sel, text] of [['grafo', '.rv__btns button', null], ['ferramentas', '.rv__btns button', null], ['conflitos', '.rv__btns button', null]]) {
-      const idx = { grafo: 3, ferramentas: 4, conflitos: 5 }[screen];
-      await t.ev(`document.querySelectorAll('.rv__btns button')[${idx}]?.click()`);
+    // pelas abas de visão (as posições dos botões do cabeçalho mudaram na #411); conflitos só existe com um merge parado, e aí fica de fora
+    for (const screen of ['grafo', 'ferramentas']) {
+      const view = { grafo: 'graph', ferramentas: 'tools' }[screen];
+      await t.ev(`document.querySelector('.core__pane:not([style*="display: none"]) [data-view="${view}"]')?.click()`);
       await sleep(1200);
       await audit(screen, locale, w, h, fontUi);
       if (screen === 'ferramentas') {
@@ -137,8 +138,8 @@ async function pass(locale, fontUi) {
           await audit(`ferramentas-${i}`, locale, w, h, fontUi);
         }
       }
-      // volta para a aba do repositório
-      await t.ev(`[...document.querySelectorAll('.gn-tab')].find((x) => x.textContent.includes('layoutrepo'))?.click()`);
+      // volta para a visão de alterações
+      await t.ev(`document.querySelector('.core__pane:not([style*="display: none"]) [data-view="repo"]')?.click()`);
       await sleep(500);
     }
   }

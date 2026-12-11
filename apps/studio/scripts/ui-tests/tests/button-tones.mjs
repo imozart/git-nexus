@@ -34,7 +34,7 @@ const accentSolid = await token('--gn-accent-solid');
 const success = await token('--gn-success');
 
 // --- tela do repositório ----------------------------------------------------------------------------------------------------
-t.check('Recarregar: neutro (recarregar o status local não pede destaque)', await btnHas('Recarregar', 'gn-btn--tone-neutral'));
+t.check('Fetch do cabeçalho: neutro (buscar no remoto não pede destaque)', (await t.ev(`document.querySelector('[data-testid="head-fetch"]').classList.contains('gn-btn--tone-neutral')`)) === true);
 t.check('Commit: tom success sólido', (await t.ev(`!!document.querySelector('button.gn-btn--solid.gn-btn--tone-success')`)) === true);
 t.check('Commit: fundo é o verde do tema', (await css('button.gn-btn--solid.gn-btn--tone-success', 'backgroundColor')) === success, [await css('button.gn-btn--solid.gn-btn--tone-success', 'backgroundColor'), success]);
 t.check('Commit: texto escuro sobre o verde (contraste)', (await css('button.gn-btn--solid.gn-btn--tone-success', 'color')) !== 'rgb(255, 255, 255)');

@@ -4,7 +4,7 @@
 import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { connect, git, lit, mkRepo, sleep, tmpRoot } from '../lib.mjs';
+import { connect, git, lit, mkRepo, reloadRepo, sleep, tmpRoot } from '../lib.mjs';
 
 const OUT = process.argv[2];
 const report = {};
@@ -49,7 +49,7 @@ const setSign = (on) => t.ev(`(() => { const c = document.querySelector('[data-t
 async function commitViaForm(file, text, subject) {
   writeFileSync(join(repo, file), text);
   await t.ev(`window.gitNexus.stageFiles(${lit(repo)}, [${lit(file)}])`);
-  await t.ev(`document.querySelector('.rv__btns button')?.click()`); // Recarregar
+  await reloadRepo(t);
   await sleep(1200);
   await t.until(`!document.querySelector('[data-testid="commit-submit"]')?.disabled || true`, 2000);
   await setField('[data-focus="commit-subject"]', subject);

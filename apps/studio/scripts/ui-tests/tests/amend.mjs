@@ -2,7 +2,7 @@
 // sem criar outro commit, devolve o rascunho ao desligar e, se o commit já foi enviado, exige a confirmação de que o histórico será reescrito.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { connect, git, mkRepo, sleep, tmpRoot, lit } from '../lib.mjs';
+import { connect, git, lit, mkRepo, reloadRepo, sleep, tmpRoot } from '../lib.mjs';
 
 const OUT = process.argv[2];
 const report = {};
@@ -25,9 +25,11 @@ await t.until(`[...document.querySelectorAll('li.repo')].some((x) => x.querySele
 await t.ev(`[...document.querySelectorAll('li.repo')].find((x) => x.querySelector('strong')?.textContent.trim() === 'amendrepo').querySelector('.repo__btns button').click()`);
 await t.until(`document.querySelector('.rv__btns')`, 20000);
 t.check('o repositório abriu', !!(await t.until(`document.querySelector('[data-testid="amend-toggle"]')`, 15000)));
-await t.until(`!document.querySelector('.rv__btns button')?.disabled`, 15000);
+await t.until(`document.querySelector('[data-testid="head-fetch"]') && !document.querySelector('[data-testid="head-fetch"]').disabled`, 15000);
 await t.until(`document.querySelector('[data-focus="commit-subject"]')`, 15000);
-await sleep(800);
+// o último commit (que a caixa "Emendar" carrega) chega depois do status: espera o histórico curto do formulário ficar pronto
+await t.until(`document.querySelector('[data-testid="amend-toggle"]') && !document.querySelector('[data-testid="amend-toggle"]').disabled`, 15000);
+await sleep(2500);
 
 const subject = () => t.ev(`document.querySelector('[data-focus="commit-subject"]').value`);
 const setSubject = (v) => t.ev(`(() => { const i = document.querySelector('[data-focus="commit-subject"]'); i.value = ${lit(v)}; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
@@ -74,7 +76,7 @@ t.check('a caixa desmarca sozinha depois de emendar', (await t.ev(`document.quer
 // --- incluindo o que está no stage ----------------------------------------------------------------------------------------------------
 writeFileSync(join(repo, 'esquecido.txt'), 'esqueci\n');
 git(repo, 'add', 'esquecido.txt');
-await t.ev(`[...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Recarregar')?.click()`);
+await reloadRepo(t);
 await sleep(1500);
 await toggle();
 b = await submit();
@@ -90,7 +92,7 @@ const remote = join(root, 'remote.git');
 git(root, 'init', '--bare', '-b', 'main', remote);
 git(repo, 'remote', 'add', 'origin', remote);
 git(repo, 'push', '-q', '-u', 'origin', 'main');
-await t.ev(`[...document.querySelectorAll('button')].find((x) => x.textContent.trim() === 'Recarregar')?.click()`);
+await reloadRepo(t);
 await sleep(1500);
 await toggle();
 await t.until(`document.querySelector('[data-testid="amend-pushed"]')`, 8000);

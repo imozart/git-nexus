@@ -133,7 +133,8 @@ await t.ev(`document.querySelector('.core__pane:not([style*="display: none"]) [d
 await sleep(800);
 const graph = await band();
 const graphH = await t.ev(`Math.round(document.querySelector('.core__pane:not([style*="display: none"]) .gv__head').getBoundingClientRect().height)`);
-t.check('a 1280 px, Staging e Grafo continuam na faixa larga, numa linha só (a barra da esquerda não tira espaço útil)', staging.head === 'wide' && [...staging.bands, ...graph.bands].every((b) => b.endsWith(':wide')) && graphH <= 50, { staging, graph, graphH });
+// a barra do Grafo pode ficar compacta (só ícones nos dois últimos botões): a barra lateral do repositório (#411) ocupa ~230 px; o que não pode é quebrar a linha
+t.check('a 1280 px, o cabeçalho fica largo e Staging e Grafo numa linha só, sem transbordar', staging.head === 'wide' && [...staging.bands, ...graph.bands].every((b) => b === 'gv__head:compact' || b.endsWith(':wide')) && graphH <= 50 && staging.sb <= 0 && graph.sb <= 0, { staging, graph, graphH });
 t.check('a 1280 px, nem a faixa do alto nem a barra de status transbordam', staging.top <= 0 && staging.sb <= 0 && graph.top <= 0, { staging, graph });
 await t.shot('moldura-1280');
 

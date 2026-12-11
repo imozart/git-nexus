@@ -52,7 +52,7 @@ const typeKeys = async (text) => {
 };
 
 // ---- abrir por Ctrl+F; o foco volta para onde estava ao fechar -----------------------------------------------------------------------------------
-await q(`const b = document.querySelector('.rv__btns button'); b.focus(); window.__opener = b.textContent.trim(); return true`);
+await q(`const b = document.querySelector('[data-testid="head-fetch"]'); b.focus(); window.__opener = b.textContent.trim(); return true`);
 await t.key('f', 2);
 t.check('Ctrl+F abre a janela de pesquisa', !!(await t.until(`document.querySelector(${lit(W)})`, 8000)));
 await sleep(300);

@@ -73,13 +73,33 @@ Um conflito criado **fora** do app (no terminal) é detectado ao **recarregar** 
 
 ### O cabeçalho do repositório
 
-Em cima da tela do repositório ficam, à esquerda, a **identidade** (nome, branch, sincronização e a marca WSL2) e, à direita, as **ações**: **Recarregar** (`F5`), **Terminal**, **Editor**, **Copiar caminho** e **Abrir a pasta** (no gerenciador de arquivos do sistema). Abaixo, numa linha própria, o **caminho completo** do repositório: quando não cabe, o app corta o **começo** (o fim é o que identifica o repositório), o tooltip mostra o caminho inteiro e **clicar nele copia** ("Caminho copiado" é anunciado ao leitor de tela). As ações também estão na paleta (**Copiar o caminho do repositório**, **Abrir a pasta do repositório**).
+Em cima da aba do repositório, comum ao Staging, ao Grafo e às Ferramentas, fica uma linha só. À esquerda: o **nome** do repositório (o caminho completo está na dica, e **clicar no nome copia o caminho**; "Caminho copiado" é anunciado ao leitor de tela), o **seletor de branch**, o botão de **sincronização** (↑↓ em relação ao remoto), o **selo do PR** e a marca WSL2. À direita, as ações com ícone e texto: **Pull** (traz os commits do remoto, só avançando), **Push**, **Fetch** (busca o que há de novo, sem mexer nos seus arquivos) e **Stash** (guarda todas as alterações, inclusive os arquivos novos). Depois vêm **Terminal**, **Editor** e o **⋯ Mais ações**, que tem **Recarregar** (`F5`), **Copiar caminho** e **Abrir a pasta** (no gerenciador de arquivos do sistema). As ações também estão na paleta (**Copiar o caminho do repositório**, **Abrir a pasta do repositório**).
 
-Em janela estreita o cabeçalho se adapta sem quebrar: abaixo de **1100 px** os botões ficam só com o ícone (o nome continua no tooltip e no leitor de tela) e abaixo de **800 px** viram o botão **Mais ações**.
+Em janela estreita o cabeçalho se adapta sem quebrar: abaixo de **1100 px** os botões ficam só com o ícone (o nome continua no tooltip e no leitor de tela) e abaixo de **800 px** Pull, Push, Fetch e Stash vão para o **⋯ Mais ações**. Um nome de repositório comprido é cortado com reticências e aparece inteiro na dica.
 
-![O cabeçalho do repositório: identidade, ações e o caminho completo](media/interface/cabecalho-1500.png)
+![O cabeçalho do repositório numa linha: nome, branch, sincronização e as ações](media/interface/cabecalho-1500.png)
 
 ![Em janela estreita, o menu "Mais ações"](media/interface/cabecalho-760.png)
+
+### A barra lateral do repositório
+
+À esquerda das telas do repositório fica uma barra com **Locais**, **Remotas**, **Pull requests** (com uma conta do GitHub ou do GitLab conectada), **Tags**, **Stashes** e **Worktrees**, cada uma com a contagem. O **Filtrar** do topo vale em todas as seções ao mesmo tempo. Clicar no título de uma seção a recolhe.
+
+| Para… | faça |
+|---|---|
+| trocar de branch | clique nela. Se houver alterações na pasta, o app pergunta antes (elas vão junto; se der conflito, o Git não troca e nada se perde). Numa **remota**, cria a local que a acompanha |
+| comparar, fazer merge, rebase, renomear ou apagar | botão direito na branch (ou **Shift+F10** com o foco nela): *Comparar com a atual*, *Merge na branch atual…*, *Rebase da atual sobre esta…*, *Renomear…* e *Apagar…*, com as mesmas confirmações do seletor de branch |
+| ver uma tag | clique nela: abre o commit no **Grafo** |
+| ver um stash | clique nele: abre **Ferramentas › Stash** |
+| abrir um worktree | clique nele: a pasta abre numa aba |
+| dobrar a barra | o botão ao lado do filtro. Dobrada, ficam só os ícones de cada seção com a contagem; um ícone abre a barra naquela seção |
+| mudar a largura | arraste a borda direita (ou, com o foco nela, as **setas**; **Shift** anda mais; duplo clique volta ao padrão) |
+
+A barra lembra se está dobrada e a largura. Abaixo de uns **1240 px de janela** ela fica só com os ícones, para sobrar espaço ao diff, sem mudar o que você escolheu: o botão de abrir mostra a barra inteira enquanto precisar. Abaixo de uns **960 px** ela sai da tela (as branches continuam no seletor do cabeçalho), e na tela de **conflitos** também, porque resolver pede a largura toda.
+
+**Teclado:** a lista é um ponto só no **Tab** (volta à última linha usada); **↑ ↓**, **Home** e **End** andam pelas linhas de todas as seções e **Enter** faz a ação da linha.
+
+![A barra lateral do repositório](media/interface/repo-lateral.png)
 
 ### PR e CI do branch atual
 
@@ -482,13 +502,15 @@ Tema claro: [lista](media/interface/grafo-lista-1500-claro.png). Escuro: [800 px
 
 No cabeçalho do repositório, a branch atual é um botão (ícone de branch, nome e seta). Clicar abre o painel:
 
-- **Busca** nas branches **locais e remotas**: digite parte do nome (o trecho encontrado fica realçado) e as seções se abrem sozinhas. Esc ou clique fora fecham.
-- **Ações:** *Atualizar a branch atual* (busca do remoto e atualiza só por fast-forward, guardando e devolvendo as suas alterações locais), *Nova branch…* e *Ir para tag ou commit…* (deixa o HEAD desanexado). Duas caixas: *Só desatualizadas* (mostra só as branches locais atrás do remoto, divergidas ou com a remota apagada; funciona junto da pesquisa) e *Buscar automaticamente* (veja abaixo).
-- **Listas:** *Recentes* (as últimas branches em que você esteve, pelo reflog), *Locais* e *Remotas* (agrupadas por remoto). Cada linha local mostra o mesmo indicador de sincronização do cabeçalho; a atual vem marcada.
-- **Menu de cada branch** (clique na linha, ou → no teclado; duplo clique ou Enter faz o checkout): *Trocar para esta branch* (numa remota, cria a branch local que a acompanha), *Nova branch a partir dela…*, *Merge dela na atual*, *Rebase da atual sobre ela* (pede confirmação, porque reescreve o histórico), *Pull na atual com rebase ou com merge* (branches remotas) e *Excluir* (só branch local; se ela tiver commits que não estão em nenhuma outra, pede uma segunda confirmação).
+- **Busca** no topo, nas branches **locais e remotas**: digite parte do nome (o trecho encontrado fica realçado) e as seções se abrem sozinhas. Esc ou clique fora fecham.
+- **Ações:** *Atualizar a branch atual* (busca do remoto e atualiza só por fast-forward, guardando e devolvendo as suas alterações locais) e *Ir para tag ou commit…* (deixa o HEAD desanexado). No **rodapé**: *Nova branch…* e *Limpar mergeadas…*. Duas caixas: *Só desatualizadas* (mostra só as branches locais atrás do remoto, divergidas ou com a remota apagada; funciona junto da pesquisa) e *Buscar automaticamente* (veja abaixo).
+- **Listas:** *Recentes* (as últimas branches em que você esteve, pelo reflog), *Locais* e *Remotas* (agrupadas por remoto). Cada linha local mostra o mesmo indicador de sincronização do cabeçalho e, à direita, há quanto tempo foi o último commit; a atual vem marcada como **atual**. Com o mouse por cima de uma linha aparecem **Trocar** e **⋯** (o menu da branch); pelo teclado, Enter troca e → abre o menu.
+- **Menu de cada branch** (clique na linha, ou → no teclado; duplo clique ou Enter faz o checkout): *Trocar para esta branch* (numa remota, cria a branch local que a acompanha), *Nova branch a partir dela…*, *Merge dela na atual*, *Rebase da atual sobre ela* (pede confirmação, porque reescreve o histórico), *Pull na atual com rebase ou com merge* (branches remotas) e *Excluir* (só branch local; se ela tiver commits que não estão em nenhuma outra, pede uma segunda confirmação). Numa branch local há também *Renomear…*.
 - **Nova branch a partir da mais recente:** por padrão o diálogo cria a partir de **origin/main (ou a branch principal do remoto) depois de buscá-la**, isto é, da versão mais recente do remoto, e não da cópia local que pode estar velha. Se não houver rede, usa a última cópia local e avisa. Também dá criar a partir da branch atual ou de qualquer outra, e escolher se quer trocar para a nova. A nova branch **não passa a acompanhar a `main`** (um pull nela não traria a main).
 - **Conflitos:** se um merge, rebase ou pull parar por conflitos, o app não mostra erro: a operação fica em andamento e leva você à tela de conflitos (o rebase tem a faixa própria no topo).
 - Se houver alterações locais que seriam sobrescritas, a troca é recusada com a explicação (faça commit ou guarde com stash antes).
+
+![O seletor de branch: busca no topo, as ações na linha e o rodapé](media/interface/seletor-de-branch.png)
 
 ### Previsão de conflito
 

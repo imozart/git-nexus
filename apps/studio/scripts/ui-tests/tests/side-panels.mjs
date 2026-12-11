@@ -7,7 +7,7 @@ const OUT = process.argv[2];
 const report = {};
 process.on('exit', () => console.log(JSON.stringify(report, null, 2)));
 const t = await connect(OUT, report);
-await t.ev(`localStorage.setItem('gitnexus.locale', 'pt-BR'); localStorage.removeItem('gitnexus.showFilesPanel'); localStorage.removeItem('gitnexus.showCommitPanel')`);
+await t.ev(`localStorage.setItem('gitnexus.locale', 'pt-BR'); localStorage.removeItem('gitnexus.showFilesPanel'); localStorage.removeItem('gitnexus.showCommitPanel'); localStorage.setItem('gitnexus.repoSidebar', JSON.stringify({ collapsed: true }))`); // a barra lateral do repositório (#411) dobrada: as larguras medidas aqui são as do Staging
 const root = tmpRoot('gn-strip-');
 const repo = mkRepo(root, 'striprepo');
 writeFileSync(join(repo, 'a.txt'), 'um\ndois\n');
