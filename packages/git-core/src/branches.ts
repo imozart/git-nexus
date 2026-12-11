@@ -253,15 +253,15 @@ export async function createBranch(repoPath: string, input: CreateBranchInput): 
 export async function renameBranch(repoPath: string, from: string, to: string): Promise<BranchActionResult> {
   assertRef(from);
   const name = to.trim();
-  if (!name) return { ok: false, message: tm('Informe o nome novo.', 'Enter the new name.') };
-  if (name === from) return { ok: false, message: tm('O nome novo é igual ao atual.', 'The new name is the same as the current one.') };
+  if (!name) return { ok: false, message: tm('branch.rename.empty') };
+  if (name === from) return { ok: false, message: tm('branch.rename.same') };
   const valid = await runGit(repoPath, ['check-ref-format', '--branch', name], { check: false });
-  if (valid.code !== 0 || !isSafeRef(name)) return { ok: false, message: tm(`'${name}' não é um nome de branch válido.`, `'${name}' is not a valid branch name.`) };
-  if (!(await hasLocal(repoPath, from))) return { ok: false, message: tm(`Não encontrei a branch '${from}'.`, `Could not find the branch '${from}'.`) };
-  if (await hasLocal(repoPath, name)) return { ok: false, message: tm(`Já existe uma branch chamada '${name}'.`, `A branch named '${name}' already exists.`) };
+  if (valid.code !== 0 || !isSafeRef(name)) return { ok: false, message: tm('branch.rename.invalid', { name }) };
+  if (!(await hasLocal(repoPath, from))) return { ok: false, message: tm('branch.rename.missing', { name: from }) };
+  if (await hasLocal(repoPath, name)) return { ok: false, message: tm('branch.rename.exists', { name }) };
   const r = await runGit(repoPath, ['branch', '-m', from, name], { check: false });
-  if (r.code !== 0) return { ok: false, message: explain(r.stderr + r.stdout, tm('Não foi possível renomear.', 'Could not rename.')) };
-  return { ok: true, message: tm(`Branch '${from}' renomeada para '${name}'.`, `Branch '${from}' renamed to '${name}'.`) };
+  if (r.code !== 0) return { ok: false, message: explain(r.stderr + r.stdout, tm('branch.rename.failed')) };
+  return { ok: true, message: tm('branch.rename.done', { from, name }) };
 }
 
 /** Exclui uma branch LOCAL (a atual não). Se tiver commits que não estão em outra branch, pede confirmação extra (`needsForce`). */
