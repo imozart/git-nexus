@@ -1,5 +1,5 @@
 // Abrir um repositório com o Log do Git já aberto (#373): não dá erro, e a lista abre rolada até o fim.
-import { connect, lit, mkRepo, sleep, tmpRoot } from '../lib.mjs';
+import { connect, lit, mkRepo, repoPathOf, sleep, tmpRoot } from '../lib.mjs';
 
 const OUT = process.argv[2];
 const report = {};
@@ -12,7 +12,7 @@ await t.openRepo(repo, 'aberto');
 await t.until(`document.querySelector('.log__body')`, 15000);
 t.check('o painel já abre aberto', (await t.count('.log__body')) === 1);
 // comandos suficientes para a lista passar da altura do painel
-const tabRepo = await t.text('.rv__path');
+const tabRepo = await repoPathOf(t);
 for (let i = 0; i < 4; i++) await t.ev(`Promise.all(Array.from({ length: 10 }, () => window.gitNexus.getGitStatus(${lit(tabRepo)})))`);
 await t.until(`document.querySelectorAll('.log__row').length > 30`, 15000);
 await sleep(500);

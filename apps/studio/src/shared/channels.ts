@@ -191,6 +191,7 @@ export const WORKER_METHODS = [
   'checkoutRevision',
   'createBranch',
   'deleteBranch',
+  'renameBranch',
   'mergeBranch',
   'rebaseOntoBranch',
   'pullBranch',

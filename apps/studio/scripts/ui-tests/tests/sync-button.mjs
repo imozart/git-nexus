@@ -3,7 +3,7 @@
 // devolve alterações locais e, enquanto a operação roda, o botão fica ocupado com uma barra de andamento. Git de verdade, com remoto local.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { connect, git, mkRepo, sleep, tmpRoot, lit } from '../lib.mjs';
+import { connect, git, lit, mkRepo, reloadRepo, repoPathOf, sleep, tmpRoot } from '../lib.mjs';
 
 const OUT = process.argv[2];
 const report = {};
@@ -37,8 +37,8 @@ const pushOther = (file, msg) => {
 
 await t.until(`document.querySelector('.conn__bar')`, 15000);
 await t.openRepo(repo, 'sbrepo');
-await t.until(`document.querySelector('[data-testid="sync-main"]') && document.querySelector('.rv__path')`, 15000);
-const repoPath = await t.ev(`document.querySelector('.rv__path').textContent.trim()`);
+await t.until(`document.querySelector('[data-testid="sync-main"]') && document.querySelector('[data-testid="repo-path"]')`, 15000);
+const repoPath = await repoPathOf(t);
 // o andamento do git chega por onGitProgress, assinado na primeira operação: aqui a ponte é trocada ANTES dela para o teste enviar porcentagens
 await t.ev(`(() => { window.__progressCb = null; window.gitNexus.onGitProgress = (cb) => { window.__progressCb = cb; return () => {}; }; return true; })()`);
 
@@ -47,14 +47,14 @@ const tone = () => t.ev(`[...document.querySelector('[data-testid="sync-main"]')
 const disabled = () => t.ev(`document.querySelector('[data-testid="sync-main"]').disabled`);
 const notice = () => t.text('.rv__notice');
 const reload = async () => {
-  await t.ev(`document.querySelector('.rv__btns button').click()`);
+  await reloadRepo(t);
   await sleep(600);
 };
 const waitLabel = (label, ms = 10000) => t.until(`document.querySelector('[data-testid="sync-main"]')?.textContent.trim() === ${lit(label)}`, ms);
 const click = (id) => t.ev(`document.querySelector('[data-testid="${id}"]').click()`);
 /** O app relê o repositório (status, resumo) depois de cada operação; mexer no repositório por fora nesse meio tempo esbarra no `index.lock`. */
 const settled = async () => {
-  await t.until(`!document.querySelector('.rv__btns button').disabled && !document.querySelector('[data-testid="sync-progress"]')`, 10000);
+  await t.until(`!document.querySelector('[data-testid="head-fetch"]').disabled && !document.querySelector('[data-testid="sync-progress"]')`, 10000);
   await sleep(1200);
 };
 const openPanel = async () => {
@@ -63,8 +63,12 @@ const openPanel = async () => {
   await t.until(`!document.querySelector('.ss__muted')?.textContent.includes('Carregando')`, 8000);
 };
 
-// --- o botão antigo "Atualizar" (só relê o status) agora se chama "Recarregar" ------------------------------------------------------------
-t.check('o botão que só relê o status local se chama "Recarregar"', (await t.ev(`document.querySelector('.rv__btns button').textContent.trim()`)) === 'Recarregar');
+// --- o que só relê o status local se chama "Recarregar" e mora no menu "Mais ações" (#411) --------------------------------------------------
+await t.ev(`document.querySelector('[data-testid="more-actions"]').click()`);
+await t.until(`document.querySelector('[role="menu"]')`, 4000);
+t.check('o que só relê o status local se chama "Recarregar" (menu "Mais ações")', (await t.ev(`[...document.querySelectorAll('[role="menu"] [role="menuitem"], [role="menu"] button')].some((b) => b.textContent.trim() === 'Recarregar')`)) === true);
+await t.key('Escape');
+await sleep(200);
 
 // --- em dia: Buscar origin ------------------------------------------------------------------------------------------------------------------
 await waitLabel('Buscar origin');

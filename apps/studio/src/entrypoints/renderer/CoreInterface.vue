@@ -23,6 +23,7 @@ import FrameMenus from './components/FrameMenus.vue';
 import StatusBar from './components/StatusBar.vue';
 import TeamPicker from './components/TeamPicker.vue';
 import RepoOperationBar from './components/RepoOperationBar.vue';
+import RepoSidebar from './components/RepoSidebar.vue';
 import TipNote from './components/TipNote.vue';
 import RepoView from './views/RepoView.vue';
 import GraphView from './views/GraphView.vue';
@@ -170,12 +171,18 @@ const tabs = computed<GnTab[]>(() =>
         <TeamsView v-else-if="t.kind === 'teams'" />
         <!-- uma aba por repositório: o seletor troca a visão e cada visão só monta na primeira visita (depois guarda o estado) -->
         <div v-else-if="t.repo" class="core__repo">
+          <!-- o cabeçalho do repositório (#411): comum às visões, acima delas. Quem o desenha é a RepoView (dona do estado da branch), por Teleport -->
+          <div class="core__rhead" :data-rvh="t.repo.id" />
           <RepoViewSwitch :repo="t.repo" :view="t.view ?? 'repo'" :conflicts="ws.ops[t.repo.id]?.conflicts ?? 0" :with-conflicts="ws.hasConflictView(t.repo.id)" @select="ws.open($event, t.repo)" />
           <RepoOperationBar :repo="t.repo" :view="t.view ?? 'repo'" />
           <TipNote :repo="t.repo" />
           <!-- sem mode="out-in": as duas visões se cruzam, o grafo não espera a outra sair. v-show: rolagem e estado continuam; a primeira visão da aba não anima -->
+          <div class="core__body">
+          <!-- branches, tags, stashes e worktrees sempre à vista, ao lado de todas as visões (#411) -->
+          <RepoSidebar :repo="t.repo" />
           <div class="core__views">
-            <Transition v-if="t.visited?.includes('repo')" name="gn-view" :appear="(t.visited?.length ?? 0) > 1">
+            <!-- a visão de alterações monta sempre: o cabeçalho comum (#411) mora nela -->
+            <Transition name="gn-view" :appear="(t.visited?.length ?? 0) > 1 && !!t.visited?.includes('repo')">
               <div v-show="t.view === 'repo'" :id="`rvp-${t.repo.id}-repo`" class="core__view" role="tabpanel" :aria-labelledby="`rvt-${t.repo.id}-repo`"><RepoView :repo="t.repo" /></div>
             </Transition>
             <Transition v-if="t.visited?.includes('graph')" name="gn-view" :appear="(t.visited?.length ?? 0) > 1">
@@ -187,6 +194,7 @@ const tabs = computed<GnTab[]>(() =>
             <Transition v-if="t.visited?.includes('merge')" name="gn-view" :appear="(t.visited?.length ?? 0) > 1">
               <div v-show="t.view === 'merge'" :id="`rvp-${t.repo.id}-merge`" class="core__view" role="tabpanel" :aria-labelledby="`rvt-${t.repo.id}-merge`"><MergeView :repo="t.repo" /></div>
             </Transition>
+          </div>
           </div>
         </div>
       </section>
@@ -222,7 +230,8 @@ const tabs = computed<GnTab[]>(() =>
   &__live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   &__pane { height: 100%; overflow: auto; }
   &__repo { display: flex; flex-direction: column; height: 100%; }
-  &__views { position: relative; flex: 1; min-height: 0; overflow: hidden; }
+  &__body { display: flex; flex: 1; min-height: 0; }
+  &__views { position: relative; flex: 1; min-width: 0; min-height: 0; overflow: hidden; }
   &__view { height: 100%; overflow: auto; }
   &__file { min-width: 0; max-width: 40%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   &__encwarn { color: var(--gn-warn); }

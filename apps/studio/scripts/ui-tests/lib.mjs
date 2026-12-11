@@ -244,3 +244,13 @@ export async function connect(OUT, results) {
     },
   };
 }
+
+/** Recarrega o status do repositório aberto pelo menu "Mais ações" do cabeçalho (o botão Recarregar saiu da barra na #411; F5 também recarrega). */
+export async function reloadRepo(t) {
+  const P = '.core__pane:not([style*="display: none"]) ';
+  await t.ev(`document.querySelector(${lit(P + '[data-testid="more-actions"]')}).click()`);
+  await t.until(`document.querySelector('[role="menu"]')`, 4000);
+  await t.ev(`[...document.querySelectorAll('[role="menu"] [role="menuitem"], [role="menu"] button')].find((b) => b.textContent.trim() === 'Recarregar').click()`);
+}
+/** O caminho do repositório aberto (fica na dica do nome, no cabeçalho). */
+export const repoPathOf = (t, ms = 15000) => t.until(`document.querySelector('.core__pane:not([style*="display: none"]) [data-testid="repo-path"]')?.dataset.tooltip`, ms);

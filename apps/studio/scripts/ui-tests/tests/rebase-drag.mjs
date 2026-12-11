@@ -25,7 +25,7 @@ commit('d.txt', 'chore: quarto');
 
 await t.until(`document.querySelector('.conn__bar')`, 20000);
 await t.openRepo(repo, 'rbdrepo');
-await t.until(`document.querySelector('[data-testid="sync-main"], .rv__path')`, 20000);
+await t.until(`document.querySelector('[data-testid="sync-main"], [data-testid="repo-path"]')`, 20000);
 await sleep(600);
 
 // Rebase interativo pela paleta (o que a pessoa faz com Ctrl+K)

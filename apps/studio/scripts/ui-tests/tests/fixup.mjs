@@ -3,7 +3,7 @@
 // (o fixup some e a mudança entra no commit certo); amend! troca a mensagem; commit enviado pede confirmação; a paleta abre o modo fixup.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { connect, git, mkRepo, sleep, tmpRoot, lit } from '../lib.mjs';
+import { connect, git, lit, mkRepo, reloadRepo, sleep, tmpRoot } from '../lib.mjs';
 
 const OUT = process.argv[2];
 const report = {};
@@ -118,9 +118,7 @@ t.check('juntou o amend!: A tem a mensagem nova', JSON.stringify(subjects()) ===
 edit(1, 1, 'na base');
 git(repo, 'add', 'f.txt');
 await t.ev(`${tid('fixup-kind-fixup')}.click()`);
-const reloadBtn = `[...document.querySelectorAll(${lit(P + '[data-testid="repo-actions"] button')})].find((x) => (x.getAttribute('aria-label') ?? '').startsWith('Recarregar'))`;
-await t.until(`!${reloadBtn}.disabled`, 15000);
-await t.ev(`${reloadBtn}.click()`);
+await reloadRepo(t);
 await t.until(`![...document.querySelectorAll(${lit(P + '.cf small')})].some((x) => /Faça stage/.test(x.textContent))`, 15000);
 await t.until(`${tid('fixup-all')}`, 10000);
 await t.ev(`${tid('fixup-all')}.click()`);

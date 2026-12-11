@@ -2098,6 +2098,8 @@ export interface GitNexusApi extends GitNexusIPC {
   checkoutRevision(repoPath: string, rev: string): Promise<BranchActionResult>;
   createBranch(repoPath: string, input: CreateBranchInput): Promise<BranchActionResult>;
   deleteBranch(repoPath: string, name: string, force?: boolean): Promise<BranchActionResult>;
+  /** `git branch -m <de> <para>` numa branch local (#411). */
+  renameBranch(repoPath: string, from: string, to: string): Promise<BranchActionResult>;
   mergeBranch(repoPath: string, ref: string): Promise<BranchActionResult>;
   rebaseOntoBranch(repoPath: string, ref: string): Promise<BranchActionResult>;
   pullBranch(repoPath: string, remoteRef: string, mode: PullMode): Promise<BranchActionResult>;

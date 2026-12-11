@@ -463,7 +463,34 @@ async function openRepoFolder(): Promise<void> {
   if (err) error.value = err;
 }
 const more = ref<{ x: number; y: number } | null>(null);
+/** Os botões de sincronizar do cabeçalho ficam desligados enquanto o SyncButton trabalha (um por vez). */
+const syncBusy = computed(() => !!syncBtn.value?.busy);
+/** "Stash" do cabeçalho: guarda todas as alterações (com os arquivos novos), avisa e as telas do repositório leem de novo. */
+const stashing = ref(false);
+async function quickStash(): Promise<void> {
+  if (stashing.value) return;
+  stashing.value = true;
+  try {
+    const e = await api.createStash(props.repo.path, { message: '', includeUntracked: true, keepIndex: false });
+    showNotice(t('stash.savedAs', { name: e.message }));
+    await onBranchChanged();
+  } catch (err) {
+    showNotice(errMsg(err));
+  } finally {
+    stashing.value = false;
+  }
+}
 const moreItems = computed<MenuItem[]>(() => [
+  // abaixo de 800 px as ações do cabeçalho moram aqui
+  ...(headBand.value === 'narrow'
+    ? [
+        { id: 'pull', label: t('rv.pull'), disabled: !sync.value?.upstream || syncBusy.value },
+        { id: 'push', label: t('rv.push'), disabled: syncBusy.value || !branch.value },
+        { id: 'fetch', label: t('rv.fetch'), disabled: syncBusy.value },
+        { id: 'stash', label: t('rv.stash'), disabled: !entries.value.length || stashing.value },
+        { id: 'sep-sync', separator: true } as MenuItem,
+      ]
+    : []),
   { id: 'refresh', label: t('rv.refresh') },
   { id: 'terminal', label: t('rv.terminal') },
   { id: 'editor', label: t('rv.editor') },
@@ -476,7 +503,11 @@ function openMore(ev: MouseEvent): void {
 }
 function onMore(id: string): void {
   more.value = null;
-  if (id === 'refresh') void refresh();
+  if (id === 'pull') void syncBtn.value?.doUpdate('ff');
+  else if (id === 'push') void syncBtn.value?.doPush();
+  else if (id === 'fetch') void syncBtn.value?.doFetch();
+  else if (id === 'stash') void quickStash();
+  else if (id === 'refresh') void refresh();
   else if (id === 'terminal' || id === 'editor') void openTool(id);
   else if (id === 'copy') void copyRepoPath();
   else if (id === 'folder') void openRepoFolder();
@@ -729,32 +760,31 @@ watch(() => ws.versions[props.repo.id], () => void refresh());
 
 <template>
   <div ref="rootEl" class="rv">
+    <Teleport defer :to="`[data-rvh='${repo.id}']`">
     <header ref="headEl" class="rv__head" :data-band="headBand">
       <div class="rv__top">
         <div class="rv__id">
-          <strong>{{ repo.name }}</strong>
+          <!-- o nome copia o caminho (que está na dica): o cabeçalho é uma linha só -->
+          <GnButton variant="ghost" size="sm" class="rv__name" data-testid="repo-path" :aria-label="t('rv.pathCopyAria', { path: repo.path })" @click="copyRepoPath">
+            <strong>{{ repo.name }}</strong><GnTooltip :text="repo.path" />
+          </GnButton>
+          <span class="rv__copied" role="status" data-testid="path-copied"><Transition name="gn-list"><span v-if="pathCopied" class="rv__copiedtxt">{{ t('rv.pathCopied') }}</span></Transition></span>
           <BranchPicker :repo="repo" :branch="branch" :sync="sync" :base="base" @changed="onBranchChanged" @notice="showNotice($event)" @conflict="onBranchConflict" />
           <SyncButton ref="syncBtn" :repo="repo" :sync="sync" :base="base" @changed="onBranchChanged" @notice="showNotice($event)" @conflict="onBranchConflict" />
           <PrBadge ref="prBadge" :repo="repo" :branch="branch" />
           <GnBadge v-if="repo.isWsl">WSL2</GnBadge>
         </div>
-        <!-- ações do repositório: ícone + texto (o texto some visualmente abaixo de 1100 px e o grupo vira o menu "mais" abaixo de 800 px) -->
+        <!-- ações do repositório: ícone + texto (o texto some abaixo de 1100 px; abaixo de 800 px o grupo vai para o menu "mais") -->
         <div class="rv__btns" role="toolbar" :aria-label="t('rv.actions')" data-testid="repo-actions">
-          <GnButton size="sm" :disabled="loading" :aria-label="t('rv.refresh')" @click="refresh()"><GnIcon name="refresh" /><span class="rv__lbl">{{ t('rv.refresh') }}</span><GnTooltip :text="t('rv.refreshTip')" /></GnButton>
-          <GnButton size="sm" variant="ghost" data-testid="open-terminal" :aria-label="t('rv.terminal')" @click="openTool('terminal')"><GnIcon name="terminal" /><span class="rv__lbl">{{ t('rv.terminal') }}</span><GnTooltip :text="t('rv.terminalTip')" /></GnButton>
-          <GnButton size="sm" variant="ghost" data-testid="open-editor" :aria-label="t('rv.editor')" @click="openTool('editor')"><GnIcon name="code" /><span class="rv__lbl">{{ t('rv.editor') }}</span><GnTooltip :text="t('rv.editorTip')" /></GnButton>
+          <GnButton size="sm" variant="ghost" :disabled="!sync?.upstream || !!syncBusy" :aria-label="t('rv.pull')" data-testid="head-pull" @click="syncBtn?.doUpdate('ff')"><GnIcon name="pull" /><span class="rv__lbl">{{ t('rv.pull') }}</span><GnTooltip :text="t('rv.pullTip')" /></GnButton>
+          <GnButton size="sm" variant="ghost" :disabled="!!syncBusy || !branch" :aria-label="t('rv.push')" data-testid="head-push" @click="syncBtn?.doPush()"><GnIcon name="push" /><span class="rv__lbl">{{ t('rv.push') }}</span><GnTooltip :text="t('rv.pushTip')" /></GnButton>
+          <GnButton size="sm" variant="ghost" :disabled="!!syncBusy" :aria-label="t('rv.fetch')" data-testid="head-fetch" @click="syncBtn?.doFetch()"><GnIcon name="refresh" /><span class="rv__lbl">{{ t('rv.fetch') }}</span><GnTooltip :text="t('rv.fetchTip')" /></GnButton>
+          <GnButton size="sm" variant="ghost" :disabled="!entries.length || stashing" :aria-label="t('rv.stash')" data-testid="head-stash" @click="quickStash"><GnIcon name="stash" /><span class="rv__lbl">{{ t('rv.stash') }}</span><GnTooltip :text="t('rv.stashTip')" /></GnButton>
           <span class="rv__sep" aria-hidden="true" />
-          <GnIconButton icon="copy" :label="t('rv.copyPath')" data-testid="copy-path" @click="copyRepoPath" />
-          <GnIconButton icon="folder" :label="t('rv.openFolder')" data-testid="open-folder" @click="openRepoFolder" />
+          <GnIconButton icon="terminal" :label="t('rv.terminal')" :title="t('rv.terminalTip')" data-testid="open-terminal" @click="openTool('terminal')" />
+          <GnIconButton icon="code" :label="t('rv.editor')" :title="t('rv.editorTip')" data-testid="open-editor" @click="openTool('editor')" />
         </div>
         <GnIconButton class="rv__more" icon="more" :label="t('rv.moreActions')" aria-haspopup="menu" data-testid="more-actions" @click="openMore" />
-      </div>
-      <!-- o caminho inteiro, cortado no COMEÇO quando não cabe (o fim identifica o repositório); clicar copia -->
-      <div class="rv__pathbar">
-        <GnButton variant="ghost" size="sm" class="rv__path" data-testid="repo-path" :aria-label="t('rv.pathCopyAria', { path: repo.path })" @click="copyRepoPath">
-          <span class="rv__pathtxt"><bdi>{{ repo.path }}</bdi></span><GnTooltip :text="repo.path" />
-        </GnButton>
-        <span class="rv__copied" role="status" data-testid="path-copied"><Transition name="gn-list"><span v-if="pathCopied" class="rv__copiedtxt">{{ t('rv.pathCopied') }}</span></Transition></span>
       </div>
     </header>
 
@@ -767,6 +797,7 @@ watch(() => ws.versions[props.repo.id], () => void refresh());
         <GnIconButton icon="x" :label="t('home.close')" @click="closeNotice(n.id)" />
       </div>
     </TransitionGroup>
+    </Teleport>
 
     <div class="rv__main">
       <ToolStripe side="left" :items="leftStripe" @toggle="onStripe" />
@@ -870,26 +901,28 @@ watch(() => ws.versions[props.repo.id], () => void refresh());
   display: flex;
   flex-direction: column;
   height: 100%;
-  &__head { display: flex; flex-direction: column; gap: 2px; padding: 8px 14px 4px; border-bottom: 1px solid var(--gn-border); }
-  &__top { display: flex; align-items: center; gap: 6px 12px; min-width: 0; min-height: 26px; } // a altura com o botão de sincronizar, que só chega depois da leitura
+  // cabeçalho comum às visões (#411): uma linha só, acima das abas
+  &__head { display: flex; flex-direction: column; padding: 8px 14px; border-bottom: 1px solid var(--gn-border); background: var(--gn-bg); }
+  &__top { display: flex; align-items: center; gap: 6px 12px; min-width: 0; min-height: 28px; } // a altura com o botão de sincronizar, que só chega depois da leitura
   &__id {
     display: flex; align-items: center; gap: 8px; min-width: 0; flex: 1 1 380px;
-    // na janela mínima o que não cabe é a branch (reticências) e o caminho; o nome do repositório, o botão de sincronização e a marca WSL2 ficam inteiros
-    > strong, > :deep(.gn-badge) { flex-shrink: 0; }
+    // na janela mínima o que não cabe é cortado com reticências (a branch e um nome de repositório comprido, que fica inteiro na dica); o botão de
+    // sincronização e a marca WSL2 ficam inteiros
+    > :deep(.gn-badge) { flex-shrink: 0; }
     > :deep(.ss) { flex-shrink: 0; }
   }
-  &__btns { display: flex; align-items: center; gap: 6px; flex-shrink: 0; margin-left: auto; }
-  &__sep { width: 1px; height: 18px; margin: 0 2px; background: var(--gn-border); }
-  &__more { display: none; margin-left: auto; }
-  &__pathbar { display: flex; align-items: center; gap: 10px; min-width: 0; }
-  // caminho: corta o começo (direção da direita para a esquerda só no contêiner; o texto interno segue a própria direção, então "C:\\Users" não embaralha)
-  &__path.gn-btn { min-width: 0; max-width: 100%; justify-content: flex-start; padding: 0 4px; height: 20px; font-family: var(--gn-mono); font-size: 11px; font-weight: 400; color: var(--gn-muted); }
-  &__pathtxt { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; bdi { unicode-bidi: plaintext; } }
-  &__copied { font-size: 11px; color: var(--gn-success); min-height: 1em; }
+  // o nome é um botão que copia o caminho; parece título, não botão
+  &__name.gn-btn {
+    flex-shrink: 1; min-width: 72px; max-width: 40%; padding: 0 4px; height: 28px; font-size: 15px; font-weight: 700; color: var(--gn-text);
+    strong { display: block; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+  }
+  &__btns { display: flex; align-items: center; gap: 2px; flex-shrink: 0; margin-left: auto; }
+  &__sep { width: 1px; height: 18px; margin: 0 6px; background: var(--gn-border); }
+  &__more { flex-shrink: 0; }
+  &__copied { font-size: 11px; color: var(--gn-success); white-space: nowrap; &:empty { display: none; } }
   // pela largura do CABEÇALHO (width-core.ts): compacto = só o ícone (o nome continua no `aria-label` e no tooltip); estreito = menu "mais"
   &__head:not([data-band='wide']) &__lbl { display: none; }
   &__head[data-band='narrow'] &__btns { display: none; }
-  &__head[data-band='narrow'] &__more { display: inline-flex; }
   // barra do diff: o texto da opção some antes; no estreito saem também os contadores (a lista de arquivos e o diff já os mostram)
   &__diff:not([data-band='wide']) &__optlbl { display: none; }
   &__diff[data-band='narrow'] &__toolbar :is(.rv__cnt, .stat, .sepv) { display: none; }
