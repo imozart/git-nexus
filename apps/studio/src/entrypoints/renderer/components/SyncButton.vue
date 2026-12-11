@@ -4,7 +4,7 @@
 // com os commits que chegam e os que saem e as opções (merge ou rebase quando divergiu). Enquanto a operação roda, o botão fica ocupado
 // ("Atualizando… 45%") e uma barra mostra o andamento (porcentagem quando o git informa; indeterminada quando não).
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import { GnButton, GnButtonGroup, GnIcon, GnTooltip } from '@git-nexus/ui-kit';
+import { GnButton, GnSplitButton, GnTooltip } from '@git-nexus/ui-kit';
 import { syncState, type BaseComparison, type BranchActionResult, type RepoSummary, type RepositoryMeta, type SyncCommits, type UpdateMethod } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { t } from '../i18n';
@@ -210,13 +210,22 @@ defineExpose({ doFetch, doUpdate, doPush, doPushLease });
 
 <template>
   <span v-if="sync" ref="root" class="ss" data-testid="sync-button" :data-busy="busy ? 'true' : 'false'">
-    <GnButtonGroup :label="t('ss.group')">
-      <GnButton size="sm" :tone="tone" :disabled="busy" :aria-busy="busy" data-testid="sync-main" @click="onMain">{{ label }}<GnTooltip :text="tip" /></GnButton>
-      <GnButton size="sm" :tone="tone" :disabled="busy" :aria-label="t('ss.details')" aria-haspopup="dialog" :aria-expanded="open" data-testid="sync-details" @click="togglePanel">
-        <GnIcon name="chevron-down" />
-        <GnTooltip :text="t('ss.details')" />
-      </GnButton>
-    </GnButtonGroup>
+    <GnSplitButton
+      size="sm"
+      :tone="tone"
+      :disabled="busy"
+      :aria-busy="busy"
+      :label="t('ss.group')"
+      :menu-label="t('ss.details')"
+      popup="dialog"
+      :expanded="open"
+      :menu-attrs="{ 'data-testid': 'sync-details' }"
+      data-testid="sync-main"
+      @click="onMain"
+      @menu="togglePanel()"
+    >
+      {{ label }}<GnTooltip :text="tip" />
+    </GnSplitButton>
     <span
       v-if="op"
       class="ss__bar"

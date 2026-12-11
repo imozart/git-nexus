@@ -1,5 +1,10 @@
 export { default as GnButton } from './components/GnButton.vue';
 export { default as GnBadge } from './components/GnBadge.vue';
+export { default as GnStatusLetter } from './components/GnStatusLetter.vue';
+export { default as GnChip } from './components/GnChip.vue';
+export { default as GnField } from './components/GnField.vue';
+export { default as GnSwitch } from './components/GnSwitch.vue';
+export { default as GnSplitButton } from './components/GnSplitButton.vue';
 export { default as GnTabs } from './components/GnTabs.vue';
 export { default as GnIcon } from './components/GnIcon.vue';
 export { default as GnIconButton } from './components/GnIconButton.vue';
@@ -17,5 +22,6 @@ export type { GnSearchLabels } from './components/GnSearchField.vue';
 export type { GnSegment } from './components/GnSegmented.vue';
 export { ICONS } from './components/icons';
 export type { GnIconName } from './components/icons';
-export type { GnTone } from './components/GnButton.vue';
+export type { GnButtonSize, GnTone } from './components/GnButton.vue';
+export type { GnBadgeTone } from './components/GnBadge.vue';
 export type { GnTab } from './components/GnTabs.vue';

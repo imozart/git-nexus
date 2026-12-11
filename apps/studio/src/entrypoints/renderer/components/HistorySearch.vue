@@ -4,7 +4,7 @@
 // filtros ativos aparecem como chips que se removem um a um. Roda no worker (`startHistorySearch`): os commits chegam em lotes, dá para parar e a página de 200
 // tem "carregar mais". O painel não desenha a lista: entrega os commits achados a quem o usa (`v-model:hits`), que os mostra na lista do grafo.
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { GnButton, GnIconButton, GnSearchField, GnTooltip, regexProblem } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnChip, GnIconButton, GnSearchField, GnTooltip, regexProblem } from '@git-nexus/ui-kit';
 import { summarizeHistory, type HistoryDone, type HistoryHit, type HistoryQuery, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { t } from '../i18n';
@@ -248,10 +248,16 @@ defineExpose({ run, stop, clear, focusField });
 
 <template>
   <section ref="root" class="hs" role="search" :aria-label="t('hs.label')" data-testid="hs-panel">
-    <div v-if="form.lines" class="hs__chip" data-testid="hs-range">
-      <span class="hs__chip-text">{{ t('hs.range', { file: form.lines.file, start: form.lines.start, end: form.lines.end }) }}</span>
-      <GnIconButton icon="x" :label="t('hs.rangeLeave')" data-testid="hs-range-leave" @click="form.lines = null" />
-    </div>
+    <GnChip
+      v-if="form.lines"
+      class="hs__range"
+      data-testid="hs-range"
+      :remove-label="t('hs.rangeLeave')"
+      :remove-attrs="{ 'data-testid': 'hs-range-leave' }"
+      @remove="form.lines = null"
+    >
+      {{ t('hs.range', { file: form.lines.file, start: form.lines.start, end: form.lines.end }) }}
+    </GnChip>
     <!-- a barra: uma linha só (o modo, o que ele faz em tooltip) -->
     <form class="hs__bar" @submit.prevent="run()">
       <div v-if="!form.lines" ref="fieldWrap" class="hs__fieldwrap">
@@ -273,7 +279,7 @@ defineExpose({ run, stop, clear, focusField });
       <GnButton v-if="!running" tone="accent" size="sm" type="submit" :disabled="!ready" data-testid="hs-go">{{ t('hs.search') }}</GnButton>
       <GnButton v-else size="sm" data-testid="hs-stop" @click="stop">{{ t('hs.stop') }}</GnButton>
       <GnButton ref="filtersBtn" size="sm" :tone="chips.length ? 'accent' : undefined" aria-haspopup="dialog" :aria-expanded="popOpen" aria-controls="hs-pop" data-testid="hs-filters" @click="togglePop">
-        {{ t('hs.filters') }}<span v-if="chips.length" class="hs__badge" data-testid="hs-filters-n" :aria-label="t('hs.filtersActive', { n: chips.length })">{{ chips.length }}</span>
+        {{ t('hs.filters') }}<GnBadge v-if="chips.length" tone="accent" class="hs__badge" data-testid="hs-filters-n" :aria-label="t('hs.filtersActive', { n: chips.length })">{{ chips.length }}</GnBadge>
         <GnTooltip :text="t('hs.filtersTitle')" />
       </GnButton>
       <GnButton v-if="hits || form.text || form.lines" size="sm" variant="ghost" data-testid="hs-clear" @click="clear">{{ t('hs.clear') }}</GnButton>
@@ -283,14 +289,8 @@ defineExpose({ run, stop, clear, focusField });
 
     <!-- os filtros ativos, um chip cada: remover o chip refaz a busca -->
     <div v-if="chips.length || form.folder" class="hs__chips" role="list" :aria-label="t('hs.filtersTitle')" data-testid="hs-chips">
-      <span v-for="c in chips" :key="c.id" class="hs__chip hs__chip--small" role="listitem" :data-chip="c.id">
-        {{ c.label }}
-        <GnIconButton icon="x" :label="t('hs.chip.remove', { label: c.label })" @click="removeChip(c)" />
-      </span>
-      <span v-if="form.folder" class="hs__chip hs__chip--small" role="listitem" data-testid="hs-folder">
-        {{ t('hs.folder', { dir: form.folder }) }}
-        <GnIconButton icon="x" :label="t('hs.folderLeave')" @click="form.folder = ''" />
-      </span>
+      <GnChip v-for="c in chips" :key="c.id" role="listitem" :data-chip="c.id" :remove-label="t('hs.chip.remove', { label: c.label })" @remove="removeChip(c)">{{ c.label }}</GnChip>
+      <GnChip v-if="form.folder" role="listitem" data-testid="hs-folder" :remove-label="t('hs.folderLeave')" @remove="form.folder = ''">{{ t('hs.folder', { dir: form.folder }) }}</GnChip>
     </div>
 
     <!-- o popover (não modal): escopo, autor, período e arquivo. Fica montado e escondido: o estado dos campos não se perde ao fechar -->
@@ -345,7 +345,7 @@ defineExpose({ run, stop, clear, focusField });
   &__bar { display: flex; align-items: center; gap: 6px; min-height: 36px; flex-wrap: nowrap; }
   &__fieldwrap { flex: 1 1 200px; min-width: 160px; }
   &__field { width: 100%; }
-  &__badge { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; margin-left: 5px; padding: 0 4px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: var(--gn-accent-solid); color: var(--gn-on-accent); }
+  &__badge { margin-left: 5px; }
   &__count { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--gn-muted); }
   &__chips { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding-bottom: 2px; }
   &__pop {
@@ -360,11 +360,7 @@ defineExpose({ run, stop, clear, focusField });
   &__note { margin: 0; color: var(--gn-warn); font-size: 12.5px; }
   &__sum { margin: 0; font-size: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 2px 0; }
   &__sumx { margin-left: auto; }
-  &__chip {
-    display: inline-flex; align-items: center; gap: 6px; align-self: flex-start; padding: 2px 4px 2px 10px; border: 1px solid var(--gn-border); border-radius: 999px; background: var(--gn-surface-2); font-size: 12px;
-    &--small { padding-left: 8px; }
-  }
-  &__chip-text { font-family: var(--gn-mono); }
+  &__range { align-self: flex-start; }
 }
 .muted { color: var(--gn-muted); }
 </style>

@@ -35,7 +35,7 @@ const contrast = (a: RGB, b: RGB): number => {
 const WHITE: RGB = [255, 255, 255];
 // As porcentagens da mistura vêm do próprio CSS do botão: mudar o CSS muda o que o teste mede.
 const TEXT_PCT = Number(/color: color-mix\(in srgb, var\(--tone\) (\d+)%, var\(--gn-mix\)\)/.exec(button)![1]);
-const TINTS = [...button.matchAll(/background: color-mix\(in srgb, var\(--tone\) (\d+)%, var\(--gn-surface-2\)\)/g)].map((m) => Number(m[1]));
+const TINTS = [...new Set([...button.matchAll(/background: color-mix\(in srgb, var\(--tone\) (\d+)%, var\(--gn-surface-2\)\)/g)].map((m) => Number(m[1])))];
 
 const THEMES = { escuro: darkBlock, claro: lightBlock } as const;
 
@@ -54,7 +54,7 @@ for (const [themeName, block] of Object.entries(THEMES)) {
     for (const [tone, color] of Object.entries(TONES)) {
       it(`${tone}: texto do botão de contorno tem contraste AA (4,5:1) sobre o fundo tingido, também no hover`, () => {
         const text = mix(color, TEXT_PCT, mixColor);
-        expect(TINTS.length, 'fundo normal e fundo no hover').toBe(2);
+        expect(TINTS, 'fundo normal, no mouse em cima e pressionado').toEqual([12, 20, 28]);
         for (const tint of TINTS) {
           const bg = mix(color, tint, surface2);
           expect(contrast(text, bg), `${tone} com fundo a ${tint}%`).toBeGreaterThanOrEqual(4.5);
@@ -71,13 +71,13 @@ for (const [themeName, block] of Object.entries(THEMES)) {
     it('azul sólido: o texto branco passa de 4,5:1 em repouso e no hover (que escurece, nunca clareia)', () => {
       expect(contrast(WHITE, token('gn-accent-solid'))).toBeGreaterThanOrEqual(4.5);
       expect(contrast(WHITE, token('gn-accent-solid-hover'))).toBeGreaterThanOrEqual(contrast(WHITE, token('gn-accent-solid')));
-      expect(button).toContain('&:hover:not(:disabled) { background: var(--gn-accent-solid-hover)');
+      expect(button).toContain('&:hover:not(:disabled), &:active:not(:disabled) { background: var(--gn-accent-solid-hover)');
     });
 
     it('botão leve colorido (ghost + tom): texto do tom sobre o fundo da tela, também com 4,5:1', () => {
       const page = token('gn-bg');
       for (const [tone, color] of Object.entries(TONES)) expect(contrast(mix(color, TEXT_PCT, mixColor), page), tone).toBeGreaterThanOrEqual(4.5);
-      expect(button).toContain('&--ghost-tone { background: transparent; border-color: transparent; }');
+      expect(button).toContain('&--ghost-tone.gn-btn { background: transparent; border-color: transparent; }');
     });
 
     it('o texto do botão neutro continua legível sobre o fundo do botão', () => {
@@ -124,10 +124,9 @@ describe('tema claro: legibilidade do restante da paleta', () => {
 });
 
 describe('vocabulário dos tons', () => {
-  it('GnButton e GnBadge usam os mesmos nomes de tom', () => {
-    const names = (src: string) => [...(/tone\??:\s*([^;}]+)[;}]/.exec(src)?.[1] ?? '').matchAll(/'([a-z]+)'/g)].map((m) => m[1]!).sort();
-    const buttonTone = /type GnTone = ([^;]+);/.exec(button)![1]!;
-    expect([...buttonTone.matchAll(/'([a-z]+)'/g)].map((m) => m[1]!).sort()).toEqual(names(badge));
+  it('GnButton e GnBadge usam os mesmos nomes de tom (o selo tem ainda merge e teal, que não são cor de botão)', () => {
+    const tones = (src: string, type: string) => [...(new RegExp(`type ${type} = ([^;]+);`).exec(src)![1]!).matchAll(/'([a-z]+)'/g)].map((m) => m[1]!).sort();
+    expect(tones(badge, 'GnBadgeTone')).toEqual([...tones(button, 'GnTone'), 'merge', 'teal'].sort());
   });
 
   it('todo tom colorido tem a cor definida e o conjunto de tokens existe', () => {

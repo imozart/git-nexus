@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
-import { GnButton, GnIcon, GnSkeleton, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnIcon, GnSkeleton, GnStatusLetter, GnTooltip } from '@git-nexus/ui-kit';
 import type { FileEntry } from '@git-nexus/git-core/pure';
 import { checkState, groupEntries, hasStaged, splitPath, statusLabel, statusLetter, type CheckState } from '../changes';
 import { t } from '../i18n';
@@ -242,7 +242,7 @@ watch(
         <GnButton size="sm" variant="primary" @click="emit('resolve')">{{ t('tree.resolve') }}</GnButton>
       </div>
       <div v-for="f in conflicted" :key="f" class="file file--conflict">
-        <span class="st st--U">!</span>
+        <GnStatusLetter letter="U" />
         <span class="file__name">{{ splitPath(f).name }}</span>
         <span class="file__dir">{{ splitPath(f).dir }}</span>
       </div>
@@ -279,7 +279,7 @@ watch(
 
       <div v-show="!collapsed[g]" :aria-busy="!!loading">
         <template v-if="loading">
-          <div v-for="i in Math.min(expected?.[g] ?? 0, PAGE)" :key="i" class="fileskel"><span class="st" aria-hidden="true" /><GnSkeleton /></div>
+          <div v-for="i in Math.min(expected?.[g] ?? 0, PAGE)" :key="i" class="fileskel"><span class="fileskel__st" aria-hidden="true" /><GnSkeleton /></div>
         </template>
         <div
           v-for="r in rows(g)"
@@ -302,10 +302,10 @@ watch(
             @click.stop
             @change="toggleRow(r.e)"
           />
-          <span class="st" :class="`st--${r.letter === '?' ? 'N' : r.letter}`">{{ r.letter === '?' ? '+' : r.letter }}</span>
+          <GnStatusLetter :letter="r.letter" />
           <span class="file__name" :class="`name--${r.letter === '?' ? 'N' : r.letter}`">{{ r.name }}</span>
           <span class="file__dir">{{ r.dir }}</span>
-          <span v-if="r.state === 'partial'" class="tag">{{ t('tree.partialTag') }}</span>
+          <GnBadge v-if="r.state === 'partial'" tone="warn" class="tag">{{ t('tree.partialTag') }}</GnBadge>
           <GnTooltip :text="`${statusLabel(r.letter)} · ${r.state === 'checked' ? t('tree.stateChecked') : r.state === 'partial' ? t('tree.statePartial') : t('tree.statePending')}\n${r.e.path}`" />
         </div>
         <div v-if="hidden(g)" class="more">
@@ -377,7 +377,7 @@ watch(
   cursor: default;
   white-space: nowrap;
 }
-.fileskel .st { border-color: transparent; background: color-mix(in srgb, var(--gn-muted) 26%, transparent); opacity: var(--gn-ind-opacity, 1); }
+.fileskel__st { width: 16px; height: 16px; flex-shrink: 0; border-radius: var(--gn-radius-sm); background: color-mix(in srgb, var(--gn-muted) 26%, transparent); opacity: var(--gn-ind-opacity, 1); }
 .file {
   &:hover { background: var(--gn-surface-2); }
   &--sel { background: color-mix(in srgb, var(--gn-accent) 16%, transparent); }
@@ -386,28 +386,11 @@ watch(
   &__name { overflow: hidden; text-overflow: ellipsis; flex-shrink: 0; max-width: 60%; }
   &__dir { color: var(--gn-muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
 }
-.st {
-  width: 16px;
-  height: 16px;
-  display: inline-grid;
-  place-items: center;
-  flex-shrink: 0;
-  border-radius: 4px;
-  font: 700 10px/1 var(--gn-mono);
-  border: 1px solid currentColor;
-  &--M { color: var(--gn-accent); }
-  &--A, &--N { color: var(--gn-success); }
-  &--D { color: var(--gn-muted); }
-  &--R, &--C { color: var(--gn-renamed); }
-  &--T { color: var(--gn-warn); }
-  &--U { color: var(--gn-warn); }
-}
 .name--M { color: var(--gn-accent); }
 .name--A { color: var(--gn-success); }
 .name--N { color: var(--gn-untracked); }
 .name--D { color: var(--gn-muted); text-decoration: line-through; }
 .name--R, .name--C { color: var(--gn-renamed); }
-.tag { font-size: 10px; color: var(--gn-warn); border: 1px solid var(--gn-warn); border-radius: 999px; padding: 0 6px; }
 .empty { margin: 0; padding: 2px 28px 8px; font-size: 12px; color: var(--gn-muted); }
 .hint { margin: 0; padding: 10px 12px; font-size: 11px; color: var(--gn-muted); }
 .band { position: fixed; z-index: 50; pointer-events: none; background: color-mix(in srgb, var(--gn-accent) 15%, transparent); border: 1px solid var(--gn-accent); }

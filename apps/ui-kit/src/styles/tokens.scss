@@ -223,7 +223,14 @@ input, textarea, select {
   &:focus { outline: none; border-color: var(--gn-accent); }
   // anel de foco dos campos de texto (também ao clicar: em campo de texto o :focus-visible sempre casa); botões e itens seguem com outline de 2px
   &:focus-visible { box-shadow: var(--gn-ring); }
+  // erro: borda e anel vermelhos; o motivo vai embaixo, ligado por aria-describedby (o GnField faz as duas coisas)
+  &[aria-invalid='true'] { border-color: var(--gn-danger); }
+  &[aria-invalid='true']:focus-visible { box-shadow: 0 0 0 3px color-mix(in srgb, var(--gn-danger) 30%, transparent); }
+  &:disabled { opacity: 0.45; cursor: not-allowed; }
+  &::placeholder { color: var(--gn-muted); }
 }
+/* caixa de marcar: a nativa, no azul dos botões principais (o visto branco passa de 4,5:1 sobre ele) */
+input[type='checkbox'], input[type='radio'] { accent-color: var(--gn-accent-solid); cursor: pointer; }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-thumb { background: var(--gn-press); border-radius: 5px; }

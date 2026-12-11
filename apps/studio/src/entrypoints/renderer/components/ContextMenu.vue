@@ -102,21 +102,27 @@ onBeforeUnmount(() => {
   border-radius: var(--gn-radius-lg);
   box-shadow: var(--gn-shadow-md);
   animation: gn-fade-in var(--gn-enter) ease-out;
-  &__sep { height: 1px; margin: 4px 6px; background: var(--gn-border); }
+  &__sep { height: 1px; margin: 4px 6px; background: var(--gn-divider); }
+  // item (#406): o mouse em cima clareia o fundo (nada de azul sólido); o foco do teclado também, com o anel azul; o destrutivo fica vermelho tingido
   &__item {
     display: block;
     width: 100%;
+    min-height: var(--gn-row);
     text-align: left;
-    padding: 6px 12px;
+    padding: 0 var(--gn-space-3);
     background: none;
     border: none;
-    border-radius: 5px;
+    border-radius: var(--gn-radius-sm);
     color: var(--gn-text);
     font: inherit;
     cursor: pointer;
-    &:hover:not(:disabled) { background: var(--gn-accent-solid); color: var(--gn-on-accent); }
+    &:hover:not(:disabled), &:focus-visible { background: var(--gn-hover); }
+    &:focus-visible { outline: 2px solid var(--gn-accent); outline-offset: -2px; }
     &:disabled { opacity: 0.4; cursor: default; }
-    &--danger { color: var(--gn-danger); &:hover:not(:disabled) { background: var(--gn-danger); color: var(--gn-on-danger); } }
+    &--danger {
+      color: var(--gn-t-red);
+      &:hover:not(:disabled), &:focus-visible { background: color-mix(in srgb, var(--gn-danger) 16%, var(--gn-surface-2)); }
+    }
   }
 }
 /* em grade (a lista de emojis): cada item é uma casa quadrada, com o símbolo maior */

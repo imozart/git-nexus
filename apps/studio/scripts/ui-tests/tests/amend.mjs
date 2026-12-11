@@ -49,7 +49,7 @@ t.check('a caixa "Emendar o último commit" existe, desmarcada', (await t.ev(`do
 await toggle();
 t.check('ligar carrega o título do último commit no formulário', (await subject()) === 'primeiro commit', await subject());
 t.check('ligar carrega o ticket do rodapé (Refs)', (await t.ev(`[...document.querySelectorAll('.cf input')].some((i) => i.value === 'ABC-1')`)) === true);
-t.check('ligar carrega o tipo (feat)', (await t.ev(`document.querySelector('.chip--on')?.textContent.trim()`)) === 'feat');
+t.check('ligar carrega o tipo (feat)', (await t.ev(`document.querySelector('.cf__types [aria-pressed="true"]')?.textContent.trim()`)) === 'feat');
 b = await submit();
 t.check('o botão vira "Emendar commit" e fica habilitado mesmo sem stage (só troca a mensagem)', /Emendar commit/.test(b.text) && b.disabled === false, b);
 t.check('avisa que nada está no stage e só a mensagem muda', /só a mensagem/i.test((await t.text('.cf')) ?? ''));

@@ -1,6 +1,6 @@
 <script setup lang="ts" generic="T extends string | number">
 // Seletor segmentado: escolhe UMA opção entre poucas ("Tudo | Pendente | No commit", "Lado a lado | Unificado"). É filtro/visão, não ação:
-// a opção ativa é sempre azul tingido (não sólido), para não parecer o botão principal da tela. Uma única cópia do estilo e do
+// a opção escolhida fica EM RELEVO (#406: um degrau de camada acima do trilho, com sombra curta), nunca no azul sólido do botão principal. Uma única cópia do estilo e do
 // comportamento (v-model, teclado, aria) no lugar do CSS repetido em cada tela.
 export interface GnSegment<V = string | number> {
   value: V;
@@ -59,26 +59,32 @@ function onKey(e: KeyboardEvent, i: number) {
 <style scoped lang="scss">
 .gn-seg {
   display: inline-flex;
+  gap: 2px;
+  padding: 2px;
   border: 1px solid var(--gn-border);
   border-radius: var(--gn-radius);
-  overflow: hidden;
+  background: var(--gn-chrome);
 
   &__opt {
-    padding: 2px 10px;
+    min-height: 20px;
+    padding: 0 10px;
     font: inherit;
-    font-size: 12px;
+    font-size: var(--gn-fs-label);
+    font-weight: var(--gn-fw-label);
     color: var(--gn-muted);
     background: none;
     border: none;
+    border-radius: var(--gn-radius-sm);
     cursor: pointer;
-    & + & { border-left: 1px solid var(--gn-border); }
-    &:hover:not(:disabled):not(.gn-seg__opt--on) { color: var(--gn-text); }
+    transition: background var(--gn-motion-fast), color var(--gn-motion-fast);
+    &:hover:not(:disabled):not(.gn-seg__opt--on) { color: var(--gn-text); background: var(--gn-hover); }
     &:disabled { opacity: 0.45; cursor: not-allowed; }
     &:focus-visible { outline: 2px solid var(--gn-accent); outline-offset: -2px; }
-    // ativo: azul tingido com texto clareado (mesma receita do botão de contorno), contraste de 4,5:1 ou mais
+    // escolhida: em relevo (camada elevada sobre o trilho e contorno de 1 px com um fio mais forte embaixo), texto na cor principal
     &--on {
-      color: color-mix(in srgb, var(--gn-accent) 70%, var(--gn-mix));
-      background: color-mix(in srgb, var(--gn-accent) 18%, var(--gn-surface-2));
+      color: var(--gn-text);
+      background: var(--gn-surface-2);
+      box-shadow: 0 0 0 1px var(--gn-border), 0 1px 0 1px var(--gn-press);
     }
   }
 }

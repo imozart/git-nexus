@@ -3,7 +3,7 @@
 // branches, remotos, tags, autor (com autocompletar e "Só eu"), período, pasta ou arquivo, merges, não publicados e os favoritos. Cada mudança vale na hora: quem usa recarrega
 // a lista com o novo filtro. A tradução para o `git log` mora no núcleo; aqui só a interface.
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
-import { GnButton, GnIconButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnChip, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
 import type { HistoryFilter, RefScope } from '@git-nexus/git-core/pure';
 import { api } from '../api';
 import { t, type MessageKey } from '../i18n';
@@ -181,14 +181,11 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onOutside, true)
 <template>
   <div class="gf" data-testid="gf">
     <GnButton ref="btn" size="sm" :tone="n ? 'accent' : undefined" aria-haspopup="dialog" :aria-expanded="open" aria-controls="gf-pop" data-testid="gf-btn" @click="open ? closePop() : openPop()">
-      {{ t('gf.title') }}<span v-if="n" class="gf__badge" :aria-label="t('gf.active', { n })" data-testid="gf-n">{{ n }}</span>
+      {{ t('gf.title') }}<GnBadge v-if="n" tone="accent" class="gf__badge" :aria-label="t('gf.active', { n })" data-testid="gf-n">{{ n }}</GnBadge>
       <GnTooltip :text="t('gf.tip')" />
     </GnButton>
     <div v-if="chips.length" class="gf__chips" role="list" :aria-label="t('gf.chips')" data-testid="gf-chips">
-      <span v-for="c in chips" :key="c" class="gf__chip" role="listitem" :data-chip="c">
-        {{ chipText(c) }}
-        <GnIconButton icon="x" :label="t('gf.remove', { label: chipText(c) })" @click="replace(removeChip(f, c))" />
-      </span>
+      <GnChip v-for="c in chips" :key="c" class="gf__chip" role="listitem" :data-chip="c" :remove-label="t('gf.remove', { label: chipText(c) })" @remove="replace(removeChip(f, c))">{{ chipText(c) }}</GnChip>
       <GnButton size="sm" variant="ghost" data-testid="gf-clear" @click="replace({})">{{ t('gf.clearAll') }}</GnButton>
     </div>
 
@@ -240,9 +237,8 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onOutside, true)
 <style scoped lang="scss">
 .gf {
   position: relative; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px;
-  &__badge { display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; margin-left: 5px; padding: 0 4px; border-radius: 999px; font-size: 10.5px; font-weight: 700; background: var(--gn-accent-solid); color: var(--gn-on-accent); }
+  &__badge { margin-left: 5px; }
   &__chips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
-  &__chip { display: inline-flex; align-items: center; gap: 6px; padding: 2px 4px 2px 8px; border: 1px solid var(--gn-border); border-radius: 999px; background: var(--gn-surface-2); font-size: 12px; }
   &__pop {
     position: absolute; left: 0; top: 100%; z-index: var(--gn-z-popover); width: min(620px, 90vw); margin-top: 4px; padding: 12px 14px; display: grid; gap: 10px;
     background: var(--gn-surface); border: 1px solid var(--gn-border); border-radius: var(--gn-radius-lg); box-shadow: var(--gn-shadow-md);

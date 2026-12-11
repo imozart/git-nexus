@@ -206,7 +206,6 @@ async function create(): Promise<void> {
   &__input {
     flex: 1; min-width: 0; padding: 5px 8px; border: 1px solid var(--gn-border); border-radius: 4px; background: var(--gn-surface); color: var(--gn-fg); font: 13px var(--gn-mono);
     &--short { max-width: 140px; }
-    &[aria-invalid='true'] { border-color: var(--gn-danger); }
   }
   &__chk { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
   &__btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }

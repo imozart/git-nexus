@@ -60,36 +60,39 @@ function onKey(e: KeyboardEvent, i: number): void {
 </template>
 
 <style scoped lang="scss">
+// Abas (#406): texto sobre a barra e um sublinhado azul de 2 px na escolhida; sem caixa em volta. O mouse em cima clareia o texto e o fundo.
 .gn-tabs {
   display: flex;
   gap: 2px;
   overflow-x: auto;
   background: var(--gn-bg);
   border-bottom: 1px solid var(--gn-border);
-  padding: 6px 8px 0;
+  padding: 0 var(--gn-space-2);
 }
 .gn-tab {
   display: flex;
   align-items: center;
-  gap: 8px;
-  padding: 7px 12px;
-  border: 1px solid transparent;
-  border-bottom: none;
-  border-radius: var(--gn-radius) var(--gn-radius) 0 0;
+  gap: var(--gn-space-2);
+  min-height: var(--gn-row-lg);
+  padding: 0 var(--gn-space-3);
+  margin-bottom: -1px; // o sublinhado cobre a linha da barra
+  border-bottom: 2px solid transparent;
+  border-radius: var(--gn-radius-sm) var(--gn-radius-sm) 0 0;
   color: var(--gn-muted);
+  font-weight: var(--gn-fw-label);
   cursor: pointer;
   white-space: nowrap;
   user-select: none;
+  transition: color var(--gn-motion-fast), background var(--gn-motion-fast), border-color var(--gn-motion-fast);
 
-  &:hover { color: var(--gn-text); }
+  &:hover { color: var(--gn-text); background: var(--gn-hover); }
   &:focus-visible { outline: 2px solid var(--gn-accent); outline-offset: -2px; }
   &--active {
-    background: var(--gn-surface);
-    border-color: var(--gn-border);
     color: var(--gn-text);
-    box-shadow: inset 0 2px 0 var(--gn-accent);
+    font-weight: var(--gn-fw-section);
+    border-bottom-color: var(--gn-accent);
   }
-  &__sub { font-size: 11px; color: var(--gn-muted); }
+  &__sub { font-size: var(--gn-fs-detail); font-weight: var(--gn-fw-detail); color: var(--gn-muted); }
   &__dot {
     flex: none;
     width: 8px;
@@ -102,15 +105,20 @@ function onKey(e: KeyboardEvent, i: number): void {
   }
   &__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   &__close {
+    display: inline-grid;
+    place-items: center;
+    width: 18px;
+    height: 18px;
+    padding: 0;
     background: none;
     border: none;
     color: inherit;
-    font-size: 16px;
+    font-size: 15px;
     line-height: 1;
     cursor: pointer;
-    border-radius: 4px;
-    padding: 0 4px;
-    &:hover { background: var(--gn-surface-2); color: var(--gn-danger); }
+    border-radius: var(--gn-radius-sm);
+    &:hover { background: var(--gn-press); color: var(--gn-t-red); }
+    &:focus-visible { outline: 2px solid var(--gn-accent); outline-offset: 0; }
   }
 }
 </style>

@@ -412,7 +412,7 @@ h3 { margin: 0 0 8px; font-size: 13px; }
 .list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
 .item {
   padding: 7px 10px; border: 1px solid var(--gn-border); border-radius: var(--gn-radius); cursor: pointer; background: var(--gn-bg);
-  &:hover { border-color: var(--gn-accent); }
+  &:hover { background: var(--gn-hover); }
   &--on { border-color: var(--gn-accent); background: color-mix(in srgb, var(--gn-accent) 12%, transparent); }
   &__top { display: flex; align-items: center; gap: 6px; }
   &__name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

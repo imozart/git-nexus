@@ -86,11 +86,11 @@ const tabs = computed<GnTab[]>(() =>
       <GnTabs class="core__tabs" :tabs="tabs" :model-value="ws.activeId" @update:model-value="ws.activeId = $event" @close="ws.close" />
       <ThemePicker />
       <LanguagePicker />
-      <button type="button" class="core__cmd" data-tour="palette" data-testid="palette-open" @click="cmds.open()">
+      <GnButton class="core__cmd" data-tour="palette" data-testid="palette-open" @click="cmds.open()">
         {{ t('core.commands') }} <kbd>{{ shortcutLabel('Mod+K') }}</kbd>
         <GnTooltip :text="t('core.commandsTitle')" />
-      </button>
-      <GnIconButton class="core__gear" icon="settings" :label="t('core.settings')" :title="`${t('core.settings')} (${shortcutLabel('Mod+,')})`" data-tour="settings" data-testid="settings-open" @click="settings.open()" />
+      </GnButton>
+      <GnIconButton class="core__gear" size="md" variant="secondary" icon="settings" :label="t('core.settings')" :title="`${t('core.settings')} (${shortcutLabel('Mod+,')})`" data-tour="settings" data-testid="settings-open" @click="settings.open()" />
     </div>
     <div v-if="upd.visible && upd.info" class="upd" role="status">
       <span class="upd__msg">
@@ -185,8 +185,8 @@ const tabs = computed<GnTab[]>(() =>
   &__top { display: flex; align-items: stretch; min-height: 43px; background: var(--gn-bg); }
   &__tabs { flex: 1; min-width: 0; }
   // engrenagem: mesma altura, borda e fundo do botão Comandos (e dos seletores de tema e idioma), com o mesmo respiro
-  &__gear.gn-btn { align-self: center; flex: none; width: 31px; height: 31px; margin: 0 10px 0 -4px; padding: 0; color: var(--gn-muted); background: var(--gn-surface); border: 1px solid var(--gn-border); border-radius: var(--gn-radius); &:hover:not(:disabled) { color: var(--gn-text); border-color: var(--gn-accent); background: var(--gn-surface); } }
-  &__cmd { margin: 6px 10px; padding: 0 10px; display: inline-flex; align-items: center; gap: 8px; font: inherit; font-size: 12px; color: var(--gn-muted); background: var(--gn-surface); border: 1px solid var(--gn-border); border-radius: var(--gn-radius); cursor: pointer; &:hover { color: var(--gn-text); border-color: var(--gn-accent); } kbd { font-family: var(--gn-mono); font-size: 11px; } }
+  &__gear.gn-btn { align-self: center; flex: none; margin: 0 10px 0 -4px; color: var(--gn-text-2); &:hover:not(:disabled) { color: var(--gn-text); } }
+  &__cmd.gn-btn { align-self: center; margin: 0 10px; gap: 8px; color: var(--gn-text-2); kbd { font-family: var(--gn-mono); font-size: 11px; color: var(--gn-muted); } }
   &__panes { flex: 1; min-height: 0; background: var(--gn-surface); }
   &__live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   &__pane { height: 100%; overflow: auto; }

@@ -165,8 +165,8 @@ onBeforeUnmount(() => {
   position: fixed;
   z-index: var(--gn-z-tooltip);
   max-width: 280px;
-  padding: 4px 8px;
-  font-size: 12px;
+  padding: var(--gn-space-1) var(--gn-space-2);
+  font-size: var(--gn-fs-label);
   line-height: 1.35;
   white-space: pre-line; // quebras de linha do texto (lista de checks, caminho)
   overflow-wrap: anywhere; // caminhos e endereços sem espaço não estouram o max-width

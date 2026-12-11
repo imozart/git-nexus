@@ -1,7 +1,7 @@
 <script lang="ts">
 // Preferências e histórico da busca no arquivo: valem para todos os editores da sessão (abrir outro arquivo mantém "Aa", "ab" e ".*").
 import { reactive, ref } from 'vue';
-import { HISTORY_MAX, pushHistory } from '@git-nexus/ui-kit';
+import { GnChip, HISTORY_MAX, pushHistory } from '@git-nexus/ui-kit';
 
 const KEY = 'gitnexus.find';
 function load(): { caseSensitive: boolean; wholeWord: boolean; regex: boolean; preserveCase: boolean; history: string[]; replaceHistory: string[] } {
@@ -326,15 +326,13 @@ defineExpose({
       <span class="fb__count" :class="{ 'fb__count--none': none }" role="status" aria-live="polite" data-testid="find-count">{{ counter }}<template v-if="wrapNote && query"> · {{ wrapNote }}</template></span>
       <GnIconButton icon="up" :label="t('find.prevName')" :title="t('find.prev')" :disabled="!query || stats.total === 0" data-testid="find-prev" @click="go(true)" />
       <GnIconButton icon="down" :label="t('find.nextName')" :title="t('find.next')" :disabled="!query || stats.total === 0" data-testid="find-next" @click="go(false)" />
-      <GnButton
-        size="sm"
-        :tone="selectionOnly ? 'accent' : 'neutral'"
-        :variant="selectionOnly ? undefined : 'ghost'"
-        :aria-pressed="selectionOnly"
+      <GnChip
+        :model-value="selectionOnly"
         :disabled="!selectionOnly && !hasSelection"
+        :tip="t('find.inSelectionTip')"
         data-testid="find-in-selection"
-        @click="toggleSelection"
-      >{{ t('find.inSelection') }}<GnTooltip :text="t('find.inSelectionTip')" /></GnButton>
+        @update:model-value="toggleSelection"
+      >{{ t('find.inSelection') }}</GnChip>
       <GnIconButton icon="x" :label="t('find.close')" data-testid="find-close" @click="emit('close')" />
     </div>
     <div v-if="replaceOpen && !readOnly" class="fb__row2" data-testid="find-replace-row">
@@ -353,14 +351,7 @@ defineExpose({
       <div class="fb__ctrls">
         <GnButton size="sm" :disabled="!canReplace" data-testid="find-replace-one" @click="replaceOne">{{ t('find.replaceOne') }}<GnTooltip :text="t('find.replaceOneTip')" /></GnButton>
         <GnButton size="sm" :disabled="!canReplace" :aria-label="t('find.replaceAllName')" data-testid="find-replace-all" @click="replaceAll">{{ t('find.replaceAll') }}<GnTooltip :text="t('find.replaceAllTip')" /></GnButton>
-        <GnButton
-          size="sm"
-          :tone="prefs.preserveCase ? 'accent' : 'neutral'"
-          :variant="prefs.preserveCase ? undefined : 'ghost'"
-          :aria-pressed="prefs.preserveCase"
-          data-testid="find-preserve-case"
-          @click="prefs.preserveCase = !prefs.preserveCase"
-        >{{ t('find.preserveCase') }}<GnTooltip :text="t('find.preserveCaseTip')" /></GnButton>
+        <GnChip v-model="prefs.preserveCase" :tip="t('find.preserveCaseTip')" data-testid="find-preserve-case">{{ t('find.preserveCase') }}</GnChip>
         <GnButton size="sm" variant="ghost" :disabled="!query || stats.total === 0" data-testid="find-select-all" @click="selectAll">{{ t('find.selectAll') }}<GnTooltip :text="t('find.selectAllTip')" /></GnButton>
       </div>
       <div v-if="preview" class="fb__preview" data-testid="find-preview">{{ t('find.preview') }}: <code>{{ preview.from }}</code> → <code>{{ preview.to }}</code></div>

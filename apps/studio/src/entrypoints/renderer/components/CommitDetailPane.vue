@@ -220,8 +220,8 @@ defineExpose({ focus: () => (root.value as HTMLElement | undefined)?.focus() });
         <GnButton v-if="!refs" size="sm" :disabled="refsBusy" data-testid="cd-refs-btn" @click="loadRefs">{{ refsBusy ? t('cd.refsLoading') : t('cd.refsBtn') }}</GnButton>
         <p v-else-if="!refs.branches.length && !refs.tags.length" class="muted" data-testid="cd-refs">{{ t('cd.refsNone') }}</p>
         <div v-else class="cd__chips" data-testid="cd-refs">
-          <span v-for="b in refs.branches" :key="'b' + b" class="cd__chip" data-kind="branch">⎇ {{ b }}</span>
-          <span v-for="g in refs.tags" :key="'t' + g" class="cd__chip" data-kind="tag">{{ t('cd.tagWord') }} {{ g }}</span>
+          <GnBadge v-for="b in refs.branches" :key="'b' + b" tone="accent" icon="git-branch" data-kind="branch">{{ b }}</GnBadge>
+          <GnBadge v-for="g in refs.tags" :key="'t' + g" tone="warn" icon="tag" data-kind="tag">{{ t('cd.tagWord') }} {{ g }}</GnBadge>
           <span v-if="refs.truncated" class="muted">{{ t('cd.refsMore') }}</span>
         </div>
       </div>
@@ -271,7 +271,6 @@ defineExpose({ focus: () => (root.value as HTMLElement | undefined)?.focus() });
   &__parent { font-family: var(--gn-mono); }
   &__refs { margin: 6px 0; font-size: 12px; p { margin: 0; } }
   &__chips { display: flex; flex-wrap: wrap; gap: 4px; }
-  &__chip { padding: 0 6px; font-size: 11px; line-height: 17px; border: 1px solid var(--gn-border); border-radius: 999px; &[data-kind='tag'] { border-color: var(--gn-warn); } &[data-kind='branch'] { border-color: var(--gn-accent); } }
   &__hit, &__ci { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
   &__view { margin-top: 10px; }
   &__ops { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }

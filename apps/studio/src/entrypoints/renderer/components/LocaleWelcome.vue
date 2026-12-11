@@ -51,7 +51,8 @@ function skip(): void {
   &__opt {
     display: flex; align-items: center; gap: 10px; padding: 8px 12px; cursor: pointer;
     background: var(--gn-surface-2); border: 1px solid var(--gn-border); border-radius: var(--gn-radius);
-    &:hover, &--on { border-color: var(--gn-accent); }
+    &:hover { background: var(--gn-hover); }
+    &--on { border-color: var(--gn-accent); }
   }
   &__btns { display: flex; justify-content: flex-end; gap: 8px; }
 }

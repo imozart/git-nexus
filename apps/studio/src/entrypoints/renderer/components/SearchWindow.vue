@@ -72,7 +72,7 @@ function saveHistory(repoId: string, list: HistoryEntry[]): void {
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import { GnBadge, GnButton, GnDialog, GnIcon, GnIconButton, GnSearchField, GnSkeleton, GnTooltip, regexProblem, rowsThatFit } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnChip, GnDialog, GnIcon, GnIconButton, GnSearchField, GnSkeleton, GnTooltip, regexProblem, rowsThatFit } from '@git-nexus/ui-kit';
 import { encodingLabel, type RepositoryMeta, type SearchDone, type SearchHit, type WorkingFileInfo } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { locale, t, type MessageKey } from '../i18n';
@@ -1506,14 +1506,7 @@ const splitPct = computed(() => Math.round(prefs.split * 100));
           :labels="fieldLabels"
           @enter="askApply"
         />
-        <GnButton
-          size="sm"
-          :tone="prefs.preserveCase ? 'accent' : 'neutral'"
-          :variant="prefs.preserveCase ? undefined : 'ghost'"
-          :aria-pressed="prefs.preserveCase"
-          data-testid="sw-preserve-case"
-          @click="prefs.preserveCase = !prefs.preserveCase"
-        >{{ t('find.preserveCase') }}<GnTooltip :text="t('find.preserveCaseTip')" /></GnButton>
+        <GnChip v-model="prefs.preserveCase" :tip="t('find.preserveCaseTip')" data-testid="sw-preserve-case">{{ t('find.preserveCase') }}</GnChip>
         <label v-if="resultsMulti" class="sw__allow" data-testid="sw-allow-label">
           <input v-model="allowMultiReplace" type="checkbox" data-testid="sw-allow-multi" @change="allowMultiReplace ? schedulePlans(0) : (dropPlans(), rebuild())" />
           {{ t('sw.mr.allowReplace', { n: slots.length }) }}
