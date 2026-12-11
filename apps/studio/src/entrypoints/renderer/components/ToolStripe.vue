@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Faixa lateral fina com o NOME de cada painel (como as "tool windows" do IntelliJ): clicar mostra ou recolhe o painel,
 // e o painel recolhido continua achável pelo nome na faixa. A dica é o GnTooltip, filho do botão (sem `title` nativo).
-import { GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnTooltip } from '@git-nexus/ui-kit';
 export interface StripeItem {
   id: string;
   label: string;
@@ -29,7 +29,7 @@ defineEmits<{ toggle: [id: string] }>();
       @click="$emit('toggle', i.id)"
     >
       <span class="stripe__label">{{ i.label }}</span>
-      <span v-if="i.badge" class="stripe__badge">{{ i.badge }}</span>
+      <GnBadge v-if="i.badge" class="stripe__badge">{{ i.badge }}</GnBadge>
       <GnTooltip :text="i.title ?? i.label" />
     </button>
   </nav>
@@ -51,6 +51,6 @@ defineEmits<{ toggle: [id: string] }>();
   }
   // esquerda: texto de baixo para cima (gira 180°); direita: de cima para baixo
   &--left &__btn { transform: rotate(180deg); }
-  &__badge { font-size: 10px; line-height: 1; padding: 3px 1px; min-width: 14px; text-align: center; color: var(--gn-muted); background: var(--gn-surface-2); border-radius: 999px; font-weight: 400; }
+  &__badge { padding: 2px 1px; min-width: 14px; justify-content: center; line-height: 1; }
 }
 </style>

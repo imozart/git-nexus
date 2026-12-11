@@ -749,7 +749,7 @@ async function createBranchHere(): Promise<void> {
                   </span>
                   <span v-if="chipsOf(c).hidden.length" class="chip chip--more" data-testid="gv-chip-more">+{{ chipsOf(c).hidden.length }}<GnTooltip :text="hiddenText(chipsOf(c).hidden)" /></span>
                   <SyncIndicator v-if="isHeadRow(c) && summary && !hits" :sync="summary" hide-no-upstream />
-                  <span v-if="commitState(c).merge" class="row__merge">merge<GnTooltip :text="stateText(c)" /></span>
+                  <GnBadge v-if="commitState(c).merge" tone="merge" class="row__merge">merge<GnTooltip :text="stateText(c)" /></GnBadge>
                   <GnBadge v-if="fixupTargets.get(c.hash)" tone="accent" data-testid="gv-fixup">{{ fixupTargets.get(c.hash)!.target ? t('fixup.badge', { kind: fixupTargets.get(c.hash)!.kind, hash: fixupTargets.get(c.hash)!.target }) : `${fixupTargets.get(c.hash)!.kind}!` }}<GnTooltip :text="t('fixup.badgeTip')" /></GnBadge>
                   <span class="row__subject">{{ c.subject }}</span>
                 </span>
@@ -915,7 +915,7 @@ async function createBranchHere(): Promise<void> {
   &__text { min-width: 0; display: flex; align-items: center; gap: 6px; overflow: hidden; }
   &__kind { flex-shrink: 0; font-family: var(--gn-mono); }
   &__subject { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
-  &__merge { flex-shrink: 0; font-size: 10px; padding: 0 5px; border: 1px solid var(--gn-muted); border-radius: 999px; color: var(--gn-muted); }
+  &__merge { flex-shrink: 0; }
   &__author { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 12px; }
   &__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   &__meta { font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

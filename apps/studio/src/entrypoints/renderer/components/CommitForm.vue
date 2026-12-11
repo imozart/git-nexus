@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
-import { GnButton, GnTooltip } from '@git-nexus/ui-kit';
+import { GnButton, GnChip, GnTooltip } from '@git-nexus/ui-kit';
 import type {
   AmendInfo,
   FixupKind,
@@ -389,17 +389,7 @@ async function saveTeamPolicy(): Promise<void> {
     <div class="cf__field">
       <span class="cf__label">{{ t('commit.type') }}</span>
       <div class="cf__types">
-        <button
-          v-for="ty in allowedTypes"
-          :key="ty"
-          type="button"
-          class="chip"
-          :class="{ 'chip--on': form.type === ty }"
-          @click="form.type = ty"
-        >
-          {{ ty }}
-          <GnTooltip :text="typeHint(ty)" />
-        </button>
+        <GnChip v-for="ty in allowedTypes" :key="ty" :model-value="form.type === ty" :tip="typeHint(ty)" @update:model-value="form.type = ty">{{ ty }}</GnChip>
       </div>
       <small class="muted">{{ typeHint(form.type) }}</small>
     </div>
@@ -560,17 +550,6 @@ async function saveTeamPolicy(): Promise<void> {
   }
 }
 pre { font-family: var(--gn-mono); font-size: 12px; white-space: pre-wrap; word-break: break-word; }
-.chip {
-  background: var(--gn-bg);
-  color: var(--gn-text);
-  border: 1px solid var(--gn-border);
-  border-radius: 999px;
-  padding: 2px 10px;
-  font: inherit;
-  cursor: pointer;
-  &:hover { border-color: var(--gn-accent); }
-  &--on { background: var(--gn-accent-solid); border-color: var(--gn-accent-solid); color: var(--gn-on-accent); }
-}
 .counter { font-variant-numeric: tabular-nums; &--over { color: var(--gn-danger); font-weight: 600; } }
 .bad { border-color: var(--gn-danger); }
 .err { color: var(--gn-danger); }

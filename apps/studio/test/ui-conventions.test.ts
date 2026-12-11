@@ -21,11 +21,9 @@ const RAW_BUTTONS: Record<string, { max: number; why: string }> = {
   'components/GitHubButton.vue': { max: 1, why: 'botão da marca do GitHub: segue o padrão do GitHub, de propósito' },
   'components/ToolStripe.vue': { max: 1, why: 'aba vertical das barras laterais' },
   'components/ChangesTree.vue': { max: 1, why: 'seta de expandir/recolher do grupo (ícone dentro de um alvo de 16px)' },
-  'components/CommitForm.vue': { max: 1, why: 'chip de tipo de commit (candidato a GnChip)' },
   'components/MergeConflictResolver.vue': { max: 1, why: 'atalho de bloco dentro da lista de conflitos' },
   'components/SideBySideDiff.vue': { max: 5, why: 'controles compactos por linha do diff (candidatos a GnIconButton size="xs") e a dobra de linhas' },
   'components/tools/StashPanel.vue': { max: 1, why: 'link-botão de "guardar só alguns arquivos"' },
-  'CoreInterface.vue': { max: 1, why: 'botão "Comandos" da barra superior (candidato a GnButton)' },
 };
 
 describe('botões vêm do ui-kit', () => {
@@ -52,6 +50,59 @@ describe('botões vêm do ui-kit', () => {
 
   it('botão só de ícone usa GnIconButton: nenhum <GnButton> com apenas um glifo de seta como texto', () => {
     for (const f of files) expect(template(f.text), f.rel).not.toMatch(/<GnButton[^>]*>\s*[↑↓←→▲▼×]\s*<\/GnButton>/);
+  });
+});
+
+/** Tags `<GnButton ...>` do template (atributos entre aspas podem ter `>`, como em `=>`). */
+const gnButtonTags = (text: string): string[] => template(text).match(/<GnButton\b(?:[^>"]|"[^"]*")*>/g) ?? [];
+/** Liga/desliga feito à mão: botão com aria-pressed cuja cor ou tipo muda conforme o estado. Filtro e opção de liga/desliga são GnChip (#406). */
+const handToggles = (text: string): string[] => gnButtonTags(text).filter((tag) => /:aria-pressed=/.test(tag) && /:(tone|variant)="[^"]*\?/.test(tag));
+
+describe('filtros e liga/desliga vêm do ui-kit (GnChip)', () => {
+  it('nenhuma tela faz um liga/desliga com GnButton trocando a cor pelo estado', () => {
+    for (const f of files) expect(handToggles(f.text), f.rel).toEqual([]);
+  });
+  it('a regra funciona: pega tom e tipo condicionais com aria-pressed; aceita botão comum e GnChip', () => {
+    expect(handToggles(`<template><GnButton size="sm" :tone="on ? 'accent' : 'neutral'" :aria-pressed="on" @click="() => x()">a</GnButton></template>`)).toHaveLength(1);
+    expect(handToggles(`<template><GnButton :variant="on ? 'primary' : 'ghost'" :aria-pressed="on">a</GnButton></template>`)).toHaveLength(1);
+    expect(handToggles(`<template><GnButton tone="accent" @click="go">a</GnButton><GnChip v-model="on">b</GnChip></template>`)).toEqual([]);
+  });
+});
+
+/** Selo desenhado à mão no CSS de uma tela: uma regra com canto de pílula e letra miúda (o desenho do GnBadge e do GnChip). */
+const PILL = /border-radius:\s*(999|99|9|10)px/;
+const TINY_TEXT = /font-size:\s*(9|9\.5|10|10\.5|11|12)px/;
+const styleBlock = (text: string) => (text.indexOf('<style') < 0 ? '' : text.slice(text.indexOf('<style')));
+/** As declarações logo depois de cada `{` (até a próxima chave): cada regra, sem as aninhadas. */
+const handBadges = (text: string): string[] => [...styleBlock(text).matchAll(/([^{}\n]*)\{(?=([^{}]*))/g)].filter((m) => PILL.test(m[2]!) && TINY_TEXT.test(m[2]!)).map((m) => m[1]!.trim());
+/** Exceções com motivo. A lista só encolhe. */
+const HAND_BADGES: Record<string, { rules: string[]; why: string }> = {
+  'views/GraphView.vue': { rules: ['.chip'], why: 'rótulos de ref no grafo: a FORMA diz o tipo (cheio, tracejado, etiqueta); o grafo é refeito na #413' },
+};
+
+describe('selos vêm do ui-kit (GnBadge, GnStatusLetter, GnChip)', () => {
+  it('nenhuma tela desenha um selo próprio no CSS (canto de pílula com letra miúda)', () => {
+    for (const f of files) expect(handBadges(f.text), f.rel).toEqual(HAND_BADGES[f.rel]?.rules ?? []);
+  });
+  it('a regra funciona: pega a pílula de uma linha e a de várias linhas; aceita o raio dos controles', () => {
+    expect(handBadges(`<style scoped>\n.a { padding: 0 6px; font-size: 11px; border-radius: 999px; }</style>`)).toEqual(['.a']);
+    expect(handBadges(`<style scoped>\n.b {\n  border-radius: 9px;\n  font-size: 10px;\n  &__x { color: red; }\n}</style>`)).toEqual(['.b']);
+    expect(handBadges(`<style scoped>\n.c { border-radius: var(--gn-radius); font-size: 11px; }</style>`)).toEqual([]);
+  });
+});
+
+/** Regras de CSS cujo seletor tem :hover e que pintam a borda de azul (#406: o mouse em cima clareia o fundo; o azul é do foco e da seleção). */
+const blueHovers = (text: string): string[] =>
+  [...styleBlock(text).matchAll(/([^{}\n]*)\{(?=([^{}]*))/g)].filter((m) => /:hover/.test(m[1]!) && /border(-[a-z]+)?-color:\s*var\(--gn-accent\)|border:[^;]*var\(--gn-accent\)/.test(m[2]!)).map((m) => m[1]!.trim());
+
+describe('o mouse em cima nunca troca a borda por azul', () => {
+  it('nenhuma tela pinta a borda de azul no :hover', () => {
+    for (const f of files) expect(blueHovers(f.text), f.rel).toEqual([]);
+  });
+  it('a regra funciona: pega o hover de uma linha e o aninhado; aceita o azul em estado de seleção', () => {
+    expect(blueHovers(`<style scoped>\n.a { &:hover, &[open] { border-color: var(--gn-accent); } }</style>`)).toEqual(['&:hover, &[open]']);
+    expect(blueHovers(`<style scoped>\n.b {\n  &:hover:not(:disabled) {\n    border-color: var(--gn-accent);\n  }\n}</style>`)).toEqual(['&:hover:not(:disabled)']);
+    expect(blueHovers(`<style scoped>\n.c { &:hover { background: var(--gn-hover); } &--on { border-color: var(--gn-accent); } }</style>`)).toEqual([]);
   });
 });
 

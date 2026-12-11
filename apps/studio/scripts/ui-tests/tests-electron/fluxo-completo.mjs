@@ -60,7 +60,7 @@ t.check('marcar o arquivo faz o stage de verdade no git', staged, git(repo, 'sta
 t.check('a tela mostra 1 arquivo no commit', await t.until(`/1 no commit/.test(document.querySelector('.rv__files')?.innerText ?? '')`, 8000));
 
 // --- commit pelo formulário -----------------------------------------------------------------------------------------------
-await t.ev(`[...document.querySelectorAll('.cf__types .chip')].find((b) => b.textContent.trim() === 'fix').click()`);
+await t.ev(`[...document.querySelectorAll('.cf__types .gn-chip')].find((b) => b.textContent.trim() === 'fix').click()`);
 await t.ev(`(() => { const i = document.querySelector('input[data-focus="commit-subject"]'); i.focus(); i.value = 'corrige o conteúdo do a.txt'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
 t.check('o formulário valida a mensagem (política do time sem ticket)', await t.until(`document.querySelector('.cf__lint.ok')`, 8000));
 t.check('o botão de commit fica habilitado', (await t.ev(`!document.querySelector('form.cf button[type=submit]').disabled`)) === true);

@@ -2,7 +2,7 @@
 // Conflitos sem "linha contra linha" (issue #231, fase 4): apagado × alterado, apagado nos dois lados, binário, ponteiro do LFS,
 // modo/tipo diferente e submódulo. A tela mostra o que cada lado guarda e pede uma escolha simples: ficar com um dos lados.
 import { computed, onBeforeUnmount, ref, watch } from 'vue';
-import { GnButton } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton } from '@git-nexus/ui-kit';
 import type { ConflictKind, MergeConflictBlock } from '@git-nexus/git-core/pure';
 import { api } from '../api';
 import { choiceView, formatSize, isImagePath, modeKind, previewLines, shortSha, type ChoiceOption, type ChoiceSide, type Stage } from '../merge-choice-core';
@@ -152,9 +152,9 @@ const preview = (s: ChoiceSide) => previewLines(s.text, PREVIEW_LINES);
             </template>
           </dl>
 
-          <p v-if="view.kind === 'deleted' && view.base" class="mc__tag" :class="{ 'mc__tag--same': view.keptUnchanged }" data-testid="mc-changed">
+          <GnBadge v-if="view.kind === 'deleted' && view.base" class="mc__tag" :tone="view.keptUnchanged ? 'neutral' : 'warn'" data-testid="mc-changed">
             {{ view.keptUnchanged ? t('mc.sameAsBase') : t('mc.changedSinceBase') }}
-          </p>
+          </GnBadge>
           <canvas v-if="loaded[s.stage]" :ref="(el) => paint(s.stage, el)" class="mc__img" role="img" :aria-label="t('mc.imageAlt', { side: sideName(s) })" data-testid="mc-image" />
           <div v-if="view.kind === 'deleted' && s.text" class="mc__text" data-testid="mc-text" tabindex="0" :aria-label="t('mc.textLabel', { side: sideName(s) })">
             <pre>{{ preview(s).lines.join('\n') }}</pre>
@@ -198,7 +198,7 @@ const preview = (s: ChoiceSide) => previewLines(s.text, PREVIEW_LINES);
   &__gone { margin: 0; padding: 8px 10px; border-radius: var(--gn-radius); color: var(--gn-danger); background: color-mix(in srgb, var(--gn-danger) 10%, transparent); }
   &__facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 12px; margin: 0; dt { color: var(--gn-muted); } dd { margin: 0; overflow-wrap: anywhere; } }
   &__mono { font-family: var(--gn-mono); }
-  &__tag { margin: 0; align-self: flex-start; padding: 0 8px; border-radius: 9px; font-size: 11px; color: var(--gn-warn); background: color-mix(in srgb, var(--gn-warn) 18%, transparent); &--same { color: var(--gn-muted); background: color-mix(in srgb, var(--gn-muted) 18%, transparent); } }
+  &__tag { align-self: flex-start; }
   &__img { max-width: 100%; max-height: 220px; object-fit: contain; align-self: flex-start; border: 1px solid var(--gn-border); border-radius: var(--gn-radius); background: repeating-conic-gradient(var(--gn-surface-2) 0 25%, var(--gn-bg) 0 50%) 0 0 / 14px 14px; }
   &__text { max-height: 240px; overflow: auto; border: 1px solid var(--gn-border); border-radius: var(--gn-radius); background: var(--gn-bg); pre { margin: 0; padding: 6px 10px; font-family: var(--gn-mono); font-size: 12.5px; } }
   &__more { margin: 0; padding: 0 10px 6px; color: var(--gn-muted); font-size: 11px; }

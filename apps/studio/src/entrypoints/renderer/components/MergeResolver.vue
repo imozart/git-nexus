@@ -7,7 +7,7 @@
 // Fase 5: visão lado a lado (minha | resultado | a que chega) sobre o MESMO modelo de escolhas, destaque por palavra, ignorar espaços,
 // caracteres invisíveis, fim de linha das versões (e do resultado) e histórico do trecho.
 import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, reactive, ref, watch } from 'vue';
-import { GnButton, GnIconButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnChip, GnIconButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
 import {
   buildMerge,
   emptyChoices,
@@ -341,6 +341,7 @@ function redo(): void {
 }
 
 const STATE_KEY = { pending: 'mr.statePending', resolved: 'mr.stateResolved', edited: 'mr.stateEdited' } as const;
+const STATE_TONE = { pending: 'danger', resolved: 'success', edited: 'warn' } as const;
 const picksOf = (idx: number): PickedLine[] | undefined => choices.value.picks[idx];
 const stateOf = (idx: number): 'pending' | 'resolved' | 'edited' => (picksOf(idx) === undefined ? 'pending' : hasTyped(picksOf(idx)) ? 'edited' : 'resolved');
 const conflictNo = (idx: number) => model.value.conflicts.indexOf(idx) + 1;
@@ -783,8 +784,8 @@ const explain = computed(() => {
   <div ref="root" class="mr" data-testid="merge-resolver" :data-view="split ? 'split' : 'stacked'">
     <div class="mr__top">
       <div class="mr__sides" data-testid="mr-explain">
-        <span class="mr__chip mr__chip--mine"><b>M</b>{{ t('mr.mine') }}<template v-if="labels.mine"> · {{ labels.mine }}</template></span>
-        <span class="mr__chip mr__chip--theirs"><b>O</b>{{ t('mr.theirs') }}<template v-if="labels.theirs"> · {{ labels.theirs }}</template></span>
+        <GnBadge tone="accent" class="mr__chip"><b>M</b>{{ t('mr.mine') }}<template v-if="labels.mine"> · {{ labels.mine }}</template></GnBadge>
+        <GnBadge tone="merge" class="mr__chip"><b>O</b>{{ t('mr.theirs') }}<template v-if="labels.theirs"> · {{ labels.theirs }}</template></GnBadge>
         <span class="mr__explain">{{ explain }}</span>
       </div>
       <p v-if="notice" class="mr__notice" :class="`mr__notice--${notice}`" role="status" data-testid="mr-notice">{{ notice === 'restored' ? t('mr.noteRestored') : t('mr.noteStale') }}</p>
@@ -792,7 +793,7 @@ const explain = computed(() => {
       <!-- o Git preencheu este arquivo com uma resolução gravada (rerere), mas ele segue em conflito no índice -->
       <section v-if="rr" class="rr" role="region" :aria-label="t('mr.rr.title', { date: rrDate })" data-testid="mr-rerere" :data-state="rr">
         <div class="rr__head">
-          <span class="card__tag">rerere</span>
+          <GnBadge>rerere</GnBadge>
           <strong>{{ t('mr.rr.title', { date: rrDate }) }}</strong>
           <span class="mr__spacer" />
           <GnButton v-if="rr !== 'reviewing'" size="sm" variant="primary" tone="success" :disabled="busy" data-testid="mr-rr-accept" @click="acceptRecorded">{{ t('mr.rr.accept') }}<GnTooltip :text="t('mr.rr.acceptTip')" /></GnButton>
@@ -829,9 +830,9 @@ const explain = computed(() => {
         </GnButton>
       </div>
       <div class="mr__view" data-testid="mr-view">
-        <GnButton size="sm" :variant="mergeSideBySide ? 'primary' : 'ghost'" :aria-pressed="mergeSideBySide" data-testid="mr-view-split" @click="toggleSplit">{{ t('mr.viewSplit') }}<GnTooltip :text="t('mr.viewSplitTip')" /></GnButton>
-        <GnButton size="sm" :variant="mergeIgnoreSpace ? 'primary' : 'ghost'" :aria-pressed="mergeIgnoreSpace" data-testid="mr-ignore-space" @click="toggleIgnoreSpace">{{ t('mr.ignoreSpace') }}<GnTooltip :text="t('mr.ignoreSpaceTip')" /></GnButton>
-        <GnButton size="sm" :variant="mergeShowInvisibles ? 'primary' : 'ghost'" :aria-pressed="mergeShowInvisibles" data-testid="mr-invisibles" @click="toggleInvisibles">{{ t('mr.invisibles') }}<GnTooltip :text="t('mr.invisiblesTip')" /></GnButton>
+        <GnChip :model-value="mergeSideBySide" :tip="t('mr.viewSplitTip')" data-testid="mr-view-split" @update:model-value="toggleSplit">{{ t('mr.viewSplit') }}</GnChip>
+        <GnChip :model-value="mergeIgnoreSpace" :tip="t('mr.ignoreSpaceTip')" data-testid="mr-ignore-space" @update:model-value="toggleIgnoreSpace">{{ t('mr.ignoreSpace') }}</GnChip>
+        <GnChip :model-value="mergeShowInvisibles" :tip="t('mr.invisiblesTip')" data-testid="mr-invisibles" @update:model-value="toggleInvisibles">{{ t('mr.invisibles') }}</GnChip>
       </div>
       <p v-if="splitNarrow" class="mr__notice" role="status" data-testid="mr-split-narrow">{{ t('mr.viewSplitNarrow') }}</p>
       <div v-if="eol.differs || mixedEol" class="mr__eol" data-testid="mr-eol">
@@ -879,12 +880,12 @@ const explain = computed(() => {
                 @click="seg.kind === 'conflict' && (activeIdx = idx)"
               >
                 <header v-if="seg.kind === 'conflict'" class="sp__head">
-                  <span class="card__state" :class="`card__state--${stateOf(idx)}`" data-testid="mr-state">{{ t(STATE_KEY[stateOf(idx)]) }}</span>
+                  <GnBadge class="card__state" :tone="STATE_TONE[stateOf(idx)]" :data-state="stateOf(idx)" data-testid="mr-state">{{ t(STATE_KEY[stateOf(idx)]) }}</GnBadge>
                   <strong>{{ t('mr.conflict', { i: conflictNo(idx), n: model.conflicts.length }) }}</strong>
                   <span class="card__muted">{{ spanText(idx) }}</span>
                   <span v-if="stateOf(idx) !== 'pending'" class="card__muted" data-testid="mr-summary">· {{ summary(idx) }}</span>
-                  <span v-if="spaceOnly.has(idx)" class="card__tag" data-testid="mr-space-only">{{ t('mr.spaceOnly') }}<GnTooltip :text="t('mr.spaceOnlyTip')" /></span>
-                <span v-if="suggestionOf(idx)" class="card__tag card__tag--simple" data-testid="mr-simple" :data-kind="suggestionOf(idx)!.kind">{{ t('mr.suggestTag') }}: {{ reasonText(suggestionOf(idx)!) }}</span>
+                  <GnBadge v-if="spaceOnly.has(idx)" data-testid="mr-space-only">{{ t('mr.spaceOnly') }}<GnTooltip :text="t('mr.spaceOnlyTip')" /></GnBadge>
+                <GnBadge v-if="suggestionOf(idx)" tone="success" data-testid="mr-simple" :data-kind="suggestionOf(idx)!.kind">{{ t('mr.suggestTag') }}: {{ reasonText(suggestionOf(idx)!) }}</GnBadge>
                   <span class="mr__spacer" />
                   <GnButton v-if="suggestionOf(idx)" size="sm" variant="primary" data-testid="mr-suggest" @click="applySuggestion(idx)">{{ t('mr.suggest') }}<GnTooltip :text="suggestionTip(suggestionOf(idx)!)" /></GnButton>
                   <GnButton size="sm" data-testid="mr-use-mine" @click="preset(idx, 'mine')">{{ t('mr.useMine') }}</GnButton>
@@ -990,12 +991,12 @@ const explain = computed(() => {
               @click="activeIdx = idx"
             >
               <header class="card__head">
-                <span class="card__state" :class="`card__state--${stateOf(idx)}`" data-testid="mr-state">{{ t(STATE_KEY[stateOf(idx)]) }}</span>
+                <GnBadge class="card__state" :tone="STATE_TONE[stateOf(idx)]" :data-state="stateOf(idx)" data-testid="mr-state">{{ t(STATE_KEY[stateOf(idx)]) }}</GnBadge>
                 <strong>{{ t('mr.conflict', { i: conflictNo(idx), n: model.conflicts.length }) }}</strong>
                 <span class="card__muted">{{ spanText(idx) }}</span>
                 <span v-if="stateOf(idx) !== 'pending'" class="card__muted" data-testid="mr-summary">· {{ summary(idx) }}</span>
-                <span v-if="spaceOnly.has(idx)" class="card__tag" data-testid="mr-space-only">{{ t('mr.spaceOnly') }}<GnTooltip :text="t('mr.spaceOnlyTip')" /></span>
-                <span v-if="suggestionOf(idx)" class="card__tag card__tag--simple" data-testid="mr-simple" :data-kind="suggestionOf(idx)!.kind">{{ t('mr.suggestTag') }}: {{ reasonText(suggestionOf(idx)!) }}</span>
+                <GnBadge v-if="spaceOnly.has(idx)" data-testid="mr-space-only">{{ t('mr.spaceOnly') }}<GnTooltip :text="t('mr.spaceOnlyTip')" /></GnBadge>
+                <GnBadge v-if="suggestionOf(idx)" tone="success" data-testid="mr-simple" :data-kind="suggestionOf(idx)!.kind">{{ t('mr.suggestTag') }}: {{ reasonText(suggestionOf(idx)!) }}</GnBadge>
                 <span class="mr__spacer" />
                 <GnButton v-if="suggestionOf(idx)" size="sm" variant="primary" data-testid="mr-suggest" @click="applySuggestion(idx)">{{ t('mr.suggest') }}<GnTooltip :text="suggestionTip(suggestionOf(idx)!)" /></GnButton>
                 <!-- recolhido: as linhas em branco ficam à mão logo depois de escolher (aberto, elas estão nas ações do cartão) -->
@@ -1175,9 +1176,7 @@ const explain = computed(() => {
   position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0;
   &__top { border-bottom: 1px solid var(--gn-border); background: var(--gn-surface); }
   &__sides { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 12px 0; }
-  &__chip { display: inline-flex; gap: 6px; align-items: center; padding: 1px 8px; border-radius: 10px; font-size: 12px; border: 1px solid var(--gn-border); b { font-size: 9px; } }
-  &__chip--mine b { color: var(--gn-accent); }
-  &__chip--theirs b { color: var(--gn-renamed); }
+  &__chip b { font-weight: 700; }
   &__explain { color: var(--gn-muted); font-size: 12px; }
   &__notice { margin: 6px 12px 0; padding: 4px 10px; border-radius: var(--gn-radius); font-size: 12px; background: color-mix(in srgb, var(--gn-accent) 12%, transparent); color: var(--gn-text); }
   &__notice--stale { background: color-mix(in srgb, var(--gn-warn) 16%, transparent); }
@@ -1222,10 +1221,6 @@ const explain = computed(() => {
   &:focus-visible, &--active { border-color: var(--gn-accent); box-shadow: var(--gn-ring); }
   &__head { display: flex; align-items: center; gap: 10px; padding: 6px 12px; background: color-mix(in srgb, var(--gn-danger) 9%, var(--gn-surface)); border-bottom: 1px solid var(--gn-border); }
   &--done &__head { background: color-mix(in srgb, var(--gn-success) 9%, var(--gn-surface)); }
-  &__state { padding: 0 8px; border-radius: 9px; font-size: 10px; font-weight: 600; }
-  &__state--pending { color: var(--gn-danger); background: color-mix(in srgb, var(--gn-danger) 20%, transparent); }
-  &__state--resolved { color: var(--gn-success); background: color-mix(in srgb, var(--gn-success) 20%, transparent); }
-  &__state--edited { color: var(--gn-warn); background: color-mix(in srgb, var(--gn-warn) 20%, transparent); }
   &__muted { color: var(--gn-muted); font-size: 11px; }
   &__actions { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; border-bottom: 1px solid var(--gn-border); }
   &__edit { padding: 8px 12px; border-bottom: 1px solid var(--gn-border); p { margin: 0 0 6px; } }
@@ -1273,8 +1268,6 @@ const explain = computed(() => {
 :deep(.inv--eol) { display: inline-block; width: 1.4em; }
 :deep(.inv--lf::after) { content: '↵'; }
 :deep(.inv--crlf::after) { content: '␍↵'; }
-.card__tag { padding: 0 8px; border-radius: 9px; font-size: 10px; font-weight: 600; color: var(--gn-muted); border: 1px solid var(--gn-border); }
-.card__tag--simple { color: var(--gn-success); border-color: color-mix(in srgb, var(--gn-success) 50%, var(--gn-border)); }
 
 .rr {
   margin: 6px 12px 0; padding: 8px 10px; border: 1px solid color-mix(in srgb, var(--gn-accent) 45%, var(--gn-border)); border-radius: var(--gn-radius);

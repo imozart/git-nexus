@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import { GnBadge, GnButton, GnIcon, GnIconButton, GnSegmented, GnSkeleton, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnChip, GnIcon, GnIconButton, GnSegmented, GnSkeleton, GnTooltip } from '@git-nexus/ui-kit';
 import { MAX_GROUP_NAME, formatBytes, freeGroupName, nameLength, syncState, type HealthBrief, type RepoGroup, type RepoGroupAction, type RepoGroups, type RepoSummary, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { HOME_DENSITIES, HOME_FILTERS, HOME_SORTS, HOME_VIEWS, changesOf, defaultDir, homeRows, rowTargets, sectionTotals, type HomeDensity, type HomeFilter, type HomeRow, type HomeSection, type HomeSort, type HomeView } from '../home-core';
@@ -838,11 +838,11 @@ async function onMenu(id: string): Promise<void> {
     </div>
     <div v-if="store.repos.length || (catalogLoading && store.expected)" class="conn__bar conn__bar--filters">
       <div class="conn__chips" role="group" :aria-label="t('home.filter')">
-        <GnButton v-for="f in HOME_FILTERS" :key="f" size="sm" :tone="store.filters.includes(f) ? 'accent' : 'neutral'" :aria-pressed="store.filters.includes(f)" :data-filter="f" @click="store.toggleFilter(f)">{{ t(FILTER_KEYS[f]) }}</GnButton>
+        <GnChip v-for="f in HOME_FILTERS" :key="f" :model-value="store.filters.includes(f)" :data-filter="f" @update:model-value="store.toggleFilter(f)">{{ t(FILTER_KEYS[f]) }}</GnChip>
       </div>
       <span class="muted conn__count" :style="catalogLoading ? { visibility: 'hidden' } : undefined" role="status" data-testid="home-count">{{ countText }}</span>
       <span class="conn__grow" />
-      <GnButton size="sm" :tone="selecting ? 'accent' : 'neutral'" :aria-pressed="selecting" data-testid="home-select" @click="toggleSelecting">{{ t('home.select') }}</GnButton>
+      <GnChip :model-value="selecting" data-testid="home-select" @update:model-value="toggleSelecting">{{ t('home.select') }}</GnChip>
       <GnButton v-if="store.view === 'groups'" size="sm" data-testid="home-new-group" @click="dialog = {}">{{ t('groups.newBtn') }}</GnButton>
       <GnIconButton v-if="store.view === 'groups'" icon="more" :label="t('groups.moreAll')" data-testid="home-groups-more" @click="openViewMenu" />
       <GnButton size="sm" :disabled="!rowTotal" data-testid="home-batch" @click="openBatch">{{ t('batch.menu') }}<GnTooltip :text="t('batch.tip')" /></GnButton>
@@ -1163,7 +1163,8 @@ async function onMenu(id: string): Promise<void> {
   // com centenas de repositórios, o navegador só desenha o que está na tela (o tamanho estimado mantém a barra de rolagem estável)
   content-visibility: auto;
   contain-intrinsic-size: auto 92px;
-  &:hover { border-color: var(--gn-accent); }
+  // o mouse em cima clareia meio degrau (o degrau inteiro é o dos botões discretos de dentro do cartão)
+  &:hover { background: color-mix(in srgb, var(--gn-hover) 50%, var(--gn-surface-2)); }
   &__main { flex: 1; min-width: 0; cursor: pointer; }
   &__pick { flex: none; margin: 0; cursor: pointer; }
   &--picked { border-color: var(--gn-accent); }
@@ -1171,8 +1172,8 @@ async function onMenu(id: string): Promise<void> {
   &--child { margin-left: 22px; }
   // a alça: discreta, forte ao passar o mouse ou com o foco; só ela arrasta. Ocupa 8 px (18 - 8 - 2), mais o espaço do cartão
   &__grip { flex: none; align-self: stretch; width: 18px; margin: -4px -2px -4px -8px; }
-  &__grip.gn-btn {
-    padding: 0; justify-content: center; color: var(--gn-muted); opacity: 0.45; cursor: grab;
+  &__grip.gn-btn.gn-icon-btn { // .gn-icon-btn: ganha do tamanho mínimo do kit (a alça é estreita de propósito)
+    min-width: 18px; padding: 0; justify-content: center; color: var(--gn-muted); opacity: 0.45; cursor: grab;
     &:hover, &:focus-visible { opacity: 1; color: var(--gn-text); }
     &:active { cursor: grabbing; }
   }

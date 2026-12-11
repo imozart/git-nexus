@@ -2,7 +2,7 @@
 // Escolher onde pesquisar (fase 8 da #233): os repositórios do CATÁLOGO do app (nunca um caminho digitado), com os atalhos Todos, Abertos nas abas e Só este,
 // os favoritos e os grupos da tela inicial (#307). É só o formulário: quem pesquisa é a janela, e a seleção vive nas preferências dela.
 import { computed, onMounted, ref } from 'vue';
-import { GnBadge, GnButton } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnChip } from '@git-nexus/ui-kit';
 import type { RepositoryMeta } from '@git-nexus/git-core/pure';
 import { errMsg } from '../api';
 import { t } from '../i18n';
@@ -23,7 +23,6 @@ const shown = computed(() => matchRepos(props.catalog, query.value));
 const picked = computed(() => new Set(props.modelValue));
 const same = (a: readonly string[], b: readonly string[]): boolean => a.length === b.length && a.every((x) => b.includes(x));
 /** A escolha atual aparece na cor de destaque. */
-const toneOf = (on: boolean): 'accent' | undefined => (on ? 'accent' : undefined);
 
 function toggle(id: string, on: boolean): void {
   const next = new Set(props.modelValue);
@@ -66,15 +65,15 @@ async function saveGroup(): Promise<void> {
         <span>{{ t('sw.mr.filter') }}</span>
         <input v-model="query" class="sr__in" :placeholder="t('sw.mr.filterPh')" :aria-label="t('sw.mr.filter')" spellcheck="false" autocomplete="off" data-testid="sr-filter" />
       </label>
-      <GnButton size="sm" :tone="toneOf(same(modelValue, catalog.map((r) => r.id)))" :aria-pressed="same(modelValue, catalog.map((r) => r.id))" data-testid="sr-all" @click="all">{{ t('sw.mr.all') }}</GnButton>
-      <GnButton size="sm" :tone="toneOf(same(modelValue, pickOpen(catalog, openIds)))" :aria-pressed="same(modelValue, pickOpen(catalog, openIds))" data-testid="sr-open" @click="open">{{ t('sw.mr.open') }}</GnButton>
-      <GnButton size="sm" :tone="toneOf(same(modelValue, [activeId]))" :aria-pressed="same(modelValue, [activeId])" data-testid="sr-this" @click="onlyThis">{{ t('sw.mr.onlyThis') }}</GnButton>
+      <GnChip :model-value="same(modelValue, catalog.map((r) => r.id))" data-testid="sr-all" @update:model-value="all">{{ t('sw.mr.all') }}</GnChip>
+      <GnChip :model-value="same(modelValue, pickOpen(catalog, openIds))" data-testid="sr-open" @update:model-value="open">{{ t('sw.mr.open') }}</GnChip>
+      <GnChip :model-value="same(modelValue, [activeId])" data-testid="sr-this" @update:model-value="onlyThis">{{ t('sw.mr.onlyThis') }}</GnChip>
       <span class="sr__n" role="status" aria-live="polite" data-testid="sr-count">{{ t('sw.mr.selected', { n: modelValue.length, total: catalog.length }) }}</span>
     </div>
     <div class="sr__row" data-testid="sr-groups">
       <span id="sr-groups-lbl" class="sr__lbl">{{ t('home.view.groups') }}</span>
       <div v-if="picks.length" class="sr__groups" role="group" aria-labelledby="sr-groups-lbl">
-        <GnButton v-for="g in picks" :key="g.key" size="sm" :disabled="!g.ids.length" :tone="toneOf(g.ids.length > 0 && same(modelValue, g.ids))" :aria-pressed="g.ids.length > 0 && same(modelValue, g.ids)" :data-group="g.name" data-testid="sr-group" @click="emit('update:modelValue', g.ids)">{{ g.name }} · {{ g.ids.length }}</GnButton>
+        <GnChip v-for="g in picks" :key="g.key" :disabled="!g.ids.length" :model-value="g.ids.length > 0 && same(modelValue, g.ids)" :count="g.ids.length" :data-group="g.name" data-testid="sr-group" @update:model-value="emit('update:modelValue', g.ids)">{{ g.name }}</GnChip>
       </div>
       <span v-else class="sr__muted" data-testid="sr-groups-none">{{ t('groups.none') }}</span>
       <label class="sr__f">

@@ -60,6 +60,33 @@ for (const [theme, block] of Object.entries({ escuro: darkBlock, claro: lightBlo
       for (const l of ['gn-bg', 'gn-surface', 'gn-surface-2']) expect(contrast(c('gn-accent'), c(l)), `foco em ${l}`).toBeGreaterThanOrEqual(3);
     });
 
+    // #406: os pares novos dos componentes do kit
+    it('selo neutro: texto secundário sobre o cinza tingido (16%) em cada camada', () => {
+      for (const l of ['gn-bg', 'gn-surface', 'gn-surface-2', 'gn-hover']) expect(contrast(c('gn-text-2'), mix(c('gn-muted'), TINT, c(l))), `selo neutro sobre ${l}`).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it('chip ligado: azul de texto sobre o azul tingido a 16% e, com o mouse em cima, a 22%', () => {
+      for (const pct of [16, 22]) for (const l of ['gn-bg', 'gn-surface', 'gn-surface-2']) expect(contrast(c('gn-t-accent'), mix(c('gn-accent'), pct, c(l))), `chip a ${pct}% sobre ${l}`).toBeGreaterThanOrEqual(4.5);
+    });
+
+    it('chip desligado: texto secundário e contagem passam no fundo, no mouse em cima e no pressionado', () => {
+      for (const l of ['gn-bg', 'gn-surface', 'gn-surface-2', 'gn-hover', 'gn-press']) {
+        expect(contrast(c('gn-text-2'), c(l)), `chip em ${l}`).toBeGreaterThanOrEqual(4.5);
+        expect(contrast(c('gn-muted'), c(l)), `contagem em ${l}`).toBeGreaterThanOrEqual(4.5);
+      }
+    });
+
+    it('menu: item destrutivo em vermelho de texto, em repouso e com o mouse em cima (vermelho a 16%)', () => {
+      expect(contrast(c('gn-t-red'), c('gn-surface-2'))).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(c('gn-t-red'), mix(c('gn-danger'), TINT, c('gn-surface-2')))).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(c('gn-text'), c('gn-hover')), 'item comum com o mouse em cima').toBeGreaterThanOrEqual(4.5);
+    });
+
+    it('interruptor ligado: a bolinha (texto sobre o azul) passa de 3:1 sobre o azul sólido; desligado, a bolinha aparece no trilho', () => {
+      expect(contrast(c('gn-on-accent'), c('gn-accent-solid'))).toBeGreaterThanOrEqual(3);
+      expect(contrast(c('gn-text-2'), c('gn-press'))).toBeGreaterThanOrEqual(3);
+    });
+
     it('todo token de cor da #405 existe neste tema', () => {
       for (const n of [...LAYERS, 'gn-border', 'gn-divider', 'gn-text', 'gn-text-2', 'gn-muted', 'gn-on-accent', ...TONES.flat()]) expect(decl(block, n), n).toMatch(/^#[0-9a-f]{6}$/i);
     });

@@ -143,7 +143,7 @@ onBeforeUnmount(() => clearTimeout(noteTimer));
       <GnButton variant="ghost" class="log__toggle" :aria-expanded="open" @click="open = !open">
         <GnIcon class="log__chev" :class="{ 'log__chev--open': open }" name="chevron-right" />
         <strong>{{ t('log.title') }}</strong>
-        <span class="log__count" data-testid="log-count">{{ t('log.count', { n: total }) }}</span>
+        <GnBadge class="log__count" data-testid="log-count">{{ t('log.count', { n: total }) }}</GnBadge>
         <span v-if="background" class="log__bg" data-testid="log-bg">{{ t('log.countBg', { n: background }) }}</span>
         <span v-if="!open && fresh" class="log__dot" role="img" :aria-label="t('log.newErrors', { n: fresh })" data-testid="log-dot" />
         <code v-if="!open && lastMine" class="log__last" :class="{ 'log__last--fail': isError(lastMine) }">{{ lastMine.command }}</code>
@@ -195,7 +195,6 @@ onBeforeUnmount(() => clearTimeout(noteTimer));
     &:hover { background: var(--gn-surface-2); }
   }
   &__chev { display: inline-block; font-size: 12px; color: var(--gn-muted); transition: transform var(--gn-motion-fast); &--open { transform: rotate(90deg); } }
-  &__count { color: var(--gn-muted); font-size: 11px; padding: 1px 8px; background: var(--gn-surface-2); border-radius: 999px; }
   &__bg { color: var(--gn-muted); font-size: 11px; opacity: 0.8; }
   &__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gn-danger); flex-shrink: 0; }
   &__last { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--gn-mono); font-size: 11px; color: var(--gn-muted); &--fail { color: var(--gn-danger); } }

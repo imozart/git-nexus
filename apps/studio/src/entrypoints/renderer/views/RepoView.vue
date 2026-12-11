@@ -907,7 +907,7 @@ watch(() => ws.versions[props.repo.id], () => void refresh());
   &__toolbar {
     display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; padding: 5px 10px; white-space: nowrap;
     border-bottom: 1px solid var(--gn-border); background: var(--gn-surface);
-    :deep(.gn-btn) { min-width: 28px; justify-content: center; font-weight: 700; }
+    :deep(.gn-btn) { justify-content: center; font-weight: 700; }
   }
   &__difftitle {
     display: flex; align-items: center; gap: 8px; padding: 5px 12px;

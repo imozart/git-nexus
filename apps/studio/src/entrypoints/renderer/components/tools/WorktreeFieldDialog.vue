@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Um campo só, para duas ações do painel Worktrees (#302): "Mover…" (a pasta nova, conferida enquanto se digita) e "Bloquear…" (o motivo, opcional).
 import { computed, ref, useId, watch } from 'vue';
-import { GnButton, GnDialog } from '@git-nexus/ui-kit';
+import { GnButton, GnDialog, GnField } from '@git-nexus/ui-kit';
 import { suggestWorktreePath, type WorktreeInfo } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { t } from '../../i18n';
@@ -50,9 +50,9 @@ function submit(): void {
     <form class="wf" :data-testid="`wt-${kind}-dialog`" @submit.prevent="submit">
       <h3 :id="titleId">{{ kind === 'move' ? t('wt.moveTitle', { path: worktree.path }) : t('wt.lockTitle', { path: worktree.path }) }}</h3>
       <p class="wf__hint">{{ kind === 'move' ? t('wt.moveIntro') : t('wt.lockIntro') }}</p>
-      <label :for="inputId" class="wf__label">{{ kind === 'move' ? t('wt.moveTo') : t('wt.lockReason') }}</label>
-      <input :id="inputId" v-model="value" class="wf__input" type="text" spellcheck="false" maxlength="400" :aria-invalid="!!problem" :aria-describedby="`${inputId}-msg`" data-testid="wt-field-input" />
-      <small :id="`${inputId}-msg`" :class="problem ? 'wf__err' : 'wf__hint'" :role="problem ? 'alert' : undefined" data-testid="wt-field-msg">{{ problem ?? '' }}</small>
+      <GnField v-slot="f" :id="inputId" :label="kind === 'move' ? t('wt.moveTo') : t('wt.lockReason')" :error="problem ?? ''">
+        <input v-bind="f.attrs" v-model="value" class="wf__input" type="text" spellcheck="false" maxlength="400" data-testid="wt-field-input" />
+      </GnField>
       <div class="wf__btns">
         <GnButton @click="emit('close')">{{ t('wt.cancel') }}</GnButton>
         <GnButton type="submit" variant="primary" :disabled="!ok" data-testid="wt-field-go">{{ kind === 'move' ? t('wt.move') : t('wt.lock') }}</GnButton>
@@ -66,12 +66,7 @@ function submit(): void {
   padding: 18px 20px; display: flex; flex-direction: column; gap: 8px;
   h3 { margin: 0; font-size: 15px; word-break: break-all; }
   &__hint { margin: 0; color: var(--gn-muted); font-size: 12px; &:empty { display: none; } }
-  &__err { margin: 0; color: var(--gn-danger); font-size: 12px; }
-  &__label { font-size: 13px; }
-  &__input {
-    padding: 5px 8px; border: 1px solid var(--gn-border); border-radius: 4px; background: var(--gn-surface); color: var(--gn-fg); font: 13px var(--gn-mono);
-    &[aria-invalid='true'] { border-color: var(--gn-danger); }
-  }
+  &__input { font-family: var(--gn-mono); }
   &__btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 }
 </style>
