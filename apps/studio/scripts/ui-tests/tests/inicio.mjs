@@ -28,7 +28,7 @@ function behindRepo(name, behind) {
   for (let i = 0; i < behind; i++) {
     writeFileSync(join(other, `n${i}.txt`), `${i}\n`);
     git(other, 'add', '.');
-    git(other, 'commit', '-qm', `feat: ${i}`);
+    git(other, '-c', 'user.name=Bruno Lima', '-c', 'user.email=bruno@exemplo.dev', 'commit', '-qm', `feat: ${i}`); // o clone não herda a identidade do mkRepo
   }
   git(other, 'push', '-q');
   git(r, 'fetch', '-q', 'origin');
@@ -51,7 +51,7 @@ await sleep(500);
 const side = () => t.ev(`[...document.querySelectorAll('[data-testid="home-side"] button[data-view]')].map((b) => ({ view: b.dataset.view, group: b.dataset.group ?? '', text: b.innerText.replace(/\\s+/g, ' ').trim(), current: b.getAttribute('aria-current') }))`);
 const s1 = await side();
 t.check('lateral: Todos (4), Favoritos (1), Abertos recentemente (0), Todos os grupos (1), Checkout (3) e Saúde; Todos marcado', s1.map((x) => x.text).join('|') === 'Todos os repositórios 4|Favoritos 1|Abertos recentemente 0|Todos os grupos 1|Checkout 3|Saúde dos repositórios' && s1[0].current === 'page', s1);
-t.check('o cabeçalho diz quantos e em quantos grupos', (await t.text('[data-testid="home-sub"]')) === '4 repositórios em 1 grupos.');
+t.check('o cabeçalho diz quantos e em quantos grupos', (await t.text('[data-testid="home-sub"]')) === '4 repositórios em 1 grupo.', await t.text('[data-testid="home-sub"]'));
 
 // --- cartões: um botão no máximo sem o mouse em cima ---
 const cards = () =>

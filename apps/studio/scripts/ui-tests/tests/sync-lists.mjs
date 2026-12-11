@@ -67,7 +67,8 @@ await t.until(`[...document.querySelectorAll('li.repo')].every((r) => !/carregan
 const row = (name) => `[...document.querySelectorAll('li.repo')].find((r) => r.querySelector('strong')?.textContent.trim() === ${lit(name)})`;
 const rowChips = (name) => t.ev(`[...${row(name)}.querySelectorAll('.sync .gn-badge')].map(${ICON_TEXT}).join(' ')`);
 const rowState = (name) => t.ev(`${row(name)}.querySelector('.sync')?.dataset.sync ?? ''`);
-const rowHasOk = (name) => t.ev(`/em dia/.test(${row(name)}.querySelector('.repo__state').textContent)`);
+// #410: no cartão, "Em dia" é a situação do rodapé; no compacto e na tabela, o selo
+const rowHasOk = (name) => t.ev(`/em dia/i.test(${row(name)}.querySelector('.repo__state').textContent + ' ' + (${row(name)}.querySelector('[data-testid="home-foot"]')?.textContent ?? ''))`);
 
 // --- lista de repositórios -------------------------------------------------------------------------------------------------------------------
 t.check('atrás: ↓1 e nada de "em dia"', (await rowChips('listbehind')) === '↓1' && (await rowState('listbehind')) === 'behind' && !(await rowHasOk('listbehind')), [await rowChips('listbehind'), await rowState('listbehind'), await t.ev(`${row('listbehind')}.querySelector('.repo__state').textContent`)]);

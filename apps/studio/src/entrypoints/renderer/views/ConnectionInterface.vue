@@ -204,7 +204,9 @@ const subText = computed(() => {
   if (store.view === 'groups') return t('home.sub.groups');
   if (store.view === 'health') return t('home.sub.health');
   if (!n) return t('home.subtitle');
-  return teams.active ? t('home.sub.team', { n, g, name: teams.active.name }) : t('home.sub.all', { n, g });
+  // o plural de cada parte segue o próprio número ("1 grupo", "2 grupos")
+  const repos = teams.active ? t('home.sub.team', { n, name: teams.active.name }) : t('home.sub.all', { n });
+  return g ? `${repos} ${t('home.sub.inGroups', { n: g })}.` : `${repos}.`;
 });
 /** A faixa de dica: o que a lista mostra e dá para atualizar sem risco ("3 repositórios do grupo Checkout estão atrás do remoto · Atualizar os 3"). */
 const hidden = ref('');
@@ -921,7 +923,8 @@ const nameTip = (r: RepositoryMeta): string => [r.path, footText(r)].filter(Bool
     <header class="conn__head">
       <div class="conn__title">
         <h1>{{ headTitle }}</h1>
-        <p class="muted" data-testid="home-sub">{{ subText }}</p>
+        <!-- carregando: uma linha de esqueleto, da altura do texto, para nada pular quando o catálogo chega -->
+        <p class="muted" data-testid="home-sub"><GnSkeleton v-if="catalogLoading && store.expected" width="220px" /><template v-else>{{ subText }}</template></p>
       </div>
       <div class="conn__actions" data-tour="repos">
         <GnButton variant="ghost" :disabled="!!store.progress || !store.repos.length" data-testid="home-refresh" @click="store.refreshSummaries()"><GnIcon name="refresh" /> {{ t('home.refreshStatus') }}<GnTooltip :text="t('home.refreshTip')" /></GnButton>
@@ -1046,6 +1049,8 @@ const nameTip = (r: RepositoryMeta): string => [r.path, footText(r)].filter(Bool
             <div class="repo__c repo__c--age"><GnSkeleton v-if="store.density !== 'comfortable'" width="70%" /></div>
             <div class="repo__foot"><span class="repo__status"><GnSkeleton width="30%" /></span></div>
           </div>
+          <!-- a linha das ações tem a altura dos botões de ícone; um invisível (fora do Tab e do leitor de tela) guarda essa altura -->
+          <div class="repo__btns repo__btns--skel"><GnIconButton icon="more" :label="t('home.moreActions')" tabindex="-1" /></div>
         </div>
       </div>
       <template v-else>
@@ -1134,8 +1139,9 @@ const nameTip = (r: RepositoryMeta): string => [r.path, footText(r)].filter(Bool
               <span v-if="footStatus(r)" class="repo__status" :class="`repo__status--${footStatus(r)!.cls}`"><GnIcon :name="footStatus(r)!.icon" /> {{ footStatus(r)!.text }}</span>
               <span class="conn__grow" />
               <span v-if="sum(r)?.lastCommit" class="repo__who">
-                <span class="repo__avatar" aria-hidden="true">{{ initials(sum(r)!.lastCommit!.author) }}</span>
-                <span class="gn-sr">{{ sum(r)!.lastCommit!.author }}, </span>{{ agoText(sum(r)!.lastCommit!.date) }}
+                <!-- o leitor de tela ouve o nome do autor (as iniciais são só desenho) -->
+                <span class="repo__avatar" role="img" :aria-label="sum(r)!.lastCommit!.author">{{ initials(sum(r)!.lastCommit!.author) }}</span>
+                {{ agoText(sum(r)!.lastCommit!.date) }}
                 <GnTooltip :text="commitTip(sum(r)!)" />
               </span>
             </div>
@@ -1343,6 +1349,7 @@ const nameTip = (r: RepositoryMeta): string => [r.path, footText(r)].filter(Bool
   // as ações só aparecem com o mouse em cima ou com o foco dentro do cartão (#410); continuam no Tab
   &__btns { display: flex; flex-shrink: 0; align-items: center; gap: 2px; opacity: 0; transition: opacity var(--gn-motion-fast); }
   &:hover &__btns, &:focus-within &__btns, &--picked &__btns { opacity: 1; }
+  &__btns--skel { visibility: hidden; }
   &__fav { color: var(--gn-warn); fill: currentColor; --gn-icon-size: 13px; }
   &__icon { display: none; }
   &__title { display: flex; flex-direction: column; min-width: 0; }
@@ -1376,7 +1383,8 @@ const nameTip = (r: RepositoryMeta): string => [r.path, footText(r)].filter(Bool
 .conn__list--comfortable {
   grid-template-columns: repeat(auto-fill, minmax(290px, 1fr));
   gap: 10px;
-  .repo { position: relative; align-items: stretch; padding: 12px 14px 10px; border-radius: var(--gn-radius-lg); contain-intrinsic-size: auto 126px; }
+  // 18 px à esquerda: a margem onde fica a alça
+  .repo { position: relative; align-items: stretch; padding: 12px 14px 10px 18px; border-radius: var(--gn-radius-lg); contain-intrinsic-size: auto 126px; }
   .repo__main { display: flex; flex-direction: column; gap: 8px; min-height: 100px; }
   .repo__c--name { display: flex; align-items: center; gap: 10px; padding-right: 8px; }
   .repo__icon { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 30px; height: 30px; border-radius: var(--gn-radius); background: var(--gn-surface); color: var(--gn-text-2); }
@@ -1385,10 +1393,10 @@ const nameTip = (r: RepositoryMeta): string => [r.path, footText(r)].filter(Bool
   .repo__c--state { flex: 1; align-content: flex-start; min-height: 22px; }
   .repo__foot { display: flex; align-items: center; gap: 8px; padding-top: 8px; border-top: 1px solid var(--gn-divider); }
   // a alça e as ações ficam por cima do canto, sem empurrar o conteúdo
-  // na margem esquerda do cartão, antes do conteúdo (que começa em 14 px)
-  .repo__grip.gn-btn.gn-icon-btn { position: absolute; left: 1px; top: 12px; width: 12px; min-width: 12px; height: 28px; margin: 0; opacity: 0; }
+  // na margem esquerda do cartão, antes do conteúdo (que começa em 18 px); 16 px de largura: cabe o ícone da alça
+  .repo__grip.gn-btn.gn-icon-btn { position: absolute; left: 1px; top: 12px; width: 16px; min-width: 16px; height: 28px; margin: 0; opacity: 0; }
   .repo:hover .repo__grip.gn-btn.gn-icon-btn, .repo__grip.gn-btn.gn-icon-btn:focus-visible { opacity: 0.8; }
-  .repo__pick { position: absolute; left: 10px; top: 10px; z-index: 1; }
+  .repo__pick { position: absolute; left: 26px; top: 20px; z-index: 1; } // no lugar do ícone (escondido enquanto se marca)
   .repo--picked .repo__icon, .repo:has(.repo__pick) .repo__icon { visibility: hidden; }
   .repo__btns { position: absolute; top: 8px; right: 8px; padding: 2px; border-radius: var(--gn-radius); background: var(--gn-surface-2); box-shadow: var(--gn-shadow-sm); }
   .repo__c--name .repo__wt { margin-left: auto; }

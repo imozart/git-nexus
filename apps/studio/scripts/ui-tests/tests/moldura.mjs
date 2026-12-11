@@ -83,7 +83,7 @@ await sleep(200);
 await t.ev(`document.querySelector('[data-nav="help"]').click()`);
 await t.until(`document.querySelector('.ctx')`, 3000);
 const help = await t.ev(`[...document.querySelectorAll('.ctx [role^="menuitem"]')].map((b) => b.textContent.trim())`);
-t.check('Ajuda: paleta, atalhos e passeio', help.length === 3 && help.some((x) => /atalhos/.test(x)) && help.some((x) => /passeio/.test(x)), help);
+t.check('Ajuda: paleta, atalhos, passeio e Novidades (#410)', help.length === 4 && help.some((x) => /atalhos/.test(x)) && help.some((x) => /passeio/.test(x)) && help.at(-1) === 'Novidades', help);
 await t.key('Escape');
 await sleep(200);
 await t.ev(`document.body.focus()`);
