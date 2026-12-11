@@ -28,7 +28,8 @@ describe('tags que não estão no servidor', () => {
 describe('lista e detalhe', () => {
   it('lado a lado só com espaço', () => {
     expect(bandOf(1200, DETAIL_LIMITS)).toBe('wide');
-    expect(bandOf(860, DETAIL_LIMITS)).toBe('compact');
+    expect(bandOf(860, DETAIL_LIMITS)).toBe('wide'); // 860: com a barra lateral do repositório (#411), a 1500 px
+    expect(bandOf(859, DETAIL_LIMITS)).toBe('compact');
     expect(bandOf(300, DETAIL_LIMITS)).toBe('compact');
   });
 });
