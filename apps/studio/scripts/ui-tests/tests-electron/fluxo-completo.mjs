@@ -57,7 +57,8 @@ const staged = await (async () => {
   return false;
 })();
 t.check('marcar o arquivo faz o stage de verdade no git', staged, git(repo, 'status', '--porcelain'));
-t.check('a tela mostra 1 arquivo no commit', await t.until(`/1 no commit/.test(document.querySelector('.rv__files')?.innerText ?? '')`, 8000));
+// #412: a contagem fica no título do grupo "No commit", e o arquivo aparece nele
+t.check('a tela mostra 1 arquivo no commit', await t.until(`(() => { const g = document.querySelector('.rv__files [data-group="staged"]'); return g?.querySelector('.grp__count')?.textContent.trim() === '1' && !!g.querySelector('.file[data-path="a.txt"]'); })()`, 8000));
 
 // --- commit pelo formulário -----------------------------------------------------------------------------------------------
 await t.ev(`[...document.querySelectorAll('.cf__types .gn-chip')].find((b) => b.textContent.trim() === 'fix').click()`);

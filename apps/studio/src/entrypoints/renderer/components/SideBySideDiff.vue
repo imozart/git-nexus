@@ -284,12 +284,13 @@ const KIND_CLASS: Record<DiffRow['kind'], string> = { eq: '', change: 'row--chan
   }
 }
 // diferença atual (navegação ↑/↓)
-.row--cur .no, .row--cur .ctrl { background: color-mix(in srgb, var(--gn-accent) 35%, transparent); }
+.row--cur .no, .row--cur .ctrl { background: color-mix(in srgb, var(--gn-accent) 18%, transparent); }
 .row--cur .code:not(.code--empty) { box-shadow: inset 0 1px 0 color-mix(in srgb, var(--gn-accent) 60%, transparent), inset 0 -1px 0 color-mix(in srgb, var(--gn-accent) 60%, transparent); }
-// cores (IntelliJ): alterada = azul, adicionada = verde, removida = vermelho/cinza
-.row--change .code { background: color-mix(in srgb, var(--gn-accent) 20%, transparent); }
-.row--add .code:not(.code--empty) { background: color-mix(in srgb, var(--gn-success) 22%, transparent); }
-.row--del .code:not(.code--empty) { background: color-mix(in srgb, var(--gn-danger) 20%, transparent); }
+// cores (#412): um tom suave em vez do bloco saturado. O lado antigo de uma linha alterada ou removida fica vermelho, o novo de uma alterada ou
+// adicionada, verde; o texto nas cores do diff (button-tones.test.ts confere 4,5:1 sobre esse fundo de 14%)
+.row--change .code:not(.code--empty):nth-child(2), .row--del .code:not(.code--empty) { background: color-mix(in srgb, var(--gn-danger) 14%, transparent); color: var(--gn-diff-del-text); }
+.row--change .code:not(.code--empty):nth-child(5), .row--add .code:not(.code--empty) { background: color-mix(in srgb, var(--gn-success) 14%, transparent); color: var(--gn-diff-add-text); }
+.row:is(.row--change, .row--add, .row--del) .no { color: var(--gn-text-2); opacity: 1; }
 .fold {
   display: grid;
   width: 100%;

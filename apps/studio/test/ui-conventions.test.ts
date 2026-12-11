@@ -20,7 +20,7 @@ const RAW_BUTTONS: Record<string, { max: number; why: string }> = {
   'components/ContextMenu.vue': { max: 1, why: 'item de menu (não é botão de ação com aparência de botão)' },
   'components/GitHubButton.vue': { max: 1, why: 'botão da marca do GitHub: segue o padrão do GitHub, de propósito' },
   'components/ToolStripe.vue': { max: 1, why: 'aba vertical das barras laterais' },
-  'components/ChangesTree.vue': { max: 1, why: 'seta de expandir/recolher do grupo (ícone dentro de um alvo de 16px)' },
+  'components/ChangesTree.vue': { max: 1, why: 'título do grupo que recolhe (#412): a linha inteira é o alvo, com o menu no botão do meio ou direito' },
   'components/MergeConflictResolver.vue': { max: 1, why: 'atalho de bloco dentro da lista de conflitos' },
   'components/SideBySideDiff.vue': { max: 5, why: 'controles compactos por linha do diff (candidatos a GnIconButton size="xs") e a dobra de linhas' },
   'components/tools/StashPanel.vue': { max: 1, why: 'link-botão de "guardar só alguns arquivos"' },
@@ -477,7 +477,6 @@ describe('dicas vêm do GnTooltip', () => {
   const TITLE_IS_A_PROP = new Set(['ConfirmDialog', 'GnDialog', 'GnIconButton', 'ComboBox', 'GnSegmented']);
   /** `title` nativo permitido por arquivo (quantidade), com o motivo: a lista só encolhe. */
   const NATIVE_TITLE: Record<string, { max: number; why: string }> = {
-    'components/ChangesTree.vue': { max: 1, why: '<input type="checkbox"> do grupo: elemento sem filhos, o GnTooltip não cabe dentro' },
     'components/ComboBox.vue': { max: 1, why: '<input> do modo searchable: elemento sem filhos (o gatilho em botão já usa o GnTooltip)' },
     'components/OperationBanner.vue': { max: 1, why: '"Continuar" desabilitado com a razão no title: o botão desabilitado não recebe o mouse, então o GnTooltip não abriria' },
     'components/tools/OperationsPanel.vue': { max: 1, why: '"Desfazer" desabilitado com a razão no title: o botão desabilitado não recebe o mouse, então o GnTooltip não abriria' },

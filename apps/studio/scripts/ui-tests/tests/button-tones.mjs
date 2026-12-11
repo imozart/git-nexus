@@ -35,25 +35,27 @@ const success = await token('--gn-success');
 
 // --- tela do repositório ----------------------------------------------------------------------------------------------------
 t.check('Fetch do cabeçalho: neutro (buscar no remoto não pede destaque)', (await t.ev(`document.querySelector('[data-testid="head-fetch"]').classList.contains('gn-btn--tone-neutral')`)) === true);
-t.check('Commit: tom success sólido', (await t.ev(`!!document.querySelector('button.gn-btn--solid.gn-btn--tone-success')`)) === true);
-t.check('Commit: fundo é o verde do tema', (await css('button.gn-btn--solid.gn-btn--tone-success', 'backgroundColor')) === success, [await css('button.gn-btn--solid.gn-btn--tone-success', 'backgroundColor'), success]);
-t.check('Commit: texto escuro sobre o verde (contraste)', (await css('button.gn-btn--solid.gn-btn--tone-success', 'color')) !== 'rgb(255, 255, 255)');
-t.check('há um único botão de commit verde', (await t.count('button.gn-btn--solid.gn-btn--tone-success')) === 1);
+// #412: o botão de commit é o principal do painel (azul sólido acessível); "Commit e push" é o secundário, de contorno
+const submit = '[data-testid="commit-submit"]';
+t.check('Commit: o botão principal, sólido (primary)', (await t.ev(`document.querySelector('${submit}').classList.contains('gn-btn--solid')`)) === true);
+t.check('Commit: fundo é o azul acessível (--gn-accent-solid)', (await css(submit, 'backgroundColor')) === accentSolid, [await css(submit, 'backgroundColor'), accentSolid]);
+t.check('Commit e push: secundário, não sólido', (await t.ev(`!document.querySelector('[data-testid="commit-push"]').classList.contains('gn-btn--solid')`)) === true);
+t.check('nenhum botão verde sólido no painel de commit', (await t.count('.cf button.gn-btn--solid.gn-btn--tone-success')) === 0);
+void success;
 
-// --- navegação do diff e seletores (GnButtonGroup, GnIconButton, GnSegmented) ----------------------------------------------------
-const groups = await t.ev(`[...document.querySelectorAll('.rv__toolbar .gn-btn-group')].map((g) => g.getAttribute('aria-label'))`);
-t.check('barra do diff: grupo de arquivo antes do de diferença', JSON.stringify(groups) === JSON.stringify(['Arquivos', 'Diferenças']), groups);
-t.check('os 4 botões de navegação são só ícone, com aria-label e tooltip', (await t.ev(`[...document.querySelectorAll('.rv__toolbar .gn-btn-group button')].every((b) => b.getAttribute('aria-label') && b.dataset.tooltip && !b.hasAttribute('title') && !b.textContent.trim() && b.querySelector('svg.gn-icon'))`)) === true);
-t.check('há 4 botões de navegação', (await t.count('.rv__toolbar .gn-btn-group button')) === 4);
-t.check('a navegação continua neutra (sem cor)', (await t.ev(`[...document.querySelectorAll('.rv__toolbar .gn-btn-group button')].every((b) => b.classList.contains('gn-btn--tone-neutral'))`)) === true);
-t.check('dois seletores segmentados na barra do diff', (await t.count('.rv__toolbar [role=radiogroup]')) === 2);
+// --- barra do diff (#412): lado a lado e unificado em ícones (GnSegmented com ícone) e o menu ··· ---------------------------------
+t.check('barra do diff: sem os grupos de navegação (foram para o menu ···)', (await t.count('.rv__toolbar .gn-btn-group')) === 0);
+t.check('um seletor segmentado na barra do diff (lado a lado | unificado)', (await t.count('.rv__toolbar [role=radiogroup]')) === 1);
+t.check('as opções do seletor são só ícone, com nome para o leitor de tela e tooltip', (await t.ev(`[...document.querySelectorAll('.rv__toolbar [role=radio]')].every((r) => r.getAttribute('aria-label') && !r.textContent.trim() && r.querySelector('svg') && r.dataset.tooltip)`)) === true);
 const activeSeg = `document.querySelector('.rv__toolbar [role=radiogroup] [aria-checked=true]')`;
 t.check('seletor: a opção ativa é azul tingido, não o azul sólido do botão principal', (await t.ev(`getComputedStyle(${activeSeg}).backgroundColor`)) !== accentSolid && (await t.ev(`getComputedStyle(${activeSeg}).backgroundColor`)) !== accent);
-t.check('seletor: só a opção ativa entra na ordem do Tab', (await t.ev(`[...document.querySelectorAll('.rv__toolbar [role=radiogroup]')].every((g) => [...g.querySelectorAll('[role=radio]')].filter((r) => r.tabIndex === 0).length === 1)`)) === true);
-await t.ev(`[...document.querySelectorAll('.rv__toolbar [role=radio]')].find((r) => r.textContent.trim() === 'Unificado').click()`);
+t.check('seletor: só a opção ativa entra na ordem do Tab', (await t.ev(`[...document.querySelectorAll('.rv__toolbar [role=radio]')].filter((r) => r.tabIndex === 0).length`)) === 1);
+const seg = (name) => `[...document.querySelectorAll('.rv__toolbar [role=radio]')].find((r) => r.getAttribute('aria-label') === '${name}')`;
+await t.ev(`${seg('Unificado')}.click()`);
 await sleep(200);
-t.check('seletor: clicar em Unificado marca a opção', (await t.ev(`[...document.querySelectorAll('.rv__toolbar [role=radio]')].find((r) => r.textContent.trim() === 'Unificado').getAttribute('aria-checked')`)) === 'true');
-await t.ev(`[...document.querySelectorAll('.rv__toolbar [role=radio]')].find((r) => r.textContent.trim() === 'Lado a lado').click()`);
+t.check('seletor: clicar em Unificado marca a opção', (await t.ev(`${seg('Unificado')}.getAttribute('aria-checked')`)) === 'true');
+await t.ev(`${seg('Lado a lado')}.click()`);
+t.check('menu ··· do diff: só ícone, neutro, com nome', (await t.ev(`(() => { const b = document.querySelector('[data-testid="diff-more"]'); return !b.textContent.trim() && b.getAttribute('aria-label') === 'Mais opções do diff' && !b.className.includes('gn-btn--tone-danger'); })()`)) === true);
 t.check('o azul sólido tem o fundo do token acessível (--gn-accent-solid)', accentSolid !== accent, [accentSolid, accent]);
 await t.shot('botoes-repositorio');
 

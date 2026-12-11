@@ -107,6 +107,13 @@ describe('GnSegmented', () => {
     expect(comp).toContain(':aria-checked="o.value === modelValue"');
     expect(comp).toContain(':tabindex="o.value === modelValue ? 0 : -1"');
   });
+  it('opção só com ícone (#412): o rótulo vira o nome acessível e a dica, sem texto visível', () => {
+    expect(comp).toContain('icon?: GnIconName;');
+    expect(comp).toContain(':aria-label="o.icon ? o.label : undefined"');
+    expect(comp).toContain('<GnIcon v-if="o.icon" :name="o.icon" />');
+    expect(comp).toContain('<template v-else>{{ o.label }}</template>');
+    expect(comp).toContain(":text=\"o.title ?? (o.icon ? o.label : (title ?? ''))\"");
+  });
   it('a opção escolhida fica em relevo (camada elevada e sombra), nunca no azul sólido do botão principal', () => {
     const on = /&--on \{([^}]*)\}/.exec(comp)![1]!;
     expect(on).toContain('background: var(--gn-surface-2);');

@@ -8,10 +8,14 @@ export interface GnSegment<V = string | number> {
   /** Tooltip da opção (ex.: o que ela compara). */
   title?: string;
   disabled?: boolean;
+  /** Só o ícone (#412): o `label` vira o nome acessível e a dica. */
+  icon?: GnIconName;
 }
 
 import { nextTick, ref } from 'vue';
+import GnIcon from './GnIcon.vue';
 import GnTooltip from './GnTooltip.vue';
+import type { GnIconName } from './icons';
 
 const props = defineProps<{ modelValue: T; options: GnSegment<T>[]; ariaLabel?: string; title?: string }>();
 const emit = defineEmits<{ (e: 'update:modelValue', value: T): void }>();
@@ -43,15 +47,17 @@ function onKey(e: KeyboardEvent, i: number) {
       type="button"
       role="radio"
       class="gn-seg__opt"
-      :class="{ 'gn-seg__opt--on': o.value === modelValue }"
+      :class="{ 'gn-seg__opt--on': o.value === modelValue, 'gn-seg__opt--icon': !!o.icon }"
       :aria-checked="o.value === modelValue"
+      :aria-label="o.icon ? o.label : undefined"
       :tabindex="o.value === modelValue ? 0 : -1"
       :disabled="o.disabled"
       @click="emit('update:modelValue', o.value)"
       @keydown="onKey($event, i)"
     >
-      {{ o.label }}
-      <GnTooltip :text="o.title ?? title ?? ''" />
+      <GnIcon v-if="o.icon" :name="o.icon" />
+      <template v-else>{{ o.label }}</template>
+      <GnTooltip :text="o.title ?? (o.icon ? o.label : (title ?? ''))" />
     </button>
   </span>
 </template>
@@ -80,6 +86,8 @@ function onKey(e: KeyboardEvent, i: number) {
     &:hover:not(:disabled):not(.gn-seg__opt--on) { color: var(--gn-text); background: var(--gn-hover); }
     &:disabled { opacity: 0.45; cursor: not-allowed; }
     &:focus-visible { outline: 2px solid var(--gn-accent); outline-offset: -2px; }
+    // só o ícone (#412): quadrada, o ícone no centro
+    &--icon { display: inline-flex; align-items: center; justify-content: center; padding: 0 6px; :deep(svg) { width: 14px; height: 14px; } }
     // escolhida: em relevo (camada elevada sobre o trilho e contorno de 1 px com um fio mais forte embaixo), texto na cor principal
     &--on {
       color: var(--gn-text);

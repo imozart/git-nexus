@@ -113,8 +113,9 @@ await sleep(300);
 // --- política do time no commit e na barra de status ------------------------------------------------------------------------------------
 await t.ev(`[...document.querySelectorAll('li.repo')].find((r) => r.querySelector('strong')?.textContent.trim() === 'api-pedidos').querySelector('.repo__btns button').click()`);
 await t.until(`document.querySelector('[data-testid="sb-policy"]')`, 20000);
-await t.until(`document.querySelector('[data-testid="commit-policy-source"]')`, 10000);
-t.check('repositório do time sem .gitnexus.json: o painel de commit diz que vale a política do time', /Política do time Pagamentos ativa/.test(await t.text('[data-testid="commit-policy-source"]')));
+await t.until(`document.querySelector('[data-testid="commit-policy"]')`, 10000);
+const policyName = await t.ev(`document.querySelector('[data-testid="commit-policy"]').getAttribute('aria-label')`);
+t.check('repositório do time sem .gitnexus.json: o selo do painel de commit diz que vale a política do time (#412: no nome do selo "Política do time")', /Política do time Pagamentos ativa/.test(policyName) && (await t.text('[data-testid="commit-policy"]')) === 'Política do time', policyName);
 t.check('e a barra de status também (Política: Pagamentos)', (await t.text('[data-testid="sb-policy"]')) === 'Política: Pagamentos');
 const chips = await t.ev(`[...document.querySelectorAll('.cf .gn-chip, .cf [role="checkbox"]')].map((c) => c.textContent.trim()).filter((x) => /^[a-z]+$/.test(x)).join()`);
 t.check('os tipos de commit oferecidos são os do time (feat, fix)', chips === 'feat,fix', chips);
