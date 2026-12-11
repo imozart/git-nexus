@@ -164,7 +164,7 @@ onBeforeUnmount(() => clearTimeout(noteTimer));
       <ul v-else class="log__list" :aria-label="t('log.title')">
         <li v-for="e in shown" :key="keyOf(e)" class="log__row" :class="{ 'log__row--read': e.readOnly, 'log__row--fail': isError(e), 'log__row--soft': e.code !== 0 && !isError(e), 'log__row--has': e.output, 'log__row--bg': e.origin === 'background' }" :data-origin="e.origin" @click="toggle(e)">
           <span class="log__time">{{ time(e.startedAt) }}</span>
-          <span class="log__st" role="img" :aria-label="statusText(e)">{{ e.code === 0 ? '✓' : '✗' }}<GnTooltip :text="e.code === 0 ? '' : t('log.failed', { code: e.code })" /></span>
+          <span class="log__st" role="img" :aria-label="statusText(e)"><GnIcon :name="e.code === 0 ? 'check' : 'x'" /><GnTooltip :text="e.code === 0 ? '' : t('log.failed', { code: e.code })" /></span>
           <span class="log__line">
             <code class="log__cmd">{{ e.command }}</code>
             <GnBadge v-if="e.origin === 'background'" tone="neutral" class="log__origin">{{ t('log.origin.background') }}<GnTooltip :text="t('log.origin.backgroundTip')" /></GnBadge>

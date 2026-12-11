@@ -3,7 +3,7 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { connect, git, lit, mkRepo, sleep, tmpRoot } from '../lib.mjs';
+import { connect, git, ICON_TEXT, lit, mkRepo, sleep, tmpRoot } from '../lib.mjs';
 
 const OUT = process.argv[2];
 const report = {};
@@ -91,7 +91,7 @@ const row = (name) => `[...document.querySelectorAll('li.repo')].find((r) => r.q
 const order = () => t.ev(`[...document.querySelectorAll('li.repo strong')].map((s) => s.textContent.trim()).join(',')`);
 const cell = (name, sel) => t.ev(`${row(name)}.querySelector(${lit(sel)})?.textContent.replace(/\\s+/g, ' ').trim() ?? null`);
 const gitOut = (repo, ...a) => git(repo, ...a).trim();
-const chips = (name) => t.ev(`[...${row(name)}.querySelectorAll('.sync .gn-badge')].map((b) => b.textContent.trim()).join(' ')`);
+const chips = (name) => t.ev(`[...${row(name)}.querySelectorAll('.sync .gn-badge')].map(${ICON_TEXT}).join(' ')`);
 
 // --- cartão rico: tudo conferido contra o Git ------------------------------------------------------------------------------------------------------------
 for (const [name, repo] of [['hc-atras', atras.repo], ['hc-adiante', adiante.repo], ['hc-limpo', limpo.repo], ['hc-solto', solto], ['hc-conflito', conflito]]) {
@@ -107,7 +107,7 @@ t.check('atrás: as setas batem com o git (↓ atrás, sem ↑)', atrasBehind ==
 t.check('à frente: ↑ bate com o git e a alteração pendente aparece', adAhead === 1 && adBehind === 0 && (await chips('hc-adiante')) === `↑${adAhead}` && /1 alteração/.test(await cell('hc-adiante', '.repo__state')), [await chips('hc-adiante'), await cell('hc-adiante', '.repo__state')]);
 t.check('em dia com stash: "em dia" e quantos stashes há (2)', /em dia/.test(await cell('hc-limpo', '.repo__state')) && (await cell('hc-limpo', '[data-testid="home-stash"]')) === '2 stash', await cell('hc-limpo', '.repo__state'));
 t.check('sem upstream: a etiqueta "sem upstream" e nenhuma seta', /sem upstream/.test(await cell('hc-solto', '.repo__state')) && (await chips('hc-solto')) === '');
-t.check('conflito: o selo de conflito aparece', /⚠ 1 conflito/.test(await cell('hc-conflito', '.repo__state')), await cell('hc-conflito', '.repo__state'));
+t.check('conflito: o selo de conflito aparece', /^1 conflito$/.test(await cell('hc-conflito', '.repo__state .gn-badge--danger')) && (await t.ev(`!!${row('hc-conflito')}.querySelector('.repo__state .gn-badge--danger svg[data-icon="alert"]')`)), await cell('hc-conflito', '.repo__state'));
 t.check('sem stash não mostra o selo', (await t.ev(`!${row('hc-atras')}.querySelector('[data-testid="home-stash"]')`)) === true);
 t.check('o caminho inteiro está no cartão (copiável) e a linha do pé diz a última busca', /^([A-Za-z]:|[/]).*gn-home-.*hc-atras$/.test(await cell('hc-atras', '.repo__path')) && /Última busca no remoto: (agora há pouco|há \d+)/.test(await cell('hc-atras', '.repo__time')), [await cell('hc-atras', '.repo__path'), await cell('hc-atras', '.repo__time')]);
 t.check('quem nunca buscou diz isso, em vez de inventar uma hora', /Ainda não buscou/.test(await cell('hc-adiante', '.repo__time')) && !/Última busca|Ainda não buscou/.test(await cell('hc-solto', '.repo__time')), [await cell('hc-adiante', '.repo__time'), await cell('hc-solto', '.repo__time')]);
@@ -209,10 +209,10 @@ await t.shot('home-tabela');
 // ordenar pelo cabeçalho da tabela
 await t.ev(`document.querySelector('[data-sort-col="name"]').click()`);
 await sleep(250);
-t.check('tabela: clicar em "Nome" ordena de A a Z e mostra a seta', (await order()) === NAMES.join(',') && /▲/.test(await t.text('[data-sort-col="name"]')), await order());
+t.check('tabela: clicar em "Nome" ordena de A a Z e mostra a seta', (await order()) === NAMES.join(',') && (await t.count('[data-sort-col="name"] svg[data-icon="up"]')) === 1, await order());
 await t.ev(`document.querySelector('[data-sort-col="name"]').click()`);
 await sleep(250);
-t.check('tabela: clicar de novo inverte (Z a A, seta para baixo, aria-description descendente)', (await order()) === [...NAMES].reverse().join(',') && /▼/.test(await t.text('[data-sort-col="name"]')) && (await t.ev(`document.querySelector('[data-sort-col="name"]').getAttribute('aria-description')`)) === 'descending', await order());
+t.check('tabela: clicar de novo inverte (Z a A, seta para baixo, aria-description descendente)', (await order()) === [...NAMES].reverse().join(',') && (await t.count('[data-sort-col="name"] svg[data-icon="down"]')) === 1 && (await t.ev(`document.querySelector('[data-sort-col="name"]').getAttribute('aria-description')`)) === 'descending', await order());
 t.check('o seletor de ordem acima acompanha o cabeçalho (mesma fonte)', /Nome/.test(await t.text('[data-testid="home-sort"] .cbx__btn')));
 await t.ev(`document.querySelector('[data-testid="home-density"] [role=radio]').click()`);
 await sleep(300);

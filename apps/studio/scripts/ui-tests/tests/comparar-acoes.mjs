@@ -49,7 +49,7 @@ t.check('o menu da branch tem "Comparar \'feat\' com \'main\'" (antes de Excluir
 await t.ev(`[...document.querySelectorAll('.bp__fitem')].find((b) => b.textContent.trim().startsWith('Comparar')).click()`);
 await t.until(`${q('[data-testid="cmp-summary"]')}`, 15000);
 const ahead = subj('main..feat');
-t.check('abre a comparação no grafo: base main, alvo feat, e o resumo como o git', (await inputOf('cmp-base')) === 'main' && (await inputOf('cmp-target')) === 'feat' && (await t.text(`${P}[data-testid="cmp-summary"]`)).includes(`↑ ${ahead.length} · ↓ 1`), { base: await inputOf('cmp-base'), target: await inputOf('cmp-target'), sum: await t.text(`${P}[data-testid="cmp-summary"]`) });
+t.check('abre a comparação no grafo: base main, alvo feat, e o resumo como o git', (await inputOf('cmp-base')) === 'main' && (await inputOf('cmp-target')) === 'feat' && (await t.text(`${P}[data-testid="cmp-summary"]`)).includes(`${ahead.length} · 1`), { base: await inputOf('cmp-base'), target: await inputOf('cmp-target'), sum: await t.text(`${P}[data-testid="cmp-summary"]`) });
 t.check('o painel do seletor fechou', (await t.count('.bp__panel')) === 0);
 
 // 2. cherry-pick dos escolhidos: o primeiro e o terceiro, na ordem do mais antigo ao mais novo
@@ -87,7 +87,7 @@ await t.until(`document.querySelector('[data-tag="v1"] [data-testid="tag-compare
 await t.ev(`document.querySelector('[data-tag="v1"] [data-testid="tag-compare"]').click()`);
 await t.until(`${q('[data-testid="cmp-summary"]')}`, 15000);
 const sinceTag = subj('v1..HEAD');
-t.check('"Comparar" na tag abre o grafo com base v1 e alvo HEAD, e o resumo confere com `git log v1..HEAD`', (await inputOf('cmp-base')) === 'v1' && (await inputOf('cmp-target')) === 'HEAD' && (await t.text(`${P}[data-testid="cmp-summary"]`)).includes(`↑ ${sinceTag.length} · ↓ 0`), { base: await inputOf('cmp-base'), sum: await t.text(`${P}[data-testid="cmp-summary"]`), sinceTag });
+t.check('"Comparar" na tag abre o grafo com base v1 e alvo HEAD, e o resumo confere com `git log v1..HEAD`', (await inputOf('cmp-base')) === 'v1' && (await inputOf('cmp-target')) === 'HEAD' && (await t.text(`${P}[data-testid="cmp-summary"]`)).includes(`${sinceTag.length} · 0`), { base: await inputOf('cmp-base'), sum: await t.text(`${P}[data-testid="cmp-summary"]`), sinceTag });
 
 t.check('sem erro de página', t.errors().filter((e) => !/favicon|Failed to fetch/.test(e)).length === 0, t.errors());
 t.close();

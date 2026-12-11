@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnIcon, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
 import type { ChangeRequest, ChangeRequestState, CiState, CiStatus, HostingInfo, ProviderKind, RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { useWorkspaceStore } from '../../stores/workspace';
@@ -181,7 +181,7 @@ onMounted(loadInfo);
     </header>
 
     <p v-if="error" class="err">{{ error }}</p>
-    <p v-if="done" class="ok">✔ {{ done }}</p>
+    <p v-if="done" class="ok"><GnIcon name="check" /> {{ done }}</p>
 
     <p v-if="info && !info.supported && !info.needsKind" class="muted box">{{ info.reason }}</p>
 
@@ -191,7 +191,7 @@ onMounted(loadInfo);
       <p class="muted">
         {{ t('hp.connectIntro', { cr: crName }) }}
         <template v-if="info && !info.secureStorage">
-          <br /><span class="warn">⚠ {{ t('hp.noSecureStorage') }}</span>
+          <br /><span class="warn"><GnIcon name="alert" /> {{ t('hp.noSecureStorage') }}</span>
         </template>
       </p>
       <div v-if="info.needsKind" class="hp__kind">

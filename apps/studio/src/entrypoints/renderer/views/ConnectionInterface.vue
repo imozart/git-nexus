@@ -870,7 +870,7 @@ async function onMenu(id: string): Promise<void> {
       <p v-if="!store.report.items.length" class="muted">{{ t('home.nothingToDo') }}</p>
       <ul>
         <li v-for="it in store.report.items" :key="it.name" :class="it.ok ? 'ok' : 'bad'">
-          {{ it.ok ? '✔' : '✖' }} <strong>{{ it.name }}</strong> — {{ it.text }}
+          <GnIcon :name="it.ok ? 'check' : 'x'" /> <strong>{{ it.name }}</strong> — {{ it.text }}
         </li>
       </ul>
     </div>
@@ -922,7 +922,7 @@ async function onMenu(id: string): Promise<void> {
       <div v-if="store.density === 'table'" class="conn__thead" data-testid="home-thead">
         <template v-for="c in COLUMNS" :key="c.key">
           <GnButton v-if="c.sort" size="sm" variant="ghost" :class="['th', `th--${c.cls}`]" :aria-label="t('home.sortCol', { col: t(c.label) })" :data-sort-col="c.sort" :aria-description="ariaSort(c)" @click="store.setSort(c.sort)">
-            {{ t(c.label) }}<span v-if="c.sort === store.sort" class="th__arrow" aria-hidden="true">{{ store.dir === 'asc' ? '▲' : '▼' }}</span>
+            {{ t(c.label) }}<span v-if="c.sort === store.sort" class="th__arrow" aria-hidden="true"><GnIcon :name="store.dir === 'asc' ? 'up' : 'down'" /></span>
           </GnButton>
           <span v-else :class="['th', `th--${c.cls}`]">{{ t(c.label) }}</span>
         </template>
@@ -989,13 +989,13 @@ async function onMenu(id: string): Promise<void> {
             </div>
             <div class="repo__c repo__c--branch">
               <GnBadge v-if="!sum(r) && !sumError(r)" class="repo__skbadge" aria-hidden="true">&nbsp;</GnBadge>
-              <GnBadge v-else-if="sum(r)" tone="accent">⎇ {{ sum(r)!.branch }}<GnTooltip :text="sum(r)!.upstream ? t('home.upstream', { name: sum(r)!.upstream ?? '' }) : t('home.noUpstream')" /></GnBadge>
+              <GnBadge v-else-if="sum(r)" tone="accent" icon="git-branch">{{ sum(r)!.branch }}<GnTooltip :text="sum(r)!.upstream ? t('home.upstream', { name: sum(r)!.upstream ?? '' }) : t('home.noUpstream')" /></GnBadge>
             </div>
             <div class="repo__c repo__c--sync"><SyncIndicator v-if="sum(r)" :sync="sum(r)!" hide-no-upstream /></div>
             <div class="repo__c repo__c--state repo__state">
               <template v-if="sum(r)">
-                <GnBadge v-if="changesOf(sum(r)!)" tone="warn">{{ t('home.changes', { n: changesOf(sum(r)!) }) }}<GnTooltip :text="t('home.changesTitle')" /></GnBadge>
-                <GnBadge v-if="sum(r)!.conflicted" tone="danger">{{ t('home.conflicts', { n: sum(r)!.conflicted }) }}</GnBadge>
+                <GnBadge v-if="changesOf(sum(r)!)" tone="warn" icon="point">{{ t('home.changes', { n: changesOf(sum(r)!) }) }}<GnTooltip :text="t('home.changesTitle')" /></GnBadge>
+                <GnBadge v-if="sum(r)!.conflicted" tone="danger" icon="alert">{{ t('home.conflicts', { n: sum(r)!.conflicted }) }}</GnBadge>
                 <GnBadge v-if="sum(r)!.stash" tone="neutral" data-testid="home-stash">{{ t('home.stash', { n: sum(r)!.stash }) }}</GnBadge>
                 <GnBadge v-if="!sum(r)!.upstream && !sum(r)!.detached" tone="neutral">{{ t('home.noUpstreamBadge') }}</GnBadge>
                 <GnBadge v-if="syncState(sum(r)!) === 'in-sync' && !changesOf(sum(r)!) && !sum(r)!.conflicted" tone="success">{{ t('home.upToDate') }}</GnBadge>
@@ -1037,7 +1037,7 @@ async function onMenu(id: string): Promise<void> {
         </li>
       </ul>
       </component>
-      <div v-if="dragIds.length" class="newzone" data-testid="home-new-zone" @dragover="onNewOver" @dragleave="onDragLeave($event, 'new')" @drop="onNewDrop">{{ t('home.drop.new') }}</div>
+      <div v-if="dragIds.length" class="newzone" data-testid="home-new-zone" @dragover="onNewOver" @dragleave="onDragLeave($event, 'new')" @drop="onNewDrop"><GnIcon name="plus" /> {{ t('home.drop.new') }}</div>
       </template>
     </div>
     <!-- o texto vem de `say` (fora do Vue) -->
@@ -1231,7 +1231,7 @@ $cols: minmax(150px, 1.2fr) minmax(100px, 0.8fr) minmax(210px, 1.5fr) minmax(70p
   // o cabeçalho é texto que se clica, não uma fileira de botões com moldura
   .th { text-align: left; justify-content: flex-start; padding: 2px 0; border: none; background: none; color: var(--gn-muted); font-size: 12px; min-width: 0; }
   button.th:hover:not(:disabled) { background: none; color: var(--gn-text); }
-  .th__arrow { margin-left: 4px; font-size: 9px; color: var(--gn-accent); }
+  .th__arrow { margin-left: 4px; display: inline-flex; vertical-align: middle; color: var(--gn-accent); --gn-icon-size: 12px; }
 }
 .conn__list--table {
   gap: 2px; min-width: 1172px;

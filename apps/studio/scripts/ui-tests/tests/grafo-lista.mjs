@@ -87,7 +87,7 @@ const tagRow = got.find((r) => r.chips.some((c) => c.kind === 'tag' && /v0\.1/.t
 const remoteRow = got.find((r) => r.chips.some((c) => c.kind === 'remote' && /origin\/main/.test(c.text)));
 const localRow = got.find((r) => r.chips.some((c) => c.kind === 'local' && /feat\/lateral/.test(c.text)));
 t.check('tag, branch local (inclusive "feat/lateral", que tem barra) e branch remota têm chips de tipos diferentes', !!tagRow && !!remoteRow && !!localRow, [!!tagRow, !!remoteRow, !!localRow]);
-t.check('a hierarquia não depende só da cor: HEAD é cheio, remoto é tracejado, local tem o sinal ⎇ e a tag tem o ícone de etiqueta', await t.ev(`(() => { const s = (k) => { const e = document.querySelector('[data-chip="' + k + '"]'); return e ? getComputedStyle(e) : null; }; const h = s('head'), r = s('remote'), l = document.querySelector('[data-chip="local"]'), tg = document.querySelector('[data-chip="tag"]'); return !!h && h.backgroundColor !== 'rgba(0, 0, 0, 0)' && r.borderTopStyle === 'dashed' && r.backgroundColor === 'rgba(0, 0, 0, 0)' && /⎇/.test(l.textContent) && !!tg.querySelector('svg'); })()`));
+t.check('a hierarquia não depende só da cor: HEAD é cheio, remoto é tracejado, local tem o ícone de branch e a tag tem o ícone de etiqueta', await t.ev(`(() => { const s = (k) => { const e = document.querySelector('[data-chip="' + k + '"]'); return e ? getComputedStyle(e) : null; }; const h = s('head'), r = s('remote'), l = document.querySelector('[data-chip="local"]'), tg = document.querySelector('[data-chip="tag"]'); return !!h && h.backgroundColor !== 'rgba(0, 0, 0, 0)' && r.borderTopStyle === 'dashed' && r.backgroundColor === 'rgba(0, 0, 0, 0)' && !!l.querySelector('svg[data-icon="git-branch"]') && !!tg.querySelector('svg'); })()`));
 t.check('o chip tem o nome completo no tooltip (e o do tag, "tag v0.2")', (await t.ev(`[...document.querySelectorAll('[data-chip="tag"]')].map((c) => c.dataset.tooltip ?? '').join('|')`)).includes('tag v0.2'));
 await t.shot('grafo-lista-1500');
 
@@ -109,7 +109,8 @@ t.check('Shift+seta move de 32 em 32', (await colW('author')) === 168 + 32, awai
 // ocultar pela coluna "Colunas"
 await t.ev(`${q('[data-testid="gv-colmenu"]')}.click()`);
 await t.until(`document.querySelector('.ctx')`, 4000);
-t.check('o menu das colunas marca as visíveis com ✓ e tem "Restaurar colunas"', /✓\s+Data/.test(await t.text('.ctx')) && /Restaurar colunas/.test(await t.text('.ctx')), await t.text('.ctx'));
+const colItems = await t.ev(`[...document.querySelectorAll('.ctx [role="menuitemcheckbox"]')].map((b) => ({ l: b.textContent.trim(), on: b.getAttribute('aria-checked'), icon: !!b.querySelector('svg[data-icon="check"]') }))`);
+t.check('o menu das colunas marca as visíveis com o ícone de marcado (menuitemcheckbox, aria-checked) e tem "Restaurar colunas"', colItems.some((c) => c.l === 'Data' && c.on === 'true' && c.icon) && colItems.every((c) => (c.on === 'true') === c.icon) && /Restaurar colunas/.test(await t.text('.ctx')), colItems);
 await t.ev(`[...document.querySelectorAll('.ctx__item')].find((b) => /Data/.test(b.textContent)).click()`);
 await sleep(300);
 t.check('desmarcar "Data" tira a coluna do cabeçalho e das linhas', (await colW('date')) === null && (await t.count(`${P}[data-testid="gv-date"]`)) === 0);
@@ -185,7 +186,7 @@ await sleep(400);
 t.check('Ctrl+C copia o hash do commit selecionado', (await (await fetch(`${t.base}/clipboard`)).text()) === log[1].hash, await (await fetch(`${t.base}/clipboard`)).text());
 await t.ev(`${q('[data-testid="gv-row"][aria-selected="true"] [data-testid="gv-hash"]')}.click()`);
 await sleep(300);
-t.check('clicar no hash também copia, com aviso curto', (await t.text(`${P}.gv__note`)) === 'Hash copiado ✓');
+t.check('clicar no hash também copia, com aviso curto', (await t.text(`${P}.gv__note`)) === 'Hash copiado');
 
 // --- menu da linha: teclado e criar branch aqui ---------------------------------------------------------------------------------------------------------------------------------
 await t.ev(`${q('[data-testid="gv-list"]')}.focus()`);

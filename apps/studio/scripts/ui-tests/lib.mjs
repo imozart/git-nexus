@@ -25,6 +25,12 @@ export const tmpRoot = (p) => {
 export const lit = (s) => `new TextDecoder().decode(Uint8Array.from(atob('${Buffer.from(String(s), 'utf8').toString('base64')}'), (c) => c.charCodeAt(0)))`;
 
 /** Repositório de teste com um commit inicial (identidade e opções locais, sem depender da configuração do git da máquina). */
+/**
+ * Para usar DENTRO de `t.ev`: `${ICON_TEXT}(el)` devolve o texto do elemento com cada ícone do kit (svg[data-icon]) trocado por um sinal legível
+ * (seta ↓/↑, ! do alerta, ∅ do sem upstream; os outros viram [nome]). Assim o teste confere o ícone e o número juntos, como o usuário vê.
+ */
+export const ICON_TEXT = `((el) => { const M = { 'arrow-down': '↓', 'arrow-up': '↑', alert: '!', 'no-upstream': '∅' }; const c = el.cloneNode(true); c.querySelectorAll('svg[data-icon]').forEach((s) => s.replaceWith(M[s.dataset.icon] ?? '[' + s.dataset.icon + ']')); return c.textContent.replace(/\\s+/g, ' ').trim(); })`;
+
 export function mkRepo(root, name, { branch = 'main', files = { 'a.txt': 'um\n' } } = {}) {
   const repo = join(root, name);
   mkdirSync(repo, { recursive: true });

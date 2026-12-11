@@ -515,3 +515,41 @@ describe('dicas vêm do GnTooltip', () => {
     expect(nativeTitles('<template><ConfirmDialog :title="a" /><GnIconButton icon="x" :title="b" label="c" /></template>')).toEqual([]);
   });
 });
+
+// --- ícones (#407): nenhum símbolo de texto faz papel de ícone ---------------------------------------------------------------------------------
+/** Símbolos que já fizeram papel de ícone no app. Seta no meio de frase ("A → B", "Enviar origin ↑1"), nome de tecla e caractere que mostra espaço
+ * ou quebra de linha (↵ ⇥ ⏎) são texto e não entram aqui. O ícone é o GnIcon (Tabler), com o significado no texto, no tooltip ou no aria-label. */
+const ICON_GLYPHS = /[●○◆■▲▼▸▾⑂⇣⇡↶↷↺↻⟲⟳✓✔✗✕✖★☆⚠⛔⇄⇅⋯✂✎⎇🗑🍒⬆⬇∅＋🛡🔑📄📦✦⠿]/u;
+/** Exceções com motivo (só encolhe). Cada uma tira só aquele caractere daquele arquivo. */
+const GLYPH_EXCEPTIONS: Record<string, { chars: string; why: string }> = {
+  'components/MergeResolver.vue': { chars: '✎', why: 'legenda da coluna de origem das linhas, que usa as mesmas letras/sinais do código (M, O, B, ✎)' },
+  'views/ConnectionInterface.vue': { chars: '📦', why: 'emojis que a pessoa escolhe para o nome do grupo: conteúdo, não ícone' },
+};
+const noComments = (text: string) => stripHtmlComments(text).replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:'"`])\/\/.*$/gm, '$1');
+
+describe('ícones vêm do kit (Tabler), não de símbolos de texto', () => {
+  it('nenhuma tela usa símbolo de texto no lugar de ícone', () => {
+    for (const f of files) {
+      let text = noComments(f.text);
+      for (const ch of GLYPH_EXCEPTIONS[f.rel]?.chars ?? '') text = text.split(ch).join('');
+      const m = text.match(ICON_GLYPHS);
+      expect(m?.[0], `${f.rel}: "${m?.[0]}" faz papel de ícone. Use <GnIcon name="…"> (scripts/lib/icons.mjs) e diga o significado em texto ou aria-label.`).toBeUndefined();
+    }
+  });
+
+  it('nenhum texto traduzido começa ou termina com símbolo de ícone (o ícone fica no template)', () => {
+    for (const lang of ['pt-BR', 'en']) {
+      const src = readFileSync(join(renderer, 'i18n', `${lang}.ts`), 'utf8');
+      const bad = [...src.matchAll(/^\s*'([^']+)': '(.*)',$/gm)].filter((m) => ICON_GLYPHS.test(m[2])).map((m) => m[1]);
+      expect(bad, `${lang}: textos com símbolo de ícone`).toEqual([]);
+    }
+  });
+
+  it('toda exceção de símbolo ainda existe (se sumiu, tire a linha da lista)', () => {
+    for (const [rel, { chars }] of Object.entries(GLYPH_EXCEPTIONS)) {
+      const f = files.find((x) => x.rel === rel);
+      expect(f, `${rel} não existe mais`).toBeDefined();
+      for (const ch of chars) expect(noComments(f!.text), `${rel}: "${ch}" não aparece mais`).toContain(ch);
+    }
+  });
+});

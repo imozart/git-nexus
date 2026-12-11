@@ -204,11 +204,11 @@ onMounted(async () => {
     </header>
 
     <p v-if="error" class="err">{{ error }}</p>
-    <p v-if="info" :class="infoWarn ? 'warn' : 'ok'">{{ infoWarn ? '⚠' : '✔' }} {{ info }}</p>
+    <p v-if="info" :class="infoWarn ? 'warn' : 'ok'"><GnIcon :name="infoWarn ? 'alert' : 'check'" /> {{ info }}</p>
 
     <!-- rebase em andamento -->
     <section v-if="state?.inProgress" class="box box--warn">
-      <h3>⇅ {{ t('rb.running', { step: state.step, total: state.total }) }} <span class="muted">({{ state.branch }})</span></h3>
+      <h3><GnIcon name="rebase" /> {{ t('rb.running', { step: state.step, total: state.total }) }} <span class="muted">({{ state.branch }})</span></h3>
       <template v-if="state.conflicted.length">
         <p>{{ t('rb.conflictIn') }}</p>
         <ul class="conf">
@@ -248,7 +248,7 @@ onMounted(async () => {
         <span class="spacer" />
         <GnButton size="sm" :disabled="!changed" @click="reset">{{ t('rb.restoreOrder') }}</GnButton>
       </div>
-      <p v-if="publishedCount" class="warn">⚠ {{ t('rb.publishedWarn', { n: publishedCount }) }}</p>
+      <p v-if="publishedCount" class="warn"><GnIcon name="alert" /> {{ t('rb.publishedWarn', { n: publishedCount }) }}</p>
       <p v-if="plan.hasMerges" class="err">{{ t('rb.hasMerges') }}</p>
 
       <ol class="rows">
@@ -264,7 +264,7 @@ onMounted(async () => {
           @drop.prevent="onDrop(i)"
           @dragend="dragFrom = dragOver = -1"
         >
-          <span class="row__grip">⠿<GnTooltip :text="t('rb.dragTip')" /></span>
+          <span class="row__grip"><GnIcon name="grip" /><GnTooltip :text="t('rb.dragTip')" /></span>
           <GnButtonGroup class="row__mv">
             <GnIconButton icon="up" :disabled="i === 0" :label="t('rb.up')" @click="move(i, i - 1)" />
             <GnIconButton icon="down" :disabled="i === rows.length - 1" :label="t('rb.down')" @click="move(i, i + 1)" />

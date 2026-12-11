@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, reactive, ref, watch } from 'vue';
-import { GnButton, GnChip, GnTooltip } from '@git-nexus/ui-kit';
+import { GnButton, GnChip, GnIcon, GnTooltip, type GnIconName } from '@git-nexus/ui-kit';
 import type {
   AmendInfo,
   FixupKind,
@@ -217,7 +217,7 @@ const canCommit = computed(() =>
 
 // --- Segredos: o scanner roda antes do commit ------------------------------------------------
 const secretReport = ref<{ mode: SecretsMode; findings: SecretFinding[] } | null>(null);
-const KIND_ICON: Record<SecretFinding['kind'], string> = { secret: '🔑', 'sensitive-file': '📄', 'large-file': '📦' };
+const KIND_ICON: Record<SecretFinding['kind'], GnIconName> = { secret: 'key', 'sensitive-file': 'file', 'large-file': 'package' };
 
 // --- Resultado / saída dos hooks ----------------------------------------------------------
 const output = ref<{ ok: boolean; text: string } | null>(null);
@@ -338,13 +338,13 @@ async function saveTeamPolicy(): Promise<void> {
     </div>
 
     <div v-if="teamLocked" class="cf__team">
-      {{ t('commit.teamActive') }}
+      <GnIcon name="shield" /> {{ t('commit.teamActive') }}
       <small v-if="policy.types?.length">{{ t('commit.teamTypes', { list: policy.types.join(', ') }) }}</small>
       <small v-if="policy.scopes?.length">{{ t('commit.teamScopes', { list: policy.scopes.join(', ') }) }}</small>
       <GnTooltip :text="t('commit.teamTitle')" />
     </div>
     <ul v-if="team?.errors.length" class="cf__teamerr">
-      <li v-for="er in team.errors" :key="er">⚠ {{ er }}</li>
+      <li v-for="er in team.errors" :key="er"><GnIcon name="alert" /> {{ er }}</li>
     </ul>
 
     <fieldset v-if="showPolicy" class="cf__policy">
@@ -427,9 +427,9 @@ async function saveTeamPolicy(): Promise<void> {
     </label>
 
     <div class="cf__lint" :class="{ ok: validation.isValid }">
-      <template v-if="validation.isValid">{{ t('commit.ok') }}</template>
+      <template v-if="validation.isValid"><GnIcon name="check" /> {{ t('commit.ok') }}</template>
       <ul v-else-if="touched">
-        <li v-for="er in validation.errors" :key="er">✖ {{ er }}</li>
+        <li v-for="er in validation.errors" :key="er"><GnIcon name="x" /> {{ er }}</li>
       </ul>
       <template v-else>{{ t('commit.fill') }}</template>
     </div>
@@ -442,11 +442,11 @@ async function saveTeamPolicy(): Promise<void> {
 
     <div v-if="secretReport" class="cf__secrets" role="alert">
       <strong>
-        {{ secretReport.mode === 'block' ? t('commit.secretsBlocked') : t('commit.secretsWarn') }}
+        <GnIcon name="alert" /> {{ secretReport.mode === 'block' ? t('commit.secretsBlocked') : t('commit.secretsWarn') }}
       </strong>
       <ul>
         <li v-for="(f, i) in secretReport.findings" :key="i">
-          {{ KIND_ICON[f.kind] }} <b>{{ f.file }}</b><template v-if="f.line">:{{ f.line }}</template> — {{ f.rule }}
+          <GnIcon :name="KIND_ICON[f.kind]" /> <b>{{ f.file }}</b><template v-if="f.line">:{{ f.line }}</template> — {{ f.rule }}
           <code v-if="f.kind === 'secret'">{{ f.preview }}</code>
         </li>
       </ul>

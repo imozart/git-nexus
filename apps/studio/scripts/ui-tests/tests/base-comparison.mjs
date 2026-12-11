@@ -2,7 +2,7 @@
 // "Em relação a origin/main: ↑A ↓B" com Merge e Rebase da base. Na própria main não aparece nada. Git de verdade, com remoto local.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { connect, git, mkRepo, sleep, tmpRoot } from '../lib.mjs';
+import { connect, git, ICON_TEXT, mkRepo, sleep, tmpRoot } from '../lib.mjs';
 
 const OUT = process.argv[2];
 const report = {};
@@ -40,7 +40,7 @@ await t.until(`document.querySelector('.conn__bar')`, 15000);
 await t.openRepo(repo, 'baserepo');
 await t.until(`document.querySelector('.bp__btn .bp__name')?.textContent.trim() === 'feat/x'`, 15000);
 await t.until(`document.querySelector('.bp__basechip')`, 10000);
-const chip = () => t.ev(`document.querySelector('.bp__basechip')?.textContent.trim() ?? ''`);
+const chip = () => t.ev(`(() => { const e = document.querySelector('.bp__basechip'); return e ? ${ICON_TEXT}(e) : ''; })()`);
 const tip = () => t.ev(`document.querySelector('.bp__btn').dataset.tooltip`);
 const refresh = async () => {
   await t.ev(`document.querySelector('.rv__btns button').click()`);
@@ -56,7 +56,7 @@ t.check('sem upstream: o ∅ neutro continua lá', (await t.ev(`document.querySe
 t.check('o chip diz "↓3 main"', (await chip()) === '↓3 main', await chip());
 t.check('o tooltip descreve a relação com a base por extenso', /Divergida de origin\/main: 2 à frente e 3 atrás/.test(await tip()), await tip());
 t.check('o nome acessível também', /Divergida de origin\/main/.test(await t.ev(`document.querySelector('.bp__btn').getAttribute('aria-label')`)));
-t.check('o botão continua só com ícone, nome e seta (sem SVG a mais)', (await t.count('.bp__btn svg.gn-icon')) === 2);
+t.check('o botão continua só com ícone, nome e seta (sem SVG a mais; os ícones dos selos ficam dentro dos selos)', (await t.count('.bp__btn svg.gn-icon:not(.gn-badge svg)')) === 2);
 await t.shot('base-chip');
 
 // --- no painel: a linha e as duas ações -----------------------------------------------------------------------------------------------

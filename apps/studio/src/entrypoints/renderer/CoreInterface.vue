@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { encodingLabel, type EncodingChoice } from '@git-nexus/git-core/pure';
-import { GnButton, GnIconButton, GnTabs, GnTooltip, type GnTab } from '@git-nexus/ui-kit';
+import { GnButton, GnIcon, GnIconButton, GnTabs, GnTooltip, type GnTab } from '@git-nexus/ui-kit';
 import { t } from './i18n';
 import EncodingMenu from './components/EncodingMenu.vue';
 import LanguagePicker from './components/LanguagePicker.vue';
@@ -94,7 +94,7 @@ const tabs = computed<GnTab[]>(() =>
     </div>
     <div v-if="upd.visible && upd.info" class="upd" role="status">
       <span class="upd__msg">
-        ⬆ <strong>{{ t('update.available', { version: upd.info.latest ?? '' }) }}</strong> <span class="upd__cur">{{ t('update.using', { current: upd.info.current }) }}</span>
+        <GnIcon name="upgrade" /> <strong>{{ t('update.available', { version: upd.info.latest ?? '' }) }}</strong> <span class="upd__cur">{{ t('update.using', { current: upd.info.current }) }}</span>
       </span>
       <template v-if="upd.canInstall && upd.phase === 'idle'">
         <!-- ação principal da faixa (azul sólido); depois de uma falha vira "Tentar de novo", em âmbar (estado de atenção) -->
@@ -115,7 +115,7 @@ const tabs = computed<GnTab[]>(() =>
         <span v-if="upd.progress.total > 0" class="upd__cur">{{ t('update.size', { done: mb(upd.progress.done), total: mb(upd.progress.total) }) }}</span>
       </span>
       <template v-else-if="upd.phase === 'ready' || upd.phase === 'installing'">
-        <span class="upd__ok">✔ {{ t('update.ready', { version: upd.info.latest ?? '' }) }}</span>
+        <span class="upd__ok"><GnIcon name="check" /> {{ t('update.ready', { version: upd.info.latest ?? '' }) }}</span>
         <!-- conclui a atualização (confirmação da pessoa): verde, como os outros "concluir" -->
         <GnButton size="sm" variant="primary" tone="success" :disabled="upd.phase === 'installing'" @click="upd.installAndRestart()">
           {{ upd.phase === 'installing' ? t('update.installing') : t('update.restart') }}

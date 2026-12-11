@@ -3,7 +3,7 @@
 // Commits (o que o alvo tem a mais e a menos, cada um abrindo o detalhe), Arquivos (estado, renomeação e contagem) e Diff (o do arquivo escolhido). Revisão inválida vira texto, sem lançar.
 // Ações (#344): cherry-pick dos commits escolhidos entre os "a mais" (uma sequência só do git) e "Criar PR/MR" do alvo para a base.
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { GnButton, GnSegmented, GnTabs, GnTooltip } from '@git-nexus/ui-kit';
+import { GnButton, GnIcon, GnSegmented, GnTabs, GnTooltip } from '@git-nexus/ui-kit';
 import type { CommitInfo, CompareMode, CompareResult, RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { t } from '../i18n';
@@ -196,7 +196,7 @@ const same = computed(() => !!result.value && !result.value.aheadCount && !resul
       <label class="cmp__f"><span>{{ t('cmp.base') }}</span>
         <ComboBox v-model="base" searchable :options="options" :placeholder="t('cmp.ph')" :aria-label="t('cmp.base')" mono data-testid="cmp-base" @commit="run" />
       </label>
-      <GnButton type="button" size="sm" data-testid="cmp-swap" @click="swap">⇄ {{ t('cmp.swap') }}<GnTooltip :text="t('cmp.swapTip')" /></GnButton>
+      <GnButton type="button" size="sm" data-testid="cmp-swap" @click="swap"><GnIcon name="arrows-swap" /> {{ t('cmp.swap') }}<GnTooltip :text="t('cmp.swapTip')" /></GnButton>
       <label class="cmp__f"><span>{{ t('cmp.target') }}</span>
         <ComboBox v-model="target" searchable :options="options" :placeholder="t('cmp.ph')" :aria-label="t('cmp.target')" mono data-testid="cmp-target" @commit="run" />
       </label>
@@ -211,7 +211,10 @@ const same = computed(() => !!result.value && !result.value.aheadCount && !resul
 
     <template v-if="result">
       <div class="cmp__sum" role="status" data-testid="cmp-summary">
-        <strong>↑ {{ result.aheadCount }} · ↓ {{ result.behindCount }}</strong>
+        <strong class="cmp__counts">
+          <span role="img" :aria-label="t('cmp.aheadShort', { n: result.aheadCount })" data-testid="cmp-ahead"><GnIcon name="arrow-up" /> {{ result.aheadCount }}</span> ·
+          <span role="img" :aria-label="t('cmp.behindShort', { n: result.behindCount })" data-testid="cmp-behind"><GnIcon name="arrow-down" /> {{ result.behindCount }}</span>
+        </strong>
         <span class="muted">{{ result.mergeBase ? t('cmp.mergeBase', { hash: result.mergeBase.slice(0, 7) }) : t('cmp.noBase') }}</span>
         <GnButton size="sm" data-testid="cmp-copy" @click="copyList">{{ t('cmp.copy') }}</GnButton>
         <GnButton v-if="host" size="sm" tone="success" :disabled="!crRefs" data-testid="cmp-cr" @click="crOpen = true">

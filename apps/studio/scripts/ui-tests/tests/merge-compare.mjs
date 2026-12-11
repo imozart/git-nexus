@@ -128,7 +128,7 @@ t.check('a mesma contagem de conflitos, todos pendentes (o modelo é um só)', J
 const sameRows = await q(`const c = document.querySelectorAll('[data-testid="mr-card"]')[0]; const h = (s) => c.querySelector('[data-col="' + s + '"]').getBoundingClientRect(); const a = h('mine'), b = h('result'), d = h('theirs'); return { top: Math.abs(a.top - b.top) < 2 && Math.abs(b.top - d.top) < 2, h: Math.abs(a.height - d.height) < 2 }`);
 t.check('as colunas começam na mesma linha e a minha e a que chega têm a mesma altura (rolam juntas)', sameRows.top && sameRows.h, sameRows);
 const folds = await q(`return [...document.querySelectorAll('[data-testid="mr-fold"]')].map((b) => b.textContent.trim())`);
-t.check('o trecho igual e longo entre o 2º e o 3º conflito fica dobrado ("N linhas iguais nas três versões")', folds.length === 1 && /^⋯ 1\d linhas iguais nas três versões/.test(folds[0]), folds);
+t.check('o trecho igual e longo entre o 2º e o 3º conflito fica dobrado ("N linhas iguais nas três versões")', folds.length === 1 && /^1\d linhas iguais nas três versões/.test(folds[0]) && (await t.count('[data-testid="mr-fold"] svg[data-icon="more"]')) === 1, folds);
 await t.shot('comparar-lado-a-lado');
 await clickTid('mr-fold');
 await sleep(300);

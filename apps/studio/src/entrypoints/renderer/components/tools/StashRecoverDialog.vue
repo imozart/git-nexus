@@ -2,7 +2,7 @@
 // "Recuperar apagado…" do painel Stash (issue #301): os stashes apagados que ainda dá para trazer de volta. Os apagados pelo app estão guardados
 // (não dependem do `git gc`); os apagados por fora (terminal, outro programa) só valem enquanto o Git não coletar os objetos, e a janela diz isso.
 import { onMounted, ref, useId } from 'vue';
-import { GnBadge, GnButton, GnDialog } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnDialog, GnIcon } from '@git-nexus/ui-kit';
 import type { DroppedStash, DroppedStashes } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { dateLocale, t } from '../../i18n';
@@ -63,7 +63,7 @@ function toggle(h: string): void {
             <div class="sr__row">
               <strong class="sr__name">{{ d.message || d.hash.slice(0, 8) }}</strong>
               <GnBadge v-if="d.kept" tone="success">{{ t('stash.rec.kept') }}</GnBadge>
-              <span class="sr__meta">⎇ {{ d.branch }} · {{ when(d.date) }} · {{ t('stash.nFiles', { n: d.files.length }) }}</span>
+              <span class="sr__meta"><GnIcon name="git-branch" /> {{ d.branch }} · {{ when(d.date) }} · {{ t('stash.nFiles', { n: d.files.length }) }}</span>
               <span class="sr__spacer" />
               <GnButton size="sm" variant="ghost" :aria-expanded="open.has(d.hash)" @click="toggle(d.hash)">{{ open.has(d.hash) ? t('stash.rec.hide') : t('stash.rec.show') }}</GnButton>
               <GnButton size="sm" variant="primary" :disabled="!!busy" data-testid="stash-rec-go" @click="recover(d)">{{ busy === d.hash ? t('stash.rec.going') : t('stash.rec.go') }}</GnButton>

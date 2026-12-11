@@ -29,5 +29,8 @@ jobs:
       - name: Avisos de terceiros em dia e só com licença permitida
         if: matrix.os == 'ubuntu-latest'
         run: pnpm check:notices
+      - name: Ícones gerados da versão fixa da Tabler
+        if: matrix.os == 'ubuntu-latest'
+        run: pnpm check:icons
       - run: pnpm test
       - run: pnpm build

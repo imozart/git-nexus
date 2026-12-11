@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnIcon, GnTooltip, type GnIconName } from '@git-nexus/ui-kit';
 import type { CleanupRecord, GitOperation, OperationKind, RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { useWorkspaceStore } from '../../stores/workspace';
@@ -21,8 +21,8 @@ const root = ref<HTMLElement | null>(null);
 const keyOf = (o: GitOperation): string => o.id;
 const { split, selected, tabStop, toggle, onKey } = useListDetail(ops, keyOf, root);
 
-const ICON: Record<OperationKind, string> = {
-  commit: '●', amend: '✎', checkout: '⎇', merge: '⑂', pull: '⇣', reset: '↶', rebase: '⇅', 'cherry-pick': '🍒', revert: '↺', 'stash-drop': '🗑', other: '•',
+const ICON: Record<OperationKind, GnIconName> = {
+  commit: 'commit', amend: 'pencil', checkout: 'switch', merge: 'git-merge', pull: 'pull', reset: 'reset', rebase: 'rebase', 'cherry-pick': 'cherry-pick', revert: 'revert', 'stash-drop': 'trash', other: 'point',
 };
 type Tone = 'warn' | 'accent' | 'danger' | 'neutral' | 'success';
 const TONE: Record<OperationKind, Tone> = {
@@ -143,14 +143,14 @@ watch(() => ws.versions[props.repo.id], load);
     </header>
 
     <p v-if="error" class="err">{{ error }}</p>
-    <p v-if="done" class="ok">✔ {{ done }}</p>
+    <p v-if="done" class="ok"><GnIcon name="check" /> {{ done }}</p>
     <p v-if="!ops.length && !loading && !error" class="muted empty">{{ t('ops.empty') }}</p>
 
     <section v-if="cleanups.length" class="ops__cleanups" :aria-label="t('ops.cleanup.title')" data-testid="ops-cleanups">
       <h3>{{ t('ops.cleanup.title') }}</h3>
       <ul>
         <li v-for="c in cleanups" :key="c.id" class="op" data-testid="ops-cleanup">
-          <span class="op__icon">✂</span>
+          <GnIcon class="op__icon" name="cut" />
           <div class="op__main">
             <div class="op__sum"><span class="op__text">{{ t('ops.cleanup.item', { what: cleanupText(c) }) }}</span></div>
             <div class="op__meta muted">{{ new Date(c.at).toLocaleString(dateLocale) }}</div>
@@ -165,7 +165,7 @@ watch(() => ws.versions[props.repo.id], load);
     <div ref="root" class="ops__split" :class="{ 'ops__split--two': split && selected }" data-testid="ops-split">
     <ol class="ops__list">
       <li v-for="(o, i) in ops" :key="o.id" class="op" :class="{ 'op--first': i === 0 }">
-        <span class="op__icon">{{ ICON[o.kind] }}</span>
+        <GnIcon class="op__icon" :name="ICON[o.kind]" />
         <div class="op__main">
           <div class="op__sum">
             <GnBadge :tone="TONE[o.kind]">{{ o.kind }}</GnBadge>
@@ -250,7 +250,7 @@ watch(() => ws.versions[props.repo.id], load);
   display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 12px;
   border: 1px solid var(--gn-border); border-radius: var(--gn-radius); background: var(--gn-bg);
   &--first { border-color: var(--gn-accent); }
-  &__icon { width: 20px; text-align: center; color: var(--gn-muted); }
+  &__icon { color: var(--gn-muted); }
   &__main { flex: 1; min-width: 0; }
   &__detail { flex-basis: 100%; }
   .op__pick.gn-btn { flex: 1; min-width: 0; justify-content: flex-start; padding: 2px 6px; font: inherit; color: var(--gn-text); text-align: left; border: 1px solid transparent; &:focus-visible { outline: 2px solid var(--gn-accent); } }

@@ -2,7 +2,7 @@
 // significado em texto (tooltip e nome acessível). Usa git de verdade, com um remoto local (bare) e um segundo clone que simula outra pessoa.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { connect, git, mkRepo, sleep, tmpRoot } from '../lib.mjs';
+import { connect, git, ICON_TEXT, mkRepo, sleep, tmpRoot } from '../lib.mjs';
 
 const OUT = process.argv[2];
 const report = {};
@@ -35,7 +35,7 @@ const refresh = async () => {
   await t.ev(`document.querySelector('.rv__btns button').click()`);
   await sleep(600);
 };
-const chips = () => t.ev(`[...document.querySelectorAll('.bp__btn .sync .gn-badge')].map((b) => b.textContent.trim()).join(' ')`);
+const chips = () => t.ev(`[...document.querySelectorAll('.bp__btn .sync .gn-badge')].map(${ICON_TEXT}).join(' ')`);
 const state = () => t.ev(`document.querySelector('.bp__btn .sync')?.dataset.sync ?? ''`);
 const tip = () => t.ev(`document.querySelector('.bp__btn').dataset.tooltip`);
 const aria = () => t.ev(`document.querySelector('.bp__btn').getAttribute('aria-label')`);

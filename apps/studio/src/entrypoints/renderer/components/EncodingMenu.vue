@@ -1,5 +1,6 @@
 <script setup lang="ts">
 // Lista de codificações (rodapé do app): "Automática" + todas as do catálogo, por grupo, com pesquisa. Abre para CIMA, ancorada no rodapé.
+import { GnIcon } from '@git-nexus/ui-kit';
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { ENCODING_GROUPS, FILE_ENCODINGS, type EncodingChoice, type EncodingGroup, type FileEncoding } from '@git-nexus/git-core/pure';
 import { t, type MessageKey } from '../i18n';
@@ -122,7 +123,7 @@ onBeforeUnmount(() => {
             @click="pick(r)"
             @mousemove="active = i"
           >
-            <span class="enc__check" aria-hidden="true">{{ isCurrent(r) ? '✓' : '' }}</span>
+            <span class="enc__check" aria-hidden="true"><GnIcon v-if="isCurrent(r)" name="check" /></span>
             <span class="enc__name">{{ r.label }}</span>
             <span v-if="r.choice === detected && r.choice !== 'auto'" class="enc__note">{{ t('enc.detected') }}</span>
           </div>
@@ -151,7 +152,7 @@ onBeforeUnmount(() => {
   &__list { max-height: min(55vh, 420px); overflow: auto; padding-bottom: 4px; }
   &__group { padding: 8px 12px 3px; font-size: 11px; letter-spacing: 0.04em; text-transform: uppercase; color: var(--gn-muted); }
   &__row { display: flex; align-items: center; gap: 8px; padding: 4px 12px; cursor: pointer; &--active { background: var(--gn-surface-2); } &--on { color: var(--gn-accent); font-weight: 600; } }
-  &__check { width: 12px; text-align: center; }
+  &__check { width: 16px; display: inline-flex; flex: none; color: var(--gn-accent); }
   &__name { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   &__note { font-size: 11px; color: var(--gn-muted); font-weight: 400; }
   &__none { padding: 12px; color: var(--gn-muted); }

@@ -2,7 +2,7 @@
 // Faixa "operação em andamento" (merge, cherry-pick, revert ou rebase parados): Continuar (só depois de resolver os conflitos), Abortar (confirma e volta ao
 // estado de antes) e, no rebase, Pular. Quem a usa recarrega a tela quando ela avisa `done`.
 import { computed, ref } from 'vue';
-import { GnButton } from '@git-nexus/ui-kit';
+import { GnButton, GnIcon, type GnIconName } from '@git-nexus/ui-kit';
 import type { InProgressKind } from '@git-nexus/git-core/pure';
 import type { RebaseResult } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
@@ -18,6 +18,7 @@ const asking = ref<'abort' | 'skip' | null>(null);
 
 const TEXT: Record<InProgressKind, MessageKey> = { merge: 'rv.opMerge', 'cherry-pick': 'rv.opCherryPick', revert: 'rv.opRevert' };
 const ABORT_TITLE: Record<Kind, MessageKey> = { merge: 'rv.opAbortTitleMerge', 'cherry-pick': 'rv.opAbortTitleCherry', revert: 'rv.opAbortTitleRevert', rebase: 'ops.abortRebaseTitle' };
+const ICON: Record<Kind, GnIconName> = { merge: 'git-merge', 'cherry-pick': 'cherry-pick', revert: 'revert', rebase: 'rebase' };
 /** "Merge em andamento.", "Rebase 3 de 7" … */
 const title = computed(() => (props.kind === 'rebase' ? t('ops.rebaseStep', { step: props.step ?? 0, total: props.total ?? 0 }) : t(TEXT[props.kind])));
 const blocked = computed(() => props.conflicts > 0);
@@ -44,7 +45,7 @@ async function run(action: 'continue' | 'abort' | 'skip'): Promise<void> {
 
 <template>
   <div class="opb" role="status" data-testid="op-banner" :data-kind="kind">
-    <span class="opb__msg">⇅ {{ title }}{{ conflicts ? t(kind === 'rebase' ? 'rv.rebaseConflicts' : 'rv.opConflicts', { n: conflicts }) : '' }}</span>
+    <span class="opb__msg"><GnIcon :name="ICON[kind]" /> {{ title }}{{ conflicts ? t(kind === 'rebase' ? 'rv.rebaseConflicts' : 'rv.opConflicts', { n: conflicts }) : '' }}</span>
     <GnButton v-if="openConflicts && conflicts" size="sm" tone="warn" data-testid="op-open" @click="emit('open')">{{ t('ops.openConflicts') }}</GnButton>
     <GnButton size="sm" variant="primary" tone="success" :disabled="blocked || busy" :title="blocked ? t('rv.opContinueNeedsResolve') : ''" data-testid="op-continue" @click="run('continue')">
       {{ t('rv.opContinue') }}
