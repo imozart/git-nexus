@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import { GnBadge, GnButton, GnButtonGroup, GnIcon, GnIconButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnIcon, GnIconButton, GnSegmented, GnStatusLetter, GnTooltip } from '@git-nexus/ui-kit';
 import type { BaseComparison, FileEntry, FileSides, RebaseState, RepoSummary, RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { AUTO_FETCH_TICK_MS, autoFetch } from '../auto-fetch';
@@ -11,7 +11,7 @@ import { useBand } from '../use-element-width';
 import { BODY_LIMITS, DIFF_LIMITS, HEAD_LIMITS, PANELS } from '../width-core';
 import { newCommitsFromFetch } from '../notifications-core';
 import { notificationsEnabled, notifyUser } from '../notifications';
-import { checkState, groupEntries, hasStaged, isUntracked, statusLabel, statusLetter } from '../changes';
+import { checkState, groupEntries, hasStaged, isUntracked, statusLabel, statusLetter, type ChangeGroup } from '../changes';
 import { t, type MessageKey } from '../i18n';
 import { useCommandsStore, type Command } from '../stores/commands';
 import { useFileEncodingStore } from '../stores/file-encoding';
@@ -54,9 +54,9 @@ const error = ref('');
 const loading = ref(false);
 /** A primeira leitura terminou (bem ou com erro): até lá a lista de arquivos mostra o formato do que vem. */
 const ready = ref(false);
-/** Quantos arquivos a tela inicial já viu em cada grupo: o espaço que a lista reserva até a primeira leitura. Um arquivo com parte no stage conta uma vez. */
+/** Quantos arquivos a tela inicial já viu em cada grupo: o espaço que a lista reserva até a primeira leitura (um arquivo com parte no stage conta nos dois). */
 const seen = useRepositoriesStore().summaries[props.repo.id];
-const expected = seen && !('error' in seen) ? { changes: Math.max(seen.staged, seen.unstaged), unversioned: seen.untracked } : undefined;
+const expected = seen && !('error' in seen) ? { staged: seen.staged, unstaged: seen.unstaged, untracked: seen.untracked } : undefined;
 const rootEl = ref<HTMLElement>();
 
 // --- preferências de layout (persistem no localStorage do diretório portátil) -------------
@@ -74,12 +74,11 @@ const SOURCES: Array<{ id: Source; label: MessageKey; hint: MessageKey }> = [
 ];
 const stored = localStorage.getItem(SOURCE_KEY);
 const source = ref<Source>(stored === 'index' || stored === 'staged' ? stored : 'head');
-const sourceOptions = computed(() => SOURCES.map((o) => ({ value: o.id, label: t(o.label), title: t(o.hint) })));
 /** A mesma preferência do detalhe do commit e da comparação (`diff-view-prefs.ts`): trocar aqui vale lá. */
 const viewMode = diffMode;
 const viewOptions = computed(() => [
-  { value: 'split' as const, label: t('rv.split') },
-  { value: 'unified' as const, label: t('rv.unified') },
+  { value: 'split' as const, label: t('rv.split'), icon: 'diff-split' as const },
+  { value: 'unified' as const, label: t('rv.unified'), icon: 'diff-unified' as const },
 ]);
 const showCommit = ref(localStorage.getItem(COMMIT_KEY) !== '0');
 const collapse = ref(localStorage.getItem(COLLAPSE_KEY) !== '0');
@@ -143,7 +142,7 @@ watch(collapse, (v) => localStorage.setItem(COLLAPSE_KEY, v ? '1' : '0'));
 const byPath = computed(() => new Map(entries.value.map((e) => [e.path, e])));
 const ordered = computed(() => {
   const g = groupEntries(entries.value);
-  return [...g.changes, ...g.unversioned].map((e) => e.path);
+  return [...g.staged, ...g.unstaged, ...g.untracked].map((e) => e.path);
 });
 const stagedCount = computed(() => entries.value.filter(hasStaged).length);
 
@@ -160,6 +159,20 @@ const unifiedRef = ref<InstanceType<typeof DiffView>>();
 const showSplit = computed(
   () => viewMode.value === 'split' && sides.value !== null && !sides.value.binary && !sides.value.tooLarge && !sides.value.isDirectory,
 );
+/** +/− da barra: o lado a lado conta os blocos; o unificado conta as linhas do patch. Arquivo binário ou grande demais: nada. */
+const diffStats = computed(() => {
+  if (showSplit.value) return stats.value;
+  if (!diffText.value) return null;
+  let added = 0;
+  let removed = 0;
+  for (const l of diffText.value.split('\n')) {
+    if (l.startsWith('+') && !l.startsWith('+++')) added++;
+    else if (l.startsWith('-') && !l.startsWith('---')) removed++;
+  }
+  return { added, removed };
+});
+const stateText = (e: FileEntry) =>
+  checkState(e) === 'checked' ? t('tree.stateChecked') : checkState(e) === 'partial' ? t('tree.statePartial') : t('tree.statePending');
 const diffCount = computed(() =>
   showSplit.value ? stats.value.blocks : diffText.value.split('\n').filter((l) => l.startsWith('@@')).length,
 );
@@ -407,20 +420,14 @@ function onToggle(paths: string[], include: boolean): Promise<void> {
 }
 
 /** Soltar arquivos sobre um grupo: "Alterações" inclui no commit; "Não versionados" tira do stage os arquivos novos. */
-function onMove(paths: string[], target: 'changes' | 'unversioned'): Promise<void> | void {
-  if (target === 'changes') {
-    const todo = paths.filter((p) => {
-      const e = byPath.value.get(p);
-      return e && checkState(e) !== 'checked';
-    });
-    return todo.length ? onToggle(todo, true) : undefined;
-  }
-  const added = paths.filter((p) => byPath.value.get(p)?.x === 'A');
-  if (!added.length) {
-    showNotice(t('rv.onlyNewBack'));
-    return;
-  }
-  return onToggle(added, false);
+/** Arrastar para um grupo (#412): soltar em "No commit" inclui; em "Fora do commit" ou "Novos", tira do commit (o Git decide em qual dos dois cai). */
+function onMove(paths: string[], target: ChangeGroup): Promise<void> | void {
+  const want = target === 'staged';
+  const todo = paths.filter((p) => {
+    const e = byPath.value.get(p);
+    return e && (want ? checkState(e) !== 'checked' : checkState(e) !== 'unchecked');
+  });
+  return todo.length ? onToggle(todo, want) : undefined;
 }
 
 const commitForm = ref<InstanceType<typeof CommitForm> | null>(null);
@@ -430,8 +437,13 @@ function withCommitForm(fn: (f: InstanceType<typeof CommitForm>) => void): void 
   void nextTick(() => commitForm.value && fn(commitForm.value));
 }
 
-async function onCommitted(): Promise<void> {
+async function onCommitted(_hash: string, push?: boolean): Promise<void> {
   ws.bump(props.repo.id); // atualiza também o grafo
+  // "Commit e push" (#412): o mesmo push do cabeçalho (sem upstream, ele pergunta para onde publicar)
+  if (push) {
+    await refresh();
+    await syncBtn.value?.doPush();
+  }
 }
 
 // --- abrir no terminal / no editor ------------------------------------------------------------
@@ -497,6 +509,38 @@ const moreItems = computed<MenuItem[]>(() => [
   { id: 'copy', label: t('rv.copyPath') },
   { id: 'folder', label: t('rv.openFolder') },
 ]);
+// --- menu ··· da barra do diff (#412) --------------------------------------------------------
+const diffMore = ref<{ x: number; y: number } | null>(null);
+const diffMoreItems = computed<MenuItem[]>(() => {
+  const items: MenuItem[] = [];
+  if (active.value) {
+    const where = [t('rv.fileOf', { i: activeIndex.value + 1, n: ordered.value.length })];
+    where.push(curDiff.value >= 0 ? t('rv.diffOf', { i: curDiff.value + 1, n: diffCount.value }) : t('rv.diffCount', { n: diffCount.value }));
+    items.push({ id: 'where', label: where.join(' · '), disabled: true });
+  }
+  items.push(
+    { id: 'prevFile', label: t('rv.prevFileTip'), disabled: !nav.value.prevFile },
+    { id: 'nextFile', label: t('rv.nextFileTip'), disabled: !nav.value.nextFile },
+    { id: 'prevDiff', label: t('rv.prevDiffTip'), disabled: !nav.value.prevDiff },
+    { id: 'nextDiff', label: t('rv.nextDiffTip'), disabled: !nav.value.nextDiff },
+    { id: 's-src', separator: true },
+    ...SOURCES.map((o) => ({ id: `src:${o.id}`, label: `${t('rv.whatToCompare')}: ${t(o.label)}`, checked: source.value === o.id })),
+  );
+  if (showSplit.value) items.push({ id: 's-opt', separator: true }, { id: 'collapse', label: t('rv.collapseUnchanged'), checked: collapse.value });
+  return items;
+});
+function openDiffMore(ev: MouseEvent): void {
+  const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+  diffMore.value = { x: Math.max(8, r.right - 280), y: r.bottom + 4 };
+}
+function onDiffMore(id: string): void {
+  diffMore.value = null;
+  if (id === 'prevFile' || id === 'nextFile') void goFile(id === 'prevFile' ? -1 : 1);
+  else if (id === 'prevDiff' || id === 'nextDiff') void goDiff(id === 'prevDiff' ? -1 : 1);
+  else if (id === 'collapse') collapse.value = !collapse.value;
+  else if (id.startsWith('src:')) source.value = id.slice(4) as Source;
+}
+
 function openMore(ev: MouseEvent): void {
   const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
   more.value = { x: Math.max(8, r.right - 200), y: r.bottom + 4 };
@@ -813,45 +857,30 @@ watch(() => ws.versions[props.repo.id], () => void refresh());
             @toggle="onToggle"
             @move="onMove"
             @menu="menu = $event"
+            @discard="askDiscard"
             @resolve="ws.open('merge', repo)"
           />
         </aside>
 
         <main ref="diffEl" class="rv__diff" :data-band="diffBand">
-          <div class="rv__toolbar">
-            <!-- cada contador junto do par que ele descreve: arquivo (← →) e, depois, diferença (↑ ↓) -->
-            <GnButtonGroup :label="t('rv.navFiles')">
-              <GnIconButton icon="left" :disabled="!nav.prevFile" :title="t('rv.prevFileTip')" :label="t('rv.cmd.prevFile')" @click="goFile(-1)" />
-              <GnIconButton icon="right" :disabled="!nav.nextFile" :title="t('rv.nextFileTip')" :label="t('rv.cmd.nextFile')" @click="goFile(1)" />
-            </GnButtonGroup>
-            <span v-if="active" class="muted rv__cnt">{{ t('rv.fileOf', { i: activeIndex + 1, n: ordered.length }) }}</span>
-            <span class="sepv" />
-            <GnButtonGroup :label="t('rv.navDiffs')">
-              <GnIconButton icon="up" :disabled="!nav.prevDiff" :title="t('rv.prevDiffTip')" :label="t('rv.cmd.prevDiff')" @click="goDiff(-1)" />
-              <GnIconButton icon="down" :disabled="!nav.nextDiff" :title="t('rv.nextDiffTip')" :label="t('rv.cmd.nextDiff')" @click="goDiff(1)" />
-            </GnButtonGroup>
-            <template v-if="active">
-              <span class="muted rv__cnt">{{ curDiff >= 0 ? t('rv.diffOf', { i: curDiff + 1, n: diffCount }) : t('rv.diffCount', { n: diffCount }) }}</span>
-              <template v-if="showSplit">
-                <span class="stat stat--add">+{{ stats.added }}</span>
-                <span class="stat stat--del">−{{ stats.removed }}</span>
-              </template>
+          <!-- barra do diff (#412): o arquivo, +/−, lado a lado ou unificado em ícones; navegar, o que comparar e recolher iguais no menu ··· -->
+          <div class="rv__toolbar" data-testid="diff-bar">
+            <template v-if="active && activeEntry">
+              <GnStatusLetter :letter="statusLetter(activeEntry)" />
+              <span class="rv__file" data-testid="diff-file">{{ activeEntry.path }}<GnTooltip :text="`${activeEntry.path}\n${statusLabel(statusLetter(activeEntry))} · ${stateText(activeEntry)}`" /></span>
+              <span v-if="diffStats" class="stat stat--add" :aria-label="t('rv.added', { n: diffStats.added })">+{{ diffStats.added }}</span>
+              <span v-if="diffStats" class="stat stat--del" :aria-label="t('rv.removed', { n: diffStats.removed })">−{{ diffStats.removed }}</span>
+              <GnBadge v-if="checkState(activeEntry) === 'partial'" tone="warn">{{ t('tree.partialTag') }}</GnBadge>
+              <span v-if="source !== 'head'" class="rv__src" data-testid="diff-source">{{ t(SOURCES.find((o) => o.id === source)!.label) }}<GnTooltip :text="t(SOURCES.find((o) => o.id === source)!.hint)" /></span>
             </template>
+            <span v-else class="muted">{{ t('rv.selectFile') }}</span>
             <span class="spacer" />
-            <label v-if="showSplit" class="muted opt"><input v-model="collapse" type="checkbox" :aria-label="t('rv.collapseUnchanged')" /> <span class="rv__optlbl">{{ t('rv.collapseUnchanged') }}</span><GnTooltip v-if="diffBand !== 'wide'" :text="t('rv.collapseUnchanged')" /></label>
-            <GnSegmented v-model="source" :options="sourceOptions" :aria-label="t('rv.whatToCompare')" :title="t('rv.whatToCompare')" />
-            <GnSegmented v-model="viewMode" :options="viewOptions" :aria-label="t('rv.viewMode')" />
+            <GnSegmented v-model="viewMode" :options="viewOptions" :aria-label="t('rv.viewMode')" data-testid="diff-mode" />
+            <GnIconButton icon="more" :label="t('rv.diffMore')" aria-haspopup="menu" data-testid="diff-more" @click="openDiffMore" />
           </div>
 
           <div v-if="!active || !activeEntry" class="muted placeholder">{{ t('rv.selectFile') }}</div>
           <template v-else>
-            <div class="rv__difftitle">
-              <span class="rv__file">{{ activeEntry.path }}</span>
-              <GnBadge :tone="isUntracked(activeEntry) ? 'warn' : 'accent'">{{ statusLabel(statusLetter(activeEntry)) }}</GnBadge>
-              <GnBadge :tone="checkState(activeEntry) === 'checked' ? 'success' : 'neutral'">
-                {{ checkState(activeEntry) === 'checked' ? t('tree.stateChecked') : checkState(activeEntry) === 'partial' ? t('tree.statePartial') : t('tree.statePending') }}
-              </GnBadge>
-            </div>
             <div class="rv__diffbody">
               <SideBySideDiff
                 v-if="showSplit && sides"
@@ -884,6 +913,7 @@ watch(() => ws.versions[props.repo.id], () => void refresh());
 
     <ContextMenu v-if="menu" :x="menu.x" :y="menu.y" :items="menuItems" @select="onMenu" @close="menu = null" />
     <ContextMenu v-if="more" :x="more.x" :y="more.y" :items="moreItems" @select="onMore" @close="more = null" />
+    <ContextMenu v-if="diffMore" :x="diffMore.x" :y="diffMore.y" :items="diffMoreItems" focus-first @select="onDiffMore" @close="diffMore = null" />
     <ConfirmDialog
       v-if="confirm"
       :title="confirm.title"
@@ -923,10 +953,8 @@ watch(() => ws.versions[props.repo.id], () => void refresh());
   // pela largura do CABEÇALHO (width-core.ts): compacto = só o ícone (o nome continua no `aria-label` e no tooltip); estreito = menu "mais"
   &__head:not([data-band='wide']) &__lbl { display: none; }
   &__head[data-band='narrow'] &__btns { display: none; }
-  // barra do diff: o texto da opção some antes; no estreito saem também os contadores (a lista de arquivos e o diff já os mostram)
-  &__diff:not([data-band='wide']) &__optlbl { display: none; }
-  &__diff[data-band='narrow'] &__toolbar :is(.rv__cnt, .stat, .sepv) { display: none; }
-  &__diff[data-band='narrow'] &__toolbar .spacer { display: none; }
+  // barra do diff: no estreito saem o +/− e a origem; o caminho encolhe com reticências
+  &__diff[data-band='narrow'] &__toolbar :is(.stat, .rv__src) { display: none; }
   &__error { margin: 0; padding: 6px 14px; color: var(--gn-danger); background: color-mix(in srgb, var(--gn-danger) 10%, transparent); white-space: pre-wrap; }
   &__copiedtxt { display: inline-block; white-space: nowrap; }
   &__notices { flex: none; }
@@ -940,21 +968,17 @@ watch(() => ws.versions[props.repo.id], () => void refresh());
   &__files { border-right: 1px solid var(--gn-border); min-width: 0; min-height: 0; overflow: hidden; }
   &__diff { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
   &__toolbar {
-    display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; padding: 5px 10px; white-space: nowrap;
+    display: flex; align-items: center; gap: 8px; min-height: 40px; padding: 5px 10px; white-space: nowrap;
     border-bottom: 1px solid var(--gn-border); background: var(--gn-surface);
-    :deep(.gn-btn) { justify-content: center; font-weight: 700; }
+    > * { flex-shrink: 0; }
+    > .rv__file { flex-shrink: 1; }
   }
-  &__difftitle {
-    display: flex; align-items: center; gap: 8px; padding: 5px 12px;
-    border-bottom: 1px solid var(--gn-border); background: var(--gn-bg);
-  }
-  &__file { font-family: var(--gn-mono); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  &__file { min-width: 0; font-family: var(--gn-mono); font-size: 13px; font-weight: 600; color: var(--gn-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  &__src { font-size: 11px; color: var(--gn-muted); padding: 1px 6px; border: 1px solid var(--gn-border); border-radius: var(--gn-radius-sm); }
   &__diffbody { flex: 1; min-height: 0; overflow: auto; }
   &__commit { border-left: 1px solid var(--gn-border); overflow: auto; min-width: 0; }
 }
-.sepv { width: 1px; height: 18px; background: var(--gn-border); margin: 0 4px; }
 .stat { font-family: var(--gn-mono); font-size: 12px; &--add { color: var(--gn-success); } &--del { color: var(--gn-danger); } }
-.opt { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; cursor: pointer; }
 .spacer { flex: 1; }
 .muted { color: var(--gn-muted); font-size: 12px; }
 .placeholder { padding: 40px; text-align: center; }

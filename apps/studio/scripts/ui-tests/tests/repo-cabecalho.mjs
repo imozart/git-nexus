@@ -78,18 +78,18 @@ await width(1244);
 if ((await t.ev(`${q('[data-testid="repo-sidebar"]')}.dataset.collapsed`)) === 'false') await t.ev(`${q('[data-testid="rsb-toggle"]')}.click()`);
 await sleep(200);
 await t.ev(`document.querySelector(${lit(P + '.file[data-path]')}).click()`);
-await t.until(q('.rv__optlbl'), 10000);
+await t.until(q('[data-testid="diff-file"]'), 10000);
 await sleep(600);
 const band = (sel) => t.ev(`${q(sel)}.dataset.band`);
 const panel = async () => {
   await t.key('B', 10); // Ctrl+Shift+B: painel de commit
   await sleep(500);
 };
-const open = { band: await band('.rv__diff'), label: await box('.rv__optlbl'), win: await t.ev('innerWidth') };
+const open = { band: await band('.rv__diff'), file: await box('[data-testid="diff-file"]'), win: await t.ev('innerWidth') };
 await panel();
-const closed = { band: await band('.rv__diff'), label: await box('.rv__optlbl'), win: await t.ev('innerWidth') };
-t.check('com o painel aberto a barra do diff fica compacta; fechando, o texto volta, na mesma janela', open.band === 'compact' && open.label.shown === false && closed.band === 'wide' && closed.label.shown === true && open.win === closed.win, { open, closed });
-t.check('sem o texto, a opção continua com nome para o leitor de tela', (await t.ev(`${q('.rv__toolbar input[type="checkbox"]')}.getAttribute('aria-label')`))?.length > 3);
+const closed = { band: await band('.rv__diff'), file: await box('[data-testid="diff-file"]'), win: await t.ev('innerWidth') };
+t.check('com o painel aberto a barra do diff fica compacta; fechando, volta a larga, na mesma janela (o arquivo aparece nas duas)', open.band === 'compact' && closed.band === 'wide' && open.file.shown && closed.file.shown && open.win === closed.win, { open, closed });
+t.check('o seletor lado a lado | unificado é só ícone e continua com nome para o leitor de tela', (await t.ev(`[...document.querySelectorAll(${lit(P + '.rv__toolbar [role=radio]')})].every((r) => r.getAttribute('aria-label')?.length > 3)`)) === true);
 await panel();
 const tall = () => t.ev(`Math.round(${q('.rv__toolbar')}.getBoundingClientRect().height)`);
 for (const w of [1044, 804]) {

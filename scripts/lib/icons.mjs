@@ -44,6 +44,8 @@ export const ICON_MAP = {
   push: 'upload',
   stash: 'archive',
   filter: 'filter',
+  'diff-split': 'layout-columns',
+  'diff-unified': 'layout-rows',
   'sidebar-collapse': 'layout-sidebar-left-collapse',
   'sidebar-expand': 'layout-sidebar-left-expand',
   'pull-request': 'git-pull-request',

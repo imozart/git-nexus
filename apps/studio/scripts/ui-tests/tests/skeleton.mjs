@@ -86,16 +86,16 @@ await t.ev(`window.__hold.add('getGitStatus')`);
 await t.ev(`document.querySelector('li.repo .repo__btns button').click()`);
 await t.until(`document.querySelector('.fileskel')`, 15000);
 await sleep(800);
-const st = { rows: await rects(P + '.fileskel'), hint: await top(P + '.tree .hint'), groups: await rects(P + '.grp__head') };
+const st = { rows: await rects(P + '.fileskel'), foot: await top(P + '.tree__foot'), groups: await rects(P + '.grp__head') };
 const stBusy = await t.count(P + '.tree [aria-busy="true"]');
 t.check('Staging: uma linha por arquivo esperado (2 mudados e 1 novo), escondidas do leitor de tela', st.rows.length === 3 && (await hidden(P + '.fileskel .gn-skel')), st);
 await t.shot('skeleton-staging');
 await t.ev('window.__free()');
 await t.until(`document.querySelectorAll(${lit(P + '.file[data-path]')}).length === 3`, 15000);
 await sleep(500);
-const stAfter = { rows: await rects(P + '.file[data-path]'), hint: await top(P + '.tree .hint'), groups: await rects(P + '.grp__head') };
+const stAfter = { rows: await rects(P + '.file[data-path]'), foot: await top(P + '.tree__foot'), groups: await rects(P + '.grp__head') };
 t.check('Staging: nada muda de lugar quando os arquivos chegam (linhas, grupos e o que vem depois)', same(st, stAfter), { st, stAfter });
-t.check('Staging: aria-busy liga e desliga', stBusy === 2 && (await t.count(P + '.tree [aria-busy="true"]')) === 0, stBusy);
+t.check('Staging: aria-busy liga e desliga (nos três grupos)', stBusy === 3 && (await t.count(P + '.tree [aria-busy="true"]')) === 0, stBusy);
 
 // --- 3. Grafo ---------------------------------------------------------------------------------------------------------------------------------------------------
 await t.ev(`window.__hold.add('getHistory')`);

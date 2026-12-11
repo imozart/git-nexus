@@ -199,6 +199,13 @@ scenes.rebase = async () => {
   await frame('rebase', 4);
 };
 
+/** O que comparar (#412): fica no menu ··· da barra do diff. */
+const diffSource = async (label) => {
+  await t.ev(`document.querySelector('[data-testid="diff-more"]').click()`);
+  await t.until(`document.querySelector('[role="menu"]')`, 4000);
+  await t.ev(`[...document.querySelectorAll('[role="menu"] [role^="menuitem"]')].find((b) => b.textContent.trim().endsWith(': ${label}')).click()`);
+};
+
 // ---------- stage por linha: diff, modo pendente, uma linha incluída e o modo "no commit" ----------
 scenes['stage-por-linha'] = async () => {
   const num = (n, alt = {}) => Array.from({ length: 21 }, (_, i) => `const linha${i + 1} = ${alt[i + 1] ?? i + 1};`).join('\n') + '\n';
@@ -210,14 +217,14 @@ scenes['stage-por-linha'] = async () => {
   await clickFile('config.ts');
   await sleep(1200);
   await frame('stage-por-linha', 1);
-  await clickText('.gn-seg__opt', 'Pendente');
+  await diffSource('Pendente');
   await sleep(600);
   await frame('stage-por-linha', 2);
   await t.ev(`document.querySelector('[data-tooltip="Incluir esta linha no commit"]')?.click()`);
   await t.until(`document.body.textContent.includes('Linha incluída')`, 10000);
   await sleep(600);
   await frame('stage-por-linha', 3);
-  await clickText('.gn-seg__opt', 'No commit');
+  await diffSource('No commit');
   await sleep(900);
   await frame('stage-por-linha', 4);
 };
@@ -2090,6 +2097,47 @@ scenes['repo-lateral'] = async () => {
     await t.ev(`document.querySelector('[data-testid="rsb-toggle"]').click()`);
     await t.ev(`localStorage.removeItem('gitnexus.repoSidebar')`);
   }
+};
+
+// ---------- alterações e painel de commit no estilo novo (#412): grupos, barra do diff, menu ··· e o formulário preenchido ----------
+scenes.alteracoes = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  const vue = (titulo, extra = '') =>
+    `<template>\n  <section class="vendas">\n    ${titulo}\n    <TabelaVendas :linhas="linhas" />\n${extra}  </section>\n</template>\n\n<script setup lang="ts">\nimport { computed } from 'vue';\n</script>\n`;
+  await openDemo('api-pedidos', () => {
+    const r = mkRepo(DEMO, 'api-pedidos', {
+      files: {
+        'src/relatorios/VendasRegiao.vue': vue('<h2>Vendas por região</h2>', '    <p v-if="!linhas.length">Sem vendas.</p>\n'),
+        'src/api/vendas.ts': 'export const listar = () => fetch(\'/vendas\');\n',
+        'src/legado/cronograma.ts': 'export const cronograma = [];\n',
+      },
+    });
+    writeFileSync(join(r, 'src/relatorios/VendasRegiao.vue'), vue(`<h2 v-text="t('vendas.titulo')" />\n    <RegiaoFiltro v-model="regiao" />`, '    <EstadoVazio v-if="!linhas.length" />\n'));
+    writeFileSync(join(r, 'src/api/vendas.ts'), "export const listar = (regiao?: string) => fetch(`/vendas?regiao=${regiao ?? ''}`);\n");
+    git(r, 'add', 'src/relatorios/VendasRegiao.vue', 'src/api/vendas.ts');
+    rmSync(join(r, 'src/legado/cronograma.ts'));
+    mkdirSync(join(r, 'dados'), { recursive: true });
+    writeFileSync(join(r, 'dados/regioes.json'), '["norte", "sul"]\n');
+    return r;
+  });
+  await t.until(`document.querySelectorAll('.file[data-path]').length === 4`, 15000);
+  await clickFile('VendasRegiao.vue');
+  await sleep(1200);
+  await frame('alteracoes', 1); // a tela: grupos, a barra do diff e o painel de commit
+  if (await t.ev(`!!document.querySelector('[data-testid="diff-more"]')`)) {
+    await t.ev(`document.querySelector('[data-testid="diff-more"]').click()`);
+    await t.until(`document.querySelector('[role="menu"]')`, 4000);
+    await frame('alteracoes', 2); // o menu ···: navegar, o que comparar, recolher iguais
+    await t.key('Escape');
+    await sleep(200);
+  }
+  await t.ev(`[...document.querySelectorAll('.cf .gn-chip')].find((c) => c.textContent.trim() === 'feat')?.click()`);
+  const typeIn = (sel, v) => t.ev(`(() => { const e = document.querySelector(${lit(sel)}); if (!e) return; e.focus(); e.value = ${lit(v)}; e.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await typeIn('.cf__row .cf__field input', 'relatorios');
+  await typeIn('.cf__row .cf__field:nth-child(2) input', 'PAG-1290');
+  await typeIn('[data-focus="commit-subject"]', 'filtro por região no relatório');
+  await sleep(500);
+  await frame('alteracoes', 3); // o formulário preenchido: tipo, escopo, título com o contador
 };
 
 for (const [name, run] of Object.entries(scenes)) {

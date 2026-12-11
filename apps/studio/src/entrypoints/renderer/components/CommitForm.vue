@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from 'vue';
-import { GnButton, GnChip, GnIcon, GnTooltip, type GnIconName } from '@git-nexus/ui-kit';
+import { computed, reactive, ref, useId, watch } from 'vue';
+import { GnBadge, GnButton, GnChip, GnIcon, GnTooltip, type GnIconName } from '@git-nexus/ui-kit';
 import type {
   AmendInfo,
   FixupKind,
@@ -30,7 +30,8 @@ import FixupPicker from './FixupPicker.vue';
 import AutosquashBar from './AutosquashBar.vue';
 
 const props = defineProps<{ repoPath: string; branch: string; stagedCount: number }>();
-const emit = defineEmits<{ (e: 'committed', hash: string): void }>();
+/** `push`: o commit saiu de "Commit e push" (#412); a tela envia em seguida. */
+const emit = defineEmits<{ (e: 'committed', hash: string, push?: boolean): void }>();
 
 // --- Política -------------------------------------------------------------------------------
 // Local (localStorage => fica no diretório portátil) + política do time (.gitnexus.json no repositório),
@@ -231,8 +232,15 @@ const KIND_ICON: Record<SecretFinding['kind'], GnIconName> = { secret: 'key', 's
 // --- Resultado / saída dos hooks ----------------------------------------------------------
 const output = ref<{ ok: boolean; text: string } | null>(null);
 
-async function submit(): Promise<void> {
-  if (!canCommit.value) return;
+const uid = useId();
+/** "Commit e push" (#412): o commit comum, sem emendar nem fixup (o push de um commit emendado reescreveria o remoto). */
+const canPush = computed(() => canCommit.value && !amend.value && !fixup.value);
+/** O commit em andamento veio do "Commit e push": vale até o fim do commit (inclusive depois do aviso de segredos). */
+let pushAfter = false;
+
+async function submit(push = false): Promise<void> {
+  if (!canCommit.value || (push && !canPush.value)) return;
+  pushAfter = push;
   committing.value = true;
   output.value = null;
   try {
@@ -250,6 +258,7 @@ async function submit(): Promise<void> {
 /** Confirma o commit mesmo com avisos do scanner (somente no modo "warn"). */
 async function commitAnyway(): Promise<void> {
   secretReport.value = null;
+  if (amend.value || fixup.value) pushAfter = false;
   committing.value = true;
   try {
     await doCommit();
@@ -274,7 +283,8 @@ async function doCommit(): Promise<void> {
     form.ticketNumber = '';
     autoTicket.value = false;
     touched.value = false;
-    emit('committed', r.commitHash);
+    emit('committed', r.commitHash, !wasAmend && pushAfter);
+    pushAfter = false;
     applyBranchHints();
     commits.value++;
   } catch (e) {
@@ -340,25 +350,41 @@ async function saveTeamPolicy(): Promise<void> {
 </script>
 
 <template>
-  <form class="cf" data-tour="commit" @submit.prevent="submit" @keydown.ctrl.enter.prevent="submit" @keydown.meta.enter.prevent="submit">
+  <!-- painel de commit (#412): título com o selo da política, campos, opções e, no pé, "Commit (N arquivos)" e "Commit e push" -->
+  <form
+    class="cf"
+    data-tour="commit"
+    @submit.prevent="submit()"
+    @keydown.ctrl.enter.exact.prevent="submit()"
+    @keydown.meta.enter.exact.prevent="submit()"
+    @keydown.ctrl.shift.enter.prevent="submit(true)"
+    @keydown.meta.shift.enter.prevent="submit(true)"
+  >
     <div class="cf__title">
       <h3>{{ t('commit.title') }}</h3>
-      <GnButton size="sm" type="button" @click="showPolicy = !showPolicy">{{ t('commit.policy') }}</GnButton>
-    </div>
-
-    <div v-if="teamLocked" class="cf__team">
-      <GnIcon name="shield" /> <span data-testid="commit-policy-source">{{ fromTeam ? t('commit.teamActiveTeam', { name: team?.team ?? '' }) : t('commit.teamActive') }}</span>
-      <small v-if="policy.types?.length">{{ t('commit.teamTypes', { list: policy.types.join(', ') }) }}</small>
-      <small v-if="policy.scopes?.length">{{ t('commit.teamScopes', { list: policy.scopes.join(', ') }) }}</small>
-      <GnTooltip :text="fromTeam ? t('commit.teamTitleTeam') : t('commit.teamTitle')" />
+      <GnButton
+        size="sm"
+        variant="ghost"
+        type="button"
+        class="cf__policybtn"
+        :aria-expanded="showPolicy"
+        :aria-label="teamLocked ? (fromTeam ? t('commit.teamActiveTeam', { name: team?.team ?? '' }) : t('commit.teamActive')) : t('commit.policy')"
+        data-testid="commit-policy"
+        @click="showPolicy = !showPolicy"
+      >
+        <GnBadge :tone="teamLocked ? 'success' : 'neutral'" icon="shield">{{ teamLocked ? t('commit.teamBadge') : t('commit.policy') }}</GnBadge>
+        <GnTooltip :text="teamLocked ? (fromTeam ? `${t('commit.teamActiveTeam', { name: team?.team ?? '' })}\n${t('commit.teamTitleTeam')}` : `${t('commit.teamActive')}\n${t('commit.teamTitle')}`) : t('commit.policyTip')" />
+      </GnButton>
     </div>
     <ul v-if="team?.errors.length" class="cf__teamerr">
       <li v-for="er in team.errors" :key="er"><GnIcon name="alert" /> {{ er }}</li>
     </ul>
 
-    <fieldset v-if="showPolicy" class="cf__policy">
+    <fieldset v-if="showPolicy" class="cf__policy" data-testid="commit-policy-panel">
       <template v-if="teamLocked">
         <small class="muted">{{ fromTeam ? t('commit.teamNoteTeam', { name: team?.team ?? '' }) : t('commit.teamNote') }}</small>
+        <small v-if="policy.types?.length">{{ t('commit.teamTypes', { list: policy.types.join(', ') }) }}</small>
+        <small v-if="policy.scopes?.length">{{ t('commit.teamScopes', { list: policy.scopes.join(', ') }) }}</small>
         <small>
           {{
             t('commit.teamSummary', {
@@ -388,41 +414,33 @@ async function saveTeamPolicy(): Promise<void> {
 
     <AutosquashBar ref="bar" :repo-path="repoPath" :version="commits + stagedCount" @done="onSquashed" />
 
-    <label class="cf__amend">
-      <input v-model="fixup" type="checkbox" data-testid="fixup-toggle" /> {{ t('fixup.toggle') }}
-      <GnTooltip :text="t('fixup.toggleHint')" />
-    </label>
     <FixupPicker v-if="fixup" ref="picker" v-model:kind="fixupKind" :repo-path="repoPath" :staged-count="stagedCount" />
 
     <template v-if="showFields">
-    <div class="cf__field">
-      <span class="cf__label">{{ t('commit.type') }}</span>
+    <div class="cf__field" role="group" :aria-label="t('commit.type')">
       <div class="cf__types">
         <GnChip v-for="ty in allowedTypes" :key="ty" :model-value="form.type === ty" :tip="typeHint(ty)" @update:model-value="form.type = ty">{{ ty }}</GnChip>
       </div>
-      <small class="muted">{{ typeHint(form.type) }}</small>
     </div>
 
     <div class="cf__row">
       <label class="cf__field">
-        <span class="cf__label">{{ t('commit.scope') }} {{ policy.scopeRequired ? '*' : `(${t('commit.optional')})` }}</span>
-        <ComboBox v-model="form.scope" searchable :options="policy.scopes ?? []" :placeholder="t('commit.scopePh')" :aria-label="t('commit.scope')" />
+        <span class="cf__label">{{ t('commit.scope') }}{{ policy.scopeRequired ? ' *' : '' }}</span>
+        <ComboBox v-model="form.scope" searchable :options="policy.scopes ?? []" :placeholder="policy.scopeRequired ? t('commit.scopePh') : t('commit.optional')" :aria-label="t('commit.scope')" />
       </label>
       <label class="cf__field">
-        <span class="cf__label">{{ t('commit.ticket') }} {{ policy.ticketRequired ? '*' : `(${t('commit.optional')})` }}</span>
-        <input v-model="form.ticketNumber" :placeholder="t('commit.ticketPh')" spellcheck="false" />
+        <span class="cf__label">{{ t('commit.ticket') }}{{ policy.ticketRequired ? ' *' : '' }}</span>
+        <input v-model="form.ticketNumber" :placeholder="policy.ticketRequired ? t('commit.ticketPh') : t('commit.optional')" spellcheck="false" />
       </label>
     </div>
     <small v-if="ticketHint && autoTicket" class="muted">{{ ticketHint }}</small>
 
     <label class="cf__field">
-      <span class="cf__label">
-        {{ t('commit.subject') }}
-        <span class="counter" :class="{ 'counter--over': subjectLen > policy.maxSubjectLength }">
-          {{ subjectLen }}/{{ policy.maxSubjectLength }}
-        </span>
-      </span>
-      <input v-model="form.subject" data-focus="commit-subject" :placeholder="t('commit.subjectPh')" />
+      <span class="cf__label">{{ t('commit.subject') }}</span>
+      <input v-model="form.subject" data-focus="commit-subject" :placeholder="t('commit.subjectPh')" :aria-describedby="`cf-count-${uid}`" />
+      <small :id="`cf-count-${uid}`" class="counter" :class="{ 'counter--over': subjectLen > policy.maxSubjectLength }" data-testid="commit-counter">
+        {{ t('commit.counter', { n: subjectLen, max: policy.maxSubjectLength }) }}
+      </small>
     </label>
 
     <label class="cf__field">
@@ -430,23 +448,26 @@ async function saveTeamPolicy(): Promise<void> {
       <textarea v-model="form.body" rows="3" :placeholder="t('commit.bodyPh')"></textarea>
     </label>
 
-    <label class="cf__field">
-      <span class="cf__label">{{ t('commit.breaking') }}</span>
-      <textarea v-model="form.breakingChanges" rows="2" :placeholder="t('commit.breakingPh')"></textarea>
-    </label>
+    <!-- o que se usa menos fica recolhido: quebra de compatibilidade e a mensagem pronta -->
+    <details class="cf__more" :open="!!form.breakingChanges || undefined">
+      <summary>{{ t('commit.more') }}</summary>
+      <label class="cf__field">
+        <span class="cf__label">{{ t('commit.breaking') }}</span>
+        <textarea v-model="form.breakingChanges" rows="2" :placeholder="t('commit.breakingPh')"></textarea>
+      </label>
+      <div class="cf__preview">
+        <span class="cf__label">{{ t('commit.preview') }}</span>
+        <pre>{{ fixup ? `amend! …\n\n${preview}` : preview }}</pre>
+      </div>
+    </details>
 
-    <div class="cf__lint" :class="{ ok: validation.isValid }">
+    <div class="cf__lint" :class="{ ok: validation.isValid }" role="status">
       <template v-if="validation.isValid"><GnIcon name="check" /> {{ t('commit.ok') }}</template>
       <ul v-else-if="touched">
         <li v-for="er in validation.errors" :key="er"><GnIcon name="x" /> {{ er }}</li>
       </ul>
       <template v-else>{{ t('commit.fill') }}</template>
     </div>
-
-    <details class="cf__preview">
-      <summary>{{ t('commit.preview') }}</summary>
-      <pre>{{ fixup ? `amend! …\n\n${preview}` : preview }}</pre>
-    </details>
     </template>
 
     <div v-if="secretReport" class="cf__secrets" role="alert">
@@ -468,28 +489,41 @@ async function saveTeamPolicy(): Promise<void> {
       </div>
     </div>
 
-    <label v-if="signing" class="cf__amend">
-      <input v-model="sign" type="checkbox" data-testid="sign-toggle" /> {{ t('commit.sign') }}
-      <small class="muted" data-testid="sign-note">{{ signing.enabled ? t('commit.signOn') : signing.key ? t('commit.signKey') : t('commit.signNoKey') }}</small>
-      <GnTooltip :text="t('commit.signHint', { format: t(`commit.signFormat.${signing.format}`) })" />
-    </label>
-
-    <label v-if="!fixup" class="cf__amend">
-      <input v-model="amend" type="checkbox" data-testid="amend-toggle" /> {{ t('commit.amend') }}
-      <GnTooltip :text="t('commit.amendHint')" />
-    </label>
+    <!-- opções do commit: assinar, emendar o último, corrigir um anterior (fixup) -->
+    <div class="cf__opts">
+      <label v-if="signing" class="cf__amend">
+        <input v-model="sign" type="checkbox" data-testid="sign-toggle" /> {{ t('commit.sign') }} ({{ t(`commit.signFormat.${signing.format}`) }})
+        <small class="muted cf__note" data-testid="sign-note">{{ signing.enabled ? t('commit.signOn') : signing.key ? t('commit.signKey') : t('commit.signNoKey') }}</small>
+        <GnTooltip :text="t('commit.signHint', { format: t(`commit.signFormat.${signing.format}`) })" />
+      </label>
+      <label v-if="!fixup" class="cf__amend">
+        <input v-model="amend" type="checkbox" data-testid="amend-toggle" /> {{ t('commit.amend') }}
+        <GnTooltip :text="t('commit.amendHint')" />
+      </label>
+      <label class="cf__amend">
+        <input v-model="fixup" type="checkbox" data-testid="fixup-toggle" /> {{ t('fixup.toggle') }}
+        <GnTooltip :text="t('fixup.toggleHint')" />
+      </label>
+    </div>
     <div v-if="amend && amendInfo?.pushed" class="cf__warn" role="alert" data-testid="amend-pushed">
       {{ t('commit.amendPushed') }}
       <label><input v-model="confirmRewrite" type="checkbox" data-testid="amend-confirm" /> {{ t('commit.amendConfirm') }}</label>
     </div>
     <div v-if="amend && amendInfo?.isMerge" class="cf__warn" data-testid="amend-merge">{{ t('commit.amendMerge') }}</div>
 
-    <GnButton variant="primary" :tone="amend && amendInfo?.pushed ? 'warn' : 'success'" type="submit" :disabled="!canCommit" data-testid="commit-submit">
-      {{ committing ? (amend ? t('commit.amending') : t('commit.submitting')) : fixup ? t('fixup.submit', { kind: `${fixupKind}!` }) : amend ? t('commit.amendSubmit') : t('commit.submit', { n: stagedCount }) }}
-      <GnTooltip text="Ctrl+Enter" />
-    </GnButton>
-    <small v-if="stagedCount === 0 && !amend && !(fixup && fixupKind === 'amend')" class="muted">{{ t('commit.needStage') }}</small>
-    <small v-if="amend && stagedCount === 0" class="muted">{{ t('commit.amendOnlyMessage') }}</small>
+    <div class="cf__actions">
+      <GnButton variant="primary" :tone="amend && amendInfo?.pushed ? 'warn' : undefined" type="submit" :disabled="!canCommit" data-testid="commit-submit">
+        <GnIcon v-if="!committing" name="check" />
+        {{ committing ? (amend ? t('commit.amending') : t('commit.submitting')) : fixup ? t('fixup.submit', { kind: `${fixupKind}!` }) : amend ? t('commit.amendSubmit') : t('commit.submit', { n: stagedCount }) }}
+        <GnTooltip text="Ctrl+Enter" />
+      </GnButton>
+      <GnButton type="button" :disabled="!canPush" data-testid="commit-push" @click="submit(true)">
+        <GnIcon name="push" /> {{ t('commit.submitPush') }}
+        <GnTooltip :text="amend || fixup ? t('commit.submitPushOff') : `${t('commit.submitPushTip')} (Ctrl+Shift+Enter)`" />
+      </GnButton>
+      <small v-if="stagedCount === 0 && !amend && !(fixup && fixupKind === 'amend')" class="muted">{{ t('commit.needStage') }}</small>
+      <small v-if="amend && stagedCount === 0" class="muted">{{ t('commit.amendOnlyMessage') }}</small>
+    </div>
 
     <div v-if="output" class="cf__out" :class="output.ok ? 'cf__out--ok' : 'cf__out--err'">
       <strong>{{ output.ok ? t('commit.done') : t('commit.rejected') }}</strong>
@@ -505,20 +539,31 @@ async function saveTeamPolicy(): Promise<void> {
   gap: 10px;
   padding: 14px;
   h3 { margin: 0; font-size: 14px; }
-  &__title { display: flex; justify-content: space-between; align-items: center; }
+  min-height: 100%;
+  &__title { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  // selo da política (#412): um GnBadge dentro do botão, verde quando vale a do time; o botão não desenha caixa própria
+  &__policybtn.gn-btn { padding: 0; height: auto; }
+  &__opts { display: flex; flex-direction: column; gap: 6px; }
+  &__amend:has(.cf__note) { flex-wrap: wrap; }
+  .cf__note { flex-basis: 100%; padding-left: 22px; font-size: 11px; }
+  &__more {
+    display: flex; flex-direction: column; font-size: 12px;
+    summary { cursor: pointer; color: var(--gn-muted); width: max-content; }
+    &[open] { display: grid; gap: 8px; }
+  }
+  // os botões no pé do painel: o principal (commit) e o secundário (commit e push), na largura toda
+  &__actions {
+    display: flex; flex-direction: column; gap: 8px; margin-top: auto; padding: 8px 0 2px;
+    // fica à vista no pé do painel mesmo quando o formulário rola
+    position: sticky; bottom: 0; background: var(--gn-bg); z-index: 1;
+    > :deep(.gn-btn) { justify-content: center; width: 100%; }
+  }
   &__field { display: flex; flex-direction: column; gap: 4px; flex: 1; min-width: 0; }
-  &__label { color: var(--gn-muted); font-size: 12px; display: flex; justify-content: space-between; }
+  &__label { color: var(--gn-text-2); font-size: 12px; display: flex; justify-content: space-between; }
   &__row { display: flex; gap: 8px; }
   &__types { display: flex; flex-wrap: wrap; gap: 5px; }
   &__amend { display: flex; align-items: center; gap: 6px; font-size: 13px; cursor: pointer; }
   &__warn { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; font-size: 12px; color: var(--gn-text); background: color-mix(in srgb, var(--gn-warn) 14%, transparent); border: 1px solid var(--gn-warn); border-radius: var(--gn-radius); label { display: flex; align-items: center; gap: 6px; cursor: pointer; } }
-  &__team {
-    font-size: 12px;
-    border: 1px solid var(--gn-accent);
-    border-radius: var(--gn-radius);
-    padding: 5px 9px;
-    small { color: var(--gn-muted); }
-  }
   &__teamerr { margin: 0; padding: 0; list-style: none; font-size: 12px; color: var(--gn-warn); }
   &__policy {
     display: grid;
@@ -548,7 +593,7 @@ async function saveTeamPolicy(): Promise<void> {
     ul { margin: 0; padding: 0; list-style: none; color: var(--gn-danger); }
     &.ok { color: var(--gn-success); }
   }
-  &__preview { font-size: 12px; summary { cursor: pointer; color: var(--gn-muted); } pre { margin: 6px 0 0; } }
+  &__preview { display: grid; gap: 4px; pre { margin: 0; padding: 6px 8px; background: var(--gn-bg); border: 1px solid var(--gn-border); border-radius: var(--gn-radius-sm); } }
   &__out {
     border-radius: var(--gn-radius);
     padding: 8px 10px;
@@ -559,7 +604,7 @@ async function saveTeamPolicy(): Promise<void> {
   }
 }
 pre { font-family: var(--gn-mono); font-size: 12px; white-space: pre-wrap; word-break: break-word; }
-.counter { font-variant-numeric: tabular-nums; &--over { color: var(--gn-danger); font-weight: 600; } }
+.counter { font-size: 11px; color: var(--gn-muted); font-variant-numeric: tabular-nums; &--over { color: var(--gn-danger); font-weight: 600; } }
 .bad { border-color: var(--gn-danger); }
 .err { color: var(--gn-danger); }
 .muted { color: var(--gn-muted); }

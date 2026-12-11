@@ -41,9 +41,16 @@ export function splitPath(p: string): { name: string; dir: string } {
 
 const byPath = (a: FileEntry, b: FileEntry) => a.path.localeCompare(b.path, undefined, { sensitivity: 'base' });
 
-export function groupEntries(entries: FileEntry[]): { changes: FileEntry[]; unversioned: FileEntry[] } {
-  return {
-    changes: entries.filter((e) => !isUntracked(e)).sort(byPath),
-    unversioned: entries.filter(isUntracked).sort(byPath),
-  };
+export type ChangeGroup = 'staged' | 'unstaged' | 'untracked';
+export const CHANGE_GROUPS: ChangeGroup[] = ['staged', 'unstaged', 'untracked'];
+
+/**
+ * Os grupos da lista de alterações (#412), pelo que vai no próximo commit: **No commit** (tudo ou parte no stage; a parcial fica aqui, com a marca),
+ * **Fora do commit** (o Git já acompanha, nada no stage) e **Novos** (o Git ainda não acompanha). Cada grupo em ordem de caminho.
+ */
+export function groupEntries(entries: FileEntry[]): Record<ChangeGroup, FileEntry[]> {
+  const out: Record<ChangeGroup, FileEntry[]> = { staged: [], unstaged: [], untracked: [] };
+  for (const e of entries) out[hasStaged(e) ? 'staged' : isUntracked(e) ? 'untracked' : 'unstaged'].push(e);
+  for (const g of CHANGE_GROUPS) out[g].sort(byPath);
+  return out;
 }
