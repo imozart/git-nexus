@@ -87,7 +87,9 @@ function onKey(e: KeyboardEvent, i: number): void {
 
   &:hover { color: var(--gn-text); background: var(--gn-hover); }
   &:focus-visible { outline: 2px solid var(--gn-accent); outline-offset: -2px; }
+  // escolhida: o fundo é o da barra (não se vê caixa), mas opaco, para a aba continuar legível com o material da janela ligado
   &--active {
+    background: var(--gn-bg);
     color: var(--gn-text);
     font-weight: var(--gn-fw-section);
     border-bottom-color: var(--gn-accent);

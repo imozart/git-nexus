@@ -239,12 +239,14 @@ describe('GnField, GnSwitch e campos', () => {
 });
 
 describe('GnTabs: sublinhado de 2 px', () => {
-  it('a aba escolhida tem sublinhado azul e nenhuma caixa (sem fundo nem borda lateral)', () => {
+  it('a aba escolhida tem sublinhado azul e nenhuma caixa (o fundo é o da barra, sem borda lateral)', () => {
     const css = cssOf('components/GnTabs.vue');
     expect(css).toContain('border-bottom: 2px solid transparent;');
     expect(css).toContain('border-bottom-color: var(--gn-accent);');
     const active = /&--active \{([^}]*)\}/.exec(css)![1]!;
-    expect(active).not.toContain('background');
+    // o fundo é o da própria barra (opaco por causa do material da janela, mas sem caixa visível)
+    expect(active).toContain('background: var(--gn-bg);');
+    expect(css).toContain('background: var(--gn-bg);\n  border-bottom: 1px solid var(--gn-border);');
     expect(active).not.toContain('box-shadow');
   });
 });
