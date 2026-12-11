@@ -12,8 +12,8 @@ export interface RepoOp {
   branch?: string;
 }
 
-/** Uma aba é a tela inicial ou UM repositório; as visões do repositório ficam dentro da aba (`RepoViewKind`). */
-export type TabKind = 'home' | 'repo';
+/** Uma aba é a tela inicial, a tela Times (#409) ou UM repositório; as visões do repositório ficam dentro da aba (`RepoViewKind`). */
+export type TabKind = 'home' | 'teams' | 'repo';
 /** As visões de um repositório: Staging (`repo`), Grafo / Histórico, Conflitos (`merge`) e Ferramentas. */
 export type RepoViewKind = 'repo' | 'graph' | 'merge' | 'tools';
 export const REPO_VIEWS: readonly RepoViewKind[] = ['repo', 'graph', 'tools', 'merge'];
@@ -31,6 +31,8 @@ export interface WorkspaceTab {
 }
 
 export const HOME_TAB = 'home';
+/** A tela Times (#409): uma aba fixa, como a inicial, criada na primeira visita e fora da faixa de abas. */
+export const TEAMS_TAB = 'teams';
 const VIEW_KEY = 'gitnexus.repoView.';
 
 /** A visão que o repositório tinha na última vez (lembrada entre aberturas do app); `repo` (Staging) se não houver. */
@@ -61,6 +63,12 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   function toggleLog(repo: RepositoryMeta): void {
     open('repo', repo);
     logRequest.value = { repoId: repo.id, n: (logRequest.value?.n ?? 0) + 1 };
+  }
+
+  /** Abre a tela Times (a barra da esquerda, Ctrl+5 e o menu do seletor de time). */
+  function openTeams(): void {
+    if (!tabs.value.some((x) => x.id === TEAMS_TAB)) tabs.value.push({ id: TEAMS_TAB, kind: 'teams' });
+    activeId.value = TEAMS_TAB;
   }
 
   const toolsTarget = ref<{ repoId: string; section: string; file?: string; mode?: string; n: number } | null>(null);
@@ -137,13 +145,15 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   }
 
   function close(id: string): void {
-    if (id === HOME_TAB) return;
+    if (id === HOME_TAB || id === TEAMS_TAB) return;
     const idx = tabs.value.findIndex((t) => t.id === id);
     if (idx === -1) return;
     delete ops.value[tabs.value[idx]!.repo?.id ?? ''];
     delete bisect.value[tabs.value[idx]!.repo?.id ?? ''];
     tabs.value.splice(idx, 1);
-    if (activeId.value === id) activeId.value = tabs.value[Math.min(idx, tabs.value.length - 1)]?.id ?? HOME_TAB;
+    // a vizinha na faixa (só há abas de repositório nela); sem nenhuma, a tela inicial
+    const next = tabs.value.slice(idx).find((x) => x.kind === 'repo') ?? [...tabs.value.slice(0, idx)].reverse().find((x) => x.kind === 'repo');
+    if (activeId.value === id) activeId.value = next?.id ?? HOME_TAB;
   }
 
   /** Fecha a aba de um repositório (ex.: ao removê-lo do catálogo). */
@@ -155,5 +165,5 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     versions.value[repoId] = (versions.value[repoId] ?? 0) + 1;
   }
 
-  return { tabs, activeId, active, activeView, versions, ops, hasConflictView, logRequest, toggleLog, toolsTarget, historyTarget, compareTarget, graphTarget, bisect, isViewActive, open, openRepo, openTools, openHistory, openCompare, openCommit, setView, close, closeRepo, bump };
+  return { tabs, activeId, active, activeView, versions, ops, hasConflictView, logRequest, toggleLog, openTeams, toolsTarget, historyTarget, compareTarget, graphTarget, bisect, isViewActive, open, openRepo, openTools, openHistory, openCompare, openCommit, setView, close, closeRepo, bump };
 });

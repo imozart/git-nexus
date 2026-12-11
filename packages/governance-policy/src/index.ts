@@ -339,3 +339,4 @@ export function ticketFromBranch(branch: string, pattern: string): string | null
   }
   return null;
 }
+export * from './team.js';

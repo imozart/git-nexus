@@ -9,10 +9,10 @@ import { t } from '../i18n';
 import { startTaskbarTask } from '../taskbar';
 import ComboBox from './ComboBox.vue';
 
-const props = defineProps<{ mode: 'clone' | 'init' }>();
+const props = defineProps<{ mode: 'clone' | 'init'; /** Endereço já preenchido (o "Clonar" de um repositório do time, #409). */ initialUrl?: string }>();
 const emit = defineEmits<{ (e: 'done', v: { repo: RepositoryMeta; note?: string }): void; (e: 'cancel'): void }>();
 
-const url = ref('');
+const url = ref(props.initialUrl ?? '');
 const parent = ref('');
 const name = ref('');
 const branch = ref(props.mode === 'init' ? 'main' : '');

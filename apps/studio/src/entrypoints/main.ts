@@ -229,7 +229,10 @@ ipcMain.handle(channel('pickDirectories'), async (e) => {
 });
 
 // --- GitHub / GitLab: tokens criptografados pelo sistema (safeStorage); as chamadas à API acontecem aqui, nunca no renderer ---
-const hosting = new HostingService(new SecureTokenStore(join(dataDir, 'hosting.json')));
+const tokenStore = new SecureTokenStore(join(dataDir, 'hosting.json'));
+const hosting = new HostingService(tokenStore);
+// as contas esperadas pelo time (#409) aparecem como conectadas ou não: só os nomes dos servidores
+ipcMain.handle(channel('hostingHosts'), () => tokenStore.connectedHosts());
 ipcMain.handle(channel('hostingInfo'), needsGit((_e: unknown, repoPath: string) => hosting.hostingInfo(String(repoPath))));
 ipcMain.handle(
   channel('hostingSaveToken'),

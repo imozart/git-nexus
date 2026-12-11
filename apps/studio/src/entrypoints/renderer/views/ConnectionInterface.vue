@@ -9,6 +9,8 @@ import { agoText, lastFetchText } from '../sync';
 import { chosen } from '../external-tools';
 import { useRepositoriesStore } from '../stores/repositories';
 import { HOME_TAB, useWorkspaceStore } from '../stores/workspace';
+import { useTeamsStore } from '../stores/teams';
+import { teamCounts } from '../teams-core';
 import BatchDialog from '../components/BatchDialog.vue';
 import GroupCleanupDialog from '../components/GroupCleanupDialog.vue';
 import ChangelogDialog from '../components/ChangelogDialog.vue';
@@ -23,6 +25,9 @@ import SyncIndicator from '../components/SyncIndicator.vue';
 
 const store = useRepositoriesStore();
 const ws = useWorkspaceStore();
+const teams = useTeamsStore();
+/** Com um time em uso (#409), a tela inicial mostra só os repositórios dele: quantos estão nesta máquina. */
+const teamHere = computed(() => (teams.active ? teamCounts(teams.active) : { here: 0, total: 0 }));
 const manualPath = ref('');
 const showChangelog = ref(false);
 
@@ -164,7 +169,7 @@ onBeforeUnmount(() => clearTimeout(timer));
 
 /** Quantos repositórios diferentes estão na lista (um que está em dois grupos conta uma vez). */
 const shownCount = computed(() => new Set(store.sections.flatMap((s) => s.repos.map((r) => r.id))).size);
-const countText = computed(() => t('home.count', { n: shownCount.value, total: store.repos.length }));
+const countText = computed(() => t('home.count', { n: shownCount.value, total: store.scoped.length }));
 
 // --- favoritos e grupos ------------------------------------------------------------------------------------------------------------------------------
 const VIEW_KEYS: Record<HomeView, MessageKey> = { all: 'home.view.all', groups: 'home.view.groups', favorites: 'home.view.favorites' };
@@ -821,6 +826,12 @@ async function onMenu(id: string): Promise<void> {
       </div>
     </header>
 
+    <p v-if="teams.active" class="conn__team" role="status" data-testid="home-team">
+      <GnIcon name="users" />
+      <span>{{ t('home.team', { name: teams.active.name, here: teamHere.here, total: teamHere.total }) }}</span>
+      <GnButton size="sm" variant="ghost" data-testid="home-team-open" @click="ws.openTeams()">{{ t('home.teamOpen') }}</GnButton>
+    </p>
+
     <form class="conn__manual" @submit.prevent="addManual">
       <input v-model="manualPath" :placeholder="t('home.pathPlaceholder')" />
       <GnButton type="submit" :disabled="store.busy || !manualPath.trim()">{{ t('home.addPath') }}</GnButton>
@@ -1054,7 +1065,7 @@ async function onMenu(id: string): Promise<void> {
     <ConfirmDialog v-if="removing" :title="t('groups.deleteTitle', { name: removing.name })" :lines="[t('groups.deleteText')]" :confirm-label="t('groups.delete')" danger @confirm="removeGroup" @cancel="removing = null" />
     <ContextMenu v-if="menu" focus-first :x="menu.x" :y="menu.y" :items="menuItems" @select="onMenu" @close="menu = null" />
     <ChangelogDialog v-if="showChangelog" @close="showChangelog = false" />
-    <RepoCreateDialog v-if="store.createDialog" :mode="store.createDialog" @cancel="store.createDialog = null" @done="created($event, store.createDialog!)" />
+    <RepoCreateDialog v-if="store.createDialog" :mode="store.createDialog" :initial-url="store.cloneUrl" @cancel="(store.createDialog = null), (store.cloneUrl = '')" @done="(created($event, store.createDialog!), (store.cloneUrl = ''))" />
   </div>
 </template>
 
@@ -1068,6 +1079,7 @@ async function onMenu(id: string): Promise<void> {
   &__head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 16px; align-items: flex-start; margin-bottom: 14px; }
   &__actions { display: flex; flex-wrap: wrap; gap: 8px; }
   &__manual { display: flex; gap: 8px; margin-bottom: 10px; input { flex: 1; } }
+  &__team { display: flex; align-items: center; gap: var(--gn-space-2); margin: 0 0 10px; padding: var(--gn-space-2) var(--gn-space-3); border-radius: var(--gn-radius); background: color-mix(in srgb, var(--gn-teal) 12%, transparent); color: var(--gn-text); span { flex: 1; } }
   &__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
   &__bar--filters { margin-bottom: 12px; }
   &__pick { padding: 6px 10px; border: 1px solid var(--gn-border); border-radius: var(--gn-radius); font-size: 12px; }

@@ -11,15 +11,18 @@ import { t } from '../i18n';
 import { shortcutLabel } from '../stores/commands';
 import { useGitLogStore } from '../stores/gitlog';
 import { useRepositoriesStore } from '../stores/repositories';
+import { useTeamsStore } from '../stores/teams';
 import { useWorkspaceStore } from '../stores/workspace';
 
 const ws = useWorkspaceStore();
 const repos = useRepositoriesStore();
 const gitlog = useGitLogStore();
+const teams = useTeamsStore();
 
 const repo = computed(() => ws.active?.repo ?? null);
 const summary = ref<RepoSummary | null>(null);
-const policy = ref(false);
+/** A política que vale aqui: a do repositório (.gitnexus.json) ou a do time dele (#409); null: nenhuma. */
+const policy = ref<{ team: string | null } | null>(null);
 
 let seq = 0;
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -28,13 +31,13 @@ async function refresh(): Promise<void> {
   const mine = ++seq;
   if (!r) {
     summary.value = null;
-    policy.value = false;
+    policy.value = null;
     return;
   }
   const [s, p] = await Promise.all([api.getRepoSummary(r.path).catch(() => null), api.getRepoPolicy(r.path).catch(() => null)]);
   if (mine !== seq) return; // trocou de aba no meio: vale a resposta mais nova
   summary.value = s;
-  policy.value = !!p?.found;
+  policy.value = p?.found ? { team: p.source === 'team' ? (p.team ?? null) : null } : null;
 }
 /** Junta as leituras: a tela do repositório publica o estado depois de cada leitura do status, às vezes várias seguidas. */
 const soon = () => {
@@ -42,6 +45,7 @@ const soon = () => {
   timer = setTimeout(() => void refresh(), 250);
 };
 watch(() => repo.value?.id, () => void refresh(), { immediate: true });
+watch(() => teams.rev, soon);
 watch(() => [repo.value ? ws.versions[repo.value.id] : 0, repo.value ? ws.ops[repo.value.id] : null], soon, { deep: true });
 onMounted(() => window.addEventListener('focus', soon));
 onBeforeUnmount(() => {
@@ -64,7 +68,9 @@ const actions = computed(() => (repo.value ? gitlog.total(repo.value.path) : 0))
     </GnButton>
     <span class="sb__sp" />
     <slot />
-    <span v-if="repo && policy" class="sb__it sb__it--policy" data-testid="sb-policy"><GnIcon name="shield" /> {{ t('sb.policy') }}<GnTooltip :text="t('sb.policyTip')" /></span>
+    <span v-if="repo && policy" class="sb__it sb__it--policy" data-testid="sb-policy"
+      ><GnIcon name="shield" /> {{ policy.team ? t('sb.policyTeam', { name: policy.team }) : t('sb.policy') }}<GnTooltip :text="policy.team ? t('sb.policyTeamTip') : t('sb.policyTip')"
+    /></span>
     <span v-if="sync" class="sb__it" :class="`sb__it--${sync.tone}`" data-testid="sb-sync"><GnIcon :name="sync.icon" /> {{ t(sync.key, sync.vars) }}</span>
   </footer>
 </template>

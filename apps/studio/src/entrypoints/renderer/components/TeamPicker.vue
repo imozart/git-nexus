@@ -1,13 +1,14 @@
 <script setup lang="ts">
-// Seletor de time no alto, à esquerda das abas (#408): mostra o time em uso (sem times da empresa ainda, o espaço "Pessoal") e abre o menu de
-// times. A troca de time de verdade (grupos, política e contas do time) chega com o arquivo do time (#409).
+// Seletor de time no alto, à esquerda das abas (#408): mostra o time em uso ("Pessoal" sem time) e abre o menu para trocar de time (#409).
 import { computed } from 'vue';
 import { GnButton, GnIcon } from '@git-nexus/ui-kit';
 import { t } from '../i18n';
 import { useFrameStore } from '../stores/frame';
+import { useTeamsStore } from '../stores/teams';
 
 const frame = useFrameStore();
-const name = computed(() => frame.team.name ?? t('team.personal'));
+const teams = useTeamsStore();
+const name = computed(() => teams.active?.name ?? t('team.personal'));
 </script>
 
 <template>

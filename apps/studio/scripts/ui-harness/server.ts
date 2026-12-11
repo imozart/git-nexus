@@ -37,11 +37,13 @@ class PlainTokenStore implements TokenStore {
   getToken = async (h: string) => this.tokens.get(h);
   setToken = async (h: string, t: string) => void this.tokens.set(h, t);
   removeToken = async (h: string) => void this.tokens.delete(h);
+  hosts = (): string[] => [...this.tokens.keys()].sort();
   getKind = async (h: string) => this.kinds.get(h);
   setKind = async (h: string, k: 'github' | 'gitlab') => void this.kinds.set(h, k);
   secure = () => true;
 }
-const hosting = new HostingService(new PlainTokenStore());
+const tokenStore = new PlainTokenStore();
+const hosting = new HostingService(tokenStore);
 
 /** Comando próprio (Ferramentas externas): roda DE VERDADE, pelo mesmo código do app. A pergunta de permissão é simulada: um comando com "NEGAR" é recusado. */
 async function customTool(kind: ToolKind, dir: string, input: unknown, files?: MergeToolFiles): Promise<{ app: string } | null> {
@@ -100,6 +102,7 @@ const MAIN_STUBS: Record<string, (...a: any[]) => unknown> = {
   hostingInfo: (p: string) => hosting.hostingInfo(p),
   hostingSaveToken: (p: string, t: string, k?: 'github' | 'gitlab') => hosting.saveToken(p, t, k),
   hostingRemoveToken: (p: string) => hosting.removeToken(p),
+  hostingHosts: async () => tokenStore.hosts(),
   listChangeRequests: (p: string, s: 'open' | 'merged' | 'closed') => hosting.listChangeRequests(p, s),
   getCiStatus: (p: string, sha: string) => hosting.getCiStatus(p, sha),
   branchStatus: (p: string, b?: string) => hosting.branchStatus(p, b),

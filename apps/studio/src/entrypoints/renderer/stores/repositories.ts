@@ -27,6 +27,10 @@ export const useRepositoriesStore = defineStore('repositories', () => {
   const message = ref<{ kind: 'info' | 'error'; text: string } | null>(null);
   /** Diálogo de clonar / criar repositório aberto na tela inicial (a paleta de comandos também o abre). */
   const createDialog = ref<'clone' | 'init' | null>(null);
+  /** O endereço que o diálogo de clonar abre preenchido (um repositório do time que não está nesta máquina, #409). */
+  const cloneUrl = ref('');
+  /** Os repositórios do time em uso (#409): a tela inicial mostra só eles. Null: Pessoal, todos. */
+  const teamScope = ref<ReadonlySet<string> | null>(null);
   /** Em quais repositórios o diálogo de ações em lote está aberto (a paleta também o abre). */
   const batch = ref<RepositoryMeta[] | null>(null);
   /** Limpar branches de vários repositórios (#309): quais, e o nome que vai no relatório (o grupo, ou "Seleção"). */
@@ -59,7 +63,8 @@ export const useRepositoriesStore = defineStore('repositories', () => {
   }
 
   /** A lista como aparece: filtrada e ordenada. */
-  const filtered = computed(() => sortRepos(filterRepos(repos.value, summaries.value, filters.value, query.value, health.value), summaries.value, sort.value, dir.value, health.value));
+  const scoped = computed(() => (teamScope.value ? repos.value.filter((r) => teamScope.value!.has(r.id)) : repos.value));
+  const filtered = computed(() => sortRepos(filterRepos(scoped.value, summaries.value, filters.value, query.value, health.value), summaries.value, sort.value, dir.value, health.value));
 
   // --- saúde (#310): só a última medida guardada; nada é calculado aqui ---
   const measured = ref<HomeHealth>({});
@@ -253,5 +258,5 @@ export const useRepositoriesStore = defineStore('repositories', () => {
     await load();
   }
 
-  return { health, loadHealth, groups, view, collapsed, sections, isFavorite, changeGroups, loadGroups, toggleSection, families, opened, toggleFamily, loaded, loadFailed, expected, createDialog, batch, cleanupGroup, summaries, working, progress, report, sort, dir, density, filters, setSort, toggleFilter, needsAttention, refreshSummaries, fetchAll, pullSafe, syncOne, repos, query, busy, message, filtered, load, scanRoots, scanPaths, addRepository, addPath, remove, touch };
+  return { cloneUrl, teamScope, scoped, health, loadHealth, groups, view, collapsed, sections, isFavorite, changeGroups, loadGroups, toggleSection, families, opened, toggleFamily, loaded, loadFailed, expected, createDialog, batch, cleanupGroup, summaries, working, progress, report, sort, dir, density, filters, setSort, toggleFilter, needsAttention, refreshSummaries, fetchAll, pullSafe, syncOne, repos, query, busy, message, filtered, load, scanRoots, scanPaths, addRepository, addPath, remove, touch };
 });

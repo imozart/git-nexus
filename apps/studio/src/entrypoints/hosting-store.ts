@@ -67,6 +67,12 @@ export class SecureTokenStore implements TokenStore {
     }
   }
 
+  /** Os servidores com conta conectada (token guardado ou só na memória). Só os nomes: o token nunca sai daqui. */
+  connectedHosts(): string[] {
+    const saved = this.secure() ? Object.entries(this.read()).flatMap(([h, e]) => (e.token ? [h] : [])) : [];
+    return [...new Set([...this.memory.keys(), ...saved])].sort();
+  }
+
   async getKind(host: string): Promise<ProviderKind | undefined> {
     return this.read()[host]?.kind;
   }

@@ -545,6 +545,79 @@ Um arquivo `.gitnexus.json` na raiz do repositório define as regras de commit d
 - **Lockfiles:** `lockfiles.regenerate` (padrão `true`) deixa o GitNexus regenerar lockfiles em conflito com o gerenciador de pacotes (veja "Lockfile em conflito" em *Resolver conflitos*). Com `false`, o quadro mostra o comando e não roda nada.
 - **Scanner de segredos:** antes de cada commit examina só as linhas *adicionadas* em stage e acusa chaves (AWS, GitHub, GitLab, Slack, Google, Stripe, npm), chaves privadas, JWT, senhas em URL ou atribuídas no código, arquivos sensíveis (`.env`, `*.pem`, `id_rsa`…) e arquivos grandes. O segredo nunca é exibido por inteiro. `mode`: `warn` (avisa e permite "Commitar mesmo assim", padrão), `block` (impede o commit) ou `off`. Falso positivo: comentário `gitnexus:allow-secret` na linha ou o caminho em `ignorePaths`.
 
+## Times e espaços de trabalho
+
+Um **time** junta, num arquivo só, o que um grupo de pessoas usa: os **grupos de repositórios** (com o endereço para clonar), a **política de commit**, as **contas esperadas** (só o servidor, nunca o token) e as **pessoas**. O arquivo se chama `.gitnexus-time.json` e vai para um repositório do time, versionado como qualquer outro. Assim, quem entra no time recebe a mesma organização.
+
+**Pessoal** é o espaço de sempre: os seus grupos e repositórios, sem time.
+
+### Entrar num time
+
+1. Abra a tela **Times** (barra da esquerda, **Ctrl+5**, ou o seletor de time no alto > **Entrar num time…**).
+2. Em **Entrar num time**, informe o arquivo `.gitnexus-time.json` ou a pasta que o tem na raiz (por exemplo, um repositório do time já clonado). **Escolher pasta…** abre o seletor.
+3. **Entrar.** O time passa a valer na hora.
+
+Se o arquivo tiver um problema, o app diz em texto o que está errado e onde (o grupo, o repositório, a conta). Arquivo com token, senha ou endereço com usuário e senha é **recusado inteiro**, e o valor nunca aparece na tela. Parte que não se entende (um campo desconhecido, um endereço inválido) é ignorada e listada em "partes ignoradas".
+
+### Trocar de time
+
+Pelo **seletor de time**, no alto à esquerda, ou por **Usar este time** na tela Times. Com um time em uso:
+
+- a **tela inicial** mostra só os repositórios do time que estão na máquina, com um aviso de quantos são ("2 de 3");
+- a visão **Grupos** mostra os grupos do time. Eles vêm do arquivo: dá para marcar favoritos, mas para mudar um grupo é preciso editar o arquivo;
+- a **política do time** vale nos commits dos repositórios dele.
+
+Voltar a **Pessoal** devolve os seus grupos como estavam. Nada se perde na troca, nem os favoritos de cada time.
+
+### A tela Times
+
+À esquerda, Pessoal e os times. À direita, o escolhido:
+
+| Parte | O que mostra |
+|---|---|
+| **Política do time** | cada regra, ativa ou não: tipos, escopo, ticket, tamanho do título, branches protegidas, segredos e lockfiles |
+| **Contas do time** | os servidores que o time usa, **conectada** ou **sem conta** nesta máquina. **Conectar** abre PRs / MRs de um repositório do time naquele servidor, onde você informa o seu token |
+| **Pessoas** | nome e papel |
+| **Grupos de repositórios** | cada repositório, **nesta máquina** (com **Abrir**) ou **não clonado** (com **Clonar**, que abre o diálogo de clonar já com o endereço) |
+
+**Atualizar** lê de novo o arquivo de cada time e diz o que mudou. O app também relê quando a janela volta ao foco (no máximo uma vez por minuto). Se o arquivo sumir ou estragar, fica a última versão boa, com o motivo na tela. **Exportar configuração** grava uma cópia do arquivo numa pasta. **Sair do time** tira o time da lista, sem apagar o arquivo nem os repositórios.
+
+### Criar um time
+
+Em **Pessoal > Novo time a partir dos seus grupos**, dê um nome e escolha a pasta. O app grava `.gitnexus-time.json` com os seus grupos e o endereço do remoto de cada repositório (repositório sem remoto fica de fora; o arquivo nunca leva credenciais) e não grava por cima de um arquivo que já existe. Depois, acrescente a política, as contas e as pessoas, faça o commit do arquivo num repositório do time, e as outras pessoas entram por ele.
+
+### O arquivo do time
+
+```json
+{
+  "app": "gitnexus",
+  "kind": "team",
+  "version": 1,
+  "name": "Pagamentos",
+  "description": "Pedidos, checkout e Pix.",
+  "groups": [
+    { "name": "Backend", "repos": [
+      { "name": "api-pedidos", "url": "https://github.com/pagamentos-org/api-pedidos.git" },
+      "git@gitlab.empresa.com.br:pagamentos/gateway-pix.git"
+    ] }
+  ],
+  "policy": { "commit": { "types": ["feat", "fix"], "ticketRequired": true, "ticketPattern": "PAG-\\d+" }, "secrets": { "mode": "block" } },
+  "accounts": [{ "host": "github.com", "org": "pagamentos-org" }, "gitlab.empresa.com.br"],
+  "people": [{ "name": "Ana Nunes", "role": "Mantenedora" }]
+}
+```
+
+- `app`, `kind`, `version` e `name` são obrigatórios. O resto é opcional.
+- Um repositório pode ser só o endereço (`https://` ou `ssh`), e uma conta, só o servidor.
+- `policy` tem o mesmo formato do [`.gitnexus.json`](#política-do-time-gitnexusjson).
+- Limites: arquivo até 1 MB, nome até 60 caracteres, até 50 grupos, 500 repositórios por grupo (2.000 no total), 20 contas e 200 pessoas.
+
+**A política do repositório vence:** um repositório que tem `.gitnexus.json` usa o dele. A política do time é o padrão para os repositórios do time que não têm um. O painel de commit e a barra de status dizem de onde vem a política ("Política do time Pagamentos ativa" e "Política: Pagamentos", ou a do repositório).
+
+![Tela Times, tela inicial do time e painel de commit, antes e depois](media/interface/times-escuro.gif)
+
+Tema claro: [antes e depois](media/interface/times-claro.gif).
+
 ## Ferramentas (aba por repositório)
 
 ![Ferramentas agrupadas, com o contador do stash e "Mais ferramentas" recolhido](media/interface/ferramentas-simples-escuro.png)
@@ -1021,12 +1094,12 @@ Tema claro: [passo 1](media/interface/uso-passeio-1-claro.png), [passo 5](media/
   | **Pull requests** | abre os PRs e MRs do repositório aberto (Ferramentas > Hospedagem); sem repositório aberto, avisa | Ctrl+2 |
   | **Pesquisa** | abre a pesquisa no repositório aberto, ou o último aberto; sem nenhum, abre a paleta | Ctrl+3 |
   | **Avisos** | lista os avisos de CI e PR ainda não vistos, por repositório (um ponto acende quando há novidade); leva às preferências de avisos | Ctrl+4 |
-  | **Times** | menu de times: por enquanto só **Pessoal**; os times da empresa chegam depois | Ctrl+5 |
+  | **Times** | abre a tela **Times** (veja [Times e espaços de trabalho](#times-e-espaços-de-trabalho)) | Ctrl+5 |
   | **Ajuda** (embaixo) | paleta de comandos, atalhos de teclado e passeio pelo app | |
   | **Configurações** (embaixo) | abre as configurações | Ctrl+, |
   | **Conta** (embaixo) | as iniciais do seu `user.name` do Git; abre as configurações do Git | |
 
-  No alto, à esquerda das abas, o **seletor de time** mostra o time em uso. As abas agora são só de repositórios. À direita, **Ir para… Ctrl K** abre a paleta, que procura repositórios, telas e comandos. A **barra de status** mostra, num repositório: a branch atual, os commits para enviar, o **Log do Git** (clique para mostrar ou esconder), a **política do time** (quando o repositório tem `.gitnexus.json`) e a sincronia com o remoto. Na tela inicial, ela diz se está tudo em dia ou quantos repositórios estão atrás do remoto. Com um arquivo aberto no diff, mostra também o caminho e a codificação.
+  No alto, à esquerda das abas, o **seletor de time** mostra o time em uso e troca de time. As abas agora são só de repositórios. À direita, **Ir para… Ctrl K** abre a paleta, que procura repositórios, telas e comandos. A **barra de status** mostra, num repositório: a branch atual, os commits para enviar, o **Log do Git** (clique para mostrar ou esconder), a **política do time** (quando o repositório tem `.gitnexus.json` ou é de um time que tem política; no segundo caso, com o nome do time) e a sincronia com o remoto. Na tela inicial, ela diz se está tudo em dia ou quantos repositórios estão atrás do remoto. Com um arquivo aberto no diff, mostra também o caminho e a codificação.
 
   ![Tela inicial, Staging e Grafo, antes e depois da moldura nova](media/interface/moldura-escuro.gif)
 
