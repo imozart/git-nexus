@@ -16,7 +16,8 @@ const emit = defineEmits<{
   (e: 'close', id: string): void;
 }>();
 
-/** Teclado (padrão de abas): setas, Home e End trocam de aba e levam o foco; Enter e espaço ativam. Só a aba ativa entra na ordem do Tab. */
+/** Teclado (padrão de abas): setas, Home e End trocam de aba e levam o foco; Enter e espaço ativam. Só a aba ativa entra na ordem do Tab
+ * (sem aba ativa, por exemplo com a tela inicial na frente, entra a primeira: a faixa nunca fica fora do teclado). */
 function onKey(e: KeyboardEvent, i: number): void {
   if (e.target !== e.currentTarget) return; // teclas do botão de fechar não trocam de aba
   const n = props.tabs.length;
@@ -37,7 +38,7 @@ function onKey(e: KeyboardEvent, i: number): void {
       :class="{ 'gn-tab--active': t.id === modelValue }"
       role="tab"
       :aria-selected="t.id === modelValue"
-      :tabindex="t.id === modelValue ? 0 : -1"
+      :tabindex="t.id === modelValue || (i === 0 && !tabs.some((x) => x.id === modelValue)) ? 0 : -1"
       @keydown="onKey($event, i)"
       @click="emit('update:modelValue', t.id)"
       @auxclick.middle.prevent="t.closable && emit('close', t.id)"
@@ -65,6 +66,7 @@ function onKey(e: KeyboardEvent, i: number): void {
   display: flex;
   gap: 2px;
   overflow-x: auto;
+  overflow-y: hidden; // só rolagem lateral: sem isto, a barra de rolagem vertical aparecia no fim da faixa quando a aba passava 1 px da altura
   background: var(--gn-bg);
   border-bottom: 1px solid var(--gn-border);
   padding: 0 var(--gn-space-2);

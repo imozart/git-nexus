@@ -30,8 +30,8 @@ t.check('nenhuma cor é enviada ao overlay', (await calls()).length === 0, await
 await open('?titlebar=overlay');
 t.check('overlay: data-titlebar="overlay"', (await t.ev(`document.documentElement.dataset.titlebar`)) === 'overlay');
 t.check('overlay: a faixa de abas é a região de arrasto', (await region('.core__top')) === 'drag');
-const regions = { aba: await region('.gn-tab'), comandos: await region('.core__cmd'), engrenagem: await region('[data-testid="settings-open"]'), tema: await region('[data-testid="theme-picker"]'), idioma: await region('.lang') };
-t.check('overlay: as abas, o botão Comandos e a engrenagem e os seletores de tema e idioma ficam fora da região de arrasto (no-drag)', regions.aba === 'no-drag' && regions.comandos === 'no-drag' && regions.engrenagem === 'no-drag' && regions.tema === 'no-drag' && regions.idioma === 'no-drag', regions);
+const regions = { time: await region('[data-testid="team-picker"]'), irPara: await region('.core__cmd'), tema: await region('[data-testid="theme-picker"]'), idioma: await region('.lang') };
+t.check('overlay: o seletor de time, o "Ir para…" e os seletores de tema e idioma ficam fora da região de arrasto (no-drag)', regions.time === 'no-drag' && regions.irPara === 'no-drag' && regions.tema === 'no-drag' && regions.idioma === 'no-drag', regions);
 t.check('overlay: sem os botões nativos (navegador comum) não sobra margem à direita, nem à esquerda', (await style('.core__top', 'padding-right')) === '0px' && (await style('.core__top', 'padding-left')) === '0px');
 t.check('overlay: a faixa mantém os 43 px que o overlay dos botões usa', Math.round(await t.ev(`document.querySelector('.core__top').getBoundingClientRect().height`)) === 43);
 const first = await calls();
@@ -55,12 +55,12 @@ await emulate('no-preference');
 // 4. macOS: semáforo à esquerda
 await open('?titlebar=inset');
 t.check('inset: data-titlebar="inset", região de arrasto e margem de 78 px à esquerda para o semáforo', (await t.ev(`document.documentElement.dataset.titlebar`)) === 'inset' && (await region('.core__top')) === 'drag' && (await style('.core__top', 'padding-left')) === '78px', await style('.core__top', 'padding-left'));
-t.check('inset: as abas continuam clicáveis (fora do arrasto) e nenhuma cor é enviada (só o overlay usa)', (await region('.gn-tab')) === 'no-drag' && (await calls()).length === 0, await calls());
+t.check('inset: o seletor de time continua clicável (fora do arrasto), o logo sai do canto do semáforo e nenhuma cor é enviada (só o overlay usa)', (await region('[data-testid="team-picker"]')) === 'no-drag' && (await style('.core__logo', 'display')) === 'none' && (await calls()).length === 0, await calls());
 
 // 5. a interface segue funcionando: a aba do início abre e o botão Comandos abre a paleta
 await t.ev(`document.querySelector('.core__cmd').click()`);
 await t.until(`document.querySelector('[role="dialog"], .cp')`, 5000).catch(() => undefined);
-t.check('com a barra integrada o botão Comandos ainda abre a paleta', (await t.count('[role="dialog"], .cp')) >= 1);
+t.check('com a barra integrada o "Ir para…" ainda abre a paleta', (await t.count('[role="dialog"], .cp')) >= 1);
 await t.key('Escape');
 
 await open('');

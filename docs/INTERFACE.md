@@ -20,7 +20,7 @@ Tudo o que é botão, seletor, ícone, etiqueta e aba vem do **ui-kit** (`apps/u
 | `GnIcon` | Ícone decorativo | `name` (ver `components/icons.ts`, gerado da Tabler); traço 1,75; 16 px (`--gn-icon`) ou `size`; herda a cor do texto; `aria-hidden` e `data-icon` com o nome; sem `v-html` |
 | `GnBadge` | Selo de estado | fundo tingido, sem borda; `tone` com o vocabulário do botão e mais `merge` e `teal`; `icon` opcional |
 | `GnStatusLetter` | Letra de estado de arquivo | `letter` (M, A, D, R, C, T, `?` vira +, `U` vira !) num quadrado tingido de 16 px |
-| `GnTabs` | Abas | sublinhado azul de 2 px na escolhida, sem caixa; teclado pronto (setas, Home, End, Enter e espaço; só a aba ativa entra no Tab) |
+| `GnTabs` | Abas | sublinhado azul de 2 px na escolhida, sem caixa; teclado pronto (setas, Home, End, Enter e espaço; só a aba ativa entra no Tab, ou a primeira quando nenhuma está ativa) |
 
 Os ícones vêm de um conjunto só, a [Tabler Icons](https://tabler.io/icons) (MIT), detalhado em "Ícones (#407)" abaixo.
 
@@ -36,6 +36,21 @@ Os ícones vêm de um conjunto só, a [Tabler Icons](https://tabler.io/icons) (M
 ![Ícones da Tabler no app, tema escuro](media/interface/icones-escuro.gif)
 
 ![Ícones da Tabler no app, tema claro](media/interface/icones-claro.gif)
+
+## Moldura do app (#408)
+
+- **Onde está:** `CoreInterface.vue` monta a faixa de cima (logo, `TeamPicker`, abas, tema, idioma e "Ir para…"), o corpo (`AppNav` + telas) e a `StatusBar`. `FrameMenus` desenha os menus de Avisos, Times e Ajuda (o `ContextMenu` de sempre). O estado é da `stores/frame.ts`; a parte pura (áreas da barra, iniciais, frases de sincronia) fica em `app-frame-core.ts`, com teste.
+- **Barra da esquerda:** 56 px, fundo `--gn-chrome`. Botões de 36 px com ícone de 18 px. A área atual tem `aria-current="page"` e fundo azul claro. Cada item tem nome, dica com o atalho e um comando na paleta (`go.home`, `go.prs`, `go.search`, `go.alerts`, `go.teams`, Ctrl+1…5, na ordem da barra). Avisos e Times têm `aria-haspopup="menu"`: o foco entra no menu e volta ao botão ao fechar.
+- **Área nova na barra:** uma linha em `NAV_ITEMS` (ícone, texto, comando e atalho), o comando em `App.vue` e o destino em `frame.go`.
+- **Abas:** só de repositório. A tela inicial é a área **Repositórios**. Sem aba ativa (tela inicial na frente), a primeira aba entra no Tab, para a faixa nunca sair do teclado.
+- **Barra de status:** `role="contentinfo"`. Texto sempre ao lado do ícone, nunca só a cor. Lê `getRepoSummary` e `getRepoPolicy` da aba ativa, de novo quando a tela do repositório publica uma versão nova (juntando as leituras seguidas) e quando a janela volta ao foco. Na tela inicial, usa os resumos que a lista já tem. O que vem no slot (a codificação do arquivo aberto) fica à direita.
+- **Log do Git pela barra de status:** `ws.toggleLog(repo)` pede, e a `RepoView` daquele repositório alterna o painel (o mesmo de Ctrl+Shift+L).
+- **Barra de título integrada:** o seletor de time e os demais botões da faixa ficam fora da região de arrasto. No macOS (`inset`), o logo sai e o semáforo ocupa o canto.
+- **Espaço:** a barra da esquerda tira 56 px da largura. Para nada encolher a 1280 px, o limite compacto da barra do Grafo baixou para 1180 px, e os painéis do Staging na faixa estreita ficaram em 165 e 225 px (ver "Largura de cada parte" abaixo).
+
+![Tela inicial, Staging e Grafo, antes e depois da #408](media/interface/moldura-escuro.gif)
+
+Tema claro: [antes e depois](media/interface/moldura-claro.gif).
 
 ## Cores, espaços e escala de texto (#405)
 
@@ -246,7 +261,7 @@ Uma parte da tela se ajusta pelo espaço que **ela** tem. A janela pode ser larg
 | Cabeçalho do repositório | 1100 px | 800 px | só ícones; depois, o menu "mais" |
 | Painéis do Staging | 1200 px | 860 px | encolhem antes de esmagar o diff |
 | Barra do diff | 760 px | 520 px | some o texto da opção; depois, os contadores |
-| Barra do Grafo | 1250 px | 900 px | ícones e nome cortado; depois, menos espaço |
+| Barra do Grafo | 1180 px | 900 px | ícones e nome cortado; depois, menos espaço |
 
 ## Listas que carregam (GnSkeleton)
 

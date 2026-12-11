@@ -58,7 +58,7 @@ t.check('o azul sólido tem o fundo do token acessível (--gn-accent-solid)', ac
 await t.shot('botoes-repositorio');
 
 // --- lista de repositórios ----------------------------------------------------------------------------------------------------
-await t.ev(`document.querySelector('.core__tabs [role=tab]').click()`); // volta à lista
+await t.ev(`document.querySelector('[data-nav="repos"]').click()`); // volta à lista
 await sleep(500);
 await t.until(`document.querySelector('.conn__bar')`, 10000);
 t.check('Atualizar status: neutro', await btnHas('Atualizar status', 'gn-btn--tone-neutral'));

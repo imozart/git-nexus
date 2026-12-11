@@ -125,6 +125,8 @@ function onStripe(id: string): void {
 /** Log do Git (parte de baixo): aberto ou recolhido em uma barra. */
 const showLog = ref(localStorage.getItem(LOG_KEY) === '1');
 watch(showLog, (v) => localStorage.setItem(LOG_KEY, v ? '1' : '0'));
+// a barra de status (#408) pede para mostrar ou esconder o Log do Git deste repositório
+watch(() => ws.logRequest, (r) => { if (r && r.repoId === props.repo.id) showLog.value = !showLog.value; });
 const labels = computed(() =>
   source.value === 'index'
     ? [t('rv.side.index'), t('rv.side.worktree')]

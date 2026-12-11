@@ -205,7 +205,7 @@ t.check('"Voltar a avisar" desfaz o silêncio', (await t.text('[data-testid="ale
 await closeSettings();
 
 // ---- clique na notificação: abre o repositório e os detalhes do selo -------------------------------------------------------------------------------------
-await t.ev(`document.querySelector('[role="tab"]').click()`); // a tela inicial
+await t.ev(`document.querySelector('[data-nav="repos"]').click()`); // a tela inicial (item da barra da esquerda, #408)
 await sleep(400);
 t.check('estava na tela inicial', (await t.ev(`!!${q('[data-testid="prb"]')}`)) === false);
 await t.ev(`window.__clickNotification(JSON.parse(${lit(JSON.stringify(action))}))`);

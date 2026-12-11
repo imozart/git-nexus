@@ -9,9 +9,9 @@ describe('faixas de largura', () => {
   it('escondido (0) não é estreito', () => {
     expect(bandOf(0, l)).toBe('wide');
   });
-  it('os painéis encolhem com a faixa e sempre sobra espaço para o diff (janela mínima de teste: 760 px)', () => {
+  it('os painéis encolhem com a faixa e sempre sobra espaço para o diff (janela mínima de teste: 760 px, menos a barra da esquerda)', () => {
     expect(PANELS.wide.files + PANELS.wide.commit).toBeGreaterThan(PANELS.compact.files + PANELS.compact.commit);
-    for (const body of [708, BODY_LIMITS.narrow, BODY_LIMITS.compact, 1448]) {
+    for (const body of [652, BODY_LIMITS.narrow, BODY_LIMITS.compact, 1392]) {
       const p = PANELS[bandOf(body, BODY_LIMITS)];
       expect(body - p.files - p.commit, String(body)).toBeGreaterThanOrEqual(260);
     }

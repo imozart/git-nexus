@@ -12,7 +12,7 @@ export const bandOf = (width: number, l: Limits): Band => (width <= 0 ? 'wide' :
 
 export const HEAD_LIMITS: Limits = { compact: 1100, narrow: 800 };
 export const DIFF_LIMITS: Limits = { compact: 760, narrow: 520 };
-export const GRAPH_LIMITS: Limits = { compact: 1250, narrow: 900 };
+export const GRAPH_LIMITS: Limits = { compact: 1180, narrow: 900 }; // 1180: com a barra da esquerda (56 px, #408), a 1280 px a barra do Grafo continua larga
 /** Ferramentas: com menos que isto, o detalhe abre dentro da lista em vez de ao lado. */
 export const DETAIL_LIMITS: Limits = { compact: 980, narrow: 0 };
 export const BODY_LIMITS: Limits = { compact: 1200, narrow: 860 };
@@ -21,5 +21,5 @@ export const BODY_LIMITS: Limits = { compact: 1200, narrow: 860 };
 export const PANELS: Record<Band, { files: number; commit: number }> = {
   wide: { files: 300, commit: 360 },
   compact: { files: 240, commit: 300 },
-  narrow: { files: 190, commit: 250 },
+  narrow: { files: 165, commit: 225 }, // a barra da esquerda (#408) come 56 px: os painéis cedem para o diff
 };

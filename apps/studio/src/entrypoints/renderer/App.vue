@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useFrameStore } from './stores/frame';
 import { onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import AskpassDialog from './components/AskpassDialog.vue';
 import LegacyResolverDialog from './components/LegacyResolverDialog.vue';
@@ -42,6 +43,7 @@ import { HOME_TAB, tabIdOf, useWorkspaceStore } from './stores/workspace';
 
 const cmds = useCommandsStore();
 const ws = useWorkspaceStore();
+const frame = useFrameStore();
 const repos = useRepositoriesStore();
 // os avisos de PR e CI (#313) ligam já na abertura: é aqui que o clique numa notificação é recebido
 const ciAlerts = useCiAlertsStore();
@@ -73,6 +75,12 @@ function globalCommands(): Command[] {
     { id: 'app.shortcuts', title: t('cmd.shortcuts'), group: app, shortcut: 'Mod+/', keywords: 'atalhos teclado teclas ajuda folha cheat sheet keyboard shortcuts help', run: () => (cmds.sheetOpen = true) },
     { id: 'app.tour', title: t('cmd.tour'), group: app, keywords: 'passeio guia primeiro uso tutorial ajuda tour guide onboarding first run help', run: () => tour.start(true) },
     { id: 'go.home', title: t('cmd.home'), group: nav, shortcut: 'Mod+1', keywords: 'inicio home lista repositorios start', run: () => (ws.activeId = HOME_TAB) },
+    // os itens da barra da esquerda (#408): Ctrl+1…5 na ordem da barra
+    { id: 'go.prs', title: t('cmd.goPrs'), group: nav, shortcut: 'Mod+2', keywords: 'pull request merge request pr mr revisão review', run: () => frame.go('prs') },
+    { id: 'go.search', title: t('cmd.goSearch'), group: nav, shortcut: 'Mod+3', keywords: 'pesquisa buscar procurar search find', run: () => frame.go('search') },
+    { id: 'go.alerts', title: t('cmd.goAlerts'), group: nav, shortcut: 'Mod+4', keywords: 'avisos notificações ci pr alerts notifications', run: () => frame.go('alerts') },
+    { id: 'go.teams', title: t('cmd.goTeams'), group: nav, shortcut: 'Mod+5', keywords: 'time times equipe empresa team teams workspace', run: () => frame.go('teams') },
+    { id: 'go.help', title: t('cmd.help'), group: app, keywords: 'ajuda help', run: () => frame.openMenu('help', document.querySelector('[data-nav="help"]')) },
     { id: 'tab.next', title: t('cmd.nextTab'), group: nav, shortcut: 'Mod+PageDown', run: () => step(1) },
     { id: 'tab.prev', title: t('cmd.prevTab'), group: nav, shortcut: 'Mod+PageUp', run: () => step(-1) },
     { id: 'tab.close', title: t('cmd.closeTab'), group: nav, shortcut: 'Alt+W', when: () => ws.activeId !== HOME_TAB, run: () => ws.close(ws.activeId) },

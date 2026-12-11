@@ -381,7 +381,7 @@ scenes['grupos'] = async () => {
 };
 
 // ---------- Fundamentos do redesenho (#405): tela inicial e tela do repositório, para as capturas de antes e depois ----------
-scenes['fundamentos'] = async () => {
+const fundamentos = async (name) => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
   for (const r of await t.ev('window.gitNexus.getKnownRepositories()')) await t.ev(`window.gitNexus.removeRepository(${lit(r.id)})`);
   for (const g of (await t.ev('window.gitNexus.getRepoGroups()')).groups) await t.ev(`window.gitNexus.changeRepoGroups({ type: 'delete', id: ${lit(g.id)} })`);
@@ -404,13 +404,22 @@ scenes['fundamentos'] = async () => {
   await reload();
   await t.until(`document.querySelectorAll('li.repo').length >= 5`, 15000);
   await t.until(`[...document.querySelectorAll('li.repo')].every((r) => !/carregando/i.test(r.textContent))`, 20000);
-  await frame('fundamentos', 1);
+  await frame(name, 1);
   await t.ev(`document.querySelector('li.repo[data-repo="loja-web"] .repo__btns button').click()`);
   await t.until(`document.querySelector('.rv__btns')`, 20000);
   await sleep(1500);
-  await frame('fundamentos', 2);
+  await frame(name, 2);
+  if (name === 'moldura') {
+    await t.ev(`document.querySelector('.core__pane:not([style*="display: none"]) [data-view="graph"]').click()`);
+    await t.until(`document.querySelector('[data-testid="gv-row"]')`, 15000);
+    await sleep(1200);
+    await frame(name, 3);
+  }
   await t.ev(`localStorage.removeItem('gitnexus.home')`);
 };
+scenes['fundamentos'] = () => fundamentos('fundamentos');
+// ---------- Moldura do app (#408): tela inicial, Staging e Grafo, para as capturas de antes e depois ----------
+scenes['moldura'] = () => fundamentos('moldura');
 
 // ---------- Ícones da Tabler (#407): selos da tela inicial, indicador de sincronização e histórico de operações ----------
 scenes['icones'] = async () => {

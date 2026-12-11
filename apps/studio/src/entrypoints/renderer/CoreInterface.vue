@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import { encodingLabel, type EncodingChoice } from '@git-nexus/git-core/pure';
-import { GnButton, GnIcon, GnIconButton, GnTabs, GnTooltip, type GnTab } from '@git-nexus/ui-kit';
+import { GnButton, GnIcon, GnTabs, GnTooltip, type GnTab } from '@git-nexus/ui-kit';
 import { t } from './i18n';
 import EncodingMenu from './components/EncodingMenu.vue';
 import LanguagePicker from './components/LanguagePicker.vue';
@@ -11,11 +11,14 @@ import { useAppErrorsStore } from './stores/app-errors';
 import { useCiAlertsStore } from './stores/ci-alerts';
 import { useFileEncodingStore } from './stores/file-encoding';
 import { useCommandsStore, shortcutLabel } from './stores/commands';
-import { useSettingsStore } from './stores/settings';
 import { useUpdateStore } from './stores/update';
 import { HOME_TAB, useWorkspaceStore } from './stores/workspace';
 import ConnectionInterface from './views/ConnectionInterface.vue';
 import RepoViewSwitch from './components/RepoViewSwitch.vue';
+import AppNav from './components/AppNav.vue';
+import FrameMenus from './components/FrameMenus.vue';
+import StatusBar from './components/StatusBar.vue';
+import TeamPicker from './components/TeamPicker.vue';
 import RepoOperationBar from './components/RepoOperationBar.vue';
 import TipNote from './components/TipNote.vue';
 import RepoView from './views/RepoView.vue';
@@ -25,7 +28,6 @@ import ToolsView from './views/ToolsView.vue';
 
 const ws = useWorkspaceStore();
 const cmds = useCommandsStore();
-const settings = useSettingsStore();
 const upd = useUpdateStore();
 const fileEnc = useFileEncodingStore();
 const appErrors = useAppErrorsStore();
@@ -71,26 +73,28 @@ const alertDot = (repoId: string): Pick<GnTab, 'dot' | 'dotLabel'> => {
   return k ? { dot: ALERT_TONE[k], dotLabel: t('alert.tabAria', { what: t(ALERT_TAB[k]) }) } : {};
 };
 
+/** Só as abas de repositório: a tela inicial é o item "Repositórios" da barra da esquerda (#408). */
 const tabs = computed<GnTab[]>(() =>
-  ws.tabs.map((tab) =>
-    tab.kind === 'home'
-      ? { id: tab.id, title: t('tab.home') }
-      : { id: tab.id, title: tab.repo?.name ?? '?', subtitle: LABEL.value[tab.view ?? 'repo'] + conflictBadge(tab), closable: true, ...alertDot(tab.repo?.id ?? '') },
-  ),
+  ws.tabs
+    .filter((tab) => tab.kind !== 'home')
+    .map((tab) => ({ id: tab.id, title: tab.repo?.name ?? '?', subtitle: LABEL.value[tab.view ?? 'repo'] + conflictBadge(tab), closable: true, ...alertDot(tab.repo?.id ?? '') })),
 );
 </script>
 
 <template>
   <div class="core">
     <div class="core__top">
-      <GnTabs class="core__tabs" :tabs="tabs" :model-value="ws.activeId" @update:model-value="ws.activeId = $event" @close="ws.close" />
+      <span class="core__logo" aria-hidden="true"><GnIcon name="git-branch" /></span>
+      <TeamPicker />
+      <span class="core__sep" aria-hidden="true" />
+      <GnTabs v-if="tabs.length" class="core__tabs" :tabs="tabs" :model-value="ws.activeId" @update:model-value="ws.activeId = $event" @close="ws.close" />
+      <span v-else class="core__tabs" />
       <ThemePicker />
       <LanguagePicker />
       <GnButton class="core__cmd" data-tour="palette" data-testid="palette-open" @click="cmds.open()">
-        {{ t('core.commands') }} <kbd>{{ shortcutLabel('Mod+K') }}</kbd>
-        <GnTooltip :text="t('core.commandsTitle')" />
+        <GnIcon name="search" /> <span class="core__cmdtext">{{ t('core.goto') }}</span> <kbd>{{ shortcutLabel('Mod+K') }}</kbd>
+        <GnTooltip :text="t('core.gotoTitle')" />
       </GnButton>
-      <GnIconButton class="core__gear" size="md" variant="secondary" icon="settings" :label="t('core.settings')" :title="`${t('core.settings')} (${shortcutLabel('Mod+,')})`" data-tour="settings" data-testid="settings-open" @click="settings.open()" />
     </div>
     <div v-if="upd.visible && upd.info" class="upd" role="status">
       <span class="upd__msg">
@@ -140,6 +144,8 @@ const tabs = computed<GnTab[]>(() =>
       <GnButton size="sm" variant="ghost" data-testid="app-error-close" @click="appErrors.dismiss()">{{ t('err.dismiss') }}</GnButton>
     </div>
     <span class="core__live" role="status" aria-live="polite" data-testid="alert-live">{{ alerts.announce }}</span>
+    <div class="core__body">
+    <AppNav />
     <div class="core__panes">
       <!-- v-show: mantém o estado (editor, seleção, rascunho do commit) ao alternar entre abas -->
       <section v-for="t in ws.tabs" v-show="t.id === ws.activeId" :key="t.id" class="core__pane">
@@ -167,11 +173,15 @@ const tabs = computed<GnTab[]>(() =>
         </div>
       </section>
     </div>
-    <footer v-if="openFile" class="core__foot" data-testid="statusbar">
-      <span class="core__file">{{ openFile.path }}<GnTooltip :text="openFile.path" /></span>
-      <span v-if="openFile.invalid" class="core__encwarn" role="alert" data-testid="encoding-warning">{{ t('enc.invalidShort') }}</span>
-      <GnButton size="sm" :tone="openFile.invalid ? 'warn' : 'neutral'" :aria-label="encTip" aria-haspopup="dialog" :aria-expanded="encOpen !== null" data-testid="encoding-btn" @click="toggleEnc">{{ encodingLabel(openFile.encoding) }}<GnTooltip :text="encTip" /></GnButton>
-    </footer>
+    </div>
+    <StatusBar class="core__foot">
+      <template v-if="openFile">
+        <span class="core__file">{{ openFile.path }}<GnTooltip :text="openFile.path" /></span>
+        <span v-if="openFile.invalid" class="core__encwarn" role="alert" data-testid="encoding-warning">{{ t('enc.invalidShort') }}</span>
+        <GnButton size="sm" variant="ghost" :tone="openFile.invalid ? 'warn' : 'neutral'" :aria-label="encTip" aria-haspopup="dialog" :aria-expanded="encOpen !== null" data-testid="encoding-btn" @click="toggleEnc">{{ encodingLabel(openFile.encoding) }}<GnTooltip :text="encTip" /></GnButton>
+      </template>
+    </StatusBar>
+    <FrameMenus />
     <EncodingMenu v-if="encOpen && openFile" :anchor="encOpen" :current="openFile.encoding" :detected="openFile.detected" :auto="isAuto" @select="pickEnc" @close="encOpen = null" />
   </div>
 </template>
@@ -184,17 +194,19 @@ const tabs = computed<GnTab[]>(() =>
   // 43px: a altura que a barra sempre teve (antes vinha da bandeira do seletor de idioma, que saiu); os seletores e o botão Comandos esticam até ela
   &__top { display: flex; align-items: stretch; min-height: 43px; background: var(--gn-bg); }
   &__tabs { flex: 1; min-width: 0; }
-  // engrenagem: mesma altura, borda e fundo do botão Comandos (e dos seletores de tema e idioma), com o mesmo respiro
-  &__gear.gn-btn { align-self: center; flex: none; margin: 0 10px 0 -4px; color: var(--gn-text-2); &:hover:not(:disabled) { color: var(--gn-text); } }
-  &__cmd.gn-btn { align-self: center; margin: 0 10px; gap: 8px; color: var(--gn-text-2); kbd { font-family: var(--gn-mono); font-size: 11px; color: var(--gn-muted); } }
-  &__panes { flex: 1; min-height: 0; background: var(--gn-surface); }
+  // o logo fica em cima da barra da esquerda (56 px), na mesma faixa das abas
+  &__logo { display: inline-flex; align-items: center; justify-content: center; width: 56px; flex: none; border-right: 1px solid var(--gn-divider); color: var(--gn-t-accent); --gn-icon-size: 20px; }
+  &__sep { align-self: center; width: 1px; height: 18px; flex: none; background: var(--gn-divider); }
+  // "Ir para… Ctrl K": parece um campo de busca (a paleta é a busca de repositórios, telas e comandos)
+  &__cmd.gn-btn { align-self: center; min-width: 200px; margin: 0 10px; gap: 8px; justify-content: flex-start; background: var(--gn-surface-2); color: var(--gn-muted); kbd { margin-left: auto; font-family: var(--gn-mono); font-size: 11px; color: var(--gn-muted); } }
+  &__body { display: flex; flex: 1; min-height: 0; background: var(--gn-bg); }
+  &__panes { flex: 1; min-width: 0; min-height: 0; background: var(--gn-surface); }
   &__live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   &__pane { height: 100%; overflow: auto; }
   &__repo { display: flex; flex-direction: column; height: 100%; }
   &__views { position: relative; flex: 1; min-height: 0; overflow: hidden; }
   &__view { height: 100%; overflow: auto; }
-  &__foot { display: flex; align-items: center; gap: 10px; padding: 3px 10px; background: var(--gn-bg); border-top: 1px solid var(--gn-border); font-size: 12px; color: var(--gn-muted); }
-  &__file { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  &__file { min-width: 0; max-width: 40%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   &__encwarn { color: var(--gn-warn); }
 }
 @keyframes upd-busy { from { margin-left: 0; } to { margin-left: 65%; } }
@@ -227,7 +239,7 @@ const tabs = computed<GnTab[]>(() =>
 :root[data-material='on'] body { background: transparent; }
 :root[data-material='on'] .core__top { background: color-mix(in srgb, var(--gn-bg) 55%, transparent); }
 :root[data-material='on'] .core__top .gn-tabs { background: transparent; }
-:root[data-material='on'] .core > :not(.core__top, .core__panes, .core__foot) { background-color: var(--gn-bg); }
+:root[data-material='on'] .core > :not(.core__top, .core__body, .core__foot) { background-color: var(--gn-bg); }
 // A faixa de abas é a região de arrasto da janela; o que é clicável fica fora dela.
 // overlay (Windows/Linux): os botões nativos ficam à direita; as env(titlebar-area-*) dão o espaço que sobra (sem overlay valem 100 % e 0: sem margem).
 // inset (macOS): o semáforo fica à esquerda e a faixa deixa 78px para ele.
@@ -236,6 +248,8 @@ const tabs = computed<GnTab[]>(() =>
 :root[data-titlebar='inset'] .core__top { -webkit-app-region: drag; user-select: none; }
 :root[data-titlebar='overlay'] .core__top { padding-right: calc(100% - env(titlebar-area-x, 0px) - env(titlebar-area-width, 100%)); }
 :root[data-titlebar='inset'] .core__top { padding-left: 78px; }
+// no macOS o semáforo fica no canto onde estaria o logo: o logo sai, e a barra da esquerda continua embaixo
+:root[data-titlebar='inset'] .core__logo { display: none; }
 :root[data-titlebar='overlay'] .core__top :is(button, input, select, a, kbd, .cbx, [role='tab'], [role='radio'], [role='radiogroup'], [role='combobox'], [role='button'], [role='listbox'], [role='menu']),
 :root[data-titlebar='inset'] .core__top :is(button, input, select, a, kbd, .cbx, [role='tab'], [role='radio'], [role='radiogroup'], [role='combobox'], [role='button'], [role='listbox'], [role='menu']) { -webkit-app-region: no-drag; }
 </style>

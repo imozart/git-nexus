@@ -33,7 +33,7 @@ await sleep(500);
 t.check('Enter troca para English', (await t.ev(`localStorage.getItem('gitnexus.locale')`)) === 'en');
 t.check('lista fecha', (await t.count('.cbx__list')) === 0);
 t.check('botão mostra EN', (await t.text('.lang__code')) === 'EN');
-t.check('interface em inglês', /Commands/.test((await t.text('.core__cmd')) ?? ''));
+t.check('interface em inglês', /Go to…/.test((await t.text('.core__cmd')) ?? ''));
 t.check('foco volta ao botão', (await t.ev(`document.activeElement?.classList.contains('cbx__btn')`)) === true);
 await openList();
 await sleep(300);

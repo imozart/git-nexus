@@ -51,11 +51,10 @@ await t.ev(`localStorage.setItem('gitnexus.locale', 'pt-BR'); localStorage.setIt
 await clearFonts();
 await reload();
 
-// 1. a engrenagem está na barra, com nome acessível e o atalho no tooltip
-const gear = await t.ev(`(() => { const g = document.querySelector('[data-testid="settings-open"]'); const c = document.querySelector('.core__cmd').getBoundingClientRect(); const r = g.getBoundingClientRect(); return { label: g.getAttribute('aria-label'), title: g.dataset.tooltip, after: r.left >= c.right - 1, inside: r.right <= window.innerWidth, h: Math.round(r.height) === Math.round(c.height), w: Math.round(r.width), top: Math.round(r.top) === Math.round(c.top), border: getComputedStyle(g).borderTopWidth, margin: window.innerWidth - r.right }; })()`);
+// 1. a engrenagem está embaixo, na barra da esquerda (#408), com nome acessível e o atalho no tooltip
+const gear = await t.ev(`(() => { const g = document.querySelector('[data-testid="settings-open"]'); const nav = document.querySelector('[data-testid="app-nav"]').getBoundingClientRect(); const r = g.getBoundingClientRect(); return { label: g.getAttribute('aria-label'), title: g.dataset.tooltip, inNav: !!g.closest('[data-testid="app-nav"]'), inside: r.left >= nav.left && r.right <= nav.right && r.bottom <= nav.bottom, low: r.top > nav.top + nav.height / 2, w: Math.round(r.width) }; })()`);
 t.check('a engrenagem tem o nome "Configurações" e o atalho no tooltip', gear.label === 'Configurações' && /Ctrl\+,/.test(gear.title), gear);
-t.check('a engrenagem fica depois do botão Comandos e dentro da janela, com respiro até a borda', gear.after && gear.inside && gear.margin >= 8, gear);
-t.check('a engrenagem tem a mesma altura e o mesmo alinhamento do botão Comandos, com borda (não fica esmagada)', gear.h && gear.top && gear.w >= 28 && gear.border === '1px', gear);
+t.check('a engrenagem fica na metade de baixo da barra da esquerda, inteira dentro dela e com tamanho de clique (≥ 28 px)', gear.inNav && gear.inside && gear.low && gear.w >= 28, gear);
 
 // 2. Ctrl+, abre; é um diálogo modal com nome acessível; foco dentro; o fundo fica inerte
 await t.key(',', 2);
