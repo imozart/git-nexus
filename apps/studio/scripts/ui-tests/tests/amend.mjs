@@ -25,9 +25,11 @@ await t.until(`[...document.querySelectorAll('li.repo')].some((x) => x.querySele
 await t.ev(`[...document.querySelectorAll('li.repo')].find((x) => x.querySelector('strong')?.textContent.trim() === 'amendrepo').querySelector('.repo__btns button').click()`);
 await t.until(`document.querySelector('.rv__btns')`, 20000);
 t.check('o repositório abriu', !!(await t.until(`document.querySelector('[data-testid="amend-toggle"]')`, 15000)));
-await t.until(`!document.querySelector('.rv__btns button')?.disabled`, 15000);
+await t.until(`document.querySelector('[data-testid="head-fetch"]') && !document.querySelector('[data-testid="head-fetch"]').disabled`, 15000);
 await t.until(`document.querySelector('[data-focus="commit-subject"]')`, 15000);
-await sleep(800);
+// o último commit (que a caixa "Emendar" carrega) chega depois do status: espera o histórico curto do formulário ficar pronto
+await t.until(`document.querySelector('[data-testid="amend-toggle"]') && !document.querySelector('[data-testid="amend-toggle"]').disabled`, 15000);
+await sleep(2500);
 
 const subject = () => t.ev(`document.querySelector('[data-focus="commit-subject"]').value`);
 const setSubject = (v) => t.ev(`(() => { const i = document.querySelector('[data-focus="commit-subject"]'); i.value = ${lit(v)}; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);

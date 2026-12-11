@@ -95,7 +95,7 @@ Em janela estreita o cabeçalho se adapta sem quebrar: abaixo de **1100 px** os 
 | dobrar a barra | o botão ao lado do filtro. Dobrada, ficam só os ícones de cada seção com a contagem; um ícone abre a barra naquela seção |
 | mudar a largura | arraste a borda direita (ou, com o foco nela, as **setas**; **Shift** anda mais; duplo clique volta ao padrão) |
 
-A barra lembra se está dobrada e a largura. Abaixo de uns **1240 px de janela** ela fica só com os ícones, para sobrar espaço ao diff, sem mudar o que você escolheu: o botão de abrir mostra a barra inteira enquanto precisar.
+A barra lembra se está dobrada e a largura. Abaixo de uns **1240 px de janela** ela fica só com os ícones, para sobrar espaço ao diff, sem mudar o que você escolheu: o botão de abrir mostra a barra inteira enquanto precisar. Abaixo de uns **960 px** ela sai da tela (as branches continuam no seletor do cabeçalho), e na tela de **conflitos** também, porque resolver pede a largura toda.
 
 **Teclado:** a lista é um ponto só no **Tab** (volta à última linha usada); **↑ ↓**, **Home** e **End** andam pelas linhas de todas as seções e **Enter** faz a ação da linha.
 

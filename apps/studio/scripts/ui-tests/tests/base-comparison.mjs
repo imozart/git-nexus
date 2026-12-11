@@ -2,7 +2,7 @@
 // "Em relação a origin/main: ↑A ↓B" com Merge e Rebase da base. Na própria main não aparece nada. Git de verdade, com remoto local.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { connect, git, ICON_TEXT, mkRepo, sleep, tmpRoot } from '../lib.mjs';
+import { ICON_TEXT, connect, git, mkRepo, reloadRepo, sleep, tmpRoot } from '../lib.mjs';
 
 const OUT = process.argv[2];
 const report = {};
@@ -43,7 +43,7 @@ await t.until(`document.querySelector('.bp__basechip')`, 10000);
 const chip = () => t.ev(`(() => { const e = document.querySelector('.bp__basechip'); return e ? ${ICON_TEXT}(e) : ''; })()`);
 const tip = () => t.ev(`document.querySelector('.bp__btn').dataset.tooltip`);
 const refresh = async () => {
-  await t.ev(`document.querySelector('.rv__btns button').click()`);
+  await reloadRepo(t);
   await sleep(600);
 };
 const openPanel = async () => {

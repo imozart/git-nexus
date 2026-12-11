@@ -13,6 +13,7 @@ import { useWorkspaceStore, type BranchRequestAction } from '../stores/workspace
 import { openWorktreeFolder } from '../worktree-open';
 import {
   DEFAULT_SIDEBAR,
+  HIDE_BELOW,
   RAIL_BELOW,
   SIDEBAR_MAX,
   SIDEBAR_MIN,
@@ -96,6 +97,7 @@ onMounted(() => (hostEl.value = rootEl.value?.parentElement ?? null));
 const hostWidth = useElementWidth(hostEl);
 /** Área estreita: só os ícones, sem mexer na preferência. "Abrir" mostra a barra inteira até dobrá-la de novo ou a área mudar de faixa. */
 const narrow = computed(() => hostWidth.value > 0 && hostWidth.value < RAIL_BELOW);
+const gone = computed(() => hostWidth.value > 0 && hostWidth.value < HIDE_BELOW);
 const peek = ref(false);
 watch(narrow, () => (peek.value = false));
 const collapsed = computed(() => (narrow.value ? !peek.value : prefs.value.collapsed));
@@ -228,7 +230,7 @@ onBeforeUnmount(() => (drag = null));
   <nav
     ref="rootEl"
     class="rsb"
-    :class="{ 'rsb--collapsed': collapsed }"
+    :class="{ 'rsb--collapsed': collapsed, 'rsb--gone': gone }"
     :style="collapsed ? undefined : { width: prefs.width + 'px' }"
     :aria-label="t('rsb.label')"
     data-testid="repo-sidebar"
@@ -349,6 +351,7 @@ onBeforeUnmount(() => (drag = null));
   min-height: 0;
   background: var(--gn-bg);
   border-right: 1px solid var(--gn-border);
+  &--gone { display: none; }
   &--collapsed { width: 44px; align-items: center; gap: 4px; padding: 8px 0; }
   &__top { display: flex; align-items: center; gap: 4px; padding: 8px 8px 6px; }
   &__find {
@@ -407,7 +410,9 @@ onBeforeUnmount(() => (drag = null));
     width: 6px;
     cursor: col-resize;
     z-index: 2;
-    &:hover, &:focus-visible { background: var(--gn-accent); outline: none; }
+    &:hover { background: var(--gn-accent); }
+    // foco visível pelo teclado: contorno, não só a cor
+    &:focus-visible { background: var(--gn-accent); outline: 2px solid var(--gn-accent); outline-offset: 1px; }
   }
 }
 </style>

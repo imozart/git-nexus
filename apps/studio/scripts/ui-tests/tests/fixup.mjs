@@ -40,7 +40,7 @@ await t.until(`document.querySelectorAll('li.repo').length >= 1`, 20000);
 await t.until(`[...document.querySelectorAll('li.repo')].every((r) => !/carregando/i.test(r.textContent))`, 30000);
 await t.ev(`document.querySelector('li.repo .repo__btns button').click()`);
 await t.until(`document.querySelector('[data-testid="fixup-toggle"]')`, 20000);
-await t.until(`!document.querySelector('.rv__btns button')?.disabled`, 15000);
+await t.until(`document.querySelector('[data-testid="head-fetch"]') && !document.querySelector('[data-testid="head-fetch"]').disabled`, 15000);
 await sleep(800);
 const P = '.core__pane:not([style*="display: none"]) ';
 const tid = (id) => `document.querySelector(${lit(`${P}[data-testid="${id}"]`)})`;

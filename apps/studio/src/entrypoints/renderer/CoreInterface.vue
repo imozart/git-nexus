@@ -179,7 +179,8 @@ const tabs = computed<GnTab[]>(() =>
           <!-- sem mode="out-in": as duas visões se cruzam, o grafo não espera a outra sair. v-show: rolagem e estado continuam; a primeira visão da aba não anima -->
           <div class="core__body">
           <!-- branches, tags, stashes e worktrees sempre à vista, ao lado de todas as visões (#411) -->
-          <RepoSidebar :repo="t.repo" />
+          <!-- fora da tela de conflitos: resolver pede a largura toda (a visão de três colunas) -->
+          <RepoSidebar v-show="t.view !== 'merge'" :repo="t.repo" />
           <div class="core__views">
             <!-- a visão de alterações monta sempre: o cabeçalho comum (#411) mora nela -->
             <Transition name="gn-view" :appear="(t.visited?.length ?? 0) > 1 && !!t.visited?.includes('repo')">

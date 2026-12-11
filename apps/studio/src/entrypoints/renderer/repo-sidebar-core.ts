@@ -105,6 +105,8 @@ export const DEFAULT_SIDEBAR: SidebarPrefs = { width: 232, collapsed: false, clo
 
 /** Abaixo desta largura da área do repositório (a janela de ~1236 px), a barra fica só com os ícones: o conteúdo precisa do espaço. A preferência guardada não muda. */
 export const RAIL_BELOW = 1180;
+/** Abaixo desta (a janela de ~956 px), nem os ícones: o espaço é todo do conteúdo, e as branches continuam no seletor do cabeçalho. */
+export const HIDE_BELOW = 900;
 
 export const clampWidth = (w: number): number => Math.round(Math.min(SIDEBAR_MAX, Math.max(SIDEBAR_MIN, w)));
 
