@@ -12,9 +12,9 @@ export const bandOf = (width: number, l: Limits): Band => (width <= 0 ? 'wide' :
 
 export const HEAD_LIMITS: Limits = { compact: 1100, narrow: 800 };
 export const DIFF_LIMITS: Limits = { compact: 760, narrow: 520 };
-export const GRAPH_LIMITS: Limits = { compact: 1180, narrow: 900 }; // 1180: com a barra da esquerda (56 px, #408), a 1280 px a barra do Grafo continua larga
+export const GRAPH_LIMITS: Limits = { compact: 1260, narrow: 900 }; // 1260: o contador com "· todas as branches" só aparece quando a barra cabe numa linha (a barra lateral do repositório, #411, tira ~230 px)
 /** Ferramentas: com menos que isto, o detalhe abre dentro da lista em vez de ao lado. */
-export const DETAIL_LIMITS: Limits = { compact: 980, narrow: 0 };
+export const DETAIL_LIMITS: Limits = { compact: 860, narrow: 0 }; // 860: a 1500 px, com a barra lateral do repositório (#411) aberta, Tags e Operações ainda ficam lado a lado
 export const BODY_LIMITS: Limits = { compact: 1200, narrow: 860 };
 
 /** Largura dos painéis laterais do Staging em cada faixa: encolhem antes de esmagar o diff. */
