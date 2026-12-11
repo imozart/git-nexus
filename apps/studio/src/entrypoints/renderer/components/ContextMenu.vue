@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
+import { GnIcon } from '@git-nexus/ui-kit';
 
 export interface MenuItem {
   id: string;
@@ -7,6 +8,8 @@ export interface MenuItem {
   danger?: boolean;
   disabled?: boolean;
   separator?: boolean;
+  /** Item de marcar (ex.: coluna visível): vira menuitemcheckbox, com o ícone de marcado à esquerda. `undefined` = item comum. */
+  checked?: boolean;
 }
 
 /**
@@ -80,11 +83,12 @@ onBeforeUnmount(() => {
           class="ctx__item"
           :class="{ 'ctx__item--danger': it.danger, 'ctx__item--wide': grid && it.disabled }"
           type="button"
-          role="menuitem"
+          :role="it.checked === undefined ? 'menuitem' : 'menuitemcheckbox'"
+          :aria-checked="it.checked"
           :disabled="it.disabled"
           @click="emit('select', it.id)"
         >
-          {{ it.label }}
+          <span v-if="items.some((x) => x.checked !== undefined)" class="ctx__check"><GnIcon v-if="it.checked" name="check" /></span>{{ it.label }}
         </button>
       </template>
     </div>
@@ -104,6 +108,8 @@ onBeforeUnmount(() => {
   animation: gn-fade-in var(--gn-enter) ease-out;
   &__sep { height: 1px; margin: 4px 6px; background: var(--gn-divider); }
   // item (#406): o mouse em cima clareia o fundo (nada de azul sólido); o foco do teclado também, com o anel azul; o destrutivo fica vermelho tingido
+  &__check { display: inline-flex; width: 16px; margin-right: 8px; vertical-align: middle; color: var(--gn-accent); }
+
   &__item {
     display: block;
     width: 100%;

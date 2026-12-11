@@ -3,7 +3,7 @@
 // alteradas; só aparece quando um commit da branch responde pela maior parte delas. O formulário de commit faz o resto (segredos, hooks, mensagem do
 // amend!), por isso este componente só expõe o pedido montado.
 import { computed, ref, watch } from 'vue';
-import { GnBadge, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnIcon, GnTooltip } from '@git-nexus/ui-kit';
 import type { FixupCandidates, FixupKind, FixupRequest } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { dateLocale, t } from '../i18n';
@@ -94,7 +94,7 @@ const KINDS: Array<{ id: FixupKind; label: 'fixup.kind.fixup' | 'fixup.kind.squa
     <p v-if="error" class="fx__err" role="alert">{{ error }}</p>
 
     <p v-if="data?.suggestion && chosen?.hash === data.suggestion.hash" class="fx__suggest" data-testid="fixup-suggestion">
-      ✦ {{ t('fixup.suggested', { n: data.suggestion.files.length, pct: Math.round(data.suggestion.share * 100) }) }}
+      <GnIcon name="suggest" /> {{ t('fixup.suggested', { n: data.suggestion.files.length, pct: Math.round(data.suggestion.share * 100) }) }}
     </p>
     <p v-else-if="data && !data.suggestion && data.staged.length" class="fx__hint">{{ t('fixup.noSuggestion') }}</p>
 

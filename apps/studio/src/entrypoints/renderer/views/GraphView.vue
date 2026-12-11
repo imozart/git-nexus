@@ -559,7 +559,7 @@ const menuItems = computed<MenuItem[]>(() => [
   { id: 'bisect', label: t('gv.menu.bisect') },
 ]);
 const colMenuItems = computed<MenuItem[]>(() => [
-  ...COLUMN_IDS.map((id) => ({ id: `col:${id}`, label: `${colPrefs.value.hidden.includes(id) ? '    ' : '✓  '}${t(COL_LABEL[id])}` })),
+  ...COLUMN_IDS.map((id) => ({ id: `col:${id}`, label: t(COL_LABEL[id]), checked: !colPrefs.value.hidden.includes(id) })),
   { id: 'sep', separator: true },
   { id: 'reset', label: t('gv.col.reset') },
 ]);
@@ -743,7 +743,7 @@ async function createBranchHere(): Promise<void> {
                   </GnBadge>
                   <span v-for="chip in chipsOf(c).shown" :key="chip.kind + chip.label" class="chip" :class="`chip--${chip.kind}`" :data-chip="chip.kind">
                     <GnIcon v-if="chip.kind === 'tag'" name="tag" class="chip__ic" />
-                    <span v-else-if="chip.kind === 'local'" class="chip__ic" aria-hidden="true">⎇</span>
+                    <GnIcon v-else-if="chip.kind === 'local'" class="chip__ic" name="git-branch" />
                     <span v-else-if="chip.kind === 'head'" class="chip__head">HEAD</span>
                     {{ chip.label }}<GnTooltip :text="chip.full" />
                   </span>

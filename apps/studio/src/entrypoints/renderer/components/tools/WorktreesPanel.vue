@@ -3,7 +3,7 @@
 // (cataloga a pasta; a tela inicial agrupa os worktrees do mesmo repositório), abrir no editor, no terminal ou na pasta, bloquear, mover, remover
 // (com a prévia do que se perde) e limpar as entradas órfãs (com a lista antes). A pasta principal nunca se remove nem se move.
 import { computed, onMounted, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnIcon, GnTooltip } from '@git-nexus/ui-kit';
 import type { RepositoryMeta, WorktreeInfo, WorktreeOverview, WorktreeRemovalPreview } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { chosen } from '../../external-tools';
@@ -196,7 +196,7 @@ watch(
           <GnBadge v-else-if="w.changes === 0" tone="success">{{ t('wt.clean') }}</GnBadge>
         </div>
         <div class="wt__row wt__meta">
-          <span data-testid="wt-branch">⎇ {{ w.branch ?? t('wt.detached') }}</span>
+          <span data-testid="wt-branch"><GnIcon name="git-branch" /> {{ w.branch ?? t('wt.detached') }}</span>
           <span v-if="w.head" class="wt__muted">{{ short(w.head) }} · {{ w.subject }}</span>
         </div>
         <div class="wt__row wt__actions">

@@ -7,7 +7,7 @@
 // Fase 5: visão lado a lado (minha | resultado | a que chega) sobre o MESMO modelo de escolhas, destaque por palavra, ignorar espaços,
 // caracteres invisíveis, fim de linha das versões (e do resultado) e histórico do trecho.
 import { computed, nextTick, onBeforeUnmount, onMounted, onUpdated, reactive, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnChip, GnIconButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnChip, GnIcon, GnIconButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
 import {
   buildMerge,
   emptyChoices,
@@ -862,7 +862,7 @@ const explain = computed(() => {
             <!-- lado a lado: minha | resultado | a que chega, com conectores (as escolhas são as mesmas da visão padrão) -->
             <template v-if="split">
               <GnButton v-if="isFolded(idx)" size="sm" variant="ghost" class="sp__fold" :data-seg="idx" data-testid="mr-fold" @click="unfolded.add(idx)">
-                {{ t('mr.foldedLines', { n: seg.mine.end - seg.mine.start }) }}
+                <GnIcon name="more" /> {{ t('mr.foldedLines', { n: seg.mine.end - seg.mine.start }) }}
               </GnButton>
               <div
                 v-else
@@ -1095,7 +1095,7 @@ const explain = computed(() => {
             <div v-else :data-seg="idx" :data-kind="seg.kind">
               <template v-if="foldView(idx)">
                 <MergeLines :lines="foldView(idx)!.head.lines" :first="foldView(idx)!.head.first" :html="hlResult" :offset="foldView(idx)!.head.offset" :invisibles="mergeShowInvisibles" />
-                <GnButton size="sm" variant="ghost" class="sp__fold" data-testid="mr-fold" @click="unfolded.add(idx)">{{ t('mr.foldedLines', { n: foldView(idx)!.hidden }) }}</GnButton>
+                <GnButton size="sm" variant="ghost" class="sp__fold" data-testid="mr-fold" @click="unfolded.add(idx)"><GnIcon name="more" /> {{ t('mr.foldedLines', { n: foldView(idx)!.hidden }) }}</GnButton>
                 <MergeLines :lines="foldView(idx)!.tail.lines" :first="foldView(idx)!.tail.first" :html="hlResult" :offset="foldView(idx)!.tail.offset" :invisibles="mergeShowInvisibles" />
               </template>
               <MergeLines v-else :lines="layout[idx]!.lines" :first="layout[idx]!.first" :html="hlResult" :offset="layout[idx]!.offset" :invisibles="mergeShowInvisibles" />

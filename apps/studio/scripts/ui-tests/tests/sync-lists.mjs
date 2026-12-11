@@ -2,7 +2,7 @@
 // branch, mais o filtro "Só desatualizadas". Git de verdade, com remotos locais.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { connect, git, mkRepo, sleep, tmpRoot, lit } from '../lib.mjs';
+import { connect, git, ICON_TEXT, lit, mkRepo, sleep, tmpRoot } from '../lib.mjs';
 
 const OUT = process.argv[2];
 const report = {};
@@ -65,7 +65,7 @@ await t.until(`document.querySelectorAll('li.repo').length >= 4`, 20000);
 await t.until(`[...document.querySelectorAll('li.repo')].every((r) => !/carregando/i.test(r.textContent))`, 30000);
 
 const row = (name) => `[...document.querySelectorAll('li.repo')].find((r) => r.querySelector('strong')?.textContent.trim() === ${lit(name)})`;
-const rowChips = (name) => t.ev(`[...${row(name)}.querySelectorAll('.sync .gn-badge')].map((b) => b.textContent.trim()).join(' ')`);
+const rowChips = (name) => t.ev(`[...${row(name)}.querySelectorAll('.sync .gn-badge')].map(${ICON_TEXT}).join(' ')`);
 const rowState = (name) => t.ev(`${row(name)}.querySelector('.sync')?.dataset.sync ?? ''`);
 const rowHasOk = (name) => t.ev(`/em dia/.test(${row(name)}.querySelector('.repo__state').textContent)`);
 

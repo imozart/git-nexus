@@ -163,7 +163,7 @@ const KIND_CLASS: Record<DiffRow['kind'], string> = { eq: '', change: 'row--chan
     <div ref="body" class="sbs__body">
       <template v-for="(it, n) in items" :key="n">
         <button v-if="it.kind === 'fold'" class="fold" type="button" @click="expanded = new Set(expanded).add(it.from)">
-          ⋯ {{ t('sbs.unchanged', { n: it.count }) }}
+          <GnIcon name="more" /> {{ t('sbs.unchanged', { n: it.count }) }}
         </button>
         <div
           v-else

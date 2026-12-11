@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnIcon, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
 import type { BumpChoice, ReleaseInfo, RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { useWorkspaceStore } from '../../stores/workspace';
@@ -102,13 +102,13 @@ onMounted(load);
     </header>
 
     <p v-if="error" class="err">{{ error }}</p>
-    <p v-if="done" class="ok">✔ {{ done }}</p>
+    <p v-if="done" class="ok"><GnIcon name="check" /> {{ done }}</p>
 
     <template v-if="info">
       <section class="box">
         <div class="vp__ver">
           <span class="vp__prev">{{ info.previous ?? t('ver.noTags') }}</span>
-          <span class="vp__arrow">→</span>
+          <GnIcon class="vp__arrow" name="arrow-right" />
           <strong class="vp__next">{{ tag }}</strong>
           <GnBadge :tone="BUMP_TONE[info.bump]">{{ t(BUMP_LABEL[info.bump]) }}</GnBadge>
           <span class="muted">{{ t('ver.sinceN', { n: info.commitCount, since: info.previous ?? t('ver.theStart') }) }}</span>
@@ -136,7 +136,7 @@ onMounted(load);
             <span v-if="c.pr" class="muted"> (#{{ c.pr }})</span>
             <code v-if="c.ticket" class="tk">{{ c.ticket }}</code>
             <span class="muted meta"> — <code>{{ c.short }}</code> · {{ c.author }}</span>
-            <div v-if="c.breaking && c.breakingNote" class="bn">⚠ {{ c.breakingNote }}</div>
+            <div v-if="c.breaking && c.breakingNote" class="bn"><GnIcon name="alert" /> {{ c.breakingNote }}</div>
           </li>
         </ul>
       </section>

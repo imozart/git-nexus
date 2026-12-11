@@ -1,5 +1,5 @@
 // Alça de arrastar e criar grupos arrastando (#385): a dica de primeira vez, a alça nos três modos da lista, soltar um cartão sobre outro, a área
-// "＋ Novo grupo", o aviso do que vai acontecer antes de soltar, o grupo recolhido que abre, Ctrl, Desfazer, o nome trocado ali mesmo (com emoji),
+// "+ Novo grupo" (ícone de mais), o aviso do que vai acontecer antes de soltar, o grupo recolhido que abre, Ctrl, Desfazer, o nome trocado ali mesmo (com emoji),
 // arrastar pelo teclado e mudar a ordem dos grupos. Eventos de arraste simulados.
 import { connect, lit, mkRepo, sleep, tmpRoot } from '../lib.mjs';
 
@@ -43,6 +43,7 @@ const drag = (repo, to, { drop = true, ctrl = false, wait = 80 } = {}) => t.ev(`
     target: (document.querySelector('.conn').dataset.over ?? '').startsWith('card:') ? document.querySelector('li.repo[data-id="' + document.querySelector('.conn').dataset.over.slice(5) + '"]')?.dataset.repo ?? '?' : '',
     dragging: [...document.querySelectorAll('li.repo--dragging')].map((r) => r.dataset.repo).join(),
     hint: document.querySelector('.conn').dataset.over === 'new' ? document.querySelector('.newzone').textContent.trim() : document.querySelector('.conn').dataset.overText ?? '',
+    plus: !!document.querySelector('.newzone svg[data-icon="plus"]'),
     sr: [...document.querySelectorAll('.gn-sr[role="status"]')].map((s) => s.textContent.trim()).filter(Boolean).join(),
     zone: !!document.querySelector('[data-testid="home-new-zone"]'),
     ghost: document.querySelector('.ghost')?.textContent ?? '',
@@ -86,7 +87,7 @@ t.check('clicar na alça não abre o repositório', (await t.count('[data-testid
 
 // --- soltar sobre outro cartão (visão Todos, sem grupos) ---
 const over1 = await drag('api', card('loja'), { drop: false });
-t.check('arrastando: o destino ganha moldura e diz o que vai acontecer; o original fica transparente; "＋ Novo grupo" aparece', over1.ok && over1.target === 'loja' && over1.hint === 'Soltar para criar um grupo com loja' && over1.dragging === 'api' && over1.zone, over1);
+t.check('arrastando: o destino ganha moldura e diz o que vai acontecer; o original fica transparente; "+ Novo grupo" (ícone de mais) aparece', over1.ok && over1.target === 'loja' && over1.hint === 'Soltar para criar um grupo com loja' && over1.dragging === 'api' && over1.zone, over1);
 t.check('o leitor de tela ouve o mesmo aviso, e a cópia que segue o mouse diz o nome', over1.sr.includes('Soltar para criar um grupo com loja') && over1.ghost === 'api', over1);
 await t.ev(`document.documentElement.dataset.theme = 'dark'`);
 await t.shot('alca-sobre-cartao');
@@ -110,14 +111,14 @@ await t.ev(`document.querySelector('[data-testid="home-undo-btn"]').click()`);
 await sleep(500);
 t.check('Desfazer volta exatamente ao que era, e à visão Todos', (await groups()).length === 0 && (await t.text('.msg')) === 'Desfeito.' && (await t.count('.sec__head')) === 0, [await groups(), await t.text('.msg')]);
 
-// --- "＋ Novo grupo" e nome provisório ---
+// --- "+ Novo grupo" (ícone de mais) e nome provisório ---
 await drag('api', card('loja'));
 await nameOpen();
 await t.key('Escape');
 await sleep(300);
 t.check('Esc mantém o nome provisório', (await groups()).join() === 'Novo grupo');
 const zone = await drag('site', `document.querySelector('[data-testid="home-new-zone"]')`, { drop: false });
-t.check('"＋ Novo grupo" aceita e diz o que vai acontecer', zone.ok && zone.hint === '＋ Novo grupo' && zone.sr.includes('Soltar para criar um grupo novo'), zone);
+t.check('"+ Novo grupo" (ícone de mais) aceita e diz o que vai acontecer', zone.ok && zone.hint === 'Novo grupo' && zone.plus && zone.sr.includes('Soltar para criar um grupo novo'), zone);
 await t.shot('alca-novo-grupo');
 await t.ev(`(async () => { const z = document.querySelector('[data-testid="home-new-zone"]'); z.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: window.__dt })); })()`);
 await nameOpen();
@@ -338,7 +339,7 @@ await t.ev('location.reload()');
 await t.until(`document.querySelectorAll('li.repo').length >= 4`, 20000);
 await sleep(800);
 const en2 = await drag('loja', `document.querySelector('[data-testid="home-new-zone"]')`, { drop: false });
-t.check('inglês: a dica e os avisos', (await t.ev(`${grip('api')}.dataset.tooltip`)) === 'Drag to group' && en2.hint === '＋ New group' && en2.sr.includes('Drop to create a new group'), en2);
+t.check('inglês: a dica e os avisos', (await t.ev(`${grip('api')}.dataset.tooltip`)) === 'Drag to group' && en2.hint === 'New group' && en2.plus && en2.sr.includes('Drop to create a new group'), en2);
 await t.shot('alca-ingles');
 t.check('inglês: as alças do cartão e do título', (await t.ev(`${grip('api')}.getAttribute('aria-label')`)) === 'Move api. Space to pick up' && /^Move group .+\. Arrows change its position$/.test(await t.ev(`document.querySelector('[data-testid="home-group-grip"]').getAttribute('aria-label')`)));
 await t.check('inglês: o lápis e o botão de emoji', (await t.ev(`document.querySelector('[data-testid="home-group-rename"]').getAttribute('aria-label')`)).startsWith('Rename group') && (await t.ev(`(() => { document.querySelector('[data-testid="home-group-rename"]').click(); return new Promise((r) => setTimeout(() => r(document.querySelector('[data-testid="home-group-emoji"]')?.getAttribute('aria-label')), 300)); })()`)) === 'Add an emoji');

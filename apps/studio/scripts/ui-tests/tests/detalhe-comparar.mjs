@@ -251,7 +251,8 @@ await t.until(`${q('[data-testid="cmp"]')}`, 6000);
 await t.until(`${q('[data-testid="cmp-summary"]')}`, 15000);
 const ahead = subj(`${m1}..${f3}`);
 const behind = subj(`${f3}..${m1}`);
-t.check('o segundo Ctrl+clique abre a comparação e o resumo diz "↑ a · ↓ b" como o git', (await t.text(`${P}[data-testid="cmp-summary"]`)).includes(`↑ ${ahead.length} · ↓ ${behind.length}`), await t.text(`${P}[data-testid="cmp-summary"]`));
+t.check('o segundo Ctrl+clique abre a comparação e o resumo diz "a · b" (com as setas em ícone) como o git', (await t.text(`${P}[data-testid="cmp-summary"]`)).includes(`${ahead.length} · ${behind.length}`), await t.text(`${P}[data-testid="cmp-summary"]`));
+t.check('as setas do resumo são ícones (seta para cima e para baixo) com o significado no nome acessível', (await t.ev(`(() => { const a = ${q('[data-testid="cmp-ahead"]')}, b = ${q('[data-testid="cmp-behind"]')}; return !!a.querySelector('svg[data-icon="arrow-up"]') && !!b.querySelector('svg[data-icon="arrow-down"]') && a.getAttribute('aria-label') === '${ahead.length} a mais no alvo' && b.getAttribute('aria-label') === '${behind.length} a menos no alvo'; })()`)) === true);
 t.check('os commits a mais e a menos são os de `git log a..b` e `b..a`', JSON.stringify(await t.ev(`${qa('[data-testid="cmp-ahead-row"] .cmp__sub')}.map((e) => e.textContent.trim())`)) === JSON.stringify(ahead) && JSON.stringify(await t.ev(`${qa('[data-testid="cmp-behind-row"] .cmp__sub')}.map((e) => e.textContent.trim())`)) === JSON.stringify(behind), { ahead, behind });
 await t.shot('comparar-commits');
 await t.ev(`${q('[data-testid="cmp-ahead-row"]')}.click()`);
@@ -271,7 +272,7 @@ t.check('escolher um arquivo abre o diff dele na aba Diff', ((await t.text(`${P}
 await t.shot('comparar-diff');
 await t.ev(`${q('[data-testid="cmp-swap"]')}.click()`);
 await sleep(1500);
-t.check('"Trocar" inverte os lados: agora o que era a mais é a menos', (await t.text(`${P}[data-testid="cmp-summary"]`)).includes(`↑ ${behind.length} · ↓ ${ahead.length}`));
+t.check('"Trocar" inverte os lados: agora o que era a mais é a menos', (await t.text(`${P}[data-testid="cmp-summary"]`)).includes(`${behind.length} · ${ahead.length}`));
 await t.ev(`(() => { const i = ${q('[data-testid="cmp-target"] input')}; i.focus(); i.value = 'nao-existe-x'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
 await t.ev(`${q('[data-testid="cmp-go"]')}.click()`);
 await t.until(`${q('[data-testid="cmp-error"]')}`, 6000);

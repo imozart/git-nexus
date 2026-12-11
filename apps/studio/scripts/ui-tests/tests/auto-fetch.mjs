@@ -2,7 +2,7 @@
 // (ao voltar o foco para a janela), o indicador ↓N aparece sem ninguém pedir e o tooltip mostra "Última busca". Git de verdade, com remoto local.
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { connect, git, mkRepo, sleep, tmpRoot } from '../lib.mjs';
+import { connect, git, ICON_TEXT, mkRepo, sleep, tmpRoot } from '../lib.mjs';
 
 const OUT = process.argv[2];
 const report = {};
@@ -54,7 +54,7 @@ await t.key('Escape');
 await sleep(200);
 await t.ev(`window.dispatchEvent(new Event('focus'))`);
 await t.until(`document.querySelector('.bp__btn .sync')?.dataset.sync === 'behind'`, 15000);
-t.check('o indicador mostra ↓1 sem ninguém ter clicado em buscar', (await t.ev(`document.querySelector('.bp__btn .sync').textContent.trim()`)) === '↓1');
+t.check('o indicador mostra ↓1 sem ninguém ter clicado em buscar', (await t.ev(`${ICON_TEXT}(document.querySelector('.bp__btn .sync'))`)) === '↓1');
 t.check('o git buscou de verdade: origin/main anda para o commit do remoto', git(repo, 'rev-parse', 'origin/main').trim() === remoteMain);
 t.check('o tooltip mostra a última busca como "agora há pouco"', /Última busca no remoto: agora há pouco/.test(await tip()), await tip());
 t.check('a busca não mexeu na branch local', git(repo, 'rev-parse', 'main').trim() !== remoteMain);

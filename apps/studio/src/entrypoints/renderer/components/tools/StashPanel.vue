@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnDialog, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnDialog, GnIcon, GnTooltip } from '@git-nexus/ui-kit';
 import type { FileEntry, RepositoryMeta, StashApplyPreview, StashEntry, StashFile } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { useWorkspaceStore } from '../../stores/workspace';
@@ -258,7 +258,7 @@ watch(() => ws.versions[props.repo.id], load);
           <label class="chk"><input v-model="form.includeUntracked" type="checkbox" /> {{ t('stash.includeUntracked') }}<GnTooltip :text="t('stash.untrackedTip')" /></label>
           <label class="chk"><input v-model="form.keepIndex" type="checkbox" /> {{ t('stash.keepIndex') }}<GnTooltip :text="t('stash.keepIndexTip')" /></label>
           <button type="button" class="link" @click="showOnly = !showOnly">
-            {{ showOnly ? '▾' : '▸' }} {{ t('stash.onlySome') }}{{ only.size ? ` (${only.size})` : '' }}
+            <GnIcon :name="showOnly ? 'chevron-down' : 'chevron-right'" /> {{ t('stash.onlySome') }}{{ only.size ? ` (${only.size})` : '' }}
           </button>
           <ul v-if="showOnly" class="files files--pick">
             <li v-for="e in changed" :key="e.path">
@@ -286,14 +286,14 @@ watch(() => ws.versions[props.repo.id], load);
             <GnBadge v-if="!s.named" tone="neutral">WIP</GnBadge>
             <GnBadge v-if="ageDays(s) > OLD_DAYS" tone="warn" data-testid="stash-old">{{ t('stash.ageDays', { n: ageDays(s) }) }}<GnTooltip :text="t('stash.oldTip')" /></GnBadge>
           </div>
-          <div class="muted item__meta">{{ s.ref }} · ⎇ {{ s.branch }} · {{ when(s.date) }}</div>
+          <div class="muted item__meta">{{ s.ref }} · <GnIcon name="git-branch" /> {{ s.branch }} · {{ when(s.date) }}</div>
         </li>
       </ul>
     </aside>
 
     <section class="st__right">
       <p v-if="error" class="err">{{ error }}</p>
-      <p v-if="info" class="ok">✔ {{ info }}</p>
+      <p v-if="info" class="ok"><GnIcon name="check" /> {{ info }}</p>
 
       <div v-if="!selected" class="muted placeholder">{{ t('stash.select') }}</div>
       <template v-else>

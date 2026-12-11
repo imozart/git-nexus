@@ -2,7 +2,7 @@
 // Tags do repositório: criar (leve ou anotada), ver, ir para a tag, enviar ao remoto e apagar (local e remota). Nada é forçado: se o remoto já
 // tem uma tag com o mesmo nome em outro commit, o envio é recusado.
 import { computed, onMounted, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnIcon, GnTooltip } from '@git-nexus/ui-kit';
 import type { RemoteTags, RepositoryMeta, TagInfo } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { useWorkspaceStore } from '../../stores/workspace';
@@ -143,7 +143,7 @@ watch(() => ws.versions[props.repo.id], load);
     </form>
 
     <p v-if="error" class="err" role="alert" data-testid="tag-error">{{ error }}</p>
-    <p v-if="done" class="ok" role="status" data-testid="tag-done">✔ {{ done }}</p>
+    <p v-if="done" class="ok" role="status" data-testid="tag-done"><GnIcon name="check" /> {{ done }}</p>
 
     <div class="tg__bar">
       <input v-model="filter" class="tg__filter" :placeholder="t('tags.filter')" :aria-label="t('tags.filter')" />

@@ -2,7 +2,7 @@
 // Submódulos do repositório: estado de cada um (inicializado, desatualizado, com alterações locais, conflito) e as ações de inicializar e atualizar.
 // "Atualizar" leva o submódulo ao commit que o repositório registra e se recusa a mexer no que tem alterações locais ou commits próprios.
 import { computed, onMounted, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnIcon, GnTooltip } from '@git-nexus/ui-kit';
 import type { RepositoryMeta, SubmoduleInfo, SubmoduleState } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { t } from '../../i18n';
@@ -78,7 +78,7 @@ watch(() => props.repo.id, load);
           <div class="sm__meta">
             <span class="sm__url">{{ s.url || t('sub.noUrl') }}</span>
             <span v-if="s.state !== 'uninitialized'" class="sm__sha">{{ s.sha.slice(0, 8) }}<template v-if="s.describe"> ({{ s.describe }})</template></span>
-            <span v-if="s.branch" class="sm__sha">⎇ {{ s.branch }}</span>
+            <span v-if="s.branch" class="sm__sha"><GnIcon name="git-branch" /> {{ s.branch }}</span>
           </div>
         </div>
         <div class="sm__row-btns">

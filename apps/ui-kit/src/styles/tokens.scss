@@ -44,6 +44,8 @@
   /* altura de linha: 28px em listas, 32px em cartões e menus */
   --gn-row: 28px;
   --gn-row-lg: 32px;
+  --gn-icon: 16px;    /* ícone em barras, botões e listas */
+  --gn-icon-lg: 20px; /* ícone em cartões e estados vazios */
   /* escala de texto (#405), toda na JetBrains Mono: hierarquia por tamanho, peso e cor. Classes prontas mais abaixo (.gn-type-*) */
   --gn-fs-title: 22px;   --gn-fw-title: 700;   /* título da tela */
   --gn-fs-section: 14px; --gn-fw-section: 600; /* título de seção e de diálogo */

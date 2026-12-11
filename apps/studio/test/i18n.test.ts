@@ -22,10 +22,10 @@ describe('translate', () => {
   });
 
   it('plural pela regra do idioma', () => {
-    expect(t('pt-BR', 'home.changes', { n: 1 })).toBe('● 1 alteração');
-    expect(t('pt-BR', 'home.changes', { n: 5 })).toBe('● 5 alterações');
-    expect(t('en', 'home.changes', { n: 1 })).toBe('● 1 change');
-    expect(t('en', 'home.changes', { n: 0 })).toBe('● 0 changes');
+    expect(t('pt-BR', 'home.changes', { n: 1 })).toBe('1 alteração');
+    expect(t('pt-BR', 'home.changes', { n: 5 })).toBe('5 alterações');
+    expect(t('en', 'home.changes', { n: 1 })).toBe('1 change');
+    expect(t('en', 'home.changes', { n: 0 })).toBe('0 changes');
     expect(t('en', 'commit.submit', { n: 1 })).toBe('Commit (1 file)');
     expect(t('en', 'commit.submit', { n: 3 })).toBe('Commit (3 files)');
     expect(t('pt-BR', 'repos.found', { n: 2 })).toBe('2 repositórios encontrados.');

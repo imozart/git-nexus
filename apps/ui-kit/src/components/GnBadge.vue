@@ -20,6 +20,7 @@ withDefaults(defineProps<{ tone?: GnBadgeTone; icon?: GnIconName }>(), { tone: '
   --bt: var(--gn-muted);
   display: inline-flex;
   align-items: center;
+  vertical-align: middle; // com ícone no começo, a linha de base do inline-flex seria a borda do svg e a linha do texto cresceria (#407)
   gap: var(--gn-space-1);
   padding: 0 6px;
   border-radius: var(--gn-radius-sm);
