@@ -119,7 +119,7 @@ describe('GnSegmented', () => {
 describe('GnTabs: teclado', () => {
   const tabs = read('components/GnTabs.vue');
   it('só a aba ativa entra na ordem do Tab e as setas, Home, End, Enter e espaço trocam de aba', () => {
-    expect(tabs).toContain(':tabindex="t.id === modelValue ? 0 : -1"');
+    expect(tabs).toContain(':tabindex="t.id === modelValue || (i === 0 && !tabs.some((x) => x.id === modelValue)) ? 0 : -1"'); // sem aba ativa (tela inicial na frente), a primeira entra no Tab
     for (const k of ['ArrowRight', 'ArrowLeft', 'Home', 'End', 'Enter']) expect(tabs, k).toContain(k);
     expect(tabs).toContain('focus-visible');
   });

@@ -69,7 +69,7 @@ const audit = () =>
       kit: kit.length,
       noName: kit.filter((s) => !s.dataset.icon).length,
       stroke: [...new Set(kit.map((s) => s.getAttribute('stroke-width')))],
-      sizes: [...new Set(kit.filter((s) => s.closest('.gn-btn') && !s.closest('.gn-badge')).map((s) => Math.round(s.getBoundingClientRect().width)))],
+      sizes: [...new Set(kit.filter((s) => s.closest('.gn-btn') && !s.closest('.gn-badge') && !s.closest('[data-testid="app-nav"]')).map((s) => Math.round(s.getBoundingClientRect().width)))],
       badgeSizes: [...new Set(kit.filter((s) => s.closest('.gn-badge')).map((s) => Math.round(s.getBoundingClientRect().width)))],
       hidden: kit.every((s) => s.getAttribute('aria-hidden') === 'true'),
       bad,
@@ -81,7 +81,7 @@ for (const theme of ['dark', 'light']) {
   await sleep(300);
   const a = await audit();
   t.check(`[${theme}] tela inicial: todo ícone é do kit, com nome, traço 1,75 e escondido do leitor de tela`, a.kit > 5 && a.noName === 0 && a.stroke.join() === '1.75' && a.hidden, a);
-  t.check(`[${theme}] tela inicial: ícones de 16 px nos botões e 12 px nos selos`, a.sizes.every((w) => w === 16) && a.badgeSizes.every((w) => w === 12), a);
+  t.check(`[${theme}] tela inicial: ícones de 16 px nos botões (a barra da esquerda usa 18 px) e 12 px nos selos`, a.sizes.every((w) => w === 16) && a.badgeSizes.every((w) => w === 12), a);
   t.check(`[${theme}] tela inicial: nenhum símbolo de texto faz papel de ícone`, a.bad.length === 0, a.bad);
 }
 await t.ev(`document.documentElement.dataset.theme = 'dark'`);

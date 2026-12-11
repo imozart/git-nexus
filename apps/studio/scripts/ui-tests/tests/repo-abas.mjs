@@ -44,7 +44,7 @@ for (const n of names) {
   await goHome();
 }
 const afterOpen = await tabs();
-t.check('abrir três repositórios dá três abas de repositório (mais a inicial), não uma por visão', afterOpen.length === 4 && names.every((n) => afterOpen.some((x) => x.startsWith(n))), afterOpen);
+t.check('abrir três repositórios dá três abas de repositório (a tela inicial é o item da barra da esquerda), não uma por visão', afterOpen.length === 3 && names.every((n) => afterOpen.some((x) => x.startsWith(n))), afterOpen);
 
 // A: troca de visão por dentro da aba
 await t.ev(`[...document.querySelectorAll('.gn-tab')].find((x) => /abas-a/.test(x.textContent))?.click()`);
@@ -54,10 +54,10 @@ t.check('começa no Staging, com uma só aba selecionada e só ela na ordem do T
 
 await switchTo('graph');
 await t.until(`document.querySelector('[data-testid="gv-row"]')`, 20000);
-t.check('trocar para o Grafo não cria aba nova (o subtítulo da aba mostra a visão)', (await tabs()).length === 4 && /abas-a\s*Grafo/.test((await tabs()).find((x) => x.startsWith('abas-a')) ?? ''), await tabs());
+t.check('trocar para o Grafo não cria aba nova (o subtítulo da aba mostra a visão)', (await tabs()).length === 3 && /abas-a\s*Grafo/.test((await tabs()).find((x) => x.startsWith('abas-a')) ?? ''), await tabs());
 await switchTo('tools');
 await t.until(`document.querySelector('[role="tablist"][aria-label]')`, 10000);
-t.check('Ferramentas também troca dentro da aba', (await viewOf()) === 'tools' && (await tabs()).length === 4, [await viewOf(), await tabs()]);
+t.check('Ferramentas também troca dentro da aba', (await viewOf()) === 'tools' && (await tabs()).length === 3, [await viewOf(), await tabs()]);
 t.check('Ferramentas idem, e o painel visível é o da visão escolhida', (await viewOf()) === 'tools' && (await t.ev(`document.querySelector('.core__pane:not([style*="display: none"]) [role="tabpanel"]:not([style*="display: none"])')?.id`)) === (await t.ev(`document.querySelector('.core__pane:not([style*="display: none"]) [data-view="tools"]').getAttribute('aria-controls')`)));
 
 // B: estado das visões (o Grafo montado continua montado ao voltar)
@@ -76,7 +76,7 @@ await sleep(400);
 t.check('Ctrl+Alt+1 volta ao Staging, sem abrir aba', (await viewOf()) === 'repo');
 await t.key('2', 3);
 await sleep(400);
-t.check('Ctrl+Alt+2 vai ao Grafo', (await viewOf()) === 'graph' && (await tabs()).length === 4, [await viewOf(), await tabs()]);
+t.check('Ctrl+Alt+2 vai ao Grafo', (await viewOf()) === 'graph' && (await tabs()).length === 3, [await viewOf(), await tabs()]);
 
 // D: paleta
 await t.key('k', 2);
@@ -85,13 +85,13 @@ await t.send('Input.insertText', { text: 'Abrir Ferramentas' });
 await sleep(400);
 await t.key('Enter');
 await sleep(500);
-t.check('o comando "Abrir Ferramentas" da paleta troca a visão da aba atual', (await viewOf()) === 'tools' && (await tabs()).length === 4, [await viewOf(), await tabs()]);
+t.check('o comando "Abrir Ferramentas" da paleta troca a visão da aba atual', (await viewOf()) === 'tools' && (await tabs()).length === 3, [await viewOf(), await tabs()]);
 
 // E: visão lembrada por repositório e fechar a aba fecha o repositório
 t.check('a visão ficou lembrada para o repositório (localStorage)', (await t.ev(`Object.entries(localStorage).some(([k, v]) => k.startsWith('gitnexus.repoView.') && v === 'tools')`)) === true);
 await t.ev(`[...document.querySelectorAll('.gn-tab')].find((x) => /abas-a/.test(x.textContent)).querySelector('.gn-tab__close').click()`);
 await sleep(400);
-t.check('fechar a aba fecha o repositório inteiro (de uma vez, sem sobrar aba de outra visão)', (await tabs()).length === 3 && !(await tabs()).some((x) => x.startsWith('abas-a')));
+t.check('fechar a aba fecha o repositório inteiro (de uma vez, sem sobrar aba de outra visão)', (await tabs()).length === 2 && !(await tabs()).some((x) => x.startsWith('abas-a')));
 await t.ev('location.reload()');
 await t.until(`document.querySelectorAll('li.repo').length >= 3`, 25000);
 await openRepo('abas-a');

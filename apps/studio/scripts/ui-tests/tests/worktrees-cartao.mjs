@@ -55,7 +55,7 @@ await pick('tour-mapa');
 await t.until(`document.querySelector('.rv__btns')`, 20000);
 t.check('escolher uma pasta abre aquela pasta', /tour-mapa/.test(await t.ev(`document.querySelector('.tab--active, [role="tab"][aria-selected="true"]')?.textContent ?? document.body.innerText.slice(0, 200)`)));
 await reload(2).catch(() => undefined);
-await t.ev(`[...document.querySelectorAll('[role="tab"]')].find((x) => /Repositórios/.test(x.textContent))?.click()`);
+await t.ev(`document.querySelector('[data-nav="repos"]').click()`);
 await ready(2);
 
 // --- mostrar e esconder ---

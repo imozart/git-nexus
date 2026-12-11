@@ -56,6 +56,13 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   const hasConflictView = (repoId: string): boolean => !!ops.value[repoId]?.kind || (ops.value[repoId]?.conflicts ?? 0) > 0;
 
   /** Pedido para a aba Ferramentas abrir numa seção (e arquivo) específicos, ex.: "Blame" a partir do menu. */
+  /** Pedido para a tela do repositório mostrar ou esconder o Log do Git (a barra de status pede; a RepoView alterna). */
+  const logRequest = ref<{ repoId: string; n: number } | null>(null);
+  function toggleLog(repo: RepositoryMeta): void {
+    open('repo', repo);
+    logRequest.value = { repoId: repo.id, n: (logRequest.value?.n ?? 0) + 1 };
+  }
+
   const toolsTarget = ref<{ repoId: string; section: string; file?: string; mode?: string; n: number } | null>(null);
 
   /** Pedido para o grafo abrir já com uma busca na história (da janela de pesquisa, do editor ou da paleta); `n` sobe a cada pedido. */
@@ -148,5 +155,5 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     versions.value[repoId] = (versions.value[repoId] ?? 0) + 1;
   }
 
-  return { tabs, activeId, active, activeView, versions, ops, hasConflictView, toolsTarget, historyTarget, compareTarget, graphTarget, bisect, isViewActive, open, openRepo, openTools, openHistory, openCompare, openCommit, setView, close, closeRepo, bump };
+  return { tabs, activeId, active, activeView, versions, ops, hasConflictView, logRequest, toggleLog, toolsTarget, historyTarget, compareTarget, graphTarget, bisect, isViewActive, open, openRepo, openTools, openHistory, openCompare, openCommit, setView, close, closeRepo, bump };
 });

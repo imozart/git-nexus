@@ -69,7 +69,7 @@ await t.until(`[...document.querySelectorAll('[role="tab"], .tab, .core__tabs *'
 t.check('o repositório foi aberto numa aba', !!(await t.ev(`[...document.querySelectorAll('.core__top *')].some((e) => e.children.length === 0 && /projeto-remoto/.test(e.textContent))`)));
 
 // --- novo repositório ---------------------------------------------------------------------------------------
-await t.ev(`document.querySelector('.core__tabs button, .core__tabs [role="tab"]')?.click()`);
+await t.ev(`document.querySelector('[data-nav="repos"]').click()`);
 await t.ev('location.reload()');
 await t.until(`document.querySelector('[data-testid="home-new"]')`, 20000);
 await sleep(500);

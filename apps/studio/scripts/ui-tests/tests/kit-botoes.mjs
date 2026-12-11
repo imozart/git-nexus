@@ -143,7 +143,7 @@ const field = await t.ev(`(() => { const i = document.createElement('input'); do
 t.check('campo: borda clara em repouso e vermelha com aria-invalid', field.rest === (await token('--gn-border')) && field.bad === (await token('--gn-danger')), field);
 
 // --- chips (filtros) na tela inicial -------------------------------------------------------------------------------------------------
-await t.ev(`document.querySelector('.core__tabs [role=tab]').click()`);
+await t.ev(`document.querySelector('[data-nav="repos"]').click()`);
 await t.until(`document.querySelector('.conn__chips')`, 10000);
 const chip = `document.querySelector('.conn__chips [data-filter="pending"]')`;
 t.check('filtros da tela inicial são chips (GnChip), não botões do kit', (await t.ev(`[...document.querySelectorAll('.conn__chips [data-filter]')].every((c) => c.classList.contains('gn-chip') && !c.classList.contains('gn-btn'))`)) === true);

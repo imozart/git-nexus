@@ -102,8 +102,8 @@ for (let w = 1400; w >= 700; w -= 20) await t.send('Emulation.setDeviceMetricsOv
 await sleep(600);
 const drag = await t.ev('({ loop: window.__loop, bands: window.__bands })');
 t.check('36 larguras seguidas: nenhum laço de redimensionamento e só as trocas de faixa mexem na tela', drag.loop === 0 && drag.bands > 0 && drag.bands <= 12, drag);
-// barra do Grafo
-await width(1500);
+// barra do Grafo (a 1600 px: a barra da esquerda, #408, tira 56 px do conteúdo)
+await width(1600);
 await t.ev(`${q('[data-view="graph"]')}.click()`);
 await t.until(q('[data-testid="gv-row"]'), 15000);
 await sleep(500);
