@@ -76,9 +76,7 @@ const styleBlock = (text: string) => (text.indexOf('<style') < 0 ? '' : text.sli
 /** As declarações logo depois de cada `{` (até a próxima chave): cada regra, sem as aninhadas. */
 const handBadges = (text: string): string[] => [...styleBlock(text).matchAll(/([^{}\n]*)\{(?=([^{}]*))/g)].filter((m) => PILL.test(m[2]!) && TINY_TEXT.test(m[2]!)).map((m) => m[1]!.trim());
 /** Exceções com motivo. A lista só encolhe. */
-const HAND_BADGES: Record<string, { rules: string[]; why: string }> = {
-  'views/GraphView.vue': { rules: ['.chip'], why: 'rótulos de ref no grafo: a FORMA diz o tipo (cheio, tracejado, etiqueta); o grafo é refeito na #413' },
-};
+const HAND_BADGES: Record<string, { rules: string[]; why: string }> = {};
 
 describe('selos vêm do ui-kit (GnBadge, GnStatusLetter, GnChip)', () => {
   it('nenhuma tela desenha um selo próprio no CSS (canto de pílula com letra miúda)', () => {

@@ -140,7 +140,7 @@ t.check('aplicar o favorito "Semana" refaz o filtro de 7 dias', (await sameP(sub
 // 7. teclado: Esc fecha o popover e devolve o foco ao botão
 await t.key('Escape');
 await sleep(250);
-t.check('Esc fecha o popover e o foco volta ao botão "Filtrar o grafo"', !(await t.ev(`getComputedStyle(${Q('[data-testid="gf-pop"]')}).display !== 'none'`)) && (await t.ev(`document.activeElement === ${Q('[data-testid="gf-btn"]')}`)));
+t.check('Esc fecha o popover e o foco volta ao botão "Filtros"', !(await t.ev(`getComputedStyle(${Q('[data-testid="gf-pop"]')}).display !== 'none'`)) && (await t.ev(`document.activeElement === ${Q('[data-testid="gf-btn"]')}`)));
 await t.shot('grafo-filtros-chips');
 
 // 8. o filtro fica lembrado ao reabrir o repositório

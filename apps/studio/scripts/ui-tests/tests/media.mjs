@@ -2140,6 +2140,83 @@ scenes.alteracoes = async () => {
   await frame('alteracoes', 3); // o formulário preenchido: tipo, escopo, título com o contador
 };
 
+// ---------- histórico no estilo novo (#413): grafo leve, detalhe do commit, a barra "Exibir" e a comparação com os commits marcados ----------
+scenes.historico = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  await t.ev(`Object.keys(localStorage).filter((k) => /^gitnexus\.(graph|repoView)/.test(k)).forEach((k) => localStorage.removeItem(k))`);
+  const remote = join(DEMO, 'api-pedidos-remoto.git');
+  await openDemo('api-pedidos', () => {
+    rmSync(remote, { recursive: true, force: true });
+    const r = mkRepo(DEMO, 'api-pedidos', { files: { 'README.md': '# api-pedidos\n' } });
+    git(DEMO, 'init', '-q', '--bare', '-b', 'main', remote);
+    git(r, 'remote', 'add', 'origin', remote);
+    let n = 0;
+    const POVO = { Ana: 'Ana Nunes', Bruno: 'Bruno Lima', Carla: 'Carla Dias', Davi: 'Davi Rocha', Elisa: 'Elisa Prado' };
+    const as = (who, hours, ...a) => {
+      const d = new Date(Date.now() - hours * 3_600_000).toISOString();
+      const nome = POVO[who];
+      const env = { ...process.env, GIT_AUTHOR_NAME: nome, GIT_AUTHOR_EMAIL: `${who.toLowerCase()}@exemplo.dev`, GIT_COMMITTER_NAME: nome, GIT_COMMITTER_EMAIL: `${who.toLowerCase()}@exemplo.dev`, GIT_AUTHOR_DATE: d, GIT_COMMITTER_DATE: d };
+      spawnSync('git', a, { cwd: r, env });
+    };
+    const commit = (who, hours, msg, file = `src/f${++n}.ts`) => {
+      mkdirSync(join(r, file, '..'), { recursive: true });
+      writeFileSync(join(r, file), `export const v${n} = ${n};\n`);
+      git(r, 'add', '-A');
+      as(who, hours, 'commit', '-qm', msg);
+    };
+    commit('Ana', 150, 'feat(pedidos): status em tempo real');
+    commit('Davi', 120, 'ci: cache do pnpm', '.github/ci.yml');
+    git(r, 'checkout', '-qb', 'feat/score-v2');
+    commit('Ana', 74, 'feat(antifraude): score v2', 'src/antifraude/score.ts');
+    git(r, 'checkout', '-q', 'main');
+    commit('Bruno', 98, 'fix: timeout do gateway', 'src/gateway.ts');
+    commit('Elisa', 72, 'docs: guia de contribuição do time', 'CONTRIBUTING.md');
+    commit('Davi', 50, 'chore(deps): atualiza vue 3.6', 'package.json');
+    git(r, 'tag', 'v2.1.0');
+    git(r, 'checkout', '-qb', 'feat/extrato');
+    commit('Carla', 49, 'refactor(extrato): separa o serviço', 'src/extrato/servico.ts');
+    commit('Carla', 30, 'feat(extrato): exporta CSV', 'src/extrato/exportar-csv.ts');
+    git(r, 'checkout', '-q', 'main');
+    as('Carla', 26, 'merge', '--no-ff', '-q', '-m', 'Merge da PR #40: novo extrato', 'feat/extrato');
+    git(r, 'branch', '-q', '-D', 'feat/extrato');
+    git(r, 'push', '-q', '-u', 'origin', 'main');
+    git(r, 'checkout', '-qb', 'fix/arredondamento');
+    commit('Bruno', 2, 'fix(checkout): arredonda centavos do Pix', 'src/checkout/pix.ts');
+    git(r, 'checkout', '-q', 'main');
+    git(r, 'checkout', '-qb', 'feat/relatorio-vendas');
+    commit('Ana', 0.7, 'test: casos do filtro vazio', 'test/relatorios/filtro.test.ts');
+    commit('Ana', 0.1, 'feat(relatorios): filtro por região', 'src/relatorios/filtro.ts');
+    return r;
+  });
+  const P = '.core__pane:not([style*="display: none"]) ';
+  await t.ev(`document.querySelector(${lit(P + '[data-view="graph"]')}).click()`);
+  await t.until(`document.querySelectorAll(${lit(P + '[data-testid="gv-row"]')}).length >= 10`, 15000);
+  await sleep(900);
+  await t.ev(`[...document.querySelectorAll(${lit(P + '[data-testid="gv-row"]')})].find((r) => r.querySelector('.row__subject')?.textContent.trim() === 'Merge da PR #40: novo extrato')?.click()`);
+  await t.until(`document.querySelector(${lit(P + '[data-testid="cf-list"]')})`, 8000).catch(() => undefined);
+  await sleep(900);
+  await frame('historico', 1); // a lista com o grafo e o detalhe do merge ao lado
+  if (await t.ev(`!!document.querySelector(${lit(P + '[data-testid="gv-display"]')})`)) {
+    await t.ev(`document.querySelector(${lit(P + '[data-testid="gv-display"]')}).click()`);
+    await sleep(400);
+    await frame('historico', 2); // "Exibir": detalhe, densidade e colunas
+    await t.key('Escape');
+    await sleep(200);
+  }
+  await t.ev(`document.querySelector(${lit(P + '[data-testid="gv-compare"]')}).click()`);
+  await t.until(`document.querySelector(${lit(P + '[data-testid="cmp-base"] input')})`, 8000);
+  for (const [id, v] of [['cmp-base', 'main'], ['cmp-target', 'feat/relatorio-vendas']]) await t.ev(`(() => { const i = document.querySelector(${lit(P + `[data-testid="${id}"] input`)}); i.focus(); i.value = ${lit(v)}; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await sleep(300);
+  await t.ev(`document.querySelector(${lit(P + '[data-testid="cmp-go"]')})?.click()`);
+  await t.until(`document.querySelector(${lit(P + '[data-testid="cmp-summary"]')})`, 15000);
+  await t.key('Escape'); // fecha a lista do campo, se ficou aberta
+  await sleep(1200); // o campo, ao perder o foco, refaz a comparação: escolher depois dela
+  await t.ev(`document.querySelector(${lit(P + '[data-testid="cmp-pick"]')})?.click()`);
+  await t.ev(`document.querySelector(${lit(P + '[data-testid="cmp-ahead-row"]')})?.click()`);
+  await sleep(1000);
+  await frame('historico', 3); // a comparação: resumo, commits marcados para o cherry-pick e o detalhe
+};
+
 for (const [name, run] of Object.entries(scenes)) {
   if (ONLY && ONLY !== name) continue;
   await setWindow();
