@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, triggerRef, watch } from 'vue';
-import { GnBadge, GnButton, GnDialog, GnIcon, GnIconButton, GnSegmented, GnSkeleton, GnTooltip, rowsThatFit } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnDialog, GnIcon, GnIconButton, GnSkeleton, GnTooltip, rowsThatFit } from '@git-nexus/ui-kit';
 import { createGraphBuilder, filterBreaksGraph, parseFixupSubject, wantsCommitGraph, type HistoryFilter, type CommitInfo, type FileAtRevision, type GraphRow, type HistoryHit, type HistoryQuery, type RepoSummary, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { asksBefore } from '../prefs';
@@ -10,7 +10,7 @@ import { GRAPH_LIMITS } from '../width-core';
 import { dateLocale, t, type MessageKey } from '../i18n';
 import { KIND_KEY, KIND_TONE, kindNumbers, rangerFor } from '../history-search-core';
 import {
-  COLUMN_DEFAULT, COLUMN_IDS, COLUMN_MAX, COLUMN_MIN, LANE_COLORS, ROW_HEIGHT,
+  COLUMN_DEFAULT, COLUMN_IDS, COLUMN_MAX, COLUMN_MIN, GRAPH_STROKE, LANE_COLORS, ROW_HEIGHT,
   abbreviateChips, avatarOf, clampWidth, commitState, fitColumns, gridTemplate, laneMetrics, nearEnd, parseColumnPrefs, parseDensity, parseRefs, scrollToRow, visibleRange,
   type ColumnId, type ColumnPrefs, type Density, type RefChip,
 } from '../graph-core';
@@ -25,6 +25,7 @@ import ConfirmDialog from '../components/ConfirmDialog.vue';
 import ConflictForecast from '../components/ConflictForecast.vue';
 import CodeEditor from '../components/CodeEditor.vue';
 import ContextMenu, { type MenuItem } from '../components/ContextMenu.vue';
+import GraphDisplay from '../components/GraphDisplay.vue';
 import GraphFilters from '../components/GraphFilters.vue';
 import HistorySearch from '../components/HistorySearch.vue';
 import SyncIndicator from '../components/SyncIndicator.vue';
@@ -170,8 +171,6 @@ const mainW = ref(1000);
 const visible = computed(() => fitColumns(colPrefs.value, graphW.value, mainW.value));
 const grid = computed(() => gridTemplate(colPrefs.value, graphW.value, visible.value));
 const COL_LABEL: Record<ColumnId, MessageKey> = { author: 'gv.col.author', date: 'gv.col.date', hash: 'gv.col.hash' };
-const DENSITY_LABEL: Record<Density, MessageKey> = { compact: 'gv.density.compact', comfortable: 'gv.density.comfortable' };
-const densityOptions = computed(() => (['compact', 'comfortable'] as Density[]).map((d) => ({ value: d, label: t(DENSITY_LABEL[d]) })));
 const laneColor = (lane: number): string => LANE_COLORS[theme.value][lane % LANE_COLORS[theme.value].length]!;
 const lx = (lane: number): number => lane * metrics.value.colW + metrics.value.colW / 2 + 2;
 /** Curva suave entre dois pontos de lanes (cruzamentos sem quina). */
@@ -308,6 +307,9 @@ function onListKey(e: KeyboardEvent): void {
 
 // --- o que cada linha mostra ---------------------------------------------------------------------------------------------------------------------------------------------
 const chipsOf = (c: CommitInfo) => abbreviateChips(parseRefs(c.refs, remotes.value));
+/** Tom e ícone de cada tipo de referência (#413): HEAD e branch local em azul, remota em verde-azulado com a nuvem, tag em âmbar com a etiqueta. */
+const CHIP_TONE = { head: 'accent', local: 'accent', remote: 'teal', tag: 'warn' } as const;
+const CHIP_ICON = { head: 'git-branch', local: 'git-branch', remote: 'cloud', tag: 'tag' } as const;
 const hiddenText = (hidden: RefChip[]): string => hidden.map((x) => x.full).join('\n');
 const isHeadRow = (c: CommitInfo): boolean => c.refs.some((r) => r === 'HEAD' || r.startsWith('HEAD -> '));
 // Os formatadores de data, um por idioma: `toLocaleString` com opções cria um `Intl.DateTimeFormat` a cada chamada, e a lista formata duas datas por
@@ -337,10 +339,6 @@ const avatarStyle = (c: CommitInfo) => ({ background: `hsl(${avatarOf(c.author, 
 const SPLIT_KEY = `gitnexus.graphSplit.${props.repo.id}`;
 const split = ref<SplitPrefs>(parseSplit(localStorage.getItem(SPLIT_KEY)));
 watch(split, (p) => localStorage.setItem(SPLIT_KEY, JSON.stringify(p)), { deep: true });
-const splitOptions = computed(() => [
-  { value: 'side', label: t('gv.split.side') },
-  { value: 'bottom', label: t('gv.split.bottom') },
-]);
 const detailStyle = computed(() => (split.value.orient === 'side' ? { width: split.value.size + 'px' } : { height: split.value.size + 'px' }));
 let sepFrom: { pos: number; size: number } | null = null;
 const sepPos = (e: PointerEvent): number => (split.value.orient === 'side' ? e.clientX : e.clientY);
@@ -588,14 +586,15 @@ async function onMenu(id: string): Promise<void> {
   else if (id === 'revert') askCommitOp('revert', c.hash, c.subject);
   else if (id === 'bisect') ws.openTools(props.repo, 'bisect', c.hash); // este commit é o ruim (#303)
 }
+function toggleColumn(col: ColumnId): void {
+  const hidden = colPrefs.value.hidden;
+  colPrefs.value.hidden = hidden.includes(col) ? hidden.filter((x) => x !== col) : [...hidden, col];
+}
+const resetColumns = (): void => void (colPrefs.value = parseColumnPrefs(null));
 function onColMenu(id: string): void {
   colMenu.value = null;
-  if (id === 'reset') colPrefs.value = parseColumnPrefs(null);
-  else if (id.startsWith('col:')) {
-    const col = id.slice(4) as ColumnId;
-    const hidden = colPrefs.value.hidden;
-    colPrefs.value.hidden = hidden.includes(col) ? hidden.filter((x) => x !== col) : [...hidden, col];
-  }
+  if (id === 'reset') resetColumns();
+  else if (id.startsWith('col:')) toggleColumn(id.slice(4) as ColumnId);
 }
 
 // --- criar branch aqui ---------------------------------------------------------------------------------------------------------------------------------------------------
@@ -624,20 +623,29 @@ async function createBranchHere(): Promise<void> {
 
 <template>
   <div class="gv">
-    <header ref="headEl" class="gv__head" :data-band="headBand">
-      <!-- o nome do repositório está no cabeçalho comum (#411): a barra começa pelo contador -->
-      <span class="muted" :style="waiting && !hits ? { visibility: 'hidden' } : undefined" data-testid="gv-count">{{ hits ? t('gv.results', { n: hits.length }) : counts ? t('gv.commitsOf', { n: counts.count, total: counts.total }) : t('gv.commitsAll', { n: commits.length }) }}{{ !hits && !counts && hasMore ? '+' : '' }}<span v-if="!hits && !counts" class="gv__scope"> {{ t('gv.allBranches') }}</span></span>
-      <GraphFilters v-model="filter" :repo-path="repo.path" :repo-id="repo.id" />
-      <Transition name="gn-list"><span v-if="note" class="gv__note" role="status">{{ note }}</span></Transition>
-      <span class="spacer" />
-      <GnButton size="sm" data-testid="gv-compare" @click="compare = { base: 'HEAD', target: selected?.shortHash ?? '' }">{{ t('cmp.open') }}<GnTooltip :text="t('cmp.openTip')" /></GnButton>
-      <GnSegmented :model-value="split.orient" :options="splitOptions" :aria-label="t('gv.split')" data-testid="gv-split" @update:model-value="split = withOrient(split, $event as 'side' | 'bottom')" />
-      <GnButton size="sm" :aria-pressed="split.open" data-testid="gv-detail-toggle" @click="split.open = !split.open">{{ split.open ? t('gv.detailHide') : t('gv.detailShow') }}</GnButton>
-      <GnSegmented v-model="density" :options="densityOptions" :aria-label="t('gv.density')" :title="t('gv.density')" data-testid="gv-density" />
-      <GnButton size="sm" :disabled="loading" :aria-label="t('rv.refresh')" @click="load"><GnIcon name="refresh" /><span class="gv__lbl">{{ t('rv.refresh') }}</span><GnTooltip v-if="headBand !== 'wide'" :text="t('rv.refresh')" /></GnButton>
-      <GnButton size="sm" tone="accent" :aria-label="t('gv.backToStaging')" @click="ws.open('repo', repo)"><GnIcon name="left" /><span class="gv__lbl">{{ t('gv.backToStaging') }}</span><GnTooltip v-if="headBand !== 'wide'" :text="t('gv.backToStaging')" /></GnButton>
-    </header>
-    <HistorySearch v-model:hits="hits" v-model:active="active" v-model:running="searching" :repo="repo" :target="target" :selected="selectedHash" @select="(h: string) => (selectedHash = h)" @consumed="ws.historyTarget = null" />
+    <!-- uma barra só (#413): a busca na história, os filtros ativos como chips, Filtros, Comparar e "Exibir ▾" (detalhe, densidade, colunas, atualizar) -->
+    <div ref="headEl" class="gv__head" :data-band="headBand">
+      <HistorySearch v-model:hits="hits" v-model:active="active" v-model:running="searching" :repo="repo" :target="target" :selected="selectedHash" @select="(h: string) => (selectedHash = h)" @consumed="ws.historyTarget = null">
+        <template #after>
+          <Transition name="gn-list"><span v-if="note" class="gv__note" role="status">{{ note }}</span></Transition>
+          <span class="muted gv__count" :style="waiting && !hits ? { visibility: 'hidden' } : undefined" data-testid="gv-count">{{ hits ? t('gv.results', { n: hits.length }) : counts ? t('gv.commitsOf', { n: counts.count, total: counts.total }) : t('gv.commitsAll', { n: commits.length }) }}{{ !hits && !counts && hasMore ? '+' : '' }}<span v-if="!hits && !counts" class="gv__scope"> {{ t('gv.allBranches') }}</span></span>
+          <GraphFilters v-model="filter" :repo-path="repo.path" :repo-id="repo.id" />
+          <GnButton size="sm" :aria-label="headBand === 'wide' ? undefined : t('cmp.open')" data-testid="gv-compare" @click="compare = { base: 'HEAD', target: selected?.shortHash ?? '' }"><GnIcon name="compare" /><span class="gv__lbl">{{ t('cmp.open') }}</span><GnTooltip :text="t('cmp.openTip')" /></GnButton>
+          <GraphDisplay
+            :orient="split.orient"
+            v-model:detail="split.open"
+            v-model:density="density"
+            :hidden="colPrefs.hidden"
+            :loading="loading"
+            :compact="headBand !== 'wide'"
+            @update:orient="split = withOrient(split, $event)"
+            @column="toggleColumn"
+            @reset-columns="resetColumns"
+            @refresh="load()"
+          />
+        </template>
+      </HistorySearch>
+    </div>
     <p v-if="error" class="err">{{ error }}</p>
     <p v-else-if="hits && !hits.length && !searching" class="muted empty" data-testid="gv-nomatch">{{ t('gv.noMatch') }}</p>
     <p v-else-if="!commits.length && !loading && !hits" class="muted empty">{{ t('gv.noCommits') }}</p>
@@ -719,7 +727,7 @@ async function createBranchHere(): Promise<void> {
               >
                 <span class="row__g">
                   <svg v-if="!hits && rows[range.start + k]" class="row__graph" :width="graphW" :height="rowH" aria-hidden="true">
-                    <g fill="none" :stroke-width="c.hash === selectedHash ? 3 : 2">
+                    <g fill="none" :stroke-width="c.hash === selectedHash ? GRAPH_STROKE.lineOn : GRAPH_STROKE.line">
                       <path v-for="lane in rows[range.start + k]!.through" :key="'t' + lane" :d="`M${lx(lane)} 0L${lx(lane)} ${rowH}`" :stroke="laneColor(lane)" />
                       <path v-for="(s, j) in rows[range.start + k]!.incoming" :key="'i' + j" :d="curve(lx(s.from), 0, lx(s.to), rowH / 2)" :stroke="laneColor(s.from)" />
                       <path v-for="(s, j) in rows[range.start + k]!.outgoing" :key="'o' + j" :d="curve(lx(s.from), rowH / 2, lx(s.to), rowH)" :stroke="laneColor(s.to)" />
@@ -727,13 +735,13 @@ async function createBranchHere(): Promise<void> {
                     <!-- o merge é um anel (dois pais), o commit comum é um disco cheio; o selecionado cresce -->
                     <circle
                       v-if="commitState(c).merge"
-                      :cx="lx(rows[range.start + k]!.lane)" :cy="rowH / 2" :r="c.hash === selectedHash ? 6.5 : 5"
-                      fill="var(--gn-surface)" :stroke="laneColor(rows[range.start + k]!.lane)" stroke-width="2.2"
+                      :cx="lx(rows[range.start + k]!.lane)" :cy="rowH / 2" :r="c.hash === selectedHash ? GRAPH_STROKE.ringOn : GRAPH_STROKE.ring"
+                      fill="var(--gn-surface)" :stroke="laneColor(rows[range.start + k]!.lane)" :stroke-width="GRAPH_STROKE.ringW"
                     />
                     <circle
                       v-else
-                      :cx="lx(rows[range.start + k]!.lane)" :cy="rowH / 2" :r="c.hash === selectedHash ? 6 : 4.5"
-                      :fill="laneColor(rows[range.start + k]!.lane)" stroke="var(--gn-surface)" stroke-width="1.5"
+                      :cx="lx(rows[range.start + k]!.lane)" :cy="rowH / 2" :r="c.hash === selectedHash ? GRAPH_STROKE.dotOn : GRAPH_STROKE.dot"
+                      :fill="laneColor(rows[range.start + k]!.lane)"
                     />
                   </svg>
                 </span>
@@ -741,15 +749,13 @@ async function createBranchHere(): Promise<void> {
                   <GnBadge v-if="hitOf(c) && showKind(hitOf(c)!)" :tone="KIND_TONE[hitOf(c)!.kind]" class="row__kind" data-testid="gv-kind" :data-kind="hitOf(c)!.kind">
                     {{ kindText(hitOf(c)!) }}<GnTooltip :text="t(KIND_TIP[hitOf(c)!.kind])" />
                   </GnBadge>
-                  <span v-for="chip in chipsOf(c).shown" :key="chip.kind + chip.label" class="chip" :class="`chip--${chip.kind}`" :data-chip="chip.kind">
-                    <GnIcon v-if="chip.kind === 'tag'" name="tag" class="chip__ic" />
-                    <GnIcon v-else-if="chip.kind === 'local'" class="chip__ic" name="git-branch" />
-                    <span v-else-if="chip.kind === 'head'" class="chip__head">HEAD</span>
-                    {{ chip.label }}<GnTooltip :text="chip.full" />
-                  </span>
-                  <span v-if="chipsOf(c).hidden.length" class="chip chip--more" data-testid="gv-chip-more">+{{ chipsOf(c).hidden.length }}<GnTooltip :text="hiddenText(chipsOf(c).hidden)" /></span>
+                  <!-- selos de referência (#413): tingidos e sem borda; o tipo se lê pelo texto e pelo ícone (HEAD, branch, nuvem do remoto, etiqueta da tag), nunca só pela cor -->
+                  <GnBadge v-for="chip in chipsOf(c).shown" :key="chip.kind + chip.label" class="chip" :tone="CHIP_TONE[chip.kind]" :icon="CHIP_ICON[chip.kind]" :data-chip="chip.kind">
+                    <span v-if="chip.kind === 'head'" class="chip__head">HEAD</span><span class="chip__name">{{ chip.label }}</span><GnTooltip :text="chip.full" />
+                  </GnBadge>
+                  <GnBadge v-if="chipsOf(c).hidden.length" class="chip" data-testid="gv-chip-more">+{{ chipsOf(c).hidden.length }}<GnTooltip :text="hiddenText(chipsOf(c).hidden)" /></GnBadge>
                   <SyncIndicator v-if="isHeadRow(c) && summary && !hits" :sync="summary" hide-no-upstream />
-                  <GnBadge v-if="commitState(c).merge" tone="merge" class="row__merge">merge<GnTooltip :text="stateText(c)" /></GnBadge>
+                  <GnBadge v-if="commitState(c).merge" icon="git-merge" class="row__merge">merge<GnTooltip :text="stateText(c)" /></GnBadge>
                   <GnBadge v-if="fixupTargets.get(c.hash)" tone="accent" data-testid="gv-fixup">{{ fixupTargets.get(c.hash)!.target ? t('fixup.badge', { kind: fixupTargets.get(c.hash)!.kind, hash: fixupTargets.get(c.hash)!.target }) : `${fixupTargets.get(c.hash)!.kind}!` }}<GnTooltip :text="t('fixup.badgeTip')" /></GnBadge>
                   <span class="row__subject">{{ c.subject }}</span>
                 </span>
@@ -792,6 +798,7 @@ async function createBranchHere(): Promise<void> {
         class="gv__detail"
         :style="detailStyle"
         :repo="repo"
+        :remotes="remotes"
         :commit="selected ?? null"
         :hit="selectedHit ?? null"
         :active="active"
@@ -803,6 +810,7 @@ async function createBranchHere(): Promise<void> {
         @revert="selected && askCommitOp('revert', selected.hash, selected.subject)"
         @rebase="selected && ws.openTools(repo, 'rebase', selected.hash)"
         @tag="selected && ws.openTools(repo, 'tags', selected.hash)"
+        @branch="selected && (branchAsk = { commit: selected, name: '', error: '', busy: false })"
         @file-at="(p: string) => openFileAt(p)"
         @file-history="(p: string) => ws.openTools(repo, 'file', p, 'history')"
         @blame="(p: string) => ws.openTools(repo, 'file', p, 'blame')"
@@ -853,12 +861,12 @@ async function createBranchHere(): Promise<void> {
 <style scoped lang="scss">
 .gv {
   display: flex; flex-direction: column; height: 100%;
-  // a barra quebra por item (nunca no meio de um texto); compacta: os dois últimos botões ficam só com o ícone
-  &__head { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 14px; border-bottom: 1px solid var(--gn-border); white-space: nowrap; }
+  // a barra (#413): o campo cede e os botões ficam; fora da faixa larga Comparar e Exibir ficam só com o ícone e o contador some
+  &__head { white-space: nowrap; }
   &__head:not([data-band='wide']) &__lbl { display: none; }
-  &__head[data-band='narrow'] { gap: 6px; }
-  // "· todas as branches" só na faixa larga: a 1280 px, com a barra lateral do repositório aberta (#411), a barra continua numa linha
   &__head:not([data-band='wide']) &__scope { display: none; }
+  &__head[data-band='narrow'] &__count { display: none; }
+  &__count { font-size: 11.5px; }
   &__note { font-size: 11px; color: var(--gn-success); }
   &__body { flex: 1; min-height: 0; display: flex; &--bottom { flex-direction: column; } }
   &__main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
@@ -868,7 +876,8 @@ async function createBranchHere(): Promise<void> {
   &__colmenu { position: absolute; right: 2px; top: 0; }
   // a divisória redimensiona: fica no limite esquerdo da coluna (arrastar para a esquerda alarga) e acende no foco e ao passar o mouse
   &__grip { position: absolute; left: -7px; top: 0; bottom: 0; width: 10px; cursor: col-resize; touch-action: none; &::after { content: ''; position: absolute; left: 4px; top: 5px; bottom: 5px; width: 2px; border-radius: 1px; background: var(--gn-border); } &:hover::after, &:focus-visible::after { background: var(--gn-accent); } &:focus-visible { outline: none; } }
-  &__list { flex: 1; overflow: auto; min-width: 0; outline: none; &:focus-visible { box-shadow: inset 0 0 0 2px var(--gn-accent); } }
+  // sem anel azul em volta da tabela (#413): com o foco, a linha escolhida ganha a barra azul à esquerda; sem linha escolhida, o anel volta (o foco nunca some)
+  &__list { flex: 1; overflow: auto; min-width: 0; outline: none; &:focus-visible .row--on { box-shadow: inset 2px 0 0 var(--gn-accent); } &:focus-visible:not(:has(.row--on)) { box-shadow: inset 0 0 0 2px var(--gn-accent); } }
   &__spacer { position: relative; }
   &__win { position: absolute; left: 0; right: 0; top: 0; will-change: transform; }
   &__rb { margin-top: 10px; }
@@ -905,7 +914,7 @@ async function createBranchHere(): Promise<void> {
 .row {
   display: grid; align-items: center; column-gap: 8px; padding-right: 12px; cursor: pointer; box-sizing: border-box;
   &:hover { background: var(--gn-surface-2); }
-  &--on { background: color-mix(in srgb, var(--gn-accent) 20%, transparent); box-shadow: inset 3px 0 0 var(--gn-accent); }
+  &--on { background: color-mix(in srgb, var(--gn-accent) 14%, transparent); }
   &--head .row__subject { font-weight: 600; }
   &--mark { outline: 2px dashed var(--gn-accent); outline-offset: -2px; }
   &__g { display: block; overflow: hidden; height: 100%; }
@@ -921,17 +930,10 @@ async function createBranchHere(): Promise<void> {
   &__st { width: 12px; height: 12px; flex-shrink: 0; &--local { color: var(--gn-warn); } }
 }
 .avatar { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 18px; height: 18px; border-radius: 50%; font-size: 9px; font-weight: 700; color: var(--gn-on-accent); }
-// chips: o tipo se lê pela FORMA e por um sinal em texto, nunca só pela cor (cheio = local, tracejado = remoto, etiqueta = tag, HEAD em destaque forte)
-.chip {
-  display: inline-flex; align-items: center; gap: 3px; flex-shrink: 0; max-width: 180px; padding: 0 6px; font-size: 11px; line-height: 17px; border-radius: 999px; border: 1px solid var(--gn-border); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-  &__ic { width: 11px; height: 11px; font-size: 10px; }
-  &__head { font-size: 9px; font-weight: 800; letter-spacing: 0.04em; padding-right: 3px; border-right: 1px solid color-mix(in srgb, var(--gn-on-accent) 50%, transparent); margin-right: 1px; }
-  &--head { background: var(--gn-accent-solid); border-color: var(--gn-accent-solid); color: var(--gn-on-accent); font-weight: 600; }
-  &--local { background: color-mix(in srgb, var(--gn-accent) 18%, transparent); border-color: var(--gn-accent); color: var(--gn-text); }
-  &--remote { background: transparent; border-style: dashed; border-color: var(--gn-muted); color: var(--gn-muted); }
-  &--tag { background: color-mix(in srgb, var(--gn-warn) 16%, transparent); border-color: var(--gn-warn); color: var(--gn-text); }
-  &--more { background: var(--gn-surface-2); color: var(--gn-muted); }
-}
+// selos de referência: GnBadge; o "HEAD" vem em letra de rótulo antes do nome da branch
+.chip { flex-shrink: 0; max-width: 200px; overflow: hidden; }
+.chip__name { overflow: hidden; text-overflow: ellipsis; }
+.chip__head { font-weight: 700; letter-spacing: 0.04em; margin-right: 2px; }
 dl { display: grid; grid-template-columns: 60px 1fr; gap: 6px 10px; margin: 0; }
 dt { color: var(--gn-muted); }
 dd { margin: 0; word-break: break-all; }

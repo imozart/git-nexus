@@ -131,7 +131,10 @@ t.check('escolher o arquivo mostra o diff com a mudança', (await t.text(`${P}[d
 await pick('f2: binário e docs');
 await t.until(`${q('[data-testid="cd-body"]')}`, 6000);
 t.check('o corpo da mensagem longo vem recolhido e "Mostrar a mensagem inteira" o abre', !(await t.text(`${P}[data-testid="cd-body"]`)).includes('quinta linha') && (await t.ev(`${q('[data-testid="cd-body-toggle"]')}.click(), true`)) && (await sleep(200), (await t.text(`${P}[data-testid="cd-body"]`)).includes('quinta linha')));
-await t.ev(`${q('[data-testid="cd-refs-btn"]')}.click()`);
+// "Onde está este commit?" mora no "···" da barra de ações do detalhe (#413)
+await t.ev(`${q('[data-testid="cd-more"]')}.click()`);
+await t.until(`[...document.querySelectorAll('[role="menuitem"]')].some((b) => b.textContent.trim() === 'Onde está este commit?')`, 4000);
+await t.ev(`[...document.querySelectorAll('[role="menuitem"]')].find((b) => b.textContent.trim() === 'Onde está este commit?').click()`);
 await t.until(`${q('[data-testid="cd-refs"]')}`, 6000);
 t.check('"Onde está este commit?" lista os branches que o contêm (conferido no git)', (await t.text(`${P}[data-testid="cd-refs"]`)).includes('feat') && git(R, 'branch', '--contains', 'HEAD^2').includes('feat'));
 await t.ev(`${q('[data-testid="cd-parent"]')}.click()`);
@@ -251,8 +254,11 @@ await t.until(`${q('[data-testid="cmp"]')}`, 6000);
 await t.until(`${q('[data-testid="cmp-summary"]')}`, 15000);
 const ahead = subj(`${m1}..${f3}`);
 const behind = subj(`${f3}..${m1}`);
-t.check('o segundo Ctrl+clique abre a comparação e o resumo diz "a · b" (com as setas em ícone) como o git', (await t.text(`${P}[data-testid="cmp-summary"]`)).includes(`${ahead.length} · ${behind.length}`), await t.text(`${P}[data-testid="cmp-summary"]`));
-t.check('as setas do resumo são ícones (seta para cima e para baixo) com o significado no nome acessível', (await t.ev(`(() => { const a = ${q('[data-testid="cmp-ahead"]')}, b = ${q('[data-testid="cmp-behind"]')}; return !!a.querySelector('svg[data-icon="arrow-up"]') && !!b.querySelector('svg[data-icon="arrow-down"]') && a.getAttribute('aria-label') === '${ahead.length} a mais no alvo' && b.getAttribute('aria-label') === '${behind.length} a menos no alvo'; })()`)) === true);
+/** O resumo em selos (#413): "N commits a mais" e "N commits a menos". */
+const sumNums = () => t.ev(`[${q('[data-testid="cmp-ahead"]')}, ${q('[data-testid="cmp-behind"]')}].map((e) => parseInt(e.textContent.trim(), 10))`);
+t.check('o segundo Ctrl+clique abre a comparação e o resumo diz quantos a mais e a menos, como o git', JSON.stringify(await sumNums()) === JSON.stringify([ahead.length, behind.length]), await t.text(`${P}[data-testid="cmp-summary"]`));
+t.check('os selos do resumo têm a seta em ícone e o significado em texto ("N commits a mais", "N commits a menos")', (await t.ev(`(() => { const a = ${q('[data-testid="cmp-ahead"]')}, b = ${q('[data-testid="cmp-behind"]')}; return !!a.querySelector('svg[data-icon="arrow-up"]') && !!b.querySelector('svg[data-icon="arrow-down"]') && /a mais$/.test(a.textContent.trim()) && /a menos$/.test(b.textContent.trim()); })()`)) === true);
+t.check('o resumo traz os arquivos e a previsão de conflito ao trazer o alvo para a base', /\d+ arquivos?/.test(await t.text(`${P}[data-testid="cmp-files"]`)) && (await t.until(`/conflito/.test(${q('[data-testid="cmp-forecast"]')}?.textContent ?? '') && !/Prevendo/.test(${q('[data-testid="cmp-forecast"]')}.textContent)`, 15000).then(() => true, () => false)));
 t.check('os commits a mais e a menos são os de `git log a..b` e `b..a`', JSON.stringify(await t.ev(`${qa('[data-testid="cmp-ahead-row"] .cmp__sub')}.map((e) => e.textContent.trim())`)) === JSON.stringify(ahead) && JSON.stringify(await t.ev(`${qa('[data-testid="cmp-behind-row"] .cmp__sub')}.map((e) => e.textContent.trim())`)) === JSON.stringify(behind), { ahead, behind });
 await t.shot('comparar-commits');
 await t.ev(`${q('[data-testid="cmp-ahead-row"]')}.click()`);
@@ -272,7 +278,7 @@ t.check('escolher um arquivo abre o diff dele na aba Diff', ((await t.text(`${P}
 await t.shot('comparar-diff');
 await t.ev(`${q('[data-testid="cmp-swap"]')}.click()`);
 await sleep(1500);
-t.check('"Trocar" inverte os lados: agora o que era a mais é a menos', (await t.text(`${P}[data-testid="cmp-summary"]`)).includes(`${behind.length} · ${ahead.length}`));
+t.check('"Trocar" inverte os lados: agora o que era a mais é a menos', JSON.stringify(await sumNums()) === JSON.stringify([behind.length, ahead.length]));
 await t.ev(`(() => { const i = ${q('[data-testid="cmp-target"] input')}; i.focus(); i.value = 'nao-existe-x'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
 await t.ev(`${q('[data-testid="cmp-go"]')}.click()`);
 await t.until(`${q('[data-testid="cmp-error"]')}`, 6000);
