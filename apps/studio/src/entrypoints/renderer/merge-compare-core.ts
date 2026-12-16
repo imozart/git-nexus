@@ -2,8 +2,9 @@
 // fim de linha das versões e o que a visão "lado a lado" precisa saber.
 import type { CharRange, MergeModel, MergeSide } from '@git-nexus/git-core/pure';
 
-/** Largura mínima (px) da área do resolvedor para a visão lado a lado: abaixo disso as três colunas ficariam apertadas e a visão padrão assume. */
-export const MIN_SIDE_BY_SIDE = 980;
+/** Largura mínima (px) da área do resolvedor para a visão de três colunas: abaixo disso as colunas ficariam apertadas e a visão em cartões assume. 900 cabe
+ * numa janela de 1320 px com a lista de arquivos aberta (#414). */
+export const MIN_SIDE_BY_SIDE = 900;
 
 /** Altura de uma linha de código (px): os conectores do lado a lado são desenhados com ela. */
 export const LINE_PX = 19;

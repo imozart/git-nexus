@@ -10,6 +10,7 @@ const report = {};
 process.on('exit', () => console.log(JSON.stringify(report, null, 2)));
 const t = await connect(OUT, report);
 await t.ev(`localStorage.setItem('gitnexus.locale', 'pt-BR')`);
+await t.ev(`localStorage.setItem('gitnexus.mergeView.sideBySide', '0')`); // estes testes são da visão em cartões; a de três colunas (padrão desde a #414) tem o conflitos-tres-colunas.mjs
 await t.ev(`localStorage.setItem('gitnexus.autoFetch', '0')`);
 await t.ev(`localStorage.setItem('gitnexus.newConflictResolver', '1')`);
 
@@ -66,8 +67,8 @@ const rrState = () => q(`return document.querySelector('[data-testid="mr-rerere"
 const reload = async () => {
   // o botão fica desabilitado enquanto uma leitura está em andamento: espera liberar e clica de novo até a tela mostrar o arquivo
   for (let i = 0; i < 4; i++) {
-    await t.until(`[...document.querySelectorAll('.mv__headbtns button')].find((b) => /Recarregar/.test(b.textContent) && !b.disabled)`, 20000);
-    await t.ev(`[...document.querySelectorAll('.mv__headbtns button')].find((b) => /Recarregar/.test(b.textContent))?.click()`);
+    await t.until(`document.querySelector('[data-testid="mv-refresh"]:not(:disabled)')`, 20000);
+    await t.ev(`document.querySelector('[data-testid="mv-refresh"]')?.click()`);
     if (await t.until(`document.querySelector('[data-testid="mr-rerere"]')`, 8000).then(() => true).catch(() => false)) break;
   }
   await sleep(500);

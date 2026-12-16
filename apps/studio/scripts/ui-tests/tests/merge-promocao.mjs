@@ -13,6 +13,7 @@ await t.ev(`localStorage.setItem('gitnexus.locale', 'pt-BR')`);
 await t.ev(`localStorage.setItem('gitnexus.autoFetch', '0')`);
 // ninguém escolheu nada: é o caso da migração que vira a tela nova
 for (const k of ['newConflictResolver', 'oldResolverLog', 'oldResolverAsked', 'mergeView.sideBySide', 'mergeView.ignoreSpace', 'mergeView.invisibles']) await t.ev(`localStorage.removeItem('gitnexus.${k}')`);
+await t.ev(`localStorage.setItem('gitnexus.mergeView.sideBySide', '0')`); // estes testes são da visão em cartões; a de três colunas (padrão desde a #414) tem o conflitos-tres-colunas.mjs
 
 const FILE = 'rotas.js';
 const BASE = ['export const rotas = [', "  '/inicio',", '];', ''].join('\n');

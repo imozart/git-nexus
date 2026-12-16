@@ -143,6 +143,8 @@ function plainHtml(side: 'mine' | 'theirs', n: number): string {
   return (mergeShowInvisibles.value ? showInvisibles(base, model.value[side].eols[n] ?? '') : base) || '&nbsp;';
 }
 const COLS = ['mine', 'result', 'theirs'] as const;
+/** O nome de cada coluna na visão de três colunas (#414): Nosso | Resultado | Deles. */
+const COL_NAME = { mine: 'mr.colMine', result: 'mr.colResult', theirs: 'mr.colTheirs' } as const satisfies Record<(typeof COLS)[number], MessageKey>;
 const connH = (idx: number) => {
   const seg = model.value.segments[idx]!;
   return Math.max(seg.mine.end - seg.mine.start, seg.theirs.end - seg.theirs.start, layout.value[idx]!.lines.length, 1) * LINE_PX;
@@ -644,6 +646,41 @@ function runBulk(action: BulkAction): void {
   asking.value = null;
 }
 
+// ---------------------------------------------------------------- "Mais" de cada trecho na visão de três colunas (as ações principais ficam embaixo das colunas)
+
+const trechoMenu = ref<{ x: number; y: number; idx: number } | null>(null);
+function openTrecho(ev: MouseEvent, idx: number): void {
+  activeIdx.value = idx;
+  const r = (ev.currentTarget as HTMLElement).getBoundingClientRect();
+  trechoMenu.value = { x: r.left, y: r.bottom + 4, idx };
+}
+const trechoItems = computed<MenuItem[]>(() => {
+  const idx = trechoMenu.value?.idx;
+  const decided = idx !== undefined && stateOf(idx) !== 'pending';
+  return [
+    { id: 'mine', label: `${t('mr.menu.mine')} (${sc('mine')})` },
+    { id: 'theirs', label: `${t('mr.menu.theirs')} (${sc('theirs')})` },
+    { id: 'both', label: `${t('mr.bothMineFirst')} (${sc('both')})` },
+    { id: 'bothTheirs', label: t('mr.bothTheirsFirst') },
+    { id: 'swap', label: t('mr.swapOrder'), disabled: !decided },
+    { id: 'none', label: `${t('mr.menu.none')} (${sc('none')})` },
+    { id: 'sep', separator: true },
+    { id: 'edit', label: `${t('mr.edit')} (${sc('edit')})` },
+    { id: 'reopen', label: t('mr.reopen'), disabled: !decided },
+  ];
+});
+function onTrecho(id: string): void {
+  const idx = trechoMenu.value?.idx;
+  trechoMenu.value = null;
+  if (idx === undefined) return;
+  if (id === 'mine' || id === 'theirs' || id === 'none') preset(idx, id);
+  else if (id === 'both') preset(idx, 'both');
+  else if (id === 'bothTheirs') preset(idx, 'both', true);
+  else if (id === 'swap') swapOrder(idx);
+  else if (id === 'edit') startEdit(idx);
+  else if (id === 'reopen') setPicks(idx, undefined);
+}
+
 const askingMixed = ref(false);
 /** "Marcar como resolvido": com fim de linha misto no resultado, pergunta antes (o aviso diz como uniformizar). */
 function onResolve(): void {
@@ -673,10 +710,13 @@ const SHORTCUTS = {
   next: 'F7',
   prev: 'Shift+F7',
   nextPending: 'Alt+ArrowDown',
+  prevPending: 'Alt+ArrowUp',
   mine: 'Alt+1',
   theirs: 'Alt+2',
   both: 'Alt+3',
   none: 'Alt+0',
+  edit: 'Alt+E',
+  resolve: 'Alt+Enter',
   undo: 'Mod+Z',
   redo: 'Mod+Y',
 } as const;
@@ -689,11 +729,19 @@ const typing = () => {
   return !!el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && (el as HTMLInputElement).type === 'text'));
 };
 const current = () => activeIdx.value ?? pendingOf(model.value, choices.value)[0] ?? model.value.conflicts[0] ?? null;
-function chooseCurrent(p: ConflictPreset): void {
+/** Decide o conflito atual e segue para o próximo pendente. `reversed`: "os dois" com o lado deles primeiro (o botão da coluna Deles). */
+function chooseCurrent(p: ConflictPreset, reversed = false): void {
   const idx = current();
   if (idx === null) return;
-  preset(idx, p);
+  preset(idx, p, reversed);
   if (p !== 'none') step(1, true);
+}
+/** "Editar à mão" do conflito atual (atalho e rodapé da coluna do resultado). */
+function editCurrent(): void {
+  const idx = current();
+  if (idx === null) return;
+  activeIdx.value = idx;
+  startEdit(idx);
 }
 
 function mrCommands(): Command[] {
@@ -704,10 +752,13 @@ function mrCommands(): Command[] {
     { id: 'mr.next', title: t('mr.cmd.next'), group, shortcut: SHORTCUTS.next, keywords: k, when, run: () => step(1) },
     { id: 'mr.prev', title: t('mr.cmd.prev'), group, shortcut: SHORTCUTS.prev, keywords: k, when, run: () => step(-1) },
     { id: 'mr.nextPending', title: t('mr.cmd.nextPending'), group, shortcut: SHORTCUTS.nextPending, keywords: k, when, run: () => step(1, true) },
+    { id: 'mr.prevPending', title: t('mr.cmd.prevPending'), group, shortcut: SHORTCUTS.prevPending, keywords: k, when, run: () => step(-1, true) },
     { id: 'mr.mine', title: t('mr.cmd.mine'), group, shortcut: SHORTCUTS.mine, keywords: k, when, run: () => chooseCurrent('mine') },
     { id: 'mr.theirs', title: t('mr.cmd.theirs'), group, shortcut: SHORTCUTS.theirs, keywords: k, when, run: () => chooseCurrent('theirs') },
     { id: 'mr.both', title: t('mr.cmd.both'), group, shortcut: SHORTCUTS.both, keywords: k, when, run: () => chooseCurrent('both') },
     { id: 'mr.none', title: t('mr.cmd.none'), group, shortcut: SHORTCUTS.none, keywords: k, when, run: () => chooseCurrent('none') },
+    { id: 'mr.edit', title: t('mr.cmd.edit'), group, shortcut: SHORTCUTS.edit, keywords: k, when: () => when() && !typing(), run: editCurrent },
+    { id: 'mr.resolve', title: t('mr.cmd.resolve'), group, shortcut: SHORTCUTS.resolve, keywords: k, when: () => when() && pendingCount.value === 0 && !props.busy, run: onResolve },
     { id: 'mr.undo', title: t('mr.cmd.undo'), group, shortcut: SHORTCUTS.undo, keywords: k, when: () => isActiveTab() && !typing() && history.value.past.length > 0, run: undo },
     { id: 'mr.redo', title: t('mr.cmd.redo'), group, shortcut: SHORTCUTS.redo, keywords: k, when: () => isActiveTab() && !typing() && history.value.future.length > 0, run: redo },
     { id: 'mr.bulkMine', title: t('mr.cmd.bulkMine'), group, keywords: k, when: () => when() && pendingCount.value > 0, run: () => (asking.value = 'pendingMine') },
@@ -724,10 +775,13 @@ const HELP: Array<[keyof typeof SHORTCUTS, MessageKey]> = [
   ['next', 'mr.cmd.next'],
   ['prev', 'mr.cmd.prev'],
   ['nextPending', 'mr.cmd.nextPending'],
+  ['prevPending', 'mr.cmd.prevPending'],
   ['mine', 'mr.cmd.mine'],
   ['theirs', 'mr.cmd.theirs'],
   ['both', 'mr.cmd.both'],
   ['none', 'mr.cmd.none'],
+  ['edit', 'mr.cmd.edit'],
+  ['resolve', 'mr.cmd.resolve'],
   ['undo', 'mr.cmd.undo'],
   ['redo', 'mr.cmd.redo'],
 ];
@@ -783,7 +837,7 @@ const explain = computed(() => {
 <template>
   <div ref="root" class="mr" data-testid="merge-resolver" :data-view="split ? 'split' : 'stacked'">
     <div class="mr__top">
-      <div class="mr__sides" data-testid="mr-explain">
+      <div v-if="!split" class="mr__sides" data-testid="mr-explain">
         <GnBadge tone="accent" class="mr__chip"><b>M</b>{{ t('mr.mine') }}<template v-if="labels.mine"> · {{ labels.mine }}</template></GnBadge>
         <GnBadge tone="merge" class="mr__chip"><b>O</b>{{ t('mr.theirs') }}<template v-if="labels.theirs"> · {{ labels.theirs }}</template></GnBadge>
         <span class="mr__explain">{{ explain }}</span>
@@ -813,32 +867,49 @@ const explain = computed(() => {
           </ul>
         </template>
       </section>
+      <!-- o arquivo: caminho, posição entre os trechos e o mesclador externo -->
       <div class="mr__bar">
+        <span class="mr__file" data-testid="mr-file"><GnIcon name="file" /><strong>{{ block.filePath }}</strong></span>
+        <span class="mr__progress" data-testid="mr-progress">{{ t('mr.position', { k: position || '–', n: model.conflicts.length }) }} · {{ t('mr.resolvedOf', { done: resolved }) }}</span>
         <GnIconButton icon="up" :label="t('mr.prev')" :title="`${t('mr.prev')} (${sc('prev')})`" :disabled="!model.conflicts.length" data-testid="mr-prev" @click="step(-1)" />
         <GnIconButton icon="down" :label="t('mr.next')" :title="`${t('mr.next')} (${sc('next')})`" :disabled="!model.conflicts.length" data-testid="mr-next" @click="step(1)" />
-        <span class="mr__progress" data-testid="mr-progress">{{ t('mr.position', { k: position || '–', n: model.conflicts.length }) }} · {{ t('mr.resolvedOf', { done: resolved }) }}</span>
+        <span class="mr__view" role="group" :aria-label="t('mr.viewLabel')" data-testid="mr-view">
+          <GnChip :model-value="mergeSideBySide" :tip="t('mr.viewSplitTip')" data-testid="mr-view-split" @update:model-value="toggleSplit">{{ t('mr.viewSplit') }}</GnChip>
+        <GnChip :model-value="mergeIgnoreSpace" :tip="t('mr.ignoreSpaceTip')" data-testid="mr-ignore-space" @update:model-value="toggleIgnoreSpace">{{ t('mr.ignoreSpace') }}</GnChip>
+        <GnChip :model-value="mergeShowInvisibles" :tip="t('mr.invisiblesTip')" data-testid="mr-invisibles" @update:model-value="toggleInvisibles">{{ t('mr.invisibles') }}</GnChip>
+        </span>
+        <span class="mr__spacer" />
+        <!-- "Abrir no mesclador externo" (quem usa o resolvedor passa a barra do mesclador aqui) -->
+        <slot name="tools" />
+      </div>
+      <!-- as ferramentas: andar, desfazer, em massa, como ver, e gravar -->
+      <div class="mr__bar mr__bar--tools">
         <GnButton size="sm" variant="ghost" :disabled="pendingCount === 0" data-testid="mr-next-pending" @click="step(1, true)">
           {{ t('mr.nextPending') }}<GnTooltip :text="`${t('mr.cmd.nextPending')} (${sc('nextPending')})`" />
         </GnButton>
-        <span class="mr__spacer" />
         <GnButton size="sm" variant="ghost" :disabled="!history.past.length" data-testid="mr-undo" @click="undo">{{ t('mr.undo') }}<GnTooltip :text="`${t('mr.undo')} (${sc('undo')})`" /></GnButton>
         <GnButton size="sm" variant="ghost" :disabled="!history.future.length" data-testid="mr-redo" @click="redo">{{ t('mr.redo') }}<GnTooltip :text="`${t('mr.redo')} (${sc('redo')})`" /></GnButton>
         <GnButton size="sm" :disabled="!model.conflicts.length && !model.changes.length" aria-haspopup="menu" data-testid="mr-bulk" @click="openBulk">{{ t('mr.bulk') }}</GnButton>
         <GnButton size="sm" variant="ghost" tone="warn" data-testid="mr-reset" @click="resetFile">{{ t('mr.reset') }}</GnButton>
+        <span class="mr__spacer" />
         <GnButton variant="primary" tone="success" data-testid="mr-resolve" :disabled="pendingCount > 0 || busy" @click="onResolve">
-          {{ pendingCount ? t('mr.missing', { n: pendingCount }) : t('mr.markResolved') }}
+          {{ pendingCount ? t('mr.missing', { n: pendingCount }) : t('mr.markResolved') }}<GnTooltip :text="`${t('mr.markResolved')} (${sc('resolve')})`" />
         </GnButton>
-      </div>
-      <div class="mr__view" data-testid="mr-view">
-        <GnChip :model-value="mergeSideBySide" :tip="t('mr.viewSplitTip')" data-testid="mr-view-split" @update:model-value="toggleSplit">{{ t('mr.viewSplit') }}</GnChip>
-        <GnChip :model-value="mergeIgnoreSpace" :tip="t('mr.ignoreSpaceTip')" data-testid="mr-ignore-space" @update:model-value="toggleIgnoreSpace">{{ t('mr.ignoreSpace') }}</GnChip>
-        <GnChip :model-value="mergeShowInvisibles" :tip="t('mr.invisiblesTip')" data-testid="mr-invisibles" @update:model-value="toggleInvisibles">{{ t('mr.invisibles') }}</GnChip>
       </div>
       <p v-if="splitNarrow" class="mr__notice" role="status" data-testid="mr-split-narrow">{{ t('mr.viewSplitNarrow') }}</p>
       <div v-if="eol.differs || mixedEol" class="mr__eol" data-testid="mr-eol">
         <span v-if="eol.differs">{{ t('mr.eolDiffers', { mine: eol.mine || 'LF', theirs: eol.theirs || 'LF' }) }}</span>
         <GnSegmented :model-value="choices.eol" :options="eolOptions" :aria-label="t('mr.eolLabel')" data-testid="mr-eol-choice" @update:model-value="setEol($event)" />
         <strong v-if="mixedEol" class="mr__eol-warn" role="status" data-testid="mr-eol-mixed">{{ t('mr.eolMixed') }}</strong>
+      </div>
+    </div>
+
+    <!-- três colunas: o nome de cada uma fica fixo em cima (a cor não é a única pista) -->
+    <div v-if="split" class="mr__cols" role="group" :aria-label="t('mr.colsLabel')" data-testid="mr-cols">
+      <div v-for="c in COLS" :key="c" class="mc" :class="`mc--${c}`" :data-col="c" data-testid="mr-col-head">
+        <span class="mc__dot" aria-hidden="true" />
+        <strong class="mc__name">{{ t(COL_NAME[c]) }}</strong>
+        <span class="mc__ref">{{ c === 'result' ? t('mr.colResultHint') : labels[c] }}</span>
       </div>
     </div>
 
@@ -888,14 +959,8 @@ const explain = computed(() => {
                 <GnBadge v-if="suggestionOf(idx)" tone="success" data-testid="mr-simple" :data-kind="suggestionOf(idx)!.kind">{{ t('mr.suggestTag') }}: {{ reasonText(suggestionOf(idx)!) }}</GnBadge>
                   <span class="mr__spacer" />
                   <GnButton v-if="suggestionOf(idx)" size="sm" variant="primary" data-testid="mr-suggest" @click="applySuggestion(idx)">{{ t('mr.suggest') }}<GnTooltip :text="suggestionTip(suggestionOf(idx)!)" /></GnButton>
-                  <GnButton size="sm" data-testid="mr-use-mine" @click="preset(idx, 'mine')">{{ t('mr.useMine') }}</GnButton>
-                  <GnButton size="sm" data-testid="mr-use-theirs" @click="preset(idx, 'theirs')">{{ t('mr.useTheirs') }}</GnButton>
-                  <GnButton size="sm" data-testid="mr-use-both" @click="preset(idx, 'both', swapped.has(idx))">{{ t('mr.useBoth') }}</GnButton>
-                  <GnButton size="sm" data-testid="mr-swap" @click="swapOrder(idx)">{{ t('mr.swapOrder') }}</GnButton>
                   <MergeBlankToggles v-if="canBlank(idx)" :blanks="blanksAt(idx)" :can-between="canBetween(idx)" :conflict="conflictNo(idx)" @toggle="(k) => toggleBlank(idx, k)" />
-                  <GnButton size="sm" data-testid="mr-use-none" @click="preset(idx, 'none')">{{ t('mr.useNone') }}</GnButton>
-                  <GnButton size="sm" data-testid="mr-edit" @click="startEdit(idx)">{{ t('mr.edit') }}</GnButton>
-                  <GnButton v-if="stateOf(idx) !== 'pending'" size="sm" variant="ghost" tone="warn" data-testid="mr-reopen" @click="setPicks(idx, undefined)">{{ t('mr.reopen') }}</GnButton>
+                  <GnButton size="sm" variant="ghost" aria-haspopup="menu" :aria-label="t('mr.moreFor', { i: conflictNo(idx) })" data-testid="mr-sp-more" @click.stop="openTrecho($event, idx)"><GnIcon name="more" />{{ t('mr.more') }}</GnButton>
                 </header>
                 <div v-if="seg.kind === 'conflict' && (lineHistory[historyKey(idx, 'mine')] || lineHistory[historyKey(idx, 'theirs')])" class="sp__hist">
                   <p v-for="side in (['mine', 'theirs'] as const)" v-show="lineHistory[historyKey(idx, side)]" :key="side" class="card__muted" data-testid="mr-history-result" :data-side="side" :data-state="lineHistory[historyKey(idx, side)]?.state">
@@ -923,8 +988,7 @@ const explain = computed(() => {
                   <div v-if="col !== 'result'" class="sp__col" :class="[`sp__col--${col}`, { 'sp__col--changed': seg.kind !== 'stable' && (seg.kind === 'conflict' || seg.kind === 'same' || seg.kind === col) }]" :data-col="col">
                     <div v-if="seg.kind === 'conflict'" class="sp__label">
                       <b class="side__sym" :class="`side__sym--${col}`">{{ col === 'mine' ? 'M' : 'O' }}</b>
-                      <strong>{{ col === 'mine' ? t('mr.mine') : t('mr.theirs') }}</strong>
-                      <span v-if="labels[col]" class="card__muted">{{ labels[col] }}</span>
+                      <strong>{{ t(COL_NAME[col]) }}</strong>
                       <span class="mr__spacer" />
                       <GnButton v-if="repoPath && seg[col].end > seg[col].start" size="sm" variant="ghost" data-testid="mr-history" :data-side="col" @click="showHistory(idx, col)">{{ t('mr.history') }}<GnTooltip :text="t('mr.historyTip')" /></GnButton>
                     </div>
@@ -1128,6 +1192,23 @@ const explain = computed(() => {
       </div>
     </div>
 
+    <!-- ações do trecho atual, embaixo de cada coluna -->
+    <div v-if="split" class="mr__cols mr__cols--foot" role="toolbar" :aria-label="t('mr.footLabel', { i: position || 1, n: model.conflicts.length })" data-testid="mr-col-foot">
+      <div class="mc mc--mine" data-col="mine">
+        <GnButton size="sm" :disabled="!model.conflicts.length" data-testid="mr-foot-mine" @click="chooseCurrent('mine')"><GnIcon name="check" />{{ t('mr.useThisSide') }}<GnTooltip :text="`${t('mr.cmd.mine')} (${sc('mine')})`" /></GnButton>
+        <GnButton size="sm" variant="ghost" :disabled="!model.conflicts.length" data-testid="mr-foot-both-mine" @click="chooseCurrent('both')"><GnIcon name="git-merge" />{{ t('mr.useBothSides') }}<GnTooltip :text="`${t('mr.bothMineFirst')} (${sc('both')})`" /></GnButton>
+      </div>
+      <div class="mc mc--result" data-col="result">
+        <GnBadge :tone="pendingCount ? 'warn' : 'success'" data-testid="mr-foot-progress"><GnIcon :name="pendingCount ? 'alert' : 'success'" />{{ t('mr.footProgress', { done: resolved, n: model.conflicts.length }) }}</GnBadge>
+        <span class="mr__spacer" />
+        <GnButton size="sm" variant="ghost" :disabled="!model.conflicts.length" data-testid="mr-foot-edit" @click="editCurrent"><GnIcon name="pencil" />{{ t('mr.edit') }}<GnTooltip :text="`${t('mr.cmd.edit')} (${sc('edit')})`" /></GnButton>
+      </div>
+      <div class="mc mc--theirs" data-col="theirs">
+        <GnButton size="sm" :disabled="!model.conflicts.length" data-testid="mr-foot-theirs" @click="chooseCurrent('theirs')"><GnIcon name="check" />{{ t('mr.useThisSide') }}<GnTooltip :text="`${t('mr.cmd.theirs')} (${sc('theirs')})`" /></GnButton>
+        <GnButton size="sm" variant="ghost" :disabled="!model.conflicts.length" data-testid="mr-foot-both-theirs" @click="chooseCurrent('both', true)"><GnIcon name="git-merge" />{{ t('mr.useBothSides') }}<GnTooltip :text="t('mr.bothTheirsFirst')" /></GnButton>
+      </div>
+    </div>
+
     <div class="mr__legend" data-testid="mr-legend" :aria-label="t('mr.legend')">
       <span class="lg lg--mine"><b>M</b>{{ t('mr.legendMine') }}</span>
       <span class="lg lg--theirs"><b>O</b>{{ t('mr.legendTheirs') }}</span>
@@ -1144,6 +1225,7 @@ const explain = computed(() => {
     <div class="mr__sr" aria-live="polite" data-testid="mr-live">{{ live }}</div>
 
     <ContextMenu v-if="menu" :x="menu.x" :y="menu.y" :items="bulkItems" @select="onBulk" @close="menu = null" />
+    <ContextMenu v-if="trechoMenu" focus-first :x="trechoMenu.x" :y="trechoMenu.y" :items="trechoItems" @select="onTrecho" @close="trechoMenu = null" />
     <ConfirmDialog
       v-if="askingSimple"
       :title="t('mr.simpleTitle')"
@@ -1174,14 +1256,24 @@ const explain = computed(() => {
 <style scoped lang="scss">
 .mr {
   position: relative; display: flex; flex-direction: column; height: 100%; min-height: 0;
+  // as cores das três colunas (#414): nosso azul, resultado verde, deles roxo; o nome de cada coluna vai junto, a cor nunca é a única pista
+  --mr-mine: var(--gn-accent); --mr-result: var(--gn-success); --mr-theirs: var(--gn-merge);
+  &__file { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 40%; margin-right: 4px; strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; } }
+  // a linha dos nomes e a das ações seguem a grade das colunas do lado a lado (margem de 8 px; à direita, a barra de rolagem e a régua)
+  &__cols {
+    display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 26px; padding: 0 33px 0 8px; flex: none;
+    border-bottom: 1px solid var(--gn-border); background: var(--gn-surface);
+  }
+  &__cols--foot { border-bottom: 0; border-top: 1px solid var(--gn-border); }
   &__top { border-bottom: 1px solid var(--gn-border); background: var(--gn-surface); }
   &__sides { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 8px 12px 0; }
   &__chip b { font-weight: 700; }
   &__explain { color: var(--gn-muted); font-size: 12px; }
   &__notice { margin: 6px 12px 0; padding: 4px 10px; border-radius: var(--gn-radius); font-size: 12px; background: color-mix(in srgb, var(--gn-accent) 12%, transparent); color: var(--gn-text); }
   &__notice--stale { background: color-mix(in srgb, var(--gn-warn) 16%, transparent); }
-  &__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 12px; }
-  &__view { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 0 12px 8px; }
+  &__bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 6px 12px; }
+  &__bar--tools { padding-top: 0; }
+  &__view { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-left: 6px; padding-left: 10px; border-left: 1px solid var(--gn-border); }
   &__eol { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 0 12px 8px; font-size: 12px; color: var(--gn-muted); }
   &__eol-warn { color: var(--gn-warn); font-weight: 600; }
   &__progress { font-weight: 600; margin: 0 4px; }
@@ -1281,6 +1373,17 @@ const explain = computed(() => {
 }
 .side__hist { margin: 0; padding: 0 12px 4px; }
 
+.mc {
+  display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 34px; padding: 4px 4px; font-size: 12px;
+  &__dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--mc); }
+  &__name { font-weight: 600; }
+  &__ref { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--gn-muted); font-size: 11px; }
+  :deep(.gn-btn), :deep(.gn-badge) { white-space: nowrap; }
+  &--mine { --mc: var(--mr-mine); }
+  &--result { --mc: var(--mr-result); }
+  &--theirs { --mc: var(--mr-theirs); }
+}
+
 // lado a lado: uma linha de grade por trecho (as três colunas rolam juntas, e cada coluna tem a altura do maior lado)
 .sp {
   display: grid; grid-template-columns: minmax(0, 1fr) 26px minmax(0, 1fr) 26px minmax(0, 1fr); margin: 0 8px; align-items: start;
@@ -1294,8 +1397,13 @@ const explain = computed(() => {
   &__hist { grid-column: 1 / -1; padding: 4px 12px; border-bottom: 1px solid var(--gn-border); p { margin: 0; } }
   &__col { min-width: 0; font-family: var(--gn-mono); font-size: 12.5px; }
   &__label { display: flex; align-items: center; gap: 8px; height: 26px; padding: 0 8px; font-family: var(--gn-font-ui); font-size: 11px; border-bottom: 1px solid var(--gn-border); }
-  &__col--mine.sp__col--changed { background: color-mix(in srgb, var(--gn-accent) 6%, transparent); }
-  &__col--theirs.sp__col--changed { background: color-mix(in srgb, var(--gn-renamed) 6%, transparent); }
+  &__col--mine.sp__col--changed { background: color-mix(in srgb, var(--mr-mine) 7%, transparent); }
+  &__col--theirs.sp__col--changed { background: color-mix(in srgb, var(--mr-theirs) 7%, transparent); }
+  // o trecho em conflito leva uma faixa na lateral de cada coluna, na cor dela
+  &--conflict &__col--mine { box-shadow: inset 3px 0 0 var(--mr-mine); }
+  &--conflict &__col--theirs { box-shadow: inset 3px 0 0 var(--mr-theirs); }
+  &--conflict &__col--result { box-shadow: inset 3px 0 0 var(--mr-result); }
+  &--done &__col--result { background: color-mix(in srgb, var(--mr-result) 8%, transparent); }
   &__conn { align-self: start; display: block; path { fill: var(--gn-muted); opacity: 0.12; } }
   &__conn--label { margin-top: 26px; }
   &__conn--pending path { fill: var(--gn-danger); opacity: 0.2; }
@@ -1306,9 +1414,11 @@ const explain = computed(() => {
   &__fold { display: block; width: calc(100% - 16px); margin: 2px 8px; border: 1px dashed var(--gn-border); color: var(--gn-muted); }
 }
 .sp__col .pl { grid-template-columns: 26px 38px minmax(0, 1fr); }
-.sp__col--theirs .pl--on { background: color-mix(in srgb, var(--gn-renamed) 9%, transparent); }
-.sp__col--mine .pl--on { background: color-mix(in srgb, var(--gn-accent) 9%, transparent); }
-.sp__col--theirs .pl input { accent-color: var(--gn-renamed); }
+.sp__col--theirs .pl--on { background: color-mix(in srgb, var(--mr-theirs) 12%, transparent); }
+.sp__col--mine .pl--on { background: color-mix(in srgb, var(--mr-mine) 12%, transparent); }
+.sp__col--theirs .pl input { accent-color: var(--mr-theirs); }
+.sp__col--mine .side__sym--mine { color: var(--mr-mine); background: color-mix(in srgb, var(--mr-mine) 18%, transparent); }
+.sp__col--theirs .side__sym--theirs { color: var(--mr-theirs); background: color-mix(in srgb, var(--mr-theirs) 18%, transparent); }
 .spl { display: grid; grid-template-columns: 38px minmax(0, 1fr); line-height: 19px; min-height: 19px; white-space: pre; }
 .sp .card__edit { padding: 6px 8px; border-bottom: 0; }
 .sp .note { margin: 2px 8px; }
