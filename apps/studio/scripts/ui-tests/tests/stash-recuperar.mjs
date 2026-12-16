@@ -51,7 +51,7 @@ const pick = async (name) => {
   await t.ev(`[...document.querySelectorAll(${lit(P + '.st .item')})].find((e) => e.querySelector('.item__name').textContent.trim() === ${lit(name)}).click()`);
   await sleep(500);
 };
-const btn = (label) => `[...document.querySelectorAll(${lit(P + '.st__actions button')})].find((b) => b.textContent.trim().startsWith(${lit(label)}))`;
+const btn = (label) => `[...document.querySelectorAll(${lit(P + '.st__actions button')})].find((b) => (b.textContent.trim() || b.getAttribute('aria-label') || '').startsWith(${lit(label)}))`;
 const dialogBtn = (label) => `[...document.querySelectorAll('.dlg__btns button')].find((b) => b.textContent.trim() === ${lit(label)})`;
 
 t.check('a lista tem os três stashes', (await items()).length === 3, await items());
