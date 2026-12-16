@@ -84,6 +84,9 @@ export function matches(ev: Pick<KeyboardEvent, 'ctrlKey' | 'metaKey' | 'altKey'
 }
 
 /** Texto do atalho para exibir (⌘ no macOS). */
+/** As setas aparecem como símbolo ("Alt+↓"), não pelo nome da tecla. */
+const ARROWS: Record<string, string> = { arrowup: '↑', arrowdown: '↓', arrowleft: '←', arrowright: '→' };
+
 export function shortcutLabel(s: string): string {
   const mac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform);
   return s
@@ -93,6 +96,8 @@ export function shortcutLabel(s: string): string {
       if (l === 'mod') return mac ? '⌘' : 'Ctrl';
       if (l === 'pageup') return 'PgUp';
       if (l === 'pagedown') return 'PgDn';
+      const arrow = ARROWS[l];
+      if (arrow) return arrow;
       return p.trim().length === 1 ? p.trim().toUpperCase() : p.trim();
     })
     .join(mac ? '' : '+');

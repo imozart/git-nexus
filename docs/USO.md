@@ -832,6 +832,13 @@ Tema claro: [a mesma sequência](media/interface/ferramentas-detalhe-claro.gif).
 
 Quando um merge, rebase, pull, cherry-pick ou revert para por conflitos, a aba **Conflitos** lista os arquivos. A tela mostra **o arquivo como vai ficar**, com a origem de cada linha, e decide **linha a linha**.
 
+![Conflitos em três colunas](media/interface/conflitos-escuro.gif)
+
+- **A faixa no topo** diz o que está acontecendo: "**Merge em andamento:** feat/frete-gratis → main" (no cherry-pick, o commit que entra; no rebase, o passo), quantos arquivos já foram resolvidos ("1 de 3 arquivo(s) resolvido(s)"), **Abortar o merge** (pede confirmação) e **Concluir o merge**, que só liga quando todos os arquivos estiverem resolvidos (no rebase, **Continuar o rebase** e **Pular**).
+- **A lista à esquerda** tem os arquivos **com conflito**: o ícone de aviso, quantos conflitos e quantos já decididos; os arquivos resolvidos nesta operação ficam embaixo, com **Reabrir**. Embaixo da lista fica o quadro de **Atalhos**.
+- **Três colunas** (a visão padrão): **Nosso** (azul), **Resultado** (verde, o que vai para o commit) e **Deles** (roxo). Cada coluna tem o nome escrito em cima, com de onde vem (HEAD, o branch ou o commit): a cor nunca é a única pista. O trecho em conflito é marcado por uma faixa na lateral das três colunas. No **rebase**, *Nosso* é a sua mudança (o commit que está sendo reaplicado) e *Deles* é o branch de destino.
+- **Embaixo das colunas** ficam as ações do trecho atual: **Usar este lado** e **Usar os dois** em Nosso e em Deles (em Deles, "os dois" põe o deles primeiro), e **Editar à mão** no resultado, ao lado da contagem "1 de 2 resolvido(s)". O **Mais** de cada trecho tem o resto: os dois em qualquer ordem, trocar a ordem, nenhuma linha, editar à mão e voltar a pendente. A barra do arquivo tem o caminho, a posição ("Conflito 1 de 2"), as setas entre os trechos e **Abrir no mesclador externo**. Em janela estreita (menos de 900 px para o resolvedor) a tela passa para a visão em cartões e avisa; o botão **Lado a lado** troca entre as duas.
+
 A tela antiga (versões lado a lado e editor com marcadores) continua disponível por duas versões e **será removida na 1.37**:
 
 - **Num arquivo só:** o botão **Resolver com a tela antiga**, acima do arquivo. **Voltar para a tela nova** desfaz.
@@ -850,7 +857,7 @@ A tela antiga (versões lado a lado e editor com marcadores) continua disponíve
 
 ![Em massa](media/resolvedor/em-massa.png)
 
-- **Lado a lado** (botão no topo): três colunas, **minha | resultado | a que chega**, com conectores e rolagem sincronizada, usando as mesmas escolhas da visão padrão. Em janela estreita ela se desliga sozinha. **Ignorar espaços** reclassifica os conflitos que só diferem em espaço e permite resolvê-los de uma vez; **Mostrar invisíveis** desenha espaço, tab e fim de linha; a diferença **dentro da linha** é realçada por palavra.
+- **Lado a lado** (botão no topo): liga e desliga as três colunas (**nosso | resultado | deles**, com conectores e rolagem sincronizada). Desligado, a tela mostra os cartões descritos acima, com as mesmas escolhas. Em janela estreita as colunas se desligam sozinhas. **Ignorar espaços** reclassifica os conflitos que só diferem em espaço e permite resolvê-los de uma vez; **Mostrar invisíveis** desenha espaço, tab e fim de linha; a diferença **dentro da linha** é realçada por palavra.
 
 ![Lado a lado](media/resolvedor/comparar-lado-a-lado.png)
 
@@ -859,7 +866,7 @@ A tela antiga (versões lado a lado e editor com marcadores) continua disponíve
 
 ![Resolução gravada pelo rerere](media/resolvedor/rerere-aviso.png)
 
-- **Teclado e leitor de tela:** o fluxo inteiro se faz sem o mouse. **F7** / **Shift+F7** vão ao próximo / anterior, **Alt+↓** ao próximo pendente, **Alt+1** usa a minha, **Alt+2** a que chega, **Alt+3** as duas e **Alt+0** nenhuma, **Ctrl+Z / Ctrl+Y** desfazem e refazem; os atalhos estão na **ajuda da tela** e na **paleta** (Ctrl+K). Cada conflito é uma **região nomeada** ("Conflito 3 de 7, linhas 42 a 58"), a escolha é **anunciada** por uma região viva ("Conflito 3 resolvido: 2 de mim + 1 da origin"), o foco é sempre visível e a ordem de Tab segue a da tela até **Marcar como resolvido**.
+- **Teclado e leitor de tela:** o fluxo inteiro se faz sem o mouse. **F7** / **Shift+F7** vão ao próximo / anterior, **Alt+↓** / **Alt+↑** ao próximo / anterior pendente, **Alt+1** usa o nosso (a minha), **Alt+2** o deles (a que chega), **Alt+3** os dois e **Alt+0** nenhuma, **Alt+E** edita à mão o trecho atual, **Alt+Enter** marca o arquivo como resolvido e **Ctrl+Z / Ctrl+Y** desfazem e refazem. Com todos os arquivos resolvidos, o Tab chega a **Concluir**. Os atalhos estão no quadro **Atalhos** da lista, na **ajuda da tela** e na **paleta** (Ctrl+K). Cada conflito é uma **região nomeada** ("Conflito 3 de 7, linhas 42 a 58"), a escolha é **anunciada** por uma região viva ("Conflito 3 resolvido: 2 de mim + 1 da origin"), o foco é sempre visível e a ordem de Tab segue a da tela até **Marcar como resolvido**.
 - **Arquivos grandes:** a tela só **desenha o que está perto da área visível** (os trechos iguais e longos ficam dobrados em "N linhas iguais", com 3 linhas de contexto, e os conflitos distantes viram um espaço reservado que continua nomeado para o leitor de tela). Medido num arquivo de **20 mil linhas com 200 conflitos**: a tela abre em cerca de 2 a 3 s (por volta de 1 s é a leitura do Git) e cada escolha atualiza em 50 a 100 ms. O motor de fusão calcula 100 mil linhas em menos de 200 ms, por isso roda na própria tela, sem processo à parte.
 
 ### Lockfile em conflito

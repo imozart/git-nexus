@@ -1332,6 +1332,7 @@ scenes.previsao = async () => {
 scenes['resolvedor-padrao'] = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
   for (const k of ['newConflictResolver', 'oldResolverLog', 'oldResolverAsked', 'mergeView.sideBySide']) await t.ev(`localStorage.removeItem('gitnexus.${k}')`);
+  await t.ev(`localStorage.setItem('gitnexus.mergeView.sideBySide', '0')`); // a cena é da visão em cartões (a de três colunas é a cena "conflitos", #414)
   const rotas = (extra) => ['export const rotas = [', "  '/inicio',", ...extra, '];', ''].join('\n');
   await openDemo('loja-web', () => {
     const r = mkRepo(DEMO, 'loja-web', { files: { 'src/rotas.ts': rotas([]) } });
@@ -1791,7 +1792,7 @@ scenes['lockfile'] = async () => {
   merged.dependencies['@loja/frete'] = 'file:./pacotes/frete';
   writeFileSync(join(repo, 'package.json'), JSON.stringify(merged, null, 2) + '\n');
   git(repo, 'add', 'package.json');
-  await t.ev(`[...document.querySelectorAll('.mv__sidehead button')].find((b) => /Recarregar/.test(b.textContent))?.click()`);
+  await t.ev(`document.querySelector('[data-testid="mv-refresh"]')?.click()`);
   await t.until(`document.querySelectorAll('[data-testid="mv-file"]').length === 1`, 15000);
   await t.ev(`document.querySelector('[data-testid="mv-file"]').click()`);
   await t.until(`document.querySelector('[data-testid="lock-run"]') && !document.querySelector('[data-testid="lock-run"]').disabled`, 15000);
@@ -2215,6 +2216,46 @@ scenes.historico = async () => {
   await t.ev(`document.querySelector(${lit(P + '[data-testid="cmp-ahead-row"]')})?.click()`);
   await sleep(1000);
   await frame('historico', 3); // a comparação: resumo, commits marcados para o cherry-pick e o detalhe
+};
+
+// ---------- conflitos em três colunas (#414): a faixa "Merge em andamento: X → Y", a lista com os trechos, Nosso | Resultado | Deles com as ações embaixo e
+// o quadro de atalhos; resolve o primeiro trecho com Alt+1 e mostra o menu "Mais" do segundo ----------
+scenes.conflitos = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  for (const k of ['mergeView.sideBySide', 'mergeView.ignoreSpace', 'mergeView.invisibles']) await t.ev(`localStorage.removeItem('gitnexus.${k}')`);
+  await t.ev(`localStorage.setItem('gitnexus.newConflictResolver', '1')`);
+  const calc = (ret, prazo) => ['export function frete(cep: string, peso: number) {', '  const base = tabela[regiao(cep)];', ret, '}', '', '// prazo em dias úteis', 'export function prazo(cep: string) {', '  const r = regiao(cep);', prazo, '}', ''].join('\n');
+  const tabela = (sul) => `{\n  "sudeste": 9.9,\n  "sul": ${sul},\n  "norte": 19.9\n}\n`;
+  await openDemo('loja-web', () => {
+    const r = mkRepo(DEMO, 'loja-web', { files: { 'src/frete/calculo.ts': calc('  return base * peso;', '  return r === "norte" ? 9 : 5;'), 'src/frete/tabela.json': tabela('12.9'), 'README.md': '# loja-web\n' } });
+    git(r, 'checkout', '-qb', 'feat/frete-gratis');
+    cm(r, 'src/frete/calculo.ts', calc('  if (peso < 1) return 0;\n  return base * peso;', '  return r === "norte" ? 8 : 4;'), 'feat(frete): grátis abaixo de 1 kg');
+    cm(r, 'src/frete/tabela.json', tabela('11.9'), 'feat(frete): tabela do sul');
+    git(r, 'checkout', '-q', 'main');
+    cm(r, 'src/frete/calculo.ts', calc('  return base * peso * 1.08;', '  return r === "norte" ? 10 : 6;'), 'feat(frete): reajuste de 8%');
+    cm(r, 'src/frete/tabela.json', tabela('13.9'), 'feat(frete): reajuste do sul');
+    try {
+      git(r, 'merge', 'feat/frete-gratis');
+    } catch {
+      /* para no conflito: é a cena */
+    }
+    return r;
+  });
+  const P = '.core__pane:not([style*="display: none"]) ';
+  await t.until(`document.querySelector(${lit(P + '[data-testid="op-banner"]')})`, 20000);
+  await t.ev(`[...document.querySelectorAll(${lit(P + '[data-testid="repo-view-tab"]')})].find((b) => /Conflitos/.test(b.textContent))?.click()`);
+  await t.until(`document.querySelectorAll(${lit(P + '[data-testid="mr-card"]')}).length === 2`, 20000);
+  await sleep(1200);
+  await frame('conflitos', 1); // a faixa, a lista, as três colunas com nome e as ações embaixo
+  await t.ev(`document.activeElement?.blur?.()`);
+  await t.key('1', 1); // Alt+1: o nosso no trecho 1, e a tela segue para o trecho 2
+  await sleep(900);
+  await frame('conflitos', 2);
+  await t.ev(`document.querySelectorAll(${lit(P + '[data-testid="mr-sp-more"]')})[1]?.click()`);
+  await sleep(500);
+  await frame('conflitos', 3); // o menu "Mais" do trecho: os dois lados, trocar a ordem, nenhuma linha, editar à mão
+  await t.key('Escape');
+  await sleep(200);
 };
 
 for (const [name, run] of Object.entries(scenes)) {

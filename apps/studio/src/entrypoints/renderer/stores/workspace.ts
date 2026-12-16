@@ -10,6 +10,11 @@ export interface RepoOp {
   step?: number;
   total?: number;
   branch?: string;
+  /** O que entra e onde entra ("feat/frete → main"), quando dá para saber pelos marcadores do conflito (#414). */
+  from?: string;
+  into?: string;
+  /** Arquivos já resolvidos nesta operação (a faixa mostra "1 de 3 arquivos resolvidos"). */
+  resolved?: number;
 }
 
 /** Uma aba é a tela inicial, a tela Times (#409) ou UM repositório; as visões do repositório ficam dentro da aba (`RepoViewKind`). */

@@ -11,6 +11,7 @@ const report = {};
 process.on('exit', () => console.log(JSON.stringify(report, null, 2)));
 const t = await connect(OUT, report);
 await t.ev(`localStorage.setItem('gitnexus.locale', 'pt-BR')`);
+await t.ev(`localStorage.setItem('gitnexus.mergeView.sideBySide', '0')`); // estes testes são da visão em cartões; a de três colunas (padrão desde a #414) tem o conflitos-tres-colunas.mjs
 await t.ev(`localStorage.setItem('gitnexus.autoFetch', '0')`);
 await t.ev(`localStorage.setItem('gitnexus.newConflictResolver', '1')`);
 await t.ev(`localStorage.removeItem('gitnexus.lockfileTrust')`);
@@ -81,7 +82,7 @@ const merged = JSON.parse(git(repo, 'show', ':2:web/package.json'));
 merged.dependencies['lib-c'] = 'file:./libs/c';
 writeFileSync(join(web, 'package.json'), JSON.stringify(merged, null, 2) + '\n');
 git(repo, 'add', 'web/package.json');
-await t.ev(`[...document.querySelectorAll('.mv__sidehead button')].find((b) => /Recarregar/.test(b.textContent))?.click()`);
+await t.ev(`document.querySelector('[data-testid="mv-refresh"]')?.click()`);
 await t.until(`document.querySelectorAll('[data-testid="mv-file"]').length === 1`, 15000);
 await pick('web/package-lock.json');
 await t.until(`${tid('lock-run')} && !${tid('lock-run')}.disabled`, 15000);
