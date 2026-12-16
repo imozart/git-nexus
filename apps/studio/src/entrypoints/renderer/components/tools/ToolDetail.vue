@@ -14,6 +14,8 @@ const props = defineProps<{
   hash: string;
   /** Operação: o estado antes; `null` = não há estado anterior. Ausente = detalhe de um commit. */
   before?: string | null;
+  /** De qual item é o detalhe (#402): "pull · 03/12 18:33 · a007877 → 2e44014". */
+  meta?: string;
 }>();
 const ws = useWorkspaceStore();
 const MAX_FILES = 200;
@@ -82,9 +84,13 @@ const spoken = computed(() => {
   <section class="td" :aria-label="t('tools.d.label', { name })" :aria-busy="loading" data-testid="tool-detail">
     <p class="gn-sr" role="status" data-testid="tool-detail-status">{{ spoken }}</p>
     <header class="td__head">
-      <h3>{{ name }}</h3>
+      <div class="td__title">
+        <slot name="badge" />
+        <h3>{{ name }}</h3>
+      </div>
       <GnButton v-if="before && before !== hash" size="sm" data-testid="tool-detail-graph" @click="ws.openCompare(repo, before, hash)">{{ t('tools.d.graph') }}</GnButton>
     </header>
+    <p v-if="meta" class="td__meta" data-testid="tool-detail-meta">{{ meta }}</p>
     <p v-if="error" class="td__err" data-testid="tool-detail-error">{{ error }}</p>
     <p v-else-if="before === null" class="muted">{{ t('tools.d.noBefore') }}</p>
     <p v-else-if="loading" class="muted">{{ t('tools.d.loading') }}</p>
@@ -117,6 +123,8 @@ const spoken = computed(() => {
   display: grid; gap: 10px; align-content: start; min-width: 0; padding: 12px;
   border: 1px solid var(--gn-border); border-radius: var(--gn-radius); background: var(--gn-surface);
   &__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; h3 { margin: 0; min-width: 0; font-size: 13.5px; overflow-wrap: anywhere; } }
+  &__title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  &__meta { color: var(--gn-muted); font-family: var(--gn-mono); font-size: 11.5px; }
   h4 { margin: 0 0 4px; font-size: 12px; color: var(--gn-muted); }
   p { margin: 0; }
   ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }

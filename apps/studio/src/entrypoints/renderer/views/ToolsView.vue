@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onMounted, ref, watch, type Component } from 'vue';
-import { GnBadge, GnButton, GnIcon, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnIcon, GnTooltip, type GnIconName } from '@git-nexus/ui-kit';
 import type { RepositoryMeta, ToolsUsage } from '@git-nexus/git-core/pure';
 import OperationsPanel from '../components/tools/OperationsPanel.vue';
 import StashPanel from '../components/tools/StashPanel.vue';
@@ -25,21 +25,21 @@ const props = defineProps<{ repo: RepositoryMeta }>();
 const ws = useWorkspaceStore();
 
 /** As ferramentas da aba. Cada painel recebe `repo` e se atualiza sozinho ao ficar visível. `optional`: só aparece de cara em quem usa (veja `usage`). */
-const TOOLS: Record<string, { title: MessageKey; component: Component; optional?: 'lfs' | 'submodules' }> = {
-  ops: { title: 'tools.ops', component: OperationsPanel },
-  stash: { title: 'tools.stash', component: StashPanel },
-  file: { title: 'tools.file', component: FilePanel },
-  health: { title: 'tools.health', component: HealthPanel },
-  bisect: { title: 'tools.bisect', component: BisectPanel },
-  rebase: { title: 'tools.rebase', component: RebasePanel },
-  cleanup: { title: 'tools.cleanup', component: BranchCleanupPanel },
-  rerere: { title: 'tools.rerere', component: RererePanel },
-  tags: { title: 'tools.tags', component: TagsPanel },
-  worktrees: { title: 'tools.worktrees', component: WorktreesPanel },
-  hosting: { title: 'tools.hosting', component: HostingPanel },
-  submodules: { title: 'tools.submodules', component: SubmodulesPanel, optional: 'submodules' },
-  lfs: { title: 'tools.lfs', component: LfsPanel, optional: 'lfs' },
-  version: { title: 'tools.version', component: VersionPanel },
+const TOOLS: Record<string, { title: MessageKey; icon: GnIconName; component: Component; optional?: 'lfs' | 'submodules' }> = {
+  ops: { title: 'tools.ops', icon: 'history', component: OperationsPanel },
+  stash: { title: 'tools.stash', icon: 'stash', component: StashPanel },
+  file: { title: 'tools.file', icon: 'file', component: FilePanel },
+  health: { title: 'tools.health', icon: 'heartbeat', component: HealthPanel },
+  bisect: { title: 'tools.bisect', icon: 'search', component: BisectPanel },
+  rebase: { title: 'tools.rebase', icon: 'rebase', component: RebasePanel },
+  cleanup: { title: 'tools.cleanup', icon: 'cut', component: BranchCleanupPanel },
+  rerere: { title: 'tools.rerere', icon: 'refresh', component: RererePanel },
+  tags: { title: 'tools.tags', icon: 'tag', component: TagsPanel },
+  worktrees: { title: 'tools.worktrees', icon: 'folder', component: WorktreesPanel },
+  hosting: { title: 'tools.hosting', icon: 'pull-request', component: HostingPanel },
+  submodules: { title: 'tools.submodules', icon: 'package', component: SubmodulesPanel, optional: 'submodules' },
+  lfs: { title: 'tools.lfs', icon: 'export', component: LfsPanel, optional: 'lfs' },
+  version: { title: 'tools.version', icon: 'upgrade', component: VersionPanel },
 };
 /** Grupos por natureza (desfazer, inspecionar, reescrever, integrar, publicar), sempre nesta ordem. */
 const GROUPS: Array<{ id: string; title: MessageKey; tools: string[] }> = [
@@ -147,6 +147,7 @@ async function onNavKey(e: KeyboardEvent): Promise<void> {
             @click="select(id)"
             @keydown="onNavKey"
           >
+            <GnIcon :name="TOOLS[id]!.icon" class="tools__icon" />
             <span class="tools__name">{{ t(TOOLS[id]!.title) }}</span>
             <GnBadge v-if="counter(id)" tone="neutral" class="tools__count" :data-count="id">{{ counter(id)!.n }}<GnTooltip :text="counter(id)!.tip" /></GnBadge>
           </GnButton>
@@ -186,7 +187,8 @@ async function onNavKey(e: KeyboardEvent): Promise<void> {
               @click="select(id)"
               @keydown="onNavKey"
             >
-              <span class="tools__name">{{ t(TOOLS[id]!.title) }}</span>
+              <GnIcon :name="TOOLS[id]!.icon" class="tools__icon" />
+            <span class="tools__name">{{ t(TOOLS[id]!.title) }}</span>
             </GnButton>
           </div>
         </div>
@@ -228,6 +230,8 @@ async function onNavKey(e: KeyboardEvent): Promise<void> {
   // nomes longos quebram em duas linhas (nada de reticências: "Arquivo (histórico e …" não diz o que é)
   &__name { flex: 1; min-width: 0; overflow-wrap: anywhere; line-height: 1.3; }
   &__count { flex-shrink: 0; }
+  &__icon { flex: none; color: var(--gn-muted); }
+  .tools__tab--on .tools__icon { color: var(--gn-accent); }
   &__body { min-height: 0; overflow: auto; }
   // largura de leitura: em tela larga o painel não se estica até a borda, e o resto da tela não fica um deserto sem fim
   &__panel { max-width: 1280px; }

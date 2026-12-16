@@ -2606,6 +2606,8 @@ const en: Partial<Record<MessageKey, string>> = {
   'ops.empty': 'No operations recorded yet.',
   'ops.undoTip': 'Go back to the state before this operation',
   'ops.backBefore': 'Go back to before',
+  'ops.latest': 'latest',
+  'ops.latestTip': 'The newest operation: the one Undo undoes.',
   'ops.confirmMany': 'Undo {n} operations?',
   'ops.confirmOne': 'Undo this operation?',
   'ops.redoHint': 'You can redo it later: the undo shows up in this list.',

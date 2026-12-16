@@ -2609,6 +2609,8 @@ const ptBR = {
   'ops.empty': 'Nenhuma operação registrada ainda.',
   'ops.undoTip': 'Voltar ao estado anterior a esta operação',
   'ops.backBefore': 'Voltar para antes',
+  'ops.latest': 'mais recente',
+  'ops.latestTip': 'A operação mais nova: é a que Desfazer desfaz.',
   'ops.confirmMany': 'Desfazer {n} operações?',
   'ops.confirmOne': 'Desfazer esta operação?',
   'ops.redoHint': 'Dá para refazer depois: o desfazer aparece nesta lista.',

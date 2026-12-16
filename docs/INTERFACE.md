@@ -95,6 +95,17 @@ Tema claro: [antes e depois](media/interface/inicio-claro.gif).
 
 Tema claro: [antes e depois](media/interface/historico-claro.gif).
 
+## Ferramentas no estilo novo (#415, parte 1: menu e Operações, com a correção da #402)
+
+- **Menu** (`ToolsView.vue`): cada ferramenta ganhou `icon` em `TOOLS` (histórico, stash, arquivo, saúde, busca, rebase, resoluções, tag, tesoura, pasta, PR, pacote, LFS, versão), com o da escolhida em azul. Os grupos não mudaram.
+- **Operações** (`OperationsPanel.vue`): o tipo virou um `GnBadge` com ícone e largura fixa; *mais recente* é um selo (`op-latest`) no lugar da borda azul de `.op--first`, que parecia seleção. A escolha marca o **cartão inteiro** (`.op--on`: borda azul e fundo tingido; `data-selected`), e clicar em qualquer parte do cartão escolhe (os botões continuam com a ação deles). O meta de cada cartão é `data · antes → depois` (`metaOf`), e o mesmo texto vai para o detalhe (`ToolDetail` ganhou `meta` e o slot `badge`).
+- **#402, o detalhe no lugar certo:** no lado a lado o detalhe saiu do `position: sticky` (que o prendia no alto, ao lado dos primeiros itens) e começa na altura do item escolhido: `placeDetail` mede o `offsetTop` do cartão (`data-op`) e põe no `margin-top` do detalhe, a cada troca de item, de largura ou de lista. A grade passou a 1,3 fr : 1 fr, e o detalhe tem coluna própria, então nunca cobre um cartão. Estreito, o detalhe continua abrindo dentro do cartão. O `title` nativo do *Desfazer* ficou (o botão desligado não recebe o mouse, e a razão precisa aparecer).
+- **Testes:** `ferramentas-operacoes.mjs` (15 verificações): ícones e grupos do menu; o 8º item escolhido com o detalhe dele (mesma data e hashes) na mesma altura e em coluna própria; todo botão dentro do cartão e recebendo o clique (`elementFromPoint`); cartões da mesma largura; *mais recente* com a borda dos outros; ↓ troca o item e o detalhe desce junto; estreito com o detalhe dentro do cartão; tema claro.
+
+![Operações, antes e depois](media/interface/operacoes-escuro.gif)
+
+Tema claro: [antes e depois](media/interface/operacoes-claro.gif).
+
 ## Conflitos em três colunas com o resultado no meio (#414)
 
 - **Faixa da operação** (`OperationBanner.vue`, a mesma em todas as visões): "Merge em andamento:" com **origem → destino** em destaque (`op-refs`; o "→" tem o texto "para" para o leitor de tela), a contagem de arquivos (`op-count`, "1 de 3 arquivo(s) resolvido(s)") e os botões por tipo: **Abortar o merge** (`variant="danger"`, com o ícone ×) e **Concluir o merge** (principal, com ✓; desligado enquanto houver conflito, com o motivo na dica). No rebase: *Continuar o rebase*, *Pular* e *Abortar o rebase*. A `RepoView` publica em `ws.ops` o `from` (o rótulo "theirs" dos marcadores do primeiro conflito, por `sideLabels`; guarda o último nome conhecido quando os marcadores somem), o `into` (o branch atual) e `resolved` (`getResolvedConflictFiles`, pedido só durante uma operação).

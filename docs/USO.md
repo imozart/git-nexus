@@ -822,6 +822,10 @@ Tema claro: [a mesma sequência](media/interface/bisect-claro.gif).
 
 Escolha uma operação ou uma tag para ver o que mudou. Com espaço, o detalhe fica ao lado da lista; numa tela estreita, abre abaixo do item. As **setas**, **Home** e **End** trocam de item.
 
+Em **Operações**, cada cartão traz o tipo (commit, pull, troca de branch…) num selo com ícone, o resumo, a data e de onde para onde o HEAD foi ("a007877 → 2e44014"). A operação mais nova tem o selo **mais recente** e o botão **Desfazer**; as outras, **Voltar para antes**. Clicar em qualquer parte do cartão escolhe o item: o cartão inteiro fica destacado, e o detalhe começa **na altura dele**, com a mesma data e os mesmos hashes, para não haver dúvida de qual operação ele mostra. O detalhe fica numa coluna só dele e nunca cobre os botões da lista.
+
+O menu das ferramentas tem um ícone para cada uma, nos grupos **Desfazer e recuperar**, **Inspecionar**, **Reescrever a história**, **Integração** e **Publicar**.
+
 O número ao lado de **Tags** mostra quantas ainda não estão no servidor. O app só pergunta ao servidor quando você abre as Tags, recarrega ou clica em **Verificar no servidor**. Sem rede, o número não aparece.
 
 ![O detalhe de Operações e de Tags](media/interface/ferramentas-detalhe-escuro.gif)
