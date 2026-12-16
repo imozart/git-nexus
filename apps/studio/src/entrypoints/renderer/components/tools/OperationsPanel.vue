@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { GnBadge, GnButton, GnIcon, GnTooltip, type GnIconName } from '@git-nexus/ui-kit';
 import type { CleanupRecord, GitOperation, OperationKind, RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
@@ -128,6 +128,27 @@ async function undoCleanup(): Promise<void> {
 }
 
 const when = (s: number) => new Date(s * 1000).toLocaleString(dateLocale.value);
+/** "03/12/2026 18:33 · a007877 → 2e44014": de onde para onde o HEAD foi. Aparece no cartão e no detalhe (#402: o detalhe diz de qual item é). */
+const metaOf = (o: GitOperation): string => `${when(o.date)} · ${o.prevHash ? `${o.prevHash.slice(0, 7)} → ` : ''}${o.shortHash}`;
+const isSel = (o: GitOperation): boolean => !!selected.value && keyOf(selected.value) === keyOf(o);
+/** Clicar em qualquer lugar do cartão escolhe o item (os botões do cartão fazem a ação deles). */
+function pickCard(ev: MouseEvent, o: GitOperation): void {
+  if ((ev.target as HTMLElement).closest('button')) return;
+  if (!isSel(o)) toggle(o);
+}
+
+// --- o detalhe acompanha o item escolhido (#402): no lado a lado, começa na altura do cartão dele, nunca ao lado dos primeiros itens ---
+const list = ref<HTMLElement | null>(null);
+const detailTop = ref(0);
+function placeDetail(): void {
+  const sel = selected.value;
+  const el = sel && split.value ? list.value?.querySelector<HTMLElement>(`[data-op="${CSS.escape(keyOf(sel))}"]`) : null;
+  detailTop.value = el ? el.offsetTop : 0;
+}
+watch([selected, split, ops], () => void nextTick(placeDetail));
+const onResize = () => placeDetail();
+onMounted(() => window.addEventListener('resize', onResize));
+onBeforeUnmount(() => window.removeEventListener('resize', onResize));
 onMounted(load);
 watch(() => ws.versions[props.repo.id], load);
 </script>
@@ -163,36 +184,43 @@ watch(() => ws.versions[props.repo.id], load);
     </section>
 
     <div ref="root" class="ops__split" :class="{ 'ops__split--two': split && selected }" data-testid="ops-split">
-    <ol class="ops__list">
-      <li v-for="(o, i) in ops" :key="o.id" class="op" :class="{ 'op--first': i === 0 }">
-        <GnIcon class="op__icon" :name="ICON[o.kind]" />
+    <ol ref="list" class="ops__list">
+      <li
+        v-for="o in ops"
+        :key="o.id"
+        class="op op--item"
+        :class="{ 'op--on': isSel(o) }"
+        :data-op="o.id"
+        :data-selected="isSel(o)"
+        data-testid="op-item"
+        @click="pickCard($event, o)"
+      >
+        <GnBadge :tone="TONE[o.kind]" class="op__kind"><GnIcon :name="ICON[o.kind]" class="op__icon" />{{ o.kind }}</GnBadge>
         <div class="op__main">
           <div class="op__sum">
-            <GnBadge :tone="TONE[o.kind]">{{ o.kind }}</GnBadge>
-          <GnButton
-            size="sm"
-            variant="ghost"
-            class="op__pick"
-            :class="{ 'op__pick--on': selected && keyOf(selected) === keyOf(o) }"
-            :aria-current="!!selected && keyOf(selected) === keyOf(o)"
-            :aria-expanded="split ? undefined : !!selected && keyOf(selected) === keyOf(o)"
-            :tabindex="tabStop(o) ? 0 : -1"
-            data-pick
-            @click="toggle(o)"
-            @keydown="onKey($event, o)"
-          >
-            <span class="op__text">{{ o.summary }}</span><GnTooltip :text="o.summary" />
-          </GnButton>
+            <GnButton
+              size="sm"
+              variant="ghost"
+              class="op__pick"
+              :aria-current="isSel(o)"
+              :aria-expanded="split ? undefined : isSel(o)"
+              :tabindex="tabStop(o) ? 0 : -1"
+              data-pick
+              @click="toggle(o)"
+              @keydown="onKey($event, o)"
+            >
+              <span class="op__text">{{ o.summary }}</span><GnTooltip :text="o.summary" />
+            </GnButton>
+            <GnBadge v-if="o.id === firstHead" tone="accent" class="op__latest" data-testid="op-latest">{{ t('ops.latest') }}<GnTooltip :text="t('ops.latestTip')" /></GnBadge>
           </div>
-          <div class="muted op__meta">
-            {{ when(o.date) }} · {{ o.shortHash }}<template v-if="o.prevHash"> ← {{ o.prevHash.slice(0, 7) }}</template>
-          </div>
+          <div class="muted op__meta" data-testid="op-meta">{{ metaOf(o) }}</div>
         </div>
         <GnButton
           v-if="o.kind === 'stash-drop'"
           size="sm"
           variant="ghost"
           tone="warn"
+          class="op__act"
           data-testid="op-stash-restore"
           @click="confirm = o"
         >
@@ -201,18 +229,24 @@ watch(() => ws.versions[props.repo.id], load);
         <GnButton
           v-else
           size="sm"
-          :variant="o.id === firstHead ? 'primary' : 'ghost'"
-          tone="warn"
+          :variant="o.id === firstHead ? 'primary' : undefined"
+          :tone="o.id === firstHead ? 'warn' : undefined"
+          class="op__act"
           :disabled="!o.undoable"
           :title="o.undoable ? t('ops.undoTip') : o.undoReason"
+          data-testid="op-undo"
           @click="confirm = o"
         >
           {{ o.id === firstHead ? t('rv.undo') : t('ops.backBefore') }}
         </GnButton>
-        <ToolDetail v-if="!split && selected && keyOf(selected) === keyOf(o)" class="op__detail" :repo="repo" :name="o.summary" :hash="o.hash" :before="o.prevHash ?? null" />
+        <ToolDetail v-if="!split && isSel(o)" class="op__detail" :repo="repo" :name="o.summary" :meta="metaOf(o)" :hash="o.hash" :before="o.prevHash ?? null" @click.stop>
+          <template #badge><GnBadge :tone="TONE[o.kind]"><GnIcon :name="ICON[o.kind]" />{{ o.kind }}</GnBadge></template>
+        </ToolDetail>
       </li>
     </ol>
-    <ToolDetail v-if="split && selected" class="ops__detail" :repo="repo" :name="selected.summary" :hash="selected.hash" :before="selected.prevHash ?? null" />
+    <ToolDetail v-if="split && selected" class="ops__detail" :style="{ marginTop: `${detailTop}px` }" :repo="repo" :name="selected.summary" :meta="metaOf(selected)" :hash="selected.hash" :before="selected.prevHash ?? null">
+      <template #badge><GnBadge :tone="TONE[selected.kind]"><GnIcon :name="ICON[selected.kind]" />{{ selected.kind }}</GnBadge></template>
+    </ToolDetail>
     </div>
 
     <ConfirmDialog
@@ -240,24 +274,32 @@ watch(() => ws.versions[props.repo.id], load);
 .ops {
   padding: 16px 22px;
   &__head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; h2 { margin: 0 0 4px; font-size: 16px; } p { margin: 0; max-width: 720px; } }
-  &__split { margin-top: 14px; }
+  &__split { margin-top: 14px; position: relative; }
   &__cleanups { margin-top: 14px; h3 { margin: 0 0 6px; font-size: 13px; } ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } }
-  &__split--two { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+  &__split--two { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; align-items: start; }
   &__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; min-width: 0; }
-  &__detail { position: sticky; top: 12px; max-height: calc(100vh - 140px); overflow: auto; }
+  // o detalhe começa na altura do item escolhido (margin-top medido) e fica numa coluna só dele: nunca por cima dos cartões
+  &__detail { min-width: 0; border-color: var(--gn-accent); box-shadow: var(--gn-shadow-md); }
 }
 .op {
   display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 12px;
   border: 1px solid var(--gn-border); border-radius: var(--gn-radius); background: var(--gn-bg);
-  &--first { border-color: var(--gn-accent); }
+  min-width: 0;
+  &--item { cursor: pointer; }
+  &--item:not(.op--on):hover { background: var(--gn-surface-2); }
   &__icon { color: var(--gn-muted); }
+  // escolhido: o cartão inteiro, com a borda e o fundo da seleção ("mais recente" é um selo, não uma borda)
+  &--on { border-color: var(--gn-accent); background: color-mix(in srgb, var(--gn-accent) 10%, var(--gn-bg)); }
+  &__kind { flex: none; min-width: 92px; justify-content: center; .op__icon { color: inherit; } }
+  &__act { flex: none; }
+  &__latest { flex: none; }
   &__main { flex: 1; min-width: 0; }
   &__detail { flex-basis: 100%; }
-  .op__pick.gn-btn { flex: 1; min-width: 0; justify-content: flex-start; padding: 2px 6px; font: inherit; color: var(--gn-text); text-align: left; border: 1px solid transparent; &:focus-visible { outline: 2px solid var(--gn-accent); } }
-  .op__pick--on.gn-btn { background: var(--gn-surface-2); border-color: var(--gn-accent); }
+  .op__pick.gn-btn { flex: 0 1 auto; min-width: 0; justify-content: flex-start; padding: 2px 6px; font: inherit; font-weight: 500; color: var(--gn-text); text-align: left; border: 1px solid transparent; background: none; &:focus-visible { outline: 2px solid var(--gn-accent); } }
   &__sum { display: flex; align-items: center; gap: 8px; }
   &__text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  &__meta { font-size: 11px; margin-top: 2px; }
+  &__meta { font-size: 11px; margin-top: 2px; padding-left: 6px; font-family: var(--gn-mono); }
+  &__detail { cursor: default; }
 }
 .muted { color: var(--gn-muted); }
 .err { color: var(--gn-danger); }
