@@ -18,7 +18,7 @@ export interface RepoOp {
 }
 
 /** Uma aba é a tela inicial, a tela Times (#409) ou UM repositório; as visões do repositório ficam dentro da aba (`RepoViewKind`). */
-export type TabKind = 'home' | 'teams' | 'prs' | 'alerts' | 'repo';
+export type TabKind = 'home' | 'teams' | 'prs' | 'alerts' | 'search' | 'repo';
 /** As visões de um repositório: Staging (`repo`), Grafo / Histórico, Conflitos (`merge`) e Ferramentas. */
 export type RepoViewKind = 'repo' | 'graph' | 'merge' | 'tools';
 export const REPO_VIEWS: readonly RepoViewKind[] = ['repo', 'graph', 'tools', 'merge'];
@@ -42,6 +42,8 @@ export const TEAMS_TAB = 'teams';
 export const PRS_TAB = 'prs';
 /** A central de avisos (#418): outra aba fixa. */
 export const ALERTS_TAB = 'alerts';
+/** A pesquisa em vários repositórios (#419): outra aba fixa. */
+export const SEARCH_TAB = 'search';
 const VIEW_KEY = 'gitnexus.repoView.';
 
 /** A visão que o repositório tinha na última vez (lembrada entre aberturas do app); `repo` (Staging) se não houver. */
@@ -105,6 +107,12 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   function openAlerts(): void {
     if (!tabs.value.some((x) => x.id === ALERTS_TAB)) tabs.value.push({ id: ALERTS_TAB, kind: 'alerts' });
     activeId.value = ALERTS_TAB;
+  }
+
+  /** Abre a pesquisa em vários repositórios (a barra da esquerda, Ctrl+3 e a paleta). */
+  function openSearch(): void {
+    if (!tabs.value.some((x) => x.id === SEARCH_TAB)) tabs.value.push({ id: SEARCH_TAB, kind: 'search' });
+    activeId.value = SEARCH_TAB;
   }
 
   const toolsTarget = ref<{ repoId: string; section: string; file?: string; mode?: string; n: number } | null>(null);
@@ -181,7 +189,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   }
 
   function close(id: string): void {
-    if (id === HOME_TAB || id === TEAMS_TAB || id === PRS_TAB || id === ALERTS_TAB) return;
+    if (id === HOME_TAB || id === TEAMS_TAB || id === PRS_TAB || id === ALERTS_TAB || id === SEARCH_TAB) return;
     const idx = tabs.value.findIndex((t) => t.id === id);
     if (idx === -1) return;
     delete ops.value[tabs.value[idx]!.repo?.id ?? ''];
@@ -201,5 +209,5 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     versions.value[repoId] = (versions.value[repoId] ?? 0) + 1;
   }
 
-  return { tabs, activeId, active, activeView, versions, ops, hasConflictView, logRequest, toggleLog, branchRequest, requestBranch, openTeams, openPrs, openAlerts, toolsTarget, historyTarget, compareTarget, graphTarget, bisect, isViewActive, open, openRepo, openTools, openHistory, openCompare, openCommit, setView, close, closeRepo, bump };
+  return { tabs, activeId, active, activeView, versions, ops, hasConflictView, logRequest, toggleLog, branchRequest, requestBranch, openTeams, openPrs, openAlerts, openSearch, toolsTarget, historyTarget, compareTarget, graphTarget, bisect, isViewActive, open, openRepo, openTools, openHistory, openCompare, openCommit, setView, close, closeRepo, bump };
 });

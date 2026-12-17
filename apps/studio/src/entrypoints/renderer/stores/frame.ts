@@ -2,8 +2,6 @@ import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import type { RepositoryMeta } from '@git-nexus/git-core/pure';
 import type { NavArea } from '../app-frame-core';
-import { useCommandsStore } from './commands';
-import { useSearchStore } from './search';
 import { HOME_TAB, useWorkspaceStore } from './workspace';
 
 /**
@@ -12,8 +10,6 @@ import { HOME_TAB, useWorkspaceStore } from './workspace';
  */
 export const useFrameStore = defineStore('frame', () => {
   const ws = useWorkspaceStore();
-  const cmds = useCommandsStore();
-  const search = useSearchStore();
 
   /** Menu aberto e onde (canto do elemento que o abriu). */
   const menu = ref<{ kind: 'teams' | 'help'; x: number; y: number } | null>(null);
@@ -39,12 +35,7 @@ export const useFrameStore = defineStore('frame', () => {
       return;
     }
     if (area === 'prs') return ws.openPrs(); // a caixa de pull requests de todos os repositórios do time (#417)
-    if (area === 'search') {
-      const repo = currentRepo();
-      if (repo) search.open(repo);
-      else cmds.open(); // sem repositório aberto, a paleta é a pesquisa (repositórios, telas e comandos)
-      return;
-    }
+    if (area === 'search') return ws.openSearch(); // a pesquisa em vários repositórios (#419); Ctrl+F continua abrindo a janela do repositório
     if (area === 'alerts') return ws.openAlerts(); // a central de avisos (#418)
     ws.openTeams(); // a tela Times (#409); o seletor no alto abre o menu para trocar de time
   }

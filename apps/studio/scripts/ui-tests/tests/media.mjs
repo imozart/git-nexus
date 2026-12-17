@@ -2021,6 +2021,42 @@ scenes['stash-arquivo'] = async () => {
   await frame('stash-arquivo', 2);
 };
 
+// ---------- Pesquisa em vários repositórios (#419): a área "Pesquisa" da barra da esquerda, buscando um nome de função em três repositórios. Antes,
+// sem repositório aberto, a área abria a paleta; depois, a tela. Só seletores que o código antigo também tem ----------
+scenes['pesquisa'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  mkdirSync(DEMO, { recursive: true });
+  const files = {
+    'api-pedidos': { 'README.md': '# api-pedidos\n', 'src/api/vendas.ts': 'export async function porRegiao(regiao: Regiao) {\n  return cache.get(`porRegiao:${regiao}`);\n}\n', 'src/relatorios/VendasRegiao.vue': '<script setup lang="ts">\nconst linhas = computed(() => porRegiao(regiao.value));\n</script>\n' },
+    'loja-web': { 'README.md': '# loja-web\n', 'src/relatorios/util.ts': 'import { porRegiao } from "@pagamentos/api";\n' },
+    'gateway-pix': { 'README.md': '# gateway-pix\n', 'src/pix.ts': 'export const pix = 1;\n' },
+  };
+  for (const [n, f] of Object.entries(files)) {
+    rmSync(join(DEMO, n), { recursive: true, force: true });
+    await t.ev(`window.gitNexus.addRepositoryPath(${lit(mkRepo(DEMO, n, { files: f }))})`);
+  }
+  const known = await t.ev(`window.gitNexus.getKnownRepositories()`);
+  const id = (n) => known.find((r) => r.name === n)?.id;
+  for (const g of (await t.ev('window.gitNexus.getRepoGroups()')).groups) await t.ev(`window.gitNexus.changeRepoGroups({ type: 'delete', id: ${lit(g.id)} })`);
+  await t.ev(`window.gitNexus.changeRepoGroups(JSON.parse(${lit(JSON.stringify({ type: 'create', name: 'Checkout', repoIds: [id('api-pedidos'), id('loja-web')] }))}))`);
+  await t.ev(`window.gitNexus.changeRepoGroups(JSON.parse(${lit(JSON.stringify({ type: 'create', name: 'Plataforma', repoIds: [id('gateway-pix')] }))}))`);
+  await t.ev(`localStorage.removeItem('gitnexus.searchView')`);
+  await reload();
+  await t.until(`document.querySelectorAll('li.repo').length >= 3`, 20000);
+  await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+  await sleep(300);
+  await t.ev(`document.querySelector('[data-nav="search"]').click()`);
+  await sleep(800);
+  await t.send('Input.insertText', { text: 'porRegiao' });
+  await sleep(3500);
+  // um aviso de erro do app traz o caminho do log da máquina: nunca entra na captura
+  await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+  await frame('pesquisa', 1);
+  await t.key('Escape');
+  await t.ev(`localStorage.removeItem('gitnexus.searchView')`);
+  for (const g of (await t.ev('window.gitNexus.getRepoGroups()')).groups) await t.ev(`window.gitNexus.changeRepoGroups({ type: 'delete', id: ${lit(g.id)} })`);
+};
+
 // ---------- Paleta de comandos (#419): Ctrl+K sem busca e com "api" (os repositórios de um grupo). Só seletores que o código antigo também tem ----------
 scenes['paleta'] = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);

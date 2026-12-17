@@ -7,6 +7,16 @@ export interface SearchPreset {
   include?: string;
   folder?: string;
   scope?: SearchScope;
+  /** Revisão, com `scope: 'revision'`. */
+  revision?: string;
+  /** As opções do campo (a tela Pesquisa abre a janela com as mesmas). */
+  caseSensitive?: boolean;
+  wholeWord?: boolean;
+  regex?: boolean;
+  /** Os repositórios da busca: com mais de um, a janela procura em todos; com um (ou vazio), só no repositório que ela abre. */
+  repoIds?: string[];
+  /** Abre já nesta linha do arquivo de `include` (a tela Pesquisa, ao clicar numa linha). */
+  line?: number;
 }
 
 /** O arquivo aberto na janela e a seleção dele, para a paleta ("Quando isto entrou ou saiu?", "Histórico destas linhas"). `dirty`: há edição não salva (as linhas não valem na história). */

@@ -95,6 +95,36 @@ Tema claro: [antes e depois](media/interface/inicio-claro.gif).
 
 Tema claro: [antes e depois](media/interface/historico-claro.gif).
 
+## Pesquisa em vários repositórios (#419)
+
+- **Tela nova:** `SearchView.vue`, numa aba fixa (`SEARCH_TAB`, como Times, PRs e Avisos). A barra da esquerda, Ctrl+3 e a paleta abrem (`ws.openSearch()`). Antes, a área abria a janela de pesquisa do repositório aberto, ou a paleta quando não havia repositório. A janela continua no Ctrl+F.
+- **Busca:**
+  - **Código:** `startMultiSearch` nos repositórios do escopo, até 300 linhas por repositório. Os lotes chegam por `onSearchBatch` com o `repoId`.
+  - **Histórico:** `startHistorySearch` (pickaxe), um repositório de cada vez, até 20 repositórios e 30 commits por repositório, com 15 s de limite.
+  - **Arquivos:** `listTrackedFiles`, guardado durante a sessão.
+  - A busca roda 400 ms depois da última mudança, e a anterior é cancelada.
+- **Regras puras** em `search-view-core.ts` (teste em `search-view-core.test.ts`):
+  - `readViewPrefs`, guardado em `gitnexus.searchView`.
+  - `reposInScope` (os grupos marcados, ou todos) e `groupCounts`.
+  - `maskOf`: Arquivos e Ignorar viram uma máscara só, e as de Ignorar ganham `!`.
+  - `codeQuery` e `historyQuery`.
+  - `groupByFile` e `codeTotals`.
+  - `textMatcher` e `matchFiles`, com o mesmo Aa / ab / .\* do campo.
+  - `mergeHistory` e `indexSummary`.
+- **Abrir na janela:** o `SearchPreset` ganhou `revision`, as opções do campo, `repoIds` (com mais de um, a janela procura em todos) e `line`. Com a linha, a janela abre naquela ocorrência pelo mesmo caminho que reabre a última (`lastOpen`).
+- **Visual:**
+  - Cabeçalho e `GnSearchField` com `GnButton` "Substituir…".
+  - As abas são um `GnSegmented`, com o resumo à direita.
+  - Cartões por arquivo: cabeçalho com ícone, caminho, `GnBadge` do repositório e contagem. As linhas são `GnButton` ghost, com o número da linha e `mark` tingido por `--gn-warn`.
+  - Painel lateral de 320 px, que vai para baixo dos resultados abaixo de 860 px (container query).
+- **Testes:**
+  - `pesquisa-tela.mjs` (27 verificações): abrir pela barra e pelo Ctrl+3, agrupamento, destaque, contagens, abas, índice, teclado, grupos, filtros guardados, Aa, abrir na linha, Substituir, tela estreita e tema claro.
+  - `moldura.mjs`: o Ctrl+3 agora espera a tela.
+
+![A tela de pesquisa](media/interface/pesquisa-escuro.gif)
+
+Tema claro: [GIF](media/interface/pesquisa-claro.gif).
+
 ## Paleta de comandos (#419)
 
 - **Componente:** `CommandPalette.vue`, com as classes de antes (`.cp__list`, `.cp__item`, `.cp__title`, `.cp__item--on`) para os testes que já a usam. Topo com lupa, campo (`role="combobox"`, `aria-activedescendant` apontando a linha ativa) e `Esc`. Cada seção é um `role="group"` com rótulo. O rodapé tem as teclas e um `GnButton` "atalhos" que abre a folha (o atalho mostrado é o que vale, mesmo remapeado).

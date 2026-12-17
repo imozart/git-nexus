@@ -944,6 +944,29 @@ O programa trabalha numa cópia. O seu repositório só muda no passo 4. **Desca
 
 Tema claro: [a mesma sequência](media/interface/mesclador-claro.gif).
 
+## Pesquisa em vários repositórios (tela)
+
+A área **Pesquisa** da barra da esquerda (**Ctrl+3**) é uma tela para procurar em vários repositórios ao mesmo tempo, sem abrir nenhum antes.
+
+- **O campo** tem **Aa** (maiúsculas), **ab** (palavra inteira) e **.\*** (expressão regular), como a janela de pesquisa. A busca roda sozinha quando você para de digitar, ou com Enter.
+- **Três abas, cada uma com a contagem:**
+  - **Código:** as ocorrências agrupadas por arquivo, com o repositório num selo, o número da linha e o texto achado destacado.
+  - **Histórico:** os commits em que o texto entrou ou saiu, com o repositório. A busca vai até 30 commits por repositório, em até 20 repositórios.
+  - **Arquivos:** os arquivos cujo nome tem o texto.
+- **Ao lado:**
+  - **Onde procurar:** os grupos, com quantos repositórios cada um tem. Sem grupo marcado, a busca roda em todos os repositórios.
+  - **Filtros:** **Arquivos** (`*.ts, *.vue`), **Ignorar** (`dist/, node_modules/`) e **Revisão** (um branch, uma tag ou um commit; vazio é a cópia de trabalho).
+  - **O estado do índice** nos repositórios da busca e quanto tempo ela levou, com um atalho para configurar o índice.
+- **Clicar numa linha** abre o repositório e a [janela de pesquisa](#pesquisar-no-repositório) naquele arquivo, na linha clicada. Lá dá para editar e salvar.
+- **Clicar num commit** abre o commit no Grafo. **Clicar num arquivo** abre o histórico e o blame dele.
+- **Substituir…** abre a janela de pesquisa com a linha "Substituir por", nos mesmos repositórios e com as mesmas opções. A prévia e o desfazer são os de sempre.
+- **Teclado:** Tab chega às abas e à lista. Nas abas, as setas trocam de aba. Na lista, as setas andam entre as linhas, Home e End vão às pontas e Enter abre.
+- A tela lembra a última busca, os grupos marcados e os filtros.
+
+![A tela de pesquisa](media/interface/pesquisa-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/pesquisa-claro.gif).
+
 ## Pesquisar no repositório
 
 **Pesquisar no repositório** (**Ctrl+F** ou **Ctrl+Shift+F** de qualquer tela do repositório, ou a paleta; a antiga aba *Buscar no código* de Ferramentas saiu): uma janela grande que procura um texto ou uma **expressão regular** (`.*`) no **conteúdo dos arquivos** com `git grep`, com **Aa** (diferenciar maiúsculas), **ab** (palavra inteira) e uma máscara de arquivos (`*.ts, !dist/`). Vale o que está na pasta agora, inclusive alterações ainda não commitadas e arquivos novos; ficam de fora os ignorados pelo `.gitignore`, e os binários que casam aparecem como ignorados. A pesquisa roda sozinha ao parar de digitar, os resultados chegam **em lotes** (dá para **Parar**) e vêm agrupados por arquivo, com o trecho achado destacado; o contador diz "128 ocorrências em 14 arquivos · 0,2 s". A lista é **virtualizada** (5 mil resultados rolam sem travar) e a divisória entre a lista e o arquivo é arrastável e lembrada.
@@ -1194,7 +1217,7 @@ Tema claro: [passo 1](media/interface/uso-passeio-1-claro.png), [passo 5](media/
   |---|---|---|
   | **Repositórios** | volta à lista de repositórios (era a primeira aba) | Ctrl+1 |
   | **Pull requests** | abre a [caixa de pull requests](#caixa-de-pull-requests): os PRs e MRs abertos de todos os repositórios do time | Ctrl+2 |
-  | **Pesquisa** | abre a pesquisa no repositório aberto, ou o último aberto; sem nenhum, abre a paleta | Ctrl+3 |
+  | **Pesquisa** | abre a [tela de pesquisa](#pesquisa-em-vários-repositórios-tela) em vários repositórios, no código e no histórico | Ctrl+3 |
   | **Avisos** | abre a [central de avisos](#central-de-avisos): o que chegou de CI e PR, por dia, e as preferências (um ponto acende quando há novidade) | Ctrl+4 |
   | **Times** | abre a tela **Times** (veja [Times e espaços de trabalho](#times-e-espaços-de-trabalho)) | Ctrl+5 |
   | **Ajuda** (embaixo) | paleta de comandos, atalhos de teclado e passeio pelo app | |
