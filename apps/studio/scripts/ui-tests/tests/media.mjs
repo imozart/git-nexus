@@ -2076,6 +2076,9 @@ scenes['prs-estilo'] = async () => {
     await t.ev(`document.querySelector(${lit(pane + '[data-testid="hp-refresh"]')})?.click() ?? [...document.querySelectorAll(${lit(pane + '.hp button')})].find((b) => b.textContent.trim() === 'Recarregar')?.click()`);
     await t.until(`document.querySelectorAll(${lit(pane + '[data-testid="hp-item"], ' + pane + '.cr')}).length === 4`, 20000);
     await sleep(3000); // o CI e as revisões chegam em segundo plano
+    // um aviso de erro do app traz o caminho do log da máquina: nunca entra na captura
+    await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+    await sleep(300);
     await frame('prs-estilo', 1);
   } finally {
     srv.close();
