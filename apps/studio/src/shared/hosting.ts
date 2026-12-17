@@ -71,6 +71,7 @@ interface GhPull {
   draft?: boolean;
   head: { ref: string; sha: string };
   base: { ref: string };
+  requested_reviewers?: Array<{ login?: string }> | null;
   html_url: string;
   created_at: string;
   updated_at: string;
@@ -86,18 +87,21 @@ interface GlMr {
   target_branch: string;
   sha?: string;
   web_url: string;
+  reviewers?: Array<{ username?: string }> | null;
   created_at: string;
   updated_at: string;
 }
 
 export function mapGithubPull(p: GhPull): ChangeRequest {
   const state: ChangeRequestState = p.merged_at ? 'merged' : p.state === 'open' ? 'open' : 'closed';
-  return { number: p.number, title: p.title, author: p.user?.login ?? '?', state, draft: !!p.draft, sourceBranch: p.head.ref, targetBranch: p.base.ref, sha: p.head.sha, url: p.html_url, createdAt: p.created_at, updatedAt: p.updated_at };
+  const requested = (p.requested_reviewers ?? []).map((r) => r.login).filter((x): x is string => !!x);
+  return { number: p.number, title: p.title, author: p.user?.login ?? '?', state, draft: !!p.draft, sourceBranch: p.head.ref, targetBranch: p.base.ref, sha: p.head.sha, url: p.html_url, createdAt: p.created_at, updatedAt: p.updated_at, ...(requested.length ? { requested } : {}) };
 }
 
 export function mapGitlabMr(m: GlMr): ChangeRequest {
   const state: ChangeRequestState = m.state === 'merged' ? 'merged' : m.state === 'opened' ? 'open' : 'closed';
-  return { number: m.iid, title: m.title, author: m.author?.username ?? '?', state, draft: !!(m.draft ?? m.work_in_progress), sourceBranch: m.source_branch, targetBranch: m.target_branch, sha: m.sha ?? '', url: m.web_url, createdAt: m.created_at, updatedAt: m.updated_at };
+  const requested = (m.reviewers ?? []).map((r) => r.username).filter((x): x is string => !!x);
+  return { number: m.iid, title: m.title, author: m.author?.username ?? '?', state, draft: !!(m.draft ?? m.work_in_progress), sourceBranch: m.source_branch, targetBranch: m.target_branch, sha: m.sha ?? '', url: m.web_url, createdAt: m.created_at, updatedAt: m.updated_at, ...(requested.length ? { requested } : {}) };
 }
 
 /** Parâmetro de estado da listagem (GitHub não tem "merged": vem em `closed` e é filtrado depois). */

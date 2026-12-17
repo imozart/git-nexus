@@ -24,6 +24,7 @@ const messages: Partial<Record<MessageKey, string>> = {
   'hosting.noLocalBranch': 'The local branch "{branch}" does not exist.',
   'hosting.rateLimited': '{host} asked to wait (request limit). The app tries again at {time}.',
   'hosting.badBranch': 'Invalid branch name: {branch}',
+  'hosting.badNumber': 'Invalid PR number.',
   'search.badMask': 'Invalid file mask: {mask}',
   'search.badRevision': 'Invalid revision: {rev}',
   'search.noRevision': 'The revision "{rev}" does not exist in this repository.',

@@ -28,6 +28,7 @@ const messages = {
   // PR/MR e CI do branch atual (hosting-service.ts, #312)
   'hosting.rateLimited': '{host} pediu para esperar (limite de pedidos). O app tenta de novo às {time}.',
   'hosting.badBranch': 'Nome de branch inválido: {branch}',
+  'hosting.badNumber': 'Número de PR inválido.',
   'search.badMask': 'Máscara de arquivo inválida: {mask}',
   'search.badRevision': 'Revisão inválida: {rev}',
   'search.noRevision': 'A revisão "{rev}" não existe neste repositório.',

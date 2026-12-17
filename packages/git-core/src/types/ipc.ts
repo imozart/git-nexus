@@ -1748,6 +1748,16 @@ export interface ChangeRequest {
   url: string;
   createdAt: string;
   updatedAt: string;
+  /** Quem foi chamado para revisar e ainda não revisou (a listagem do provedor já traz; sem ninguém, o campo não vem). */
+  requested?: string[];
+}
+
+/** As revisões de um PR/MR da lista e o conflito com a base, consultados um a um em segundo plano (#416). */
+export interface ChangeRequestReview {
+  reviewers: PrReviewer[];
+  review: 'approved' | 'changes' | 'none';
+  /** `null`: o provedor ainda está calculando. */
+  conflict: boolean | null;
 }
 
 export type CiState = 'success' | 'failure' | 'pending' | 'none';
@@ -1837,6 +1847,8 @@ export interface HostingInfo {
   needsKind: boolean;
   /** Há token guardado para este host (o token nunca volta para a interface). */
   hasToken: boolean;
+  /** A conta do token (para "Meus" e "Para eu revisar"). Sem resposta do provedor, não vem. */
+  login?: string;
   /** O token fica criptografado pelo sistema (DPAPI/Keychain/libsecret). `false` = só na memória, até fechar o app. */
   secureStorage: boolean;
   remote?: string;
@@ -2159,6 +2171,7 @@ export interface GitNexusApi extends GitNexusIPC {
   hostingHosts(): Promise<string[]>;
   listChangeRequests(repoPath: string, state: ChangeRequestState): Promise<ChangeRequest[]>;
   getCiStatus(repoPath: string, sha: string): Promise<CiStatus>;
+  getChangeRequestReview(repoPath: string, number: number): Promise<ChangeRequestReview>;
   /** PR/MR e CI de um branch (padrão: o atual). Sem integração não faz pedido nenhum; os erros voltam como resultado, não como exceção. */
   branchStatus(repoPath: string, branch?: string): Promise<BranchStatusResult>;
   /** `head`: a branch de origem (padrão: a atual), por exemplo o alvo de uma comparação. */

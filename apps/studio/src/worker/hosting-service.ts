@@ -4,6 +4,7 @@ import {
   runGit,
   tm,
   type ChangeRequest,
+  type ChangeRequestReview,
   type ChangeRequestState,
   type BranchPr,
   type BranchStatus,
@@ -118,7 +119,14 @@ export class HostingService {
     const remoteBranches = (await git('branch', '-r', '--format=%(refname:short)')).split('\n').map((x) => x.trim()).filter((x) => x.startsWith(`${c.remoteName}/`) && !x.endsWith('/HEAD')).map((x) => x.slice(c.remoteName.length + 1));
     const headRef = await git('symbolic-ref', '--short', `refs/remotes/${c.remoteName}/HEAD`);
     const defaultBranch = headRef ? headRef.slice(c.remoteName.length + 1) : remoteBranches.includes('main') ? 'main' : remoteBranches.includes('master') ? 'master' : (remoteBranches[0] ?? 'main');
-    const hasToken = !!(await this.store.getToken(c.remote.host));
+    const token = await this.store.getToken(c.remote.host);
+    const hasToken = !!token;
+    let login: string | undefined;
+    if (token && c.kind) {
+      // a conta do token, para os filtros "Meus" e "Para eu revisar" (guardada com ETag: repetir custa um 304)
+      const u = await this.get<{ login?: string; username?: string }>({ ...c, kind: c.kind }, token, '/user').catch(() => null);
+      login = u?.login ?? u?.username ?? undefined;
+    }
     return {
       ...base,
       supported: c.kind !== null,
@@ -129,6 +137,7 @@ export class HostingService {
       projectPath: c.remote.projectPath,
       webUrl: webUrl(c.remote),
       hasToken,
+      ...(login ? { login } : {}),
       remote: c.remoteName,
       currentBranch,
       defaultBranch,
@@ -264,6 +273,24 @@ export class HostingService {
     }
     const pipes = (await this.call('gitlab', c.remote, token, 'GET', `${this.project(c)}/pipelines?sha=${sha}&per_page=1`)) as Parameters<typeof ciFromGitlab>[0];
     return ciFromGitlab(pipes);
+  }
+
+  /** As revisões de um PR/MR da lista e o conflito com a base (#416). As respostas ficam guardadas com ETag. */
+  async getChangeRequestReview(repoPath: string, n: number): Promise<ChangeRequestReview> {
+    if (!Number.isInteger(n) || n <= 0) throw new Error(tm('hosting.badNumber'));
+    const { c, token } = await this.authed(repoPath);
+    if (c.kind === 'github') {
+      type Pull = Parameters<typeof githubConflict>[0] & { requested_reviewers?: Array<{ login?: string }> };
+      const p = await this.get<Pull>(c, token, `${this.project(c)}/pulls/${n}`);
+      const reviews = await this.get<Parameters<typeof githubReviewers>[0]>(c, token, `${this.project(c)}/pulls/${n}/reviews?per_page=100`, []);
+      const reviewers = githubReviewers(Array.isArray(reviews) ? reviews : [], p.requested_reviewers ?? []);
+      return { reviewers, review: reviewSummary(reviewers), conflict: githubConflict(p) };
+    }
+    const m = await this.get<Parameters<typeof gitlabConflict>[0]>(c, token, `${this.project(c)}/merge_requests/${n}`);
+    const approvals = await this.get<{ approved_by?: Parameters<typeof gitlabReviewers>[1] }>(c, token, `${this.project(c)}/merge_requests/${n}/approvals`, {});
+    const raw = await this.get<Parameters<typeof gitlabReviewers>[0]>(c, token, `${this.project(c)}/merge_requests/${n}/reviewers`, []);
+    const reviewers = gitlabReviewers(Array.isArray(raw) ? raw : [], approvals.approved_by ?? []);
+    return { reviewers, review: reviewSummary(reviewers), conflict: gitlabConflict(m) };
   }
 
   // ---- PR/MR e CI do branch atual (#312) --------------------------------------------------------
