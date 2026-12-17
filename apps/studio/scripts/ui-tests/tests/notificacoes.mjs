@@ -11,7 +11,7 @@ const OUT = process.argv[2];
 const report = {};
 process.on('exit', () => console.log(JSON.stringify(report, null, 2)));
 const t = await connect(OUT, report);
-await t.ev(`localStorage.setItem('gitnexus.locale', 'pt-BR'); localStorage.setItem('gitnexus.autoFetch', '0'); localStorage.removeItem('gitnexus.ciAlerts'); localStorage.removeItem('gitnexus.ciAlertsQuiet')`);
+await t.ev(`localStorage.setItem('gitnexus.locale', 'pt-BR'); localStorage.setItem('gitnexus.autoFetch', '0'); localStorage.removeItem('gitnexus.ciAlerts'); localStorage.removeItem('gitnexus.ciAlertsQuiet'); localStorage.removeItem('gitnexus.ciAlertsLog')`);
 
 // ---- o provedor simulado ----------------------------------------------------------------------------------------------------------------------------------
 const SHA = 'c'.repeat(40);
@@ -197,6 +197,15 @@ await sleep(1500);
 t.check('em silêncio: a mudança não vira notificação', (await notes()).length === 3, await notes());
 d = await dot();
 t.check('em silêncio: o ponto na aba aparece mesmo assim', d?.tone === 'danger' && d.sr === 'Aviso não visto: mudanças pedidas', d);
+
+// ---- a central de avisos (#418): os avisos que chegaram, o mais novo primeiro, com o não visto marcado ---------------------------------------------------
+t.check('o ponto também aparece no ícone de Avisos da barra da esquerda', (await t.count('[data-testid="nav-alerts-dot"]')) === 1);
+await t.ev(`document.querySelector('[data-nav="alerts"]').click()`);
+await t.until(`document.querySelector('[data-testid="alerts-center"] [data-testid="alc-item"]')`, 5000);
+const central = await t.ev(`[...document.querySelectorAll('[data-testid="alc-item"]')].map((b) => b.dataset.kind + ':' + b.dataset.seen)`);
+t.check('a central mostra os avisos desta sessão, o mais novo primeiro, e só o último ainda não visto', central.join() === 'changes:false,approved:true,ciPassed:true,ciFailed:true', central);
+await t.ev(`document.querySelector('.core__tabs [role="tab"]').click()`); // volta à aba do repositório
+await sleep(300);
 await focus();
 await openAlertSettings();
 await t.ev(`document.querySelector('[data-testid="alerts-resume"]').click()`);

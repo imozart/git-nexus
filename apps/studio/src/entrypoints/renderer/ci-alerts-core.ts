@@ -284,3 +284,89 @@ export function parseQuietUntil(raw: string | null, now: number): number | null 
   const n = Number(raw);
   return raw && Number.isFinite(n) && n > now ? n : null;
 }
+
+// ---------------------------------------------------------------------------------------------- a central de avisos (#418)
+/** Um aviso guardado na central: o que mudou, quando chegou e se a pessoa já viu. */
+export interface AlertEntry extends CiAlert {
+  at: number;
+  seen: boolean;
+}
+
+/** Quantos avisos a central guarda, e por quanto tempo. */
+export const ALERT_LOG_MAX = 200;
+export const ALERT_LOG_DAYS = 30;
+
+/** Lê a central guardada: só entradas no formato certo, dos últimos 30 dias, no máximo 200, da mais nova para a mais velha. */
+export function parseAlertLog(raw: unknown, now: number): AlertEntry[] {
+  if (!Array.isArray(raw)) return [];
+  const oldest = now - ALERT_LOG_DAYS * 86_400_000;
+  const str = (v: unknown, max = 300) => typeof v === 'string' && v.length <= max;
+  const out: AlertEntry[] = [];
+  const keys = new Set<string>();
+  for (const e of raw.slice(0, ALERT_LOG_MAX * 2)) {
+    if (!e || typeof e !== 'object') continue;
+    const r = e as Record<string, unknown>;
+    if (!ALERT_KINDS.includes(r.kind as AlertKind) || !str(r.repoId) || !str(r.repoName) || !str(r.branch) || !str(r.key, 600)) continue;
+    if (r.provider !== 'github' && r.provider !== 'gitlab') continue;
+    if (typeof r.at !== 'number' || !Number.isFinite(r.at) || r.at < oldest || typeof r.seen !== 'boolean' || keys.has(r.key as string)) continue;
+    keys.add(r.key as string);
+    out.push({
+      kind: r.kind as AlertKind,
+      repoId: r.repoId as string,
+      repoName: r.repoName as string,
+      branch: r.branch as string,
+      provider: r.provider,
+      key: r.key as string,
+      at: r.at,
+      seen: r.seen,
+      ...(typeof r.pr === 'number' && Number.isInteger(r.pr) ? { pr: r.pr } : {}),
+      ...(r.afterFailure === true ? { afterFailure: true } : {}),
+    });
+  }
+  return out.sort((a, b) => b.at - a.at).slice(0, ALERT_LOG_MAX);
+}
+
+/** Põe o aviso no topo da central (a mesma mudança nunca entra duas vezes). */
+export function logAlert(log: readonly AlertEntry[], a: CiAlert, at: number, seen: boolean): AlertEntry[] {
+  if (log.some((e) => e.key === a.key)) return [...log];
+  return [{ ...a, at, seen }, ...log].slice(0, ALERT_LOG_MAX);
+}
+
+/** Os avisos não vistos de cada repositório, na ordem em que chegaram (o ponto da aba e o número no ícone saem daqui). */
+export function unseenByRepo(log: readonly AlertEntry[]): Record<string, AlertKind[]> {
+  const out: Record<string, AlertKind[]> = {};
+  for (const e of [...log].reverse()) if (!e.seen) (out[e.repoId] ??= []).push(e.kind);
+  return out;
+}
+
+/** A central separada por dia: hoje, ontem e as datas de antes (o `day` é a meia-noite local daquele dia). */
+export function alertDays(log: readonly AlertEntry[], now: number): Array<{ day: number; when: 'today' | 'yesterday' | 'date'; entries: AlertEntry[] }> {
+  const midnight = (ms: number) => new Date(new Date(ms).toDateString()).getTime();
+  const today = midnight(now);
+  const yesterday = midnight(today - 1);
+  const out: Array<{ day: number; when: 'today' | 'yesterday' | 'date'; entries: AlertEntry[] }> = [];
+  for (const e of [...log].sort((a, b) => b.at - a.at)) {
+    const day = midnight(e.at);
+    let g = out[out.length - 1];
+    if (!g || g.day !== day) out.push((g = { day, when: day === today ? 'today' : day === yesterday ? 'yesterday' : 'date', entries: [] }));
+    g.entries.push(e);
+  }
+  return out;
+}
+
+/** O ícone e o tom de cada tipo de aviso na central. */
+export const ALERT_ICON: Record<AlertKind, 'x' | 'success' | 'alert' | 'git-merge' | 'minus' | 'info'> = {
+  ciFailed: 'x',
+  ciPassed: 'success',
+  approved: 'success',
+  changes: 'alert',
+  merged: 'git-merge',
+  closed: 'minus',
+  comment: 'info',
+};
+
+/** A linha de baixo do aviso: "Branch main · PR #39" (só o que o app sabe: nunca texto do provedor). */
+export function alertDetail(a: CiAlert, t: Translate): string {
+  const pr = prText(a, t);
+  return pr ? t('alert.bodyPr', { branch: short(a.branch), pr }) : t('alert.bodyBranch', { branch: short(a.branch) });
+}

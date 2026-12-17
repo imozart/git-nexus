@@ -162,7 +162,7 @@ O app pode **avisar quando o PR ou a CI do branch mudar**, para você não ficar
 - **Ponto na aba** do repositório: vermelho quando pede ação (CI falhou, mudanças pedidas), verde para boa notícia, azul para o resto. O leitor de tela ouve o aviso uma vez.
 - **Número no ícone do app** (no Windows, um ponto vermelho sobre o ícone da barra de tarefas).
 
-O ponto e o número somem quando você abre o repositório com a janela à frente.
+O ponto e o número somem quando você abre o repositório com a janela à frente, ou ao marcar como visto na [central de avisos](#central-de-avisos).
 
 **Quando o app fica quieto:**
 - Cada mudança avisa **uma vez só**. Uma consulta que não mudou nada não avisa.
@@ -178,6 +178,21 @@ O aviso nunca leva o título do PR nem o texto de um comentário. Nada é enviad
 ![Avisos de PR e CI: ligar nas Configurações, o ponto na aba e o clique na notificação](media/interface/avisos-pr-escuro.gif)
 
 Tema claro: [a mesma sequência](media/interface/avisos-pr-claro.gif).
+
+### Central de avisos
+
+A área **Avisos** da barra da esquerda (**Ctrl+4**) abre a central: os avisos que chegaram, para rever depois, e ao lado o que avisar.
+
+- **Por dia:** Hoje, Ontem e as datas de antes, o mais novo primeiro. Cada aviso diz o que mudou e em qual repositório ("CI falhou: api-pagamentos"), o branch e o PR, e quando ("há 12 min"; nos outros dias, a hora).
+- **Não vistos destacados,** com um ponto azul. O ícone de **Avisos** na barra da esquerda ganha um ponto vermelho enquanto houver algum, e o nome do botão diz quantos ("Avisos: 2 novos").
+- **Clicar num aviso** abre o repositório no selo do PR, e os avisos daquele repositório ficam vistos. **Marcar tudo como visto** apaga todos os pontos: na central, na barra da esquerda, nas abas e no ícone do app.
+- **Ao lado, as preferências,** que valem na hora e ficam guardadas: ligar os avisos, o que avisar (cada tipo), **Silenciar** (30 min, 2 h ou até amanhã), e ligar ou desligar **por grupo**. As exceções por repositório continuam nas Configurações.
+- A central guarda os avisos dos **últimos 30 dias** (até 200), também entre aberturas do app. Os avisos de quando você estava vendo o repositório entram já como vistos.
+- **Teclado:** as setas andam entre os avisos, Home e End vão às pontas, Enter abre.
+
+![A central de avisos](media/interface/central-avisos-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/central-avisos-claro.gif).
 
 ## Painel de repositórios
 
@@ -1171,7 +1186,7 @@ Tema claro: [passo 1](media/interface/uso-passeio-1-claro.png), [passo 5](media/
   | **Repositórios** | volta à lista de repositórios (era a primeira aba) | Ctrl+1 |
   | **Pull requests** | abre a [caixa de pull requests](#caixa-de-pull-requests): os PRs e MRs abertos de todos os repositórios do time | Ctrl+2 |
   | **Pesquisa** | abre a pesquisa no repositório aberto, ou o último aberto; sem nenhum, abre a paleta | Ctrl+3 |
-  | **Avisos** | lista os avisos de CI e PR ainda não vistos, por repositório (um ponto acende quando há novidade); leva às preferências de avisos | Ctrl+4 |
+  | **Avisos** | abre a [central de avisos](#central-de-avisos): o que chegou de CI e PR, por dia, e as preferências (um ponto acende quando há novidade) | Ctrl+4 |
   | **Times** | abre a tela **Times** (veja [Times e espaços de trabalho](#times-e-espaços-de-trabalho)) | Ctrl+5 |
   | **Ajuda** (embaixo) | paleta de comandos, atalhos de teclado e passeio pelo app | |
   | **Configurações** (embaixo) | abre as configurações | Ctrl+, |

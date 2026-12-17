@@ -95,6 +95,18 @@ Tema claro: [antes e depois](media/interface/inicio-claro.gif).
 
 Tema claro: [antes e depois](media/interface/historico-claro.gif).
 
+## Central de avisos (#418)
+
+- **Tela nova:** `AlertsView.vue`, numa aba fixa (`ALERTS_TAB`, como a de Times e a de PRs). A barra da esquerda, Ctrl+4 e a paleta abrem (`ws.openAlerts()`). O menu de Avisos da moldura (#408) saiu: o que ele listava está na central.
+- **Histórico:** o store `ci-alerts.ts` guarda a central em `gitnexus.ciAlertsLog` (`AlertEntry`: o aviso, a hora e se foi visto). `unseen` (o ponto da aba e o número no ícone) agora sai dela (`unseenByRepo`), então os não vistos continuam depois de reabrir o app, e o número do ícone acende já na abertura. Os avisos de quando a pessoa via o repositório entram como vistos.
+- **Regras puras** em `ci-alerts-core.ts` (teste em `central-avisos.test.ts`): `parseAlertLog` (só o formato certo, 30 dias, 200 entradas, sem repetir), `logAlert`, `unseenByRepo`, `alertDays` (Hoje, Ontem, datas), `alertDetail` (só branch e PR, nunca texto do provedor) e `ALERT_ICON`.
+- **Visual:** lista por dia em cartões; o aviso é um `GnButton` com um ícone em quadrado tingido pelo tom (`ALERT_TONE`), título, detalhe, hora (a data inteira no tooltip) e ponto azul quando não visto, com fundo levemente tingido. O nome acessível junta título, detalhe, hora e "não visto". Ao lado, um painel de 340 px com `GnSwitch` (ligar, cada tipo, "só quando tinha falhado antes", cada grupo), Silenciar em três botões e o estado do silêncio. Abaixo de 860 px (container query), o painel vai para baixo da lista.
+- **Testes:** `central-avisos.mjs` (30 verificações, central guardada), `notificacoes.mjs` (os avisos de verdade da #313 chegam à central, e o ponto no ícone de Avisos), `moldura.mjs` (Avisos abre a central; o foco nos menus passou a ser conferido na Ajuda).
+
+![A central de avisos](media/interface/central-avisos-escuro.gif)
+
+Tema claro: [GIF](media/interface/central-avisos-claro.gif).
+
 ## Caixa de pull requests (#417)
 
 - **Tela nova:** `PrInboxView.vue`, numa aba fixa (`PRS_TAB`, como a de Times; fora da faixa de abas). A barra da esquerda, Ctrl+2 e o comando da paleta abrem (`ws.openPrs()`); antes, essa área abria a ferramenta de PRs do repositório aberto.

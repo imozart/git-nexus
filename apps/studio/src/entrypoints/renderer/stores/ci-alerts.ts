@@ -11,6 +11,10 @@ import {
   alertAllowed,
   alertNotice,
   detectAlerts,
+  logAlert,
+  parseAlertLog,
+  unseenByRepo,
+  type AlertEntry,
   parseAlertPrefs,
   parseQuietUntil,
   quietUntilFor,
@@ -28,6 +32,16 @@ import { useWorkspaceStore } from './workspace';
 
 const KEY = 'gitnexus.ciAlerts';
 const QUIET_KEY = 'gitnexus.ciAlertsQuiet';
+/** A central de avisos (#418): o que chegou, com a hora e se já foi visto. */
+const LOG_KEY = 'gitnexus.ciAlertsLog';
+
+function readLog(): AlertEntry[] {
+  try {
+    return parseAlertLog(JSON.parse(localStorage.getItem(LOG_KEY) ?? 'null'), Date.now());
+  } catch {
+    return [];
+  }
+}
 
 function readPrefs(): AlertPrefs {
   try {
@@ -61,8 +75,11 @@ export const useCiAlertsStore = defineStore('ciAlerts', () => {
     { immediate: true },
   );
 
-  /** Avisos não vistos por repositório (o tipo de cada um, na ordem em que chegaram). */
-  const unseen = ref<Record<string, AlertKind[]>>({});
+  /** A central de avisos (#418), da mais nova para a mais velha; guardada entre aberturas. */
+  const log = ref<AlertEntry[]>(readLog());
+  watch(log, (v) => localStorage.setItem(LOG_KEY, JSON.stringify(v)), { deep: true });
+  /** Avisos não vistos por repositório (o tipo de cada um, na ordem em que chegaram): o ponto da aba e o número no ícone. */
+  const unseen = computed<Record<string, AlertKind[]>>(() => unseenByRepo(log.value));
   /** Texto da região viva: cada aviso novo é anunciado uma vez. */
   const announce = ref('');
   /** Pedido para o selo de um repositório abrir os detalhes (clique na notificação); `n` sobe a cada pedido. */
@@ -90,7 +107,7 @@ export const useCiAlertsStore = defineStore('ciAlerts', () => {
   }
 
   function mark(a: CiAlert): void {
-    unseen.value = { ...unseen.value, [a.repoId]: [...(unseen.value[a.repoId] ?? []), a.kind].slice(-50) };
+    log.value = logAlert(log.value, a, Date.now(), false);
     announce.value = t('alert.announce', { repo: a.repoName, what: tr(ALERT_TAB[a.kind]) });
   }
 
@@ -104,7 +121,8 @@ export const useCiAlertsStore = defineStore('ciAlerts', () => {
       if (!alertAllowed(a, prefs.value, groupIds(repo.id)) || throttle.has(a.key)) continue;
       const why = suppressedBy(a, { now, quietUntil: quietUntil.value, windowFocused: focused.value, activeRepoId: activeRepoId.value });
       if (why === 'seen') {
-        throttle.remember(a.key); // a pessoa está olhando o selo: nada de ponto nem de notificação
+        throttle.remember(a.key); // a pessoa está olhando o selo: nada de ponto nem de notificação, mas a central guarda (já visto)
+        log.value = logAlert(log.value, a, now, true);
         continue;
       }
       mark(a);
@@ -116,8 +134,16 @@ export const useCiAlertsStore = defineStore('ciAlerts', () => {
   /** Os avisos do repositório foram vistos: some o ponto da aba (a última leitura continua guardada, para comparar com a próxima). */
   function clearUnseen(repoId: string): void {
     if (!unseen.value[repoId]) return;
-    const { [repoId]: _gone, ...rest } = unseen.value;
-    unseen.value = rest;
+    log.value = log.value.map((e) => (e.repoId === repoId && !e.seen ? { ...e, seen: true } : e));
+  }
+  /** "Marcar tudo como visto" da central. */
+  function markAllSeen(): void {
+    if (log.value.some((e) => !e.seen)) log.value = log.value.map((e) => (e.seen ? e : { ...e, seen: true }));
+  }
+  /** Clique num aviso da central: ele (e os outros não vistos daquele repositório, que a pessoa vai ver ao abrir) ficam vistos, e o repositório abre no selo. */
+  function openEntry(e: AlertEntry): void {
+    clearUnseen(e.repoId);
+    openFrom({ repoId: e.repoId, target: 'prBadge' });
   }
 
   /** O selo saiu da tela (aba fechada): a próxima leitura volta a ser só o ponto de partida. */
@@ -136,9 +162,14 @@ export const useCiAlertsStore = defineStore('ciAlerts', () => {
 
   // o número no ícone do app (ou o ponto vermelho na barra de tarefas do Windows)
   const total = computed(() => Object.values(unseen.value).reduce((n, l) => n + l.length, 0));
-  watch(total, (n) => {
-    void api.setAttention({ count: n, label: n ? t('alert.attention', { n }) : '' }).catch(() => false);
-  });
+  // imediato: os avisos não vistos guardados da última vez (#418) já acendem o número ao abrir o app
+  watch(
+    total,
+    (n) => {
+      void api.setAttention({ count: n, label: n ? t('alert.attention', { n }) : '' }).catch(() => false);
+    },
+    { immediate: true },
+  );
 
   /** Liga ou desliga os avisos. Ligar manda um aviso de exemplo: é nessa hora que o sistema pede permissão, nunca antes. */
   async function setEnabled(on: boolean): Promise<void> {
@@ -151,7 +182,7 @@ export const useCiAlertsStore = defineStore('ciAlerts', () => {
       }
     } else {
       throttle.drop();
-      unseen.value = {};
+      markAllSeen();
     }
   }
 
@@ -182,5 +213,5 @@ export const useCiAlertsStore = defineStore('ciAlerts', () => {
   }
   api.onNotificationClick?.(openFrom);
 
-  return { prefs, quietUntil, unseen, announce, badgeRequest, total, watching, report, forget, tabAlert, setEnabled, setRepo, setGroup, quiet, resume, openFrom };
+  return { prefs, quietUntil, log, unseen, announce, markAllSeen, openEntry, badgeRequest, total, watching, report, forget, tabAlert, setEnabled, setRepo, setGroup, quiet, resume, openFrom };
 });

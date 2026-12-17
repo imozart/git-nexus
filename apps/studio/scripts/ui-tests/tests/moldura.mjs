@@ -56,18 +56,24 @@ t.check('"Ir para…" abre a paleta', !!(await t.until(`document.querySelector('
 await t.key('Escape');
 await sleep(200);
 
-// --- teclado: Tab chega na barra; Ctrl+4 e Ctrl+5 abrem os menus, com foco dentro, e o foco volta ---------------------------------------------
+// --- teclado: Tab chega na barra; Avisos abre a central; os menus (Ajuda) abrem com foco dentro, e o foco volta ---------------------------------------------
 await t.ev(`document.querySelector('[data-nav="repos"]').focus()`);
 await t.key('Tab');
 t.check('Tab anda pelos itens da barra', (await t.ev(`document.activeElement?.dataset.nav`)) === 'prs');
 await t.ev(`document.querySelector('[data-nav="alerts"]').focus()`);
 await t.key('Enter');
+// Avisos virou uma tela (#418): a central, com as preferências ao lado
+t.check('Avisos abre a central de avisos: sem nada ainda, a tela diz que está vazia', !!(await t.until(`document.querySelector('[data-testid="alc-empty"]') && document.querySelector('[data-nav="alerts"]').getAttribute('aria-current') === 'page'`, 3000)));
+await t.key('1', 2);
+await sleep(200);
+await t.ev(`document.querySelector('[data-nav="help"]').focus()`);
+await t.key('Enter');
 await t.until(`document.querySelector('.ctx')`, 3000);
-const alertsMenu = await t.ev(`({ items: [...document.querySelectorAll('.ctx [role^="menuitem"]')].map((b) => b.textContent.trim()), focus: !!document.activeElement?.closest('.ctx'), expanded: document.querySelector('[data-nav="alerts"]').getAttribute('aria-expanded') })`);
-t.check('Avisos abre o menu com o foco dentro: sem novidade, "Nenhum aviso novo" e as preferências', alertsMenu.focus && alertsMenu.expanded === 'true' && alertsMenu.items.includes('Nenhum aviso novo') && alertsMenu.items.some((x) => /Preferências de avisos/.test(x)), alertsMenu);
+const helpMenu = await t.ev(`({ focus: !!document.activeElement?.closest('.ctx'), expanded: document.querySelector('[data-nav="help"]').getAttribute('aria-expanded') })`);
+t.check('Ajuda abre o menu com o foco dentro', helpMenu.focus && helpMenu.expanded === 'true', helpMenu);
 await t.key('Escape');
 await sleep(200);
-t.check('Esc fecha o menu e o foco volta ao botão', (await t.count('.ctx')) === 0 && (await t.ev(`document.activeElement?.dataset.nav`)) === 'alerts');
+t.check('Esc fecha o menu e o foco volta ao botão', (await t.count('.ctx')) === 0 && (await t.ev(`document.activeElement?.dataset.nav`)) === 'help');
 await t.ev(`document.body.focus()`);
 await t.key('5', 2); // Ctrl+5
 await t.until(`document.querySelector('[data-testid="teams-view"]')`, 3000);

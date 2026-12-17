@@ -2021,6 +2021,41 @@ scenes['stash-arquivo'] = async () => {
   await frame('stash-arquivo', 2);
 };
 
+// ---------- Central de avisos (#418), com uma central guardada (o formato que o app grava). A barra da esquerda abre "Avisos": antes, o menu
+// dos não vistos; depois, a central com as preferências ao lado. Só seletores que o código antigo também tem ----------
+scenes['central-avisos'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  mkdirSync(DEMO, { recursive: true });
+  const names = ['api-pagamentos-av', 'api-pedidos-av', 'loja-web-av'];
+  for (const n of names) {
+    rmSync(join(DEMO, n), { recursive: true, force: true });
+    await t.ev(`window.gitNexus.addRepositoryPath(${lit(mkRepo(DEMO, n, { files: { 'README.md': `# ${n}\n` } }))})`);
+  }
+  const known = await t.ev(`window.gitNexus.getKnownRepositories()`);
+  const id = (n) => known.find((r) => r.name === n)?.id;
+  const now = Date.now();
+  const yesterday = (h, m) => { const x = new Date(now - 86_400_000); x.setHours(h, m, 0, 0); return x.getTime(); };
+  const e = (kind, repo, key, at, seen, extra = {}) => ({ kind, repoId: id(repo), repoName: repo.replace(/-av$/, ''), branch: 'main', provider: 'github', key, at, seen, ...extra });
+  const log = [
+    e('ciFailed', 'api-pagamentos-av', 'm1', now - 12 * 60_000, false, { pr: 39 }),
+    e('approved', 'api-pedidos-av', 'm2', now - 25 * 60_000, false, { pr: 42, branch: 'feat/relatorio-vendas' }),
+    e('comment', 'api-pagamentos-av', 'm3', now - 62 * 60_000, true, { pr: 118, branch: 'feat/score-v2' }),
+    e('merged', 'api-pedidos-av', 'm4', yesterday(17, 40), true, { pr: 40, branch: 'feat/novo-extrato' }),
+    e('ciPassed', 'loja-web-av', 'm5', yesterday(11, 5), true, { afterFailure: true, branch: 'feat/frete' }),
+  ];
+  await t.ev(`localStorage.setItem('gitnexus.ciAlerts', JSON.stringify({ enabled: true, kinds: { comment: false } })); localStorage.setItem('gitnexus.ciAlertsLog', ${lit(JSON.stringify(log))})`);
+  await reload();
+  await t.until(`document.querySelector('[data-nav="alerts"]')`, 20000);
+  await t.ev(`document.querySelector('[data-nav="alerts"]').click()`);
+  await t.until(`document.querySelector('.ctx') || document.querySelector('[data-testid="alc-item"]')`, 10000);
+  await sleep(600);
+  // um aviso de erro do app traz o caminho do log da máquina: nunca entra na captura
+  await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+  await sleep(300);
+  await frame('central-avisos', 1);
+  await t.ev(`localStorage.removeItem('gitnexus.ciAlertsLog'); localStorage.removeItem('gitnexus.ciAlerts')`);
+};
+
 // ---------- Caixa de pull requests (#417), contra um GitHub e um GitLab simulados. A barra da esquerda abre "Pull requests": antes, os PRs do
 // repositório aberto; depois, a caixa com os de todos os repositórios. Só seletores que o código antigo também tem ----------
 scenes['caixa-prs'] = async () => {
