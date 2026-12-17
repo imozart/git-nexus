@@ -16,7 +16,7 @@ export const useFrameStore = defineStore('frame', () => {
   const search = useSearchStore();
 
   /** Menu aberto e onde (canto do elemento que o abriu). */
-  const menu = ref<{ kind: 'alerts' | 'teams' | 'help'; x: number; y: number } | null>(null);
+  const menu = ref<{ kind: 'teams' | 'help'; x: number; y: number } | null>(null);
 
   /** O repositório para as áreas que precisam de um: o da aba ativa ou, se a tela inicial estiver na frente, o da última aba aberta. */
   function currentRepo(): RepositoryMeta | null {
@@ -26,7 +26,7 @@ export const useFrameStore = defineStore('frame', () => {
   }
 
   /** Abre o menu ancorado no elemento (embaixo dele; na barra da esquerda, ao lado). */
-  function openMenu(kind: 'alerts' | 'teams' | 'help', anchor?: Element | null): void {
+  function openMenu(kind: 'teams' | 'help', anchor?: Element | null): void {
     if (menu.value?.kind === kind) return void (menu.value = null);
     const r = anchor?.getBoundingClientRect();
     const side = !!anchor?.closest('.nav');
@@ -45,7 +45,7 @@ export const useFrameStore = defineStore('frame', () => {
       else cmds.open(); // sem repositório aberto, a paleta é a pesquisa (repositórios, telas e comandos)
       return;
     }
-    if (area === 'alerts') return openMenu('alerts', anchor ?? document.querySelector('[data-nav="alerts"]'));
+    if (area === 'alerts') return ws.openAlerts(); // a central de avisos (#418)
     ws.openTeams(); // a tela Times (#409); o seletor no alto abre o menu para trocar de time
   }
 
