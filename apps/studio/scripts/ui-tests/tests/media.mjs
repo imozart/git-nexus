@@ -2081,13 +2081,14 @@ scenes['contas'] = async () => {
   const gl = await fake({ '/api/v4/user': () => [{ username: 'asouza' }], '/api/v4/personal_access_tokens/self': () => [{ expires_at: new Date(Date.now() + 120 * day).toISOString().slice(0, 10) }], '/api/v4/version': () => [{ version: '17.2.1-ee' }] });
   await reload();
   await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
-  const hasAccounts = await t.ev(`typeof window.gitNexus.hostingConnect === 'function'`);
+  await t.ev(`document.querySelector('[data-testid="settings-open"]').click()`);
+  await t.until(`document.querySelector('[data-section="general"]')`, 8000);
+  // a seção nova existe? (o harness é o mesmo nas duas gravações; quem muda é a tela)
+  const hasAccounts = await t.ev(`!!document.querySelector('[data-section="accounts"]')`);
   if (hasAccounts) {
     await t.ev(`window.gitNexus.hostingConnect({ server: ${lit(`http://${ghe.host}`)}, kind: 'github', token: 'ghe-demo' })`);
     await t.ev(`window.gitNexus.hostingConnect({ server: ${lit(`http://${gl.host}`)}, kind: 'gitlab', token: 'gl-demo' })`);
   }
-  await t.ev(`document.querySelector('[data-testid="settings-open"]').click()`);
-  await t.until(`document.querySelector('[data-section="general"]')`, 8000);
   await t.ev(`(() => { const b = document.querySelector('[data-section="accounts"]') ?? document.querySelector('[data-section="git"]'); b.focus(); b.click(); })()`);
   await sleep(800);
   await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);

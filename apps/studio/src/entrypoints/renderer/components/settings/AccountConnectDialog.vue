@@ -76,6 +76,10 @@ async function send(): Promise<void> {
   display: flex;
   flex-direction: column;
   gap: 6px;
+  padding: 18px 20px;
+  h3 { margin: 0 0 4px; font-size: 15px; }
+  .dlg__btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
+  .sd__status { margin: 4px 0 0; }
   &__row { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: 12px; margin-top: 8px; font-weight: 600; font-size: 12.5px; }
   &__row > .sd__input { max-width: none; }
   .sd__hint { margin: 0 0 0 122px; }
