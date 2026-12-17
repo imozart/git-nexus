@@ -277,7 +277,7 @@ export class HostingService {
 
   /** As revisões de um PR/MR da lista e o conflito com a base (#416). As respostas ficam guardadas com ETag. */
   async getChangeRequestReview(repoPath: string, n: number): Promise<ChangeRequestReview> {
-    if (!Number.isInteger(n) || n <= 0) throw new Error(tm('Número de PR inválido.', 'Invalid PR number.'));
+    if (!Number.isInteger(n) || n <= 0) throw new Error(tm('hosting.badNumber'));
     const { c, token } = await this.authed(repoPath);
     if (c.kind === 'github') {
       type Pull = Parameters<typeof githubConflict>[0] & { requested_reviewers?: Array<{ login?: string }> };
