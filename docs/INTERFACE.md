@@ -95,6 +95,16 @@ Tema claro: [antes e depois](media/interface/inicio-claro.gif).
 
 Tema claro: [antes e depois](media/interface/historico-claro.gif).
 
+## Stash e Arquivo no estilo novo (#415, parte 2)
+
+- **Stash** (`StashPanel.vue`): o topo tem o título, a explicação, *Recuperar apagado…* e **Guardar alterações**, que abre o formulário de guardar (aberto sozinho quando não há stash e há alterações). Embaixo, os cartões (`stash-item`: ícone, nome, `stash@{n}` · branch · idade, e o aviso `stash-old` de mais de 30 dias numa faixa amarela) e o detalhe numa caixa (`stash-detail`). No detalhe, o nome e as ações: **Aplicar** (a única sólida; some do azul enquanto o formulário de guardar está aberto), **Aplicar e remover**, **Nova branch** (campo no próprio detalhe; antes só existia na prévia) e os ícones **Renomear** e **Excluir**. A frase "Criado em *branch* *há…*" e "N arquivo(s) · escolha o que trazer" com todos marcados: com parte marcada, Aplicar restaura só esses (`restoreStashFiles`) e *Aplicar e remover* desliga. O diff do primeiro arquivo já vem aberto; cada pedido de diff tem um número e só o último escreve, para duas recargas seguidas não deixarem o diff vazio.
+- **Arquivo** (`FilePanel.vue`): o título é o caminho do arquivo (ou "Arquivo"), com a explicação e o seletor à direita. A lista dos commits que mudaram o arquivo (`fp-commits`, com "Versão atual" no topo, avatar, assunto e idade; setas, Home e End) e, ao lado, **Blame | Diff**. O blame é o da versão escolhida (`getBlame` com `rev`, "Como estava em *hash*"); cada trecho começa com avatar, hash e idade, separado por uma linha, e a barra de idade (`fp-age`) vai de forte (o mais novo) a fraca (o mais velho), com a legenda. O código nunca é cortado: a linha cresce e o blame rola para o lado. *Histórico do arquivo* abre direto no Diff do commit mais recente; *Anotar (blame)*, no Blame.
+- **Testes:** `ferramentas-stash-arquivo.mjs` (21 verificações): o topo e o formulário fechado; o cartão com ref, branch e idade, e o aviso de antigo; guardar pela tela; o detalhe com a frase, os arquivos marcados e o diff; uma só ação sólida; aplicar só um arquivo; Nova branch; a lista de commits do Arquivo, os trechos do blame e a barra de idade em ordem; o blame numa versão antiga; as setas; o diff pelo hash do trecho; o tema claro.
+
+![Stash e Arquivo, antes e depois](media/interface/stash-arquivo-escuro.gif)
+
+Tema claro: [antes e depois](media/interface/stash-arquivo-claro.gif).
+
 ## Ferramentas no estilo novo (#415, parte 1: menu e Operações, com a correção da #402)
 
 - **Menu** (`ToolsView.vue`): cada ferramenta ganhou `icon` em `TOOLS` (histórico, stash, arquivo, saúde, busca, rebase, resoluções, tag, tesoura, pasta, PR, pacote, LFS, versão), com o da escolhida em azul. Os grupos não mudaram.

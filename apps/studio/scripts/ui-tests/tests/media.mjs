@@ -157,7 +157,7 @@ scenes.desfazer = async () => {
   });
   await tool('histórico de operações');
   await frame('desfazer', 1);
-  await clickText('.op--first button', 'Desfazer');
+  await clickText('[data-testid="op-undo"]', 'Desfazer');
   await t.until(`document.querySelector('[role="alertdialog"]')`, 5000);
   await frame('desfazer', 2);
   await clickText('[role="alertdialog"] button', 'Desfazer');
@@ -1935,7 +1935,7 @@ scenes['stash-recuperar'] = async () => {
   await t.until(`document.querySelectorAll('.st .item').length === 2`, 15000);
   await t.ev(`[...document.querySelectorAll('.st .item')].find((e) => /validação/.test(e.textContent)).click()`);
   await sleep(500);
-  await t.ev(`[...document.querySelectorAll('.st__actions button')].find((b) => /^Excluir/.test(b.textContent.trim())).click()`);
+  await t.ev(`document.querySelector('[data-testid="stash-drop"]').click()`);
   await t.until(`document.querySelector('.dlg__body')`, 5000);
   await frame('stash-recuperar', 1);
   await t.ev(`[...document.querySelectorAll('.dlg__btns button')].find((b) => b.textContent.trim() === 'Excluir').click()`);
@@ -1965,6 +1965,60 @@ scenes['stash-recuperar'] = async () => {
   await sleep(300);
   await frame('stash-recuperar', 4);
   await t.key('Escape');
+};
+
+// ---------- Stash e Arquivo no estilo novo (#415, parte 2): cartões com idade e aviso de antigo, o detalhe com "escolha o que trazer" e o blame com a idade ----------
+// Usa só seletores que o código antigo também tem, para a mesma cena gravar o antes e o depois.
+scenes['stash-arquivo'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  await openDemo('api-pedidos', () => {
+    process.env.GIT_COMMITTER_DATE = process.env.GIT_AUTHOR_DATE = new Date(Date.now() - 60 * 86400_000).toISOString();
+    const r = mkRepo(DEMO, 'api-pedidos', { files: { 'src/relatorios/vendas.ts': 'export function vendas(linhas) {\n  return linhas;\n}\n', 'src/api/pedidos.ts': 'export const pedidos = [];\n' } });
+    delete process.env.GIT_COMMITTER_DATE;
+    delete process.env.GIT_AUTHOR_DATE;
+    const st = (msg, files, date) => {
+      for (const [f, c] of Object.entries(files)) writeFileSync(join(r, f), c);
+      if (date) process.env.GIT_COMMITTER_DATE = process.env.GIT_AUTHOR_DATE = date;
+      git(r, 'stash', 'push', '-q', '-m', msg);
+      delete process.env.GIT_COMMITTER_DATE;
+      delete process.env.GIT_AUTHOR_DATE;
+    };
+    git(r, 'checkout', '-qb', 'feat/frete');
+    st('teste de layout', { 'src/api/pedidos.ts': 'export const pedidos = [{ id: 1 }];\n' }, new Date(Date.now() - 981 * 86400_000).toISOString());
+    git(r, 'checkout', '-q', 'main');
+    const dated = (days, fn) => {
+      process.env.GIT_COMMITTER_DATE = process.env.GIT_AUTHOR_DATE = new Date(Date.now() - days * 86400_000).toISOString();
+      fn();
+      delete process.env.GIT_COMMITTER_DATE;
+      delete process.env.GIT_AUTHOR_DATE;
+    };
+    dated(6, () => cm(r, 'src/relatorios/vendas.ts', 'export function vendas(linhas) {\n  return linhas.filter((l) => l.ok);\n}\n', 'feat: status em tempo real'));
+    dated(0.01, () => cm(r, 'src/relatorios/vendas.ts', 'export function vendas(linhas, regiao) {\n  return linhas.filter((l) => l.ok);\n}\n', 'feat: filtro por região'));
+    st('antes do rebase', { 'src/api/pedidos.ts': 'export const pedidos = [];\nexport const total = 0;\n' });
+    git(r, 'checkout', '-qb', 'feat/relatorio-vendas');
+    st('wip: filtro de região', { 'src/relatorios/vendas.ts': 'export function vendas(linhas, regiao) {\n  return linhas.filter((l) => l.ok && l.regiao === regiao);\n}\n', 'src/api/pedidos.ts': 'export const pedidos = [];\nexport const porRegiao = {};\n' });
+    return r;
+  });
+  await tool('ferramentas: stash');
+  await t.until(`document.querySelectorAll('.st .item').length === 3`, 15000);
+  await t.ev(`document.querySelector('.st .item').click()`);
+  await t.until(`/@@/.test(document.querySelector('.st .diff')?.textContent ?? '') || !document.querySelector('[data-testid="stash-detail"]')`, 10000);
+  if (!(await t.ev(`!!document.querySelector('[data-testid="stash-detail"]')`))) {
+    // o antigo não mostrava o diff sozinho: clica no primeiro arquivo
+    await t.ev(`document.querySelector('.st .files li')?.click()`);
+  }
+  await sleep(900);
+  await frame('stash-arquivo', 1);
+  await t.ev(`document.querySelector('.core__pane:not([style*="display: none"]) [role="tab"][data-tool="file"]').click()`);
+  await t.until(`document.querySelector('.fp input')`, 10000);
+  await t.ev(`(() => { const i = document.querySelector('.fp input'); i.focus(); i.value = 'src/relatorios/vendas.ts'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  await sleep(300);
+  await t.key('Enter');
+  await sleep(1200);
+  await clickText('.fp button', 'Blame');
+  await t.until(`document.querySelectorAll('.fp .brow').length === 3`, 10000);
+  await sleep(800);
+  await frame('stash-arquivo', 2);
 };
 
 // ---------- Worktrees (#302): a lista com o estado de cada pasta, o novo worktree, a prévia da remoção e o seletor de branch ----------
