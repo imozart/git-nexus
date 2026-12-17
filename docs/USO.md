@@ -1254,7 +1254,11 @@ A página de **Configurações** reúne as preferências do app em um lugar só.
 
 As opções "só deste repositório" (na seção **Git**) valem para o repositório da aba de onde você abriu a página.
 
-![A busca nas configurações: "assinar" leva às três opções de assinatura](media/interface/config-busca.png)
+![A página de Configurações: Geral, Aparência, Git e a busca](media/interface/configuracoes-pagina-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/configuracoes-pagina-claro.gif).
+
+![A busca nas configurações: "assinar" leva às opções de assinatura](media/interface/config-busca.png)
 
 - **Geral:** **Idioma** (lista com a bandeira), **Verificar atualizações automaticamente** e **Buscar automaticamente** (a busca em segundo plano, sem alterar seus arquivos).
   - **Canal de atualização:** *Estável* (padrão) ou *Beta*, que recebe versões de teste.
@@ -1294,9 +1298,9 @@ As opções "só deste repositório" (na seção **Git**) valem para o repositó
 - **Atalhos:** a lista de **todos os comandos** com o atalho de cada um, filtrável. **Alterar** captura a nova combinação (Esc cancela), avisa se outro comando já a usa (ou se é da paleta, `Ctrl+K`) e guarda; vale **na hora**. **Sem atalho** e **Restaurar** (por comando) e **Restaurar todos os atalhos** desfazem. Só valem combinações com Ctrl (Cmd no macOS), Alt ou uma tecla de função, para não atrapalhar a digitação.
 - **Avançado:** abrir a **pasta de dados** e a dos **logs**; **Exportar** e **Importar** as preferências do app (um JSON versionado: idioma, tema, fontes, atalhos…, sem repositórios, credenciais nem a configuração do Git; importar substitui as preferências e recarrega); **Redefinir tudo** (pede confirmação; não mexe em repositórios nem no `git config`).
 
-![A seção Git, gravando no escopo do repositório](media/interface/config-git.png)
+![A seção Git: onde gravar, identidade e assinatura, uma opção por linha](media/interface/config-git.png)
 
-![Atalhos: remapear com captura e aviso de conflito](media/interface/config-atalhos.png)
+![Atalhos: a lista dos comandos, cada um com o atalho e o botão Alterar](media/interface/config-atalhos.png)
 
 - **Abertura direta:** a paleta tem **Configurações: identidade e assinatura do Git** e **Configurações: atalhos de teclado**, que abrem já na seção.
 - **A mudança vale na hora** e fica guardada: não há "Salvar" nem "Cancelar". Os campos são os **mesmos** controles de antes (seletor de idioma da barra, caixa do seletor de branch, comandos da paleta): mudar em um lugar muda nos outros.

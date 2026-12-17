@@ -2063,7 +2063,7 @@ scenes['configuracoes'] = async () => {
   await openDemo('loja', mk('loja', { 'README.md': '# loja\n', 'a.txt': 'um\n' }));
   await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
   const go = async (s) => {
-    await t.ev(`document.querySelector('[data-section="${s}"]').click()`);
+    await t.ev(`(() => { const b = document.querySelector('[data-section="${s}"]'); b.focus(); b.click(); })()`); // como um clique de verdade, o foco vai junto
     await sleep(500);
   };
   await t.ev(`document.querySelector('[data-testid="settings-open"]').click()`);
