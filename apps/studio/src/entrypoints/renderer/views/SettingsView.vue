@@ -55,8 +55,8 @@ async function go(sec: SettingsSection, field?: string): Promise<void> {
 // cada pedido de abertura (engrenagem, Ctrl+, paleta, "abrir direto no campo") vale uma vez; sem seção pedida, fica onde estava
 watch(
   () => [settings.isOpen, settings.target?.n] as const,
-  ([open]) => {
-    if (!open) return;
+  ([shown]) => {
+    if (!shown) return;
     const target = settings.target;
     settings.target = null;
     if (target) void go(target.section, target.field);
@@ -102,7 +102,7 @@ function onEsc(e: KeyboardEvent): void {
 }
 onMounted(() => window.addEventListener('keydown', onEsc));
 onBeforeUnmount(() => window.removeEventListener('keydown', onEsc));
-const open = (m: SettingMeta): Promise<void> => go(m.section, m.id);
+const openResult = (m: SettingMeta): Promise<void> => go(m.section, m.id);
 </script>
 
 <template>
@@ -146,7 +146,7 @@ const open = (m: SettingMeta): Promise<void> => go(m.section, m.id);
         <template v-if="query.trim()">
           <ul v-if="results.length" class="sd__results sd__card" data-testid="settings-results">
             <li v-for="m in results" :key="m.id">
-              <GnButton variant="ghost" class="sd__result" :data-result="m.id" @click="open(m)">
+              <GnButton variant="ghost" class="sd__result" :data-result="m.id" @click="openResult(m)">
                 <span class="sd__resultsec">{{ sectionLabel(m.section) }} ›</span> {{ t(m.label) }}
               </GnButton>
             </li>
