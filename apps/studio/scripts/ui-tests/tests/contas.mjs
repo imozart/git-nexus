@@ -9,7 +9,11 @@ const OUT = process.argv[2];
 const report = {};
 process.on('exit', () => console.log(JSON.stringify(report, null, 2)));
 const t = await connect(OUT, report);
-await t.ev(`localStorage.setItem('gitnexus.locale', 'pt-BR'); localStorage.setItem('gitnexus.autoFetch', '0')`);
+await t.ev(`localStorage.setItem('gitnexus.locale', 'pt-BR'); localStorage.setItem('gitnexus.autoFetch', '0'); localStorage.removeItem('gitnexus.theme')`);
+// recarrega: o idioma e o tema só valem na abertura, e o teste anterior da mesma parte pode ter deixado o app em inglês
+await t.ev('location.reload()');
+await t.until(`document.querySelector('.core')`, 15000);
+await sleep(700);
 
 // ---- os provedores simulados --------------------------------------------------------------------------------------------------------------------------
 const day = 86_400_000;

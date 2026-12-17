@@ -2071,14 +2071,26 @@ scenes['contas'] = async () => {
           res.end(JSON.stringify(data));
         };
         if (auth !== 'Bearer ghe-demo' && auth !== 'gl-demo') return send({ message: 'Bad credentials' }, 401);
-        const r = routes[req.url];
-        return r ? send(...r()) : send({ message: 'Not Found' }, 404);
+        // as rotas num Map: o endereço do pedido só escolhe entre as respostas cadastradas
+        const r = routes.get(req.url ?? '');
+        return r ? send(...r) : send({ message: 'Not Found' }, 404);
       });
       s.listen(0, '127.0.0.1', () => resolve({ s, host: `127.0.0.1:${s.address().port}` }));
     });
   const utc = (ms) => new Date(ms).toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC');
-  const ghe = await fake({ '/api/v3/user': () => [{ login: 'ana-souza' }, 200, { 'github-authentication-token-expiration': utc(Date.now() + 5.5 * day) }], '/api/v3/meta': () => [{ installed_version: '3.12.4' }] });
-  const gl = await fake({ '/api/v4/user': () => [{ username: 'asouza' }], '/api/v4/personal_access_tokens/self': () => [{ expires_at: new Date(Date.now() + 120 * day).toISOString().slice(0, 10) }], '/api/v4/version': () => [{ version: '17.2.1-ee' }] });
+  const ghe = await fake(
+    new Map([
+      ['/api/v3/user', [{ login: 'ana-souza' }, 200, { 'github-authentication-token-expiration': utc(Date.now() + 5.5 * day) }]],
+      ['/api/v3/meta', [{ installed_version: '3.12.4' }]],
+    ]),
+  );
+  const gl = await fake(
+    new Map([
+      ['/api/v4/user', [{ username: 'asouza' }]],
+      ['/api/v4/personal_access_tokens/self', [{ expires_at: new Date(Date.now() + 120 * day).toISOString().slice(0, 10) }]],
+      ['/api/v4/version', [{ version: '17.2.1-ee' }]],
+    ]),
+  );
   await reload();
   await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
   await t.ev(`document.querySelector('[data-testid="settings-open"]').click()`);
