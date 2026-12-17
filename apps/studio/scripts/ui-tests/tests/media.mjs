@@ -2021,6 +2021,36 @@ scenes['stash-arquivo'] = async () => {
   await frame('stash-arquivo', 2);
 };
 
+// ---------- Paleta de comandos (#419): Ctrl+K sem busca e com "api" (os repositórios de um grupo). Só seletores que o código antigo também tem ----------
+scenes['paleta'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  mkdirSync(DEMO, { recursive: true });
+  const names = ['api-pagamentos', 'api-pedidos', 'loja-web'];
+  for (const n of names) {
+    rmSync(join(DEMO, n), { recursive: true, force: true });
+    await t.ev(`window.gitNexus.addRepositoryPath(${lit(mkRepo(DEMO, n, { files: { 'README.md': `# ${n}\n` } }))})`);
+  }
+  const known = await t.ev(`window.gitNexus.getKnownRepositories()`);
+  const ids = names.map((n) => known.find((r) => r.name === n)?.id).filter(Boolean);
+  for (const g of (await t.ev('window.gitNexus.getRepoGroups()')).groups) await t.ev(`window.gitNexus.changeRepoGroups({ type: 'delete', id: ${lit(g.id)} })`);
+  await t.ev(`window.gitNexus.changeRepoGroups(JSON.parse(${lit(JSON.stringify({ type: 'create', name: 'Checkout', repoIds: ids.slice(0, 2) }))}))`);
+  await t.ev(`window.gitNexus.changeRepoGroups(JSON.parse(${lit(JSON.stringify({ type: 'create', name: 'Plataforma', repoIds: ids.slice(2) }))}))`);
+  await t.ev(`localStorage.removeItem('gitnexus.recentCommands')`);
+  await reload();
+  await t.until(`document.querySelectorAll('li.repo').length >= 3`, 20000);
+  // um aviso de erro do app traz o caminho do log da máquina: nunca entra na captura
+  await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+  await sleep(300);
+  await t.key('k', 2);
+  await t.until(`document.querySelector('.cp__input')`, 5000);
+  await frame('paleta', 1);
+  await t.send('Input.insertText', { text: 'api' });
+  await t.key('ArrowDown');
+  await frame('paleta', 2);
+  await t.key('Escape');
+  for (const g of (await t.ev('window.gitNexus.getRepoGroups()')).groups) await t.ev(`window.gitNexus.changeRepoGroups({ type: 'delete', id: ${lit(g.id)} })`);
+};
+
 // ---------- Central de avisos (#418), com uma central guardada (o formato que o app grava). A barra da esquerda abre "Avisos": antes, o menu
 // dos não vistos; depois, a central com as preferências ao lado. Só seletores que o código antigo também tem ----------
 scenes['central-avisos'] = async () => {

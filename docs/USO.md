@@ -4,7 +4,16 @@ O que o GitNexus faz e como usar cada parte. Para instalar, veja o [README](../R
 
 ## Paleta de comandos e atalhos
 
-**Ctrl+K** (ou **Ctrl+Shift+P**; ⌘ no macOS) abre a paleta: digite parte do nome de qualquer ação (sem acento, letras salteadas funcionam: `gh` encontra "Grafo / Histórico"), ↑↓ navega, Enter executa, Esc fecha. Os comandos usados por último aparecem primeiro. Há um comando por repositório catalogado ("Abrir repositório: …") e os do repositório aberto.
+**Ctrl+K** (ou **Ctrl+Shift+P**; ⌘ no macOS) abre a paleta: digite parte do nome de qualquer ação (sem acento, letras salteadas funcionam: `gh` encontra "Grafo / Histórico"), ↑↓ navega, Enter executa, Esc fecha. Os comandos usados por último aparecem primeiro. Há um comando por repositório catalogado e os do repositório aberto.
+
+- **Duas seções:** **Ações** e **Repositórios**. Na busca, vem primeiro a seção do melhor resultado: "api" mostra os repositórios api-… antes das ações. Sem busca, as Ações vêm antes.
+- **Cada linha** tem o ícone do comando e, à direita, o atalho. Um repositório aparece pelo nome, com os grupos em que está à direita ("Checkout").
+- **O rodapé** lembra as teclas. **atalhos** abre a folha com todos os atalhos (Ctrl+/).
+- **Leitor de tela:** o campo de busca é uma caixa de combinação. O foco fica nele, e as setas anunciam a linha escolhida com o comando inteiro, o atalho ou os grupos.
+
+![A paleta de comandos](media/interface/paleta-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/paleta-claro.gif).
 
 | Atalho | Ação |
 |---|---|

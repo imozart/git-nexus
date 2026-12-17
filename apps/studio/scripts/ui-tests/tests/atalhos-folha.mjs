@@ -51,7 +51,7 @@ await sleep(300);
 await t.key('k', 2);
 await t.until(`document.querySelector('.cp__input')`, 4000);
 await sleep(300);
-const palette = await t.ev(`[...document.querySelectorAll('.cp__item .cp__title')].map((e) => e.textContent.trim())`);
+const palette = await t.ev(`[...document.querySelectorAll('.cp__item')].map((e) => e.dataset.title)`);
 await t.key('Escape');
 await sleep(300);
 await openSheet('ctrl');

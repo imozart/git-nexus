@@ -95,6 +95,21 @@ Tema claro: [antes e depois](media/interface/inicio-claro.gif).
 
 Tema claro: [antes e depois](media/interface/historico-claro.gif).
 
+## Paleta de comandos (#419)
+
+- **Componente:** `CommandPalette.vue`, com as classes de antes (`.cp__list`, `.cp__item`, `.cp__title`, `.cp__item--on`) para os testes que já a usam. Topo com lupa, campo (`role="combobox"`, `aria-activedescendant` apontando a linha ativa) e `Esc`. Cada seção é um `role="group"` com rótulo. O rodapé tem as teclas e um `GnButton` "atalhos" que abre a folha (o atalho mostrado é o que vale, mesmo remapeado).
+- **Regras puras** em `palette-core.ts` (teste em `palette-core.test.ts`):
+  - `commandIcon`: o `icon` do comando, senão uma regra pelo id, senão uma seta. O teste confere que todo ícone existe no ui-kit.
+  - `paletteSections` e `paletteOrder`: Ações e Repositórios. Numa busca, vem primeiro a seção do melhor resultado. As setas andam na ordem da tela.
+  - `repoHint`: os grupos do repositório, no máximo 2 e "+N".
+- **`Command` ganhou** `icon`, `kind: 'repo'`, `label` (o nome curto na linha; a busca, a folha e as Configurações usam o `title`) e `hint` (texto à direita quando não há atalho).
+- **Visual:** linhas com raio, título em peso 600, ícone apagado que ganha a cor de destaque na linha ativa, e atalho em `kbd`. A linha ativa continua com o destaque azul a 22%, a caixa com 640 px, `--gn-shadow-lg` e `--gn-radius-lg`.
+- **Testes:** `palette.mjs` (20 verificações: os tokens de antes, seções, ícones, grupos, combobox, setas entre as seções, Enter, rodapé, folha de atalhos, vazio e tema claro). `atalhos-folha.mjs` passou a comparar pelo `data-title` de cada linha.
+
+![A paleta de comandos](media/interface/paleta-escuro.gif)
+
+Tema claro: [GIF](media/interface/paleta-claro.gif).
+
 ## Central de avisos (#418)
 
 - **Tela nova:** `AlertsView.vue`, numa aba fixa (`ALERTS_TAB`, como a de Times e a de PRs). A barra da esquerda, Ctrl+4 e a paleta abrem (`ws.openAlerts()`). O menu de Avisos da moldura (#408) saiu: o que ele listava está na central.
