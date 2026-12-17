@@ -2,7 +2,7 @@
 // Submódulos do repositório: estado de cada um (inicializado, desatualizado, com alterações locais, conflito) e as ações de inicializar e atualizar.
 // "Atualizar" leva o submódulo ao commit que o repositório registra e se recusa a mexer no que tem alterações locais ou commits próprios.
 import { computed, onMounted, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnIcon, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnIcon, GnIconButton, GnTooltip } from '@git-nexus/ui-kit';
 import type { RepositoryMeta, SubmoduleInfo, SubmoduleState } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { t } from '../../i18n';
@@ -21,6 +21,19 @@ const tone = (s: SubmoduleState) => (s === 'ok' ? 'success' : s === 'conflict' ?
 const label = (s: SubmoduleState) => t(`sub.state.${s}`);
 const canInit = computed(() => subs.value.some((s) => s.state === 'uninitialized'));
 const canUpdate = computed(() => subs.value.some((s) => s.state === 'outdated'));
+/** "3 submódulos · 1 em outro commit · 1 não inicializado": o que pede atenção vem logo no topo. */
+const summary = computed(() => {
+  const n = subs.value.length;
+  if (!n) return '';
+  const parts = [t('sub.summaryN', { n })];
+  const out = subs.value.filter((s) => s.state === 'outdated').length;
+  const off = subs.value.filter((s) => s.state === 'uninitialized').length;
+  const dirty = subs.value.filter((s) => s.dirty).length;
+  if (out) parts.push(t('sub.summaryOutdated', { n: out }));
+  if (off) parts.push(t('sub.summaryOff', { n: off }));
+  if (dirty) parts.push(t('sub.summaryDirty', { n: dirty }));
+  return parts.join(' · ');
+});
 
 async function load(): Promise<void> {
   loading.value = true;
@@ -57,57 +70,75 @@ watch(() => props.repo.id, load);
 <template>
   <section class="sm" data-testid="submodules-panel">
     <header class="sm__head">
-      <p class="sm__intro">{{ t('sub.intro') }}</p>
-      <div class="sm__btns">
-        <GnButton size="sm" :disabled="loading || !!busy" @click="load">{{ t('sub.reload') }}</GnButton>
-        <GnButton size="sm" tone="accent" data-testid="sub-init-all" :disabled="!canInit || !!busy" @click="act('init')">{{ busy === '*' ? t('sub.working') : t('sub.initAll') }}</GnButton>
-        <GnButton size="sm" tone="accent" data-testid="sub-update-all" :disabled="!canUpdate || !!busy" @click="act('update')">{{ t('sub.updateAll') }}<GnTooltip :text="t('sub.updateTip')" /></GnButton>
+      <div class="sm__intro">
+        <h2>{{ t('sub.title') }}<GnTooltip :text="t('sub.intro')" /></h2>
+        <p class="muted" data-testid="sub-summary">{{ summary || t('sub.introShort') }}</p>
       </div>
+      <GnIconButton icon="refresh" :label="t('sub.reload')" :disabled="loading || !!busy" data-testid="sub-reload" @click="load" />
+      <GnButton size="sm" tone="accent" data-testid="sub-init-all" :disabled="!canInit || !!busy" @click="act('init')">{{ busy === '*' ? t('sub.working') : t('sub.initAll') }}</GnButton>
+      <GnButton size="sm" variant="primary" data-testid="sub-update-all" :disabled="!canUpdate || !!busy" @click="act('update')">
+        <GnIcon name="refresh" />{{ t('sub.updateAll') }}<GnTooltip :text="t('sub.updateTip')" />
+      </GnButton>
     </header>
 
     <p v-if="error" class="sm__err" role="alert" data-testid="sub-error">{{ error }}</p>
     <p v-if="done" class="sm__ok" role="status" data-testid="sub-done">{{ done }}</p>
     <p v-if="!loading && !subs.length" class="sm__muted" data-testid="sub-empty">{{ t('sub.none') }}</p>
 
-    <ul class="sm__list">
-      <li v-for="s in subs" :key="s.path" class="sm__row" data-testid="sub-row">
-        <div class="sm__main">
-          <strong class="sm__path">{{ s.path }}</strong>
-          <GnBadge :tone="tone(s.state)" :data-testid="`sub-state-${s.state}`">{{ label(s.state) }}</GnBadge>
-          <GnBadge v-if="s.dirty" tone="warn">{{ t('sub.dirty') }}<GnTooltip :text="t('sub.dirtyTip')" /></GnBadge>
-          <div class="sm__meta">
-            <span class="sm__url">{{ s.url || t('sub.noUrl') }}</span>
-            <span v-if="s.state !== 'uninitialized'" class="sm__sha">{{ s.sha.slice(0, 8) }}<template v-if="s.describe"> ({{ s.describe }})</template></span>
-            <span v-if="s.branch" class="sm__sha"><GnIcon name="git-branch" /> {{ s.branch }}</span>
-          </div>
-        </div>
-        <div class="sm__row-btns">
-          <GnButton v-if="s.state === 'uninitialized'" size="sm" tone="accent" :disabled="!!busy" @click="act('init', [s.path])">{{ busy === s.path ? t('sub.working') : t('sub.init') }}</GnButton>
-          <GnButton v-else-if="s.state === 'outdated'" size="sm" tone="accent" :disabled="!!busy" @click="act('update', [s.path])">{{ busy === s.path ? t('sub.working') : t('sub.update') }}<GnTooltip :text="t('sub.updateTip')" /></GnButton>
-        </div>
-      </li>
-    </ul>
+    <div v-if="subs.length" class="sm__table">
+      <div class="sm__cols" aria-hidden="true">
+        <span>{{ t('sub.colPath') }}</span><span class="c-url">{{ t('sub.colUrl') }}</span><span>{{ t('sub.colCommit') }}</span><span>{{ t('sub.colState') }}</span><span />
+      </div>
+      <ul class="sm__list" :aria-label="t('sub.title')">
+        <li v-for="s in subs" :key="s.path" class="sm__row" data-testid="sub-row">
+          <span class="sm__name">
+            <GnIcon name="package" class="sm__icon" />
+            <strong class="sm__path">{{ s.path }}</strong>
+            <GnBadge v-if="s.dirty" tone="warn">{{ t('sub.dirty') }}<GnTooltip :text="t('sub.dirtyTip')" /></GnBadge>
+          </span>
+          <span class="sm__url c-url">{{ s.url || t('sub.noUrl') }}<GnTooltip v-if="s.url" :text="s.url" /></span>
+          <span class="sm__sha">
+            <template v-if="s.state !== 'uninitialized'">{{ s.sha.slice(0, 7) }}<GnTooltip v-if="s.describe || s.branch" :text="[s.describe, s.branch && t('sub.onBranch', { b: s.branch })].filter(Boolean).join(' · ')" /></template>
+            <template v-else>—</template>
+          </span>
+          <span><GnBadge :tone="tone(s.state)" :data-testid="`sub-state-${s.state}`">{{ label(s.state) }}</GnBadge></span>
+          <span class="sm__row-btns">
+            <GnButton v-if="s.state === 'uninitialized'" size="sm" tone="accent" :disabled="!!busy" @click="act('init', [s.path])">{{ busy === s.path ? t('sub.working') : t('sub.init') }}</GnButton>
+            <GnButton v-else-if="s.state === 'outdated'" size="sm" tone="accent" :disabled="!!busy" @click="act('update', [s.path])">{{ busy === s.path ? t('sub.working') : t('sub.update') }}<GnTooltip :text="t('sub.updateTip')" /></GnButton>
+          </span>
+        </li>
+      </ul>
+    </div>
   </section>
 </template>
 
 <style scoped lang="scss">
 .sm {
-  padding: 14px 18px;
+  padding: 16px 22px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
-  &__head { display: flex; justify-content: space-between; gap: 16px; align-items: flex-start; }
-  &__intro { margin: 0; font-size: 12px; color: var(--gn-muted); max-width: 70ch; }
-  &__btns { display: flex; gap: 6px; flex-shrink: 0; }
+  gap: 12px;
+  &__head { display: flex; align-items: flex-start; gap: 8px; }
+  &__intro { flex: 1; min-width: 0; h2 { margin: 0 0 2px; font-size: 16px; } p { margin: 0; } }
   &__muted { margin: 4px 0; color: var(--gn-muted); }
   &__err { margin: 0; color: var(--gn-danger); white-space: pre-wrap; word-break: break-word; }
   &__ok { margin: 0; color: var(--gn-success); }
-  &__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-  &__row { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 8px 12px; background: var(--gn-surface-2); border: 1px solid var(--gn-border); border-radius: var(--gn-radius); }
-  &__main { min-width: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
-  &__path { font-family: var(--gn-mono); }
-  &__meta { flex-basis: 100%; display: flex; flex-wrap: wrap; gap: 10px; font: 12px var(--gn-mono); color: var(--gn-muted); }
-  &__url { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 60ch; }
-  &__row-btns { display: flex; gap: 6px; }
+  /* a tabela é um container: estreita, a coluna do endereço sai (o endereço fica na dica do nome) */
+  &__table { container-type: inline-size; border: 1px solid var(--gn-border); border-radius: var(--gn-radius); background: var(--gn-surface); overflow: hidden; }
+  &__cols, &__row { display: grid; grid-template-columns: minmax(160px, 1.3fr) minmax(160px, 2fr) 84px 150px 110px; align-items: center; column-gap: 14px; padding: 0 14px; }
+  &__cols { padding-top: 8px; padding-bottom: 8px; font-size: 11px; font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--gn-muted); border-bottom: 1px solid var(--gn-border); }
+  &__list { list-style: none; margin: 0; padding: 0; }
+  &__row { min-height: 40px; padding-top: 6px; padding-bottom: 6px; & + & { border-top: 1px solid var(--gn-border); } &:hover { background: var(--gn-surface-2); } }
+  &__name { display: flex; align-items: center; gap: 8px; min-width: 0; }
+  &__icon { flex-shrink: 0; color: var(--gn-muted); }
+  &__path { font-family: var(--gn-mono); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  &__url { font: 12px var(--gn-mono); color: var(--gn-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  &__sha { font: 12px var(--gn-mono); color: var(--gn-muted); }
+  &__row-btns { display: flex; justify-content: flex-end; gap: 6px; }
+}
+.muted { color: var(--gn-muted); font-size: 12px; }
+@container (max-width: 640px) {
+  .sm__cols, .sm .sm__row { grid-template-columns: minmax(120px, 1fr) 72px 140px 100px; }
+  .c-url { display: none; }
 }
 </style>

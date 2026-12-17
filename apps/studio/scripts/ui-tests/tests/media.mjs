@@ -2140,6 +2140,56 @@ scenes['reescrever-estilo'] = async () => {
   await frame('reescrever-estilo', 3);
 };
 
+// ---------- Submódulos, Git LFS e Versão e changelog no estilo novo (#416, parte 1). Só seletores que o código antigo também tem: grava o antes e o depois ----------
+scenes['integracao-estilo'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  await openDemo('api-pagamentos', () => {
+    for (const n of ['contratos', 'ui-tokens', 'sdk-pix']) rmSync(join(DEMO, `lib-${n}`), { recursive: true, force: true }); // os da gravação anterior
+    const libs = ['contratos', 'ui-tokens', 'sdk-pix'].map((n) => mkRepo(DEMO, `lib-${n}`, { files: { 'README.md': `# ${n}\n` } }));
+    const r = mkRepo(DEMO, 'api-pagamentos', { files: { 'README.md': '# api-pagamentos\n' } });
+    git(r, 'config', 'protocol.file.allow', 'always');
+    git(r, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', libs[0], 'libs/contratos');
+    git(r, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', libs[1], 'libs/ui-tokens');
+    // o endereço que o time veria (o submódulo continua apontando para a pasta local, só o .gitmodules mostra o do servidor)
+    git(r, 'config', '-f', '.gitmodules', 'submodule.libs/contratos.url', 'git@github.com:pagamentos-org/contratos.git');
+    git(r, 'config', '-f', '.gitmodules', 'submodule.libs/ui-tokens.url', 'git@github.com:pagamentos-org/ui-tokens.git');
+    writeFileSync(join(r, '.gitattributes'), '*.psd filter=lfs diff=lfs merge=lfs -text\nassets/*.mp4 filter=lfs diff=lfs merge=lfs -text\n');
+    mkdirSync(join(r, 'assets'), { recursive: true });
+    const ptr = (n, size) => `version https://git-lfs.github.com/spec/v1\noid sha256:${String(n).repeat(64).slice(0, 64)}\nsize ${size}\n`;
+    writeFileSync(join(r, 'assets', 'banner.psd'), ptr(1, 48_300_000));
+    writeFileSync(join(r, 'assets', 'tutorial.mp4'), ptr(2, 215_000_000));
+    writeFileSync(join(r, 'assets', 'logo.psd'), ptr(3, 6_200_000));
+    git(r, 'add', '-A');
+    git(r, 'commit', '-qm', 'chore: submódulos e arquivos grandes');
+    // um terceiro submódulo, registrado mas não inicializado neste clone
+    git(r, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', libs[2], 'vendor/sdk-pix');
+    git(r, 'config', '-f', '.gitmodules', 'submodule.vendor/sdk-pix.url', 'https://github.com/banco/sdk-pix.git');
+    git(r, 'commit', '-qam', 'chore: sdk do pix');
+    git(r, 'submodule', 'deinit', '-q', '-f', 'vendor/sdk-pix');
+    git(r, 'tag', '-a', 'v2.1.0', '-m', 'v2.1.0');
+    cm(r, 'src/relatorios.ts', 'export const filtro = 1;\n', 'feat(relatorios): filtro por região (#42)');
+    cm(r, 'src/extrato.ts', 'export const csv = 1;\n', 'feat(extrato): exporta CSV (#40)');
+    cm(r, 'src/checkout.ts', 'export const centavos = 1;\n', 'fix(checkout): arredonda centavos do Pix (#38)');
+    cm(r, 'src/gateway.ts', 'export const timeout = 30;\n', 'fix: timeout do gateway (#41)');
+    cm(r, 'package.json', '{ "devDependencies": { "vue": "^3.6.0" } }\n', 'chore: atualiza vue 3.6');
+    return r;
+  });
+  const pane = '.core__pane:not([style*="display: none"]) ';
+  const open = async (id, ready) => {
+    await t.until(`document.querySelector(${lit(pane + `[role="tab"][data-tool="${id}"]`)})`, 15000);
+    await t.ev(`document.querySelector(${lit(pane + `[role="tab"][data-tool="${id}"]`)}).click()`);
+    await t.until(ready, 20000);
+    await sleep(900);
+  };
+  await t.ev(`[...document.querySelectorAll('[data-testid="repo-view-tab"]')].find((b) => /Ferramentas/.test(b.textContent))?.click()`);
+  await open('submodules', `document.querySelectorAll(${lit(pane + '[data-testid="sub-row"]')}).length === 3`);
+  await frame('integracao-estilo', 1);
+  await open('lfs', `document.querySelectorAll(${lit(pane + '[data-testid="lfs-row"]')}).length === 3`);
+  await frame('integracao-estilo', 2);
+  await open('version', `/v2\\.2\\.0/.test(document.querySelector(${lit(pane + '[data-testid="version-panel"], ' + pane + '.vp')})?.textContent ?? '')`);
+  await frame('integracao-estilo', 3);
+};
+
 // ---------- Worktrees (#302): a lista com o estado de cada pasta, o novo worktree, a prévia da remoção e o seletor de branch ----------
 scenes['worktrees'] = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
