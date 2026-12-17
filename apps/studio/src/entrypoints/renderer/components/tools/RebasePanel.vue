@@ -377,7 +377,7 @@ onMounted(async () => {
   &:hover { background: var(--gn-surface-2); }
   &--drop { opacity: 0.55; .row__sub { text-decoration: line-through; } }
   &--sq { padding-left: 36px; box-shadow: inset 3px 0 0 color-mix(in srgb, var(--gn-warn) 70%, transparent); }
-  &--over { box-shadow: 0 -2px 0 var(--gn-accent); }
+  &--over { border-color: var(--gn-accent); box-shadow: 0 -2px 0 var(--gn-accent); }
   // a linha que está sendo arrastada: opacidade reduzida e sombra pequena ("levantada"); sem cor nova, sem mudar posição nem tamanho
   &--dragging { opacity: 0.55; box-shadow: var(--gn-shadow-sm); }
   &__grip { color: var(--gn-muted); user-select: none; padding-top: 4px; }
