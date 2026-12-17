@@ -2021,6 +2021,61 @@ scenes['stash-arquivo'] = async () => {
   await frame('stash-arquivo', 2);
 };
 
+// ---------- Rebase, Tags e Limpar branches no estilo novo (#415, parte 3). Só seletores que o código antigo também tem: grava o antes e o depois ----------
+scenes['reescrever-estilo'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  const server = join(DEMO, 'api-pedidos-servidor.git');
+  rmSync(server, { recursive: true, force: true });
+  await openDemo('api-pedidos', () => {
+    const r = mkRepo(DEMO, 'api-pedidos', { files: { 'README.md': '# api-pedidos\n' } });
+    git(DEMO, 'init', '-q', '--bare', '-b', 'main', server);
+    git(r, 'remote', 'add', 'origin', server);
+    for (const b of ['feat/frete', 'feat/novo-extrato', 'release/2.1']) {
+      git(r, 'checkout', '-qb', b);
+      cm(r, `src/${b.replace('/', '-')}.ts`, `export const x = 1;\n`, `feat: ${b}`);
+      git(r, 'checkout', '-q', 'main');
+      git(r, 'merge', '-q', '--no-ff', '-m', `merge ${b}`, b);
+    }
+    git(r, 'tag', '-a', 'v2.0.0', '-m', 'Versão 2.0');
+    cm(r, 'src/relatorios.ts', 'export const filtro = 1;\n', 'feat(relatorios): filtro por região');
+    git(r, 'tag', '-a', 'v2.1.0', '-m', 'Versão 2.1');
+    git(r, 'push', '-q', '-u', 'origin', 'main', 'v2.0.0', 'v2.1.0');
+    cm(r, 'test/filtro.test.ts', 'test(1);\n', 'test: casos do filtro vazio');
+    cm(r, 'src/relatorios.ts', 'export const filtro = 2;\n', 'wip ajustes');
+    cm(r, 'src/debug.ts', 'console.log(1);\n', 'chore: log de depuração');
+    cm(r, 'docs/filtro.md', '# filtro\n', 'docs: explica o filtro');
+    git(r, 'tag', 'v2.2.0-rc.1');
+    return r;
+  });
+  await tool('rebase interativo');
+  await t.ev(`(() => { const i = document.querySelector('.rb input[type=number]'); if (i) { i.value = '5'; i.dispatchEvent(new Event('input', { bubbles: true })); } })()`);
+  await clickText('.rb button', 'Carregar commits');
+  await t.until(`document.querySelectorAll('.rb .cbx').length >= 5`, 10000);
+  const act = async (row, option) => {
+    await t.ev(`document.querySelectorAll('.rb .cbx')[${row}].querySelector('.cbx__btn').click()`);
+    await t.until(`document.querySelector('.cbx__list')`, 3000);
+    await t.ev(`[...document.querySelectorAll('.cbx__list [role="option"]')].find((o) => o.textContent.trim().startsWith(${lit(option)}))?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))`);
+    await sleep(300);
+  };
+  await act(1, 'Juntar (squash)');
+  await act(3, 'Descartar');
+  await t.ev(`document.activeElement?.blur()`);
+  await sleep(600);
+  await frame('reescrever-estilo', 1);
+  await t.ev(`document.querySelector('.core__pane:not([style*="display: none"]) [role="tab"][data-tool="tags"]').click()`);
+  await t.until(`document.querySelectorAll('[data-tag]').length === 3`, 15000);
+  await t.until(`/no remoto/.test(document.querySelector('[data-tag="v2.0.0"]')?.innerText ?? '')`, 15000);
+  await sleep(800);
+  await frame('reescrever-estilo', 2);
+  await t.ev(`document.querySelector('.core__pane:not([style*="display: none"]) [role="tab"][data-tool="cleanup"]').click()`);
+  await t.until(`document.querySelector('[data-testid="cleanup-preview"]')`, 10000);
+  await t.ev(`document.querySelector('[data-testid="cleanup-preview"]').click()`);
+  await t.until(`document.querySelector('[data-branch="feat/frete"]')`, 20000);
+  await t.ev(`document.querySelector('[data-testid="cleanup-safe"]').click()`);
+  await sleep(700);
+  await frame('reescrever-estilo', 3);
+};
+
 // ---------- Worktrees (#302): a lista com o estado de cada pasta, o novo worktree, a prévia da remoção e o seletor de branch ----------
 scenes['worktrees'] = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);

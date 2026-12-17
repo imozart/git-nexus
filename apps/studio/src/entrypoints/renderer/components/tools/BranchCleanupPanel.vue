@@ -2,7 +2,7 @@
 // Limpar branches (#297): escolher a base, ver a prévia (nada é apagado), confirmar e ler o resultado. Antes de apagar, o worker grava o relatório de
 // restauração. A tabela é a mesma do começo ao fim: só o estado de cada linha muda.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { GnBadge, GnButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnIcon, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
 import type { CleanupBlock, CleanupCandidate, CleanupItemResult, CleanupList, CleanupRunDone, CleanupState, CleanupTarget, RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { t, type MessageKey } from '../../i18n';
@@ -152,6 +152,8 @@ function unprotect(name: string): void {
 const BLOCK_KEYS: Record<CleanupBlock, MessageKey> = { current: 'cleanup.block.current', base: 'cleanup.block.base', protected: 'cleanup.block.protected', worktree: 'cleanup.block.worktree', remoteDefault: 'cleanup.block.remoteDefault' };
 const REASON_KEYS: Record<'merged' | 'equivalent' | 'gone', MessageKey> = { merged: 'cleanup.reason.merged', equivalent: 'cleanup.reason.equivalent', gone: 'cleanup.reason.gone' };
 /** Por que dá (ou não dá) para apagar, em texto. */
+/** A cor do motivo: mergeada em verde, equivalente (squash) em azul, remota apagada em amarelo; o que não pode sair fica neutro. */
+const whyTone = (b: CleanupCandidate): 'success' | 'accent' | 'warn' | 'neutral' => (b.block || !b.reason ? 'neutral' : b.reason === 'merged' ? 'success' : b.reason === 'equivalent' ? 'accent' : 'warn');
 const why = (b: CleanupCandidate): string => (b.block ? t(BLOCK_KEYS[b.block]) : b.reason ? t(REASON_KEYS[b.reason]) : t('cleanup.reason.none'));
 
 // --- confirmar: com remotas, a pessoa digita quantas vai apagar ---
@@ -248,7 +250,10 @@ const resultOf = (b: CleanupCandidate): CleanupItemResult | undefined => results
 
 <template>
   <section class="bc" data-testid="cleanup-panel">
-    <p class="bc__intro">{{ t('cleanup.intro') }}</p>
+    <header class="bc__head">
+      <h2>{{ t('cleanup.title') }}</h2>
+      <p class="bc__intro">{{ t('cleanup.intro') }}</p>
+    </header>
 
     <form class="bc__form" novalidate @submit.prevent="preview">
       <label class="bc__field">
@@ -303,8 +308,13 @@ const resultOf = (b: CleanupCandidate): CleanupItemResult | undefined => results
           </thead>
           <tbody>
             <tr v-for="b in shown" :key="keyOf(b)" :data-branch="labelOf(b)" :class="{ 'bc__row--off': !selectable(b) }">
-              <td><input type="checkbox" :checked="picked.has(keyOf(b))" :disabled="!selectable(b) || step !== 'plan'" :aria-label="t('cleanup.pickOne', { name: labelOf(b) })" data-testid="cleanup-pick" @change="toggle(b, ($event.target as HTMLInputElement).checked)" /></td>
+              <td>
+                <span v-if="b.block" class="bc__lock" data-testid="cleanup-lock"><GnIcon name="shield" /><GnTooltip :text="why(b)" /></span>
+                <!-- a protegida mostra o cadeado; a caixa desligada fica só para o leitor de tela -->
+                <input type="checkbox" :class="{ 'gn-sr': b.block }" :checked="picked.has(keyOf(b))" :disabled="!selectable(b) || step !== 'plan'" :aria-label="t('cleanup.pickOne', { name: labelOf(b) })" data-testid="cleanup-pick" @change="toggle(b, ($event.target as HTMLInputElement).checked)" />
+              </td>
               <th scope="row">
+                <GnIcon :name="b.kind === 'local' ? 'git-branch' : 'cloud'" class="bc__bicon" />
                 <span class="bc__name">{{ labelOf(b) }}</span>
                 <GnBadge :tone="b.kind === 'local' ? 'neutral' : 'accent'">{{ t(b.kind === 'local' ? 'cleanup.kind.local' : 'cleanup.kind.remote') }}</GnBadge>
               </th>
@@ -316,7 +326,7 @@ const resultOf = (b: CleanupCandidate): CleanupItemResult | undefined => results
                 </template>
                 <span v-else-if="step === 'run'" class="bc__muted">{{ t('cleanup.waiting') }}</span>
                 <template v-else>
-                  {{ why(b) }}
+                  <GnBadge :tone="whyTone(b)" data-testid="cleanup-why"><GnIcon v-if="b.block === 'protected'" name="shield" />{{ why(b) }}</GnBadge>
                   <GnBadge v-if="b.unpublished" tone="danger" data-testid="cleanup-unpublished">{{ t('cleanup.unpublished', { n: b.unpublished }) }}</GnBadge>
                 </template>
               </td>
@@ -339,8 +349,10 @@ const resultOf = (b: CleanupCandidate): CleanupItemResult | undefined => results
         </label>
       </div>
 
-      <div class="bc__btns">
+      <div class="bc__btns" :class="{ 'bc__btns--foot': step === 'plan' }">
         <template v-if="step === 'plan'">
+          <GnIcon name="info" class="bc__info" />
+          <span class="bc__footsum" data-testid="cleanup-foot"><strong>{{ pickedText }}</strong> {{ t('cleanup.footReport') }}</span>
           <GnButton variant="danger" :disabled="!chosen.length" data-testid="cleanup-delete" @click="confirm">{{ chosen.length ? t('cleanup.delete', { n: chosen.length }) : t('cleanup.deleteNone') }}</GnButton>
         </template>
         <template v-else-if="step === 'confirm'">
@@ -368,6 +380,7 @@ const resultOf = (b: CleanupCandidate): CleanupItemResult | undefined => results
   flex-direction: column;
   gap: 10px;
   p { margin: 0; }
+  &__head { h2 { margin: 0 0 2px; font-size: 16px; } }
   &__intro { font-size: 12px; color: var(--gn-muted); max-width: 80ch; }
   &__form, &__filters { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
   &__field { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; }
@@ -382,19 +395,26 @@ const resultOf = (b: CleanupCandidate): CleanupItemResult | undefined => results
   &__err { color: var(--gn-danger); overflow-wrap: anywhere; }
   &__warn { color: var(--gn-danger); font-weight: 600; }
   &__sum { font-weight: 600; font-size: 12.5px; }
-  &__scroll { max-height: min(460px, 55vh); overflow: auto; border: 1px solid var(--gn-border); border-radius: var(--gn-radius); }
+  &__scroll { max-height: min(460px, 55vh); overflow: auto; border: 1px solid var(--gn-border); border-radius: var(--gn-radius); background: var(--gn-surface); }
   table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
-  thead th { position: sticky; top: 0; z-index: 1; background: var(--gn-surface-2); color: var(--gn-muted); font-weight: 400; font-size: 12px; }
-  th, td { padding: 6px 10px; text-align: left; vertical-align: top; }
+  thead th { position: sticky; top: 0; z-index: 1; background: var(--gn-surface); color: var(--gn-muted); font-weight: 600; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; border-bottom: 1px solid var(--gn-border); }
+  th, td { padding: 7px 10px; text-align: left; vertical-align: middle; }
+  tbody tr:hover { background: var(--gn-surface-2); }
   tbody th { font-weight: 600; }
   tbody tr + tr { border-top: 1px solid var(--gn-border); }
   td:first-child { width: 28px; }
   td:last-child { white-space: nowrap; }
   &__row--off { color: var(--gn-muted); }
   &__name { font-family: var(--gn-mono); margin-right: 6px; overflow-wrap: anywhere; }
+  &__bicon { color: var(--gn-muted); margin-right: 6px; vertical-align: -2px; }
+  &__lock { display: inline-flex; color: var(--gn-muted); }
   &__last { max-width: 340px; }
   &__msg { overflow-wrap: anywhere; }
   &__confirm { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--gn-danger); border-radius: var(--gn-radius); }
-  &__btns { display: flex; flex-wrap: wrap; gap: 8px; }
+  &__btns { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+  /* o rodapé do plano: quantas estão marcadas, o aviso do relatório e o botão de apagar */
+  &__btns--foot { padding: 10px 12px; border: 1px solid var(--gn-border); border-radius: var(--gn-radius); background: var(--gn-surface); }
+  &__info { color: var(--gn-accent); flex: none; }
+  &__footsum { flex: 1; min-width: 200px; font-size: 12.5px; }
 }
 </style>
