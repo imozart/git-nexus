@@ -129,6 +129,23 @@ O app guarda as respostas e pergunta ao provedor só "mudou?", para não gastar 
 
 Tema claro: [a mesma sequência](media/interface/selo-pr-claro.gif).
 
+### Caixa de pull requests
+
+A área **Pull requests** da barra da esquerda (**Ctrl+2**) junta num lugar só os PRs e MRs **abertos** de todos os repositórios do time em uso (em **Pessoal**, de todos os seus repositórios), do GitHub e do GitLab, sem abrir repositório por repositório.
+
+- **Três grupos:** **Para eu revisar** (a sua revisão foi pedida e você ainda não revisou), **Meus** (os que você abriu) e **Do time** (o resto). Quem é "você" vem da conta conectada em cada servidor.
+- **Cada linha:** título, projeto, número, autor, quando mudou, o selo do CI (*CI passou*, *CI falhou*, *CI rodando*, *sem CI*), o selo da revisão (*sua revisão*, *aprovado*, *mudanças pedidas*, *1 de 2 revisões*, *rascunho*), o aviso de **conflito com a base** e o botão **Abrir no GitHub/GitLab**.
+- **O título leva ao repositório**, na ferramenta **PRs / MRs e CI**, com aquele PR escolhido e o detalhe ao lado.
+- **Filtros à esquerda**, com os números da caixa inteira: Todos, Para eu revisar, Meus e Do time; **por provedor** (cada servidor); e **por situação**: *CI falhou* e *Com conflito*.
+- **Exibir:** esconder os rascunhos e juntar tudo numa lista só, do mais recente ao mais antigo. As escolhas ficam guardadas.
+- **Sem conta conectada,** a tela diz o que ligar: cada servidor, quantos repositórios ele tem e o botão **Conectar**, que abre um repositório dele na ferramenta de PRs (uma conta por servidor vale para todos os repositórios dele). Um servidor que o app não reconhece pede para você dizer se é GitHub ou GitLab.
+- **Sem gastar o limite do provedor:** as consultas usam o mesmo cuidado do selo de PR. Só rodam com a tela à vista, a cada 3 minutos, dobrando até 15 quando nada muda; as respostas ficam guardadas (ETag), e se o provedor pede para esperar, a caixa espera. **Recarregar** consulta na hora. Cada repositório mostra até os 30 PRs abertos mais recentes.
+- **Teclado:** as setas andam entre os PRs, Home e End vão às pontas, Enter abre.
+
+![A caixa de pull requests](media/interface/caixa-prs-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/caixa-prs-claro.gif).
+
 ### Avisos de PR e CI
 
 O app pode **avisar quando o PR ou a CI do branch mudar**, para você não ficar olhando a CI até ela terminar. Os avisos começam **desligados**. Para ligar, vá em **Configurações › Avisos de PR e CI**. Ao ligar, chega um aviso de exemplo; é nessa hora que o sistema pode pedir permissão para mostrar notificações.
@@ -1152,7 +1169,7 @@ Tema claro: [passo 1](media/interface/uso-passeio-1-claro.png), [passo 5](media/
   | Na barra da esquerda | O que faz | Atalho |
   |---|---|---|
   | **Repositórios** | volta à lista de repositórios (era a primeira aba) | Ctrl+1 |
-  | **Pull requests** | abre os PRs e MRs do repositório aberto (Ferramentas > Hospedagem); sem repositório aberto, avisa | Ctrl+2 |
+  | **Pull requests** | abre a [caixa de pull requests](#caixa-de-pull-requests): os PRs e MRs abertos de todos os repositórios do time | Ctrl+2 |
   | **Pesquisa** | abre a pesquisa no repositório aberto, ou o último aberto; sem nenhum, abre a paleta | Ctrl+3 |
   | **Avisos** | lista os avisos de CI e PR ainda não vistos, por repositório (um ponto acende quando há novidade); leva às preferências de avisos | Ctrl+4 |
   | **Times** | abre a tela **Times** (veja [Times e espaços de trabalho](#times-e-espaços-de-trabalho)) | Ctrl+5 |

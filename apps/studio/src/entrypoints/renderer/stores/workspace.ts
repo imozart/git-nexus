@@ -18,7 +18,7 @@ export interface RepoOp {
 }
 
 /** Uma aba é a tela inicial, a tela Times (#409) ou UM repositório; as visões do repositório ficam dentro da aba (`RepoViewKind`). */
-export type TabKind = 'home' | 'teams' | 'repo';
+export type TabKind = 'home' | 'teams' | 'prs' | 'repo';
 /** As visões de um repositório: Staging (`repo`), Grafo / Histórico, Conflitos (`merge`) e Ferramentas. */
 export type RepoViewKind = 'repo' | 'graph' | 'merge' | 'tools';
 export const REPO_VIEWS: readonly RepoViewKind[] = ['repo', 'graph', 'tools', 'merge'];
@@ -38,6 +38,8 @@ export interface WorkspaceTab {
 export const HOME_TAB = 'home';
 /** A tela Times (#409): uma aba fixa, como a inicial, criada na primeira visita e fora da faixa de abas. */
 export const TEAMS_TAB = 'teams';
+/** A caixa de pull requests (#417): outra aba fixa, como a de Times. */
+export const PRS_TAB = 'prs';
 const VIEW_KEY = 'gitnexus.repoView.';
 
 /** A visão que o repositório tinha na última vez (lembrada entre aberturas do app); `repo` (Staging) se não houver. */
@@ -89,6 +91,12 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   function openTeams(): void {
     if (!tabs.value.some((x) => x.id === TEAMS_TAB)) tabs.value.push({ id: TEAMS_TAB, kind: 'teams' });
     activeId.value = TEAMS_TAB;
+  }
+
+  /** Abre a caixa de pull requests (a barra da esquerda, Ctrl+2 e a paleta). */
+  function openPrs(): void {
+    if (!tabs.value.some((x) => x.id === PRS_TAB)) tabs.value.push({ id: PRS_TAB, kind: 'prs' });
+    activeId.value = PRS_TAB;
   }
 
   const toolsTarget = ref<{ repoId: string; section: string; file?: string; mode?: string; n: number } | null>(null);
@@ -165,7 +173,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   }
 
   function close(id: string): void {
-    if (id === HOME_TAB || id === TEAMS_TAB) return;
+    if (id === HOME_TAB || id === TEAMS_TAB || id === PRS_TAB) return;
     const idx = tabs.value.findIndex((t) => t.id === id);
     if (idx === -1) return;
     delete ops.value[tabs.value[idx]!.repo?.id ?? ''];
@@ -185,5 +193,5 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     versions.value[repoId] = (versions.value[repoId] ?? 0) + 1;
   }
 
-  return { tabs, activeId, active, activeView, versions, ops, hasConflictView, logRequest, toggleLog, branchRequest, requestBranch, openTeams, toolsTarget, historyTarget, compareTarget, graphTarget, bisect, isViewActive, open, openRepo, openTools, openHistory, openCompare, openCommit, setView, close, closeRepo, bump };
+  return { tabs, activeId, active, activeView, versions, ops, hasConflictView, logRequest, toggleLog, branchRequest, requestBranch, openTeams, openPrs, toolsTarget, historyTarget, compareTarget, graphTarget, bisect, isViewActive, open, openRepo, openTools, openHistory, openCompare, openCommit, setView, close, closeRepo, bump };
 });

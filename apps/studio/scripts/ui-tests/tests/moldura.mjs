@@ -87,9 +87,11 @@ t.check('Ajuda: paleta, atalhos, passeio e Novidades (#410)', help.length === 4 
 await t.key('Escape');
 await sleep(200);
 await t.ev(`document.body.focus()`);
-await t.key('2', 2); // Ctrl+2 sem repositório aberto
+await t.key('2', 2); // Ctrl+2 sem repositório aberto: a caixa de pull requests (#417) não precisa de um
+await sleep(500);
+t.check('Ctrl+2 sem repositório aberto abre a caixa de pull requests', await visible('[data-testid="pr-inbox"]'));
+await t.key('1', 2);
 await sleep(300);
-t.check('Ctrl+2 sem repositório aberto fica na tela inicial e explica', (await visible('li.repo')) && /Abra um repositório/.test(await t.ev(`document.body.innerText`)));
 
 // --- repositório ------------------------------------------------------------------------------------------------------------------------
 await t.ev(`[...document.querySelectorAll('li.repo')].find((r) => r.querySelector('strong')?.textContent.trim() === 'moldura').querySelector('.repo__btns button').click()`);
@@ -109,10 +111,10 @@ for (const view of ['graph', 'tools', 'repo']) {
   t.check(`visão ${view}: a barra da esquerda e a de status continuam na tela`, (await visible('[data-testid="app-nav"]')) && (await visible('[data-testid="statusbar"]')) && (await visible('[data-testid="sb-branch"]')));
 }
 await t.ev(`document.body.focus()`);
-await t.key('2', 2); // Ctrl+2 com o repositório aberto: PRs/MRs do repositório
+await t.key('2', 2); // Ctrl+2 com o repositório aberto: a caixa de pull requests de todos os repositórios (#417)
 await sleep(800);
-const prs = await t.ev(`({ view: document.querySelector('.core__pane:not([style*="display: none"]) [data-view="tools"]')?.getAttribute('aria-selected'), current: document.querySelector('[data-nav="prs"]').getAttribute('aria-current') })`);
-t.check('Ctrl+2 leva aos pull requests do repositório aberto e "Pull requests" vira a área atual', prs.view === 'true' && prs.current === 'page', prs);
+const prs = await t.ev(`({ inbox: !!document.querySelector('.core__pane:not([style*="display: none"]) [data-testid="pr-inbox"]'), current: document.querySelector('[data-nav="prs"]').getAttribute('aria-current') })`);
+t.check('Ctrl+2 leva à caixa de pull requests e "Pull requests" vira a área atual', prs.inbox && prs.current === 'page', prs);
 await t.key('1', 2); // Ctrl+1
 await sleep(400);
 t.check('Ctrl+1 volta à tela inicial', await visible('li.repo'));
@@ -134,7 +136,8 @@ await sleep(800);
 const graph = await band();
 const graphH = await t.ev(`Math.round(document.querySelector('.core__pane:not([style*="display: none"]) .gv__head').getBoundingClientRect().height)`);
 // a barra do Grafo pode ficar compacta (só ícones nos dois últimos botões): a barra lateral do repositório (#411) ocupa ~230 px; o que não pode é quebrar a linha
-t.check('a 1280 px, o cabeçalho fica largo e Staging e Grafo numa linha só, sem transbordar', staging.head === 'wide' && [...staging.bands, ...graph.bands].every((b) => b === 'gv__head:compact' || b.endsWith(':wide')) && graphH <= 50 && staging.sb <= 0 && graph.sb <= 0, { staging, graph, graphH });
+// só os cabeçalhos: o corpo do Staging tem as próprias faixas (com a barra lateral do repositório, #411, ele fica compacto a 1280 px)
+t.check('a 1280 px, o cabeçalho fica largo e Staging e Grafo numa linha só, sem transbordar', staging.head === 'wide' && [...staging.bands, ...graph.bands].filter((b) => /__head:/.test(b)).every((b) => b === 'gv__head:compact' || b.endsWith(':wide')) && graphH <= 50 && staging.sb <= 0 && graph.sb <= 0, { staging, graph, graphH });
 t.check('a 1280 px, nem a faixa do alto nem a barra de status transbordam', staging.top <= 0 && staging.sb <= 0 && graph.top <= 0, { staging, graph });
 await t.shot('moldura-1280');
 

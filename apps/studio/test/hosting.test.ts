@@ -243,6 +243,27 @@ describe('HostingService (GitHub)', () => {
     expect(calls.some((c) => c.url.includes('/api/v3/user') && c.auth === 'Bearer tok-gh')).toBe(true);
   });
 
+  it('caixa de pull requests (#417): os abertos com CI, revisões e conflito; sem conta ou sem remoto, nenhum pedido', async () => {
+    const store = new MemStore();
+    const svc = new HostingService(store);
+    const d = await repo('dono/repo');
+    store.kinds.set(host, 'github');
+    const before = calls.length;
+    expect(await svc.prInbox(d)).toEqual({ state: 'off', reason: 'noToken', host });
+    expect(calls.length).toBe(before); // sem conta, nada sai para o provedor
+    await store.setToken(host, 'tok-gh');
+    const r = await svc.prInbox(d);
+    expect(r).toMatchObject({ state: 'ok', kind: 'github', host, projectPath: 'dono/repo', login: 'ana' });
+    if (r.state !== 'ok') throw new Error('esperava ok');
+    expect(r.items.map((i) => i.number)).toEqual([5]); // só os abertos
+    expect(r.items[0]).toMatchObject({ ci: 'failure', review: 'approved', conflict: true, reviewers: [{ login: 'carla', state: 'approved' }, { login: 'davi', state: 'pending' }] });
+
+    const bare = mkdtempSync(join(tmpdir(), 'gitnexus-host-'));
+    dirs.push(bare);
+    await runGit(bare, ['init', '-q']);
+    expect(await svc.prInbox(bare)).toEqual({ state: 'off', reason: 'noRemote' });
+  });
+
   it('descrição do PR montada dos Conventional Commits, com tickets e título sugerido', async () => {
     const svc = new HostingService(new MemStore());
     const d = await repo('dono/repo');
@@ -343,6 +364,10 @@ describe('HostingService (GitLab)', () => {
       conflict: false,
     });
     expect((await svc.getCiStatus(d, SHA)).state).toBe('success');
+    // a caixa de PRs (#417): o MR aberto, sem pipeline no MR, com as mudanças pedidas pesando mais
+    const inbox = await svc.prInbox(d);
+    expect(inbox).toMatchObject({ state: 'ok', kind: 'gitlab', login: 'carla', projectPath: 'grupo/sub/proj' });
+    if (inbox.state === 'ok') expect(inbox.items.map((i) => [i.number, i.draft, i.ci, i.review, i.conflict])).toEqual([[3, true, 'none', 'changes', false]]);
 
     await runGit(d, ['checkout', '-b', 'feat/x']);
     await commit(d, 'f.txt', 'feat: x');

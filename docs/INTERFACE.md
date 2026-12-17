@@ -95,6 +95,20 @@ Tema claro: [antes e depois](media/interface/inicio-claro.gif).
 
 Tema claro: [antes e depois](media/interface/historico-claro.gif).
 
+## Caixa de pull requests (#417)
+
+- **Tela nova:** `PrInboxView.vue`, numa aba fixa (`PRS_TAB`, como a de Times; fora da faixa de abas). A barra da esquerda, Ctrl+2 e o comando da paleta abrem (`ws.openPrs()`); antes, essa área abria a ferramenta de PRs do repositório aberto.
+- **Consulta:** `prInbox(repoPath)` no serviço de hospedagem devolve os abertos com CI, revisões e conflito (`InboxRepoResult`: `off` sem pedido nenhum, `error` com `retryAt`, ou `ok`). Tudo passa pelo `get` com ETag e pelo bloqueio por host do #312; até 30 PRs por repositório, 3 detalhados por vez. O store `pr-inbox.ts` chama os repositórios do time 3 por vez e usa o mesmo `BranchPoller` do selo (3 a 15 min, parado fora da tela, `retryAt` do provedor).
+- **Regras puras** em `pr-inbox-core.ts` (teste em `pr-inbox-core.test.ts`): `groupOf` (Para eu revisar, Meus, Do time), `mergeInbox` (sem repetir PR de dois clones do mesmo projeto), `applyFilter`, `inboxCounts`, `reviewBadge`, `inboxSetup` (o que falta ligar).
+- **Visual:** lateral de 244 px com filtros `GnButton` ghost e `aria-pressed`, números à direita; linhas em cartão (borda, raio grande), ícone de PR verde (cinza no rascunho), título como botão, linha de baixo com projeto, número, avatar, autor e "há 5 min"; selos `GnBadge` e o `GnIconButton` externo. "Exibir" é um popover não modal (Esc e clique fora fecham, o foco volta ao botão). Abaixo de 760 px de largura (container query), os filtros vão para cima.
+- **Ícones novos:** `brand-github` e `brand-gitlab` (Tabler), nos filtros por provedor.
+- **A ferramenta de PRs** aceita `openTools(repo, 'hosting', undefined, 'pr:42')` e abre com o PR 42 escolhido.
+- **Testes:** `caixa-prs.mjs` (31 verificações, GitHub e GitLab simulados), `hosting.test.ts` (`prInbox` nos dois provedores, sem conta e sem remoto) e `moldura.mjs` (Ctrl+2 abre a caixa).
+
+![A caixa de pull requests](media/interface/caixa-prs-escuro.gif)
+
+Tema claro: [GIF](media/interface/caixa-prs-claro.gif).
+
 ## Submódulos, Git LFS e Versão no estilo novo (#416, parte 1)
 
 - **Submódulos** (`SubmodulesPanel.vue`): título e resumo (`sub-summary`: quantos, em outro commit, não inicializados, com alterações locais), recarregar em ícone (`sub-reload`), **Inicializar todos** e **Atualizar todos** (o primário). A lista virou uma tabela em grade (`sm__cols` + `sm__row`) com Submódulo (ícone de pacote e a marca de alterações locais), Endereço, Commit (7 caracteres; a dica traz o `describe` e a branch) e Situação, e a ação da linha no fim. A tabela é um *container*: abaixo de 640 px a coluna do endereço sai (`c-url`) e o endereço fica na dica.

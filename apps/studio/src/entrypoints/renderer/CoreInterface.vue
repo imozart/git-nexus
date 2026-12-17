@@ -17,6 +17,7 @@ import { useRepositoriesStore } from './stores/repositories';
 import { HOME_TAB, useWorkspaceStore } from './stores/workspace';
 import ConnectionInterface from './views/ConnectionInterface.vue';
 import TeamsView from './views/TeamsView.vue';
+import PrInboxView from './views/PrInboxView.vue';
 import RepoViewSwitch from './components/RepoViewSwitch.vue';
 import AppNav from './components/AppNav.vue';
 import FrameMenus from './components/FrameMenus.vue';
@@ -169,6 +170,7 @@ const tabs = computed<GnTab[]>(() =>
       <section v-for="t in ws.tabs" v-show="t.id === ws.activeId" :key="t.id" class="core__pane">
         <ConnectionInterface v-if="t.id === HOME_TAB" />
         <TeamsView v-else-if="t.kind === 'teams'" />
+        <PrInboxView v-else-if="t.kind === 'prs'" />
         <!-- uma aba por repositório: o seletor troca a visão e cada visão só monta na primeira visita (depois guarda o estado) -->
         <div v-else-if="t.repo" class="core__repo">
           <!-- o cabeçalho do repositório (#411): comum às visões, acima delas. Quem o desenha é a RepoView (dona do estado da branch), por Teleport -->

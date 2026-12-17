@@ -15,6 +15,8 @@ import {
   type CreateChangeRequestInput,
   type CreatedChangeRequest,
   type HostingInfo,
+  type InboxItem,
+  type InboxRepoResult,
   type ProviderKind,
 } from '@git-nexus/git-core';
 import { groupCommits, parseCommit } from '../../../../scripts/lib/release-core.mjs';
@@ -65,6 +67,8 @@ interface Ctx {
 const NO_PROMPT = { GIT_TERMINAL_PROMPT: '0', GIT_SSH_COMMAND: process.env.GIT_SSH_COMMAND ?? 'ssh -o BatchMode=yes' };
 const BRANCH = /^[\w][\w./-]*$/;
 const HEX = /^[0-9a-f]{7,40}$/i;
+/** Quantos PRs/MRs abertos de cada repositório a caixa detalha (os mais recentes): o resto pediria muitas consultas. */
+const INBOX_MAX = 30;
 
 /** Erro de uma chamada ao provedor, com o motivo (para o texto certo na tela) e, no limite de pedidos, até quando esperar. */
 export class HostingError extends Error {
@@ -437,6 +441,77 @@ export class HostingService {
     const n = Array.isArray(d) ? gitlabUnresolved(d) : null;
     this.unresolvedCache.set(key, { updatedAt, n });
     return n;
+  }
+
+  // ---- caixa de pull requests (#417) -----------------------------------------------------------
+  /**
+   * Os PRs/MRs abertos do repositório, cada um com o CI, as revisões e o conflito. Tudo pelo `get` guardado com ETag (repetir custa um 304) e
+   * respeitando o pedido de espera do provedor. Sem integração: `off`, sem nenhum pedido. Erros voltam como resultado (a caixa mostra os outros).
+   */
+  async prInbox(repoPath: string): Promise<InboxRepoResult> {
+    let c: Ctx;
+    try {
+      c = await this.ctx(repoPath);
+    } catch {
+      return { state: 'off', reason: 'noRemote' };
+    }
+    if (!c.kind) return { state: 'off', reason: 'unknownHost', host: c.remote.host };
+    const token = await this.store.getToken(c.remote.host);
+    if (!token) return { state: 'off', reason: 'noToken', host: c.remote.host };
+    const k = { ...c, kind: c.kind };
+    try {
+      const u = await this.get<{ login?: string; username?: string }>(k, token, '/user').catch((e) => {
+        if (e instanceof HostingError && (e.code === 'rateLimited' || e.code === 'offline' || e.code === 'auth')) throw e;
+        return null;
+      });
+      const login = u?.login ?? u?.username ?? undefined;
+      const items = k.kind === 'github' ? await this.githubInbox(k, token) : await this.gitlabInbox(k, token);
+      return { state: 'ok', kind: k.kind, host: c.remote.host, projectPath: c.remote.projectPath, webUrl: webUrl(c.remote), ...(login ? { login } : {}), items };
+    } catch (e) {
+      if (e instanceof HostingError) return { state: 'error', code: e.code, message: e.message, host: c.remote.host, ...(e.retryAt ? { retryAt: e.retryAt } : {}) };
+      return { state: 'error', code: 'other', message: (e as Error).message, host: c.remote.host };
+    }
+  }
+
+  /** Detalha os itens 3 por vez (como a lista de PRs da ferramenta), na ordem da lista. */
+  private async each<A, B>(list: A[], fn: (x: A) => Promise<B>): Promise<B[]> {
+    const out: B[] = new Array(list.length);
+    let i = 0;
+    await Promise.all(
+      Array.from({ length: Math.min(3, list.length) }, async () => {
+        for (let j = i++; j < list.length; j = i++) out[j] = await fn(list[j]!);
+      }),
+    );
+    return out;
+  }
+
+  private async githubInbox(c: Ctx & { kind: ProviderKind }, token: string): Promise<InboxItem[]> {
+    type Pull = Parameters<typeof mapGithubPull>[0] & Parameters<typeof githubConflict>[0];
+    const list = await this.get<Pull[]>(c, token, `${this.project(c)}/pulls?${listQuery('github', 'open')}`);
+    const open = (Array.isArray(list) ? list : []).filter((x) => x.state === 'open').slice(0, INBOX_MAX);
+    return this.each(open, async (raw) => {
+      const base = mapGithubPull(raw);
+      const p = await this.get<Pull>(c, token, `${this.project(c)}/pulls/${base.number}`);
+      const reviews = await this.get<Parameters<typeof githubReviewers>[0]>(c, token, `${this.project(c)}/pulls/${base.number}/reviews?per_page=100`, []);
+      const reviewers = githubReviewers(Array.isArray(reviews) ? reviews : [], p.requested_reviewers ?? []);
+      const ci = await this.githubCi(c, token, base.sha);
+      return { ...base, ci: ci.state, reviewers, review: reviewSummary(reviewers), conflict: githubConflict(p) };
+    });
+  }
+
+  private async gitlabInbox(c: Ctx & { kind: ProviderKind }, token: string): Promise<InboxItem[]> {
+    type Pipe = { id: number; status: string; web_url?: string };
+    type Mr = Parameters<typeof mapGitlabMr>[0] & Parameters<typeof gitlabConflict>[0] & { head_pipeline?: Pipe | null };
+    const list = await this.get<Mr[]>(c, token, `${this.project(c)}/merge_requests?${listQuery('gitlab', 'open')}`);
+    const open = (Array.isArray(list) ? list : []).filter((x) => x.state === 'opened').slice(0, INBOX_MAX);
+    return this.each(open, async (raw) => {
+      const base = mapGitlabMr(raw);
+      const m = await this.get<Mr>(c, token, `${this.project(c)}/merge_requests/${base.number}`);
+      const approvals = await this.get<{ approved_by?: Parameters<typeof gitlabReviewers>[1] }>(c, token, `${this.project(c)}/merge_requests/${base.number}/approvals`, {});
+      const rv = await this.get<Parameters<typeof gitlabReviewers>[0]>(c, token, `${this.project(c)}/merge_requests/${base.number}/reviewers`, []);
+      const reviewers = gitlabReviewers(Array.isArray(rv) ? rv : [], approvals.approved_by ?? []);
+      return { ...base, ci: ciFromGitlab(m.head_pipeline ? [m.head_pipeline] : []).state, reviewers, review: reviewSummary(reviewers), conflict: gitlabConflict(m) };
+    });
   }
 
   // ---- criar PR/MR ------------------------------------------------------------------------------

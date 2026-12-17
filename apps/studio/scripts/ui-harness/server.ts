@@ -106,6 +106,7 @@ const MAIN_STUBS: Record<string, (...a: any[]) => unknown> = {
   listChangeRequests: (p: string, s: 'open' | 'merged' | 'closed') => hosting.listChangeRequests(p, s),
   getCiStatus: (p: string, sha: string) => hosting.getCiStatus(p, sha),
   getChangeRequestReview: (p: string, n: number) => hosting.getChangeRequestReview(p, n),
+  prInbox: (p: string) => hosting.prInbox(p),
   branchStatus: (p: string, b?: string) => hosting.branchStatus(p, b),
   suggestChangeRequest: (p: string, b: string, h?: string) => hosting.suggestChangeRequest(p, b, h),
   createChangeRequest: (p: string, i: Parameters<HostingService['createChangeRequest']>[1]) => hosting.createChangeRequest(p, i),
