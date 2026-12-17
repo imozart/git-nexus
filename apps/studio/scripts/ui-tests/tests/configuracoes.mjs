@@ -28,7 +28,8 @@ await t.ev(`document.querySelector('li.repo .repo__btns button').click()`);
 await t.until(`document.querySelector('[data-testid="repo-views"]')`, 20000);
 await sleep(500);
 
-const dlg = `document.querySelector('[role="dialog"][aria-modal="true"]')`;
+// desde a #420, as configurações são uma página numa aba fixa (antes, um diálogo): `dlg` é a página visível
+const dlg = `document.querySelector('.core__pane:not([style*="display: none"]) [data-testid="settings-page"]')`;
 const openSettings = async () => {
   await t.ev(`document.querySelector('[data-testid="settings-open"]').click()`);
   await t.until(dlg, 5000);
@@ -62,10 +63,10 @@ await sleep(400);
 t.check('clicar no resultado abre a seção Git e põe o foco no campo', (await section()) === 'git' && (await t.ev(`document.activeElement?.getAttribute('data-testid')`)) === 'settings-git-sign');
 await type('[data-testid="settings-search"]', 'tema escuro');
 await sleep(300);
-t.check('"tema escuro" acha o Tema; Esc limpa a busca sem fechar o diálogo', (await t.ev(`!!document.querySelector('[data-result="theme"]')`)) === true);
+t.check('"tema escuro" acha o Tema; Esc limpa a busca sem sair da página', (await t.ev(`!!document.querySelector('[data-result="theme"]')`)) === true);
 await t.key('Escape');
 await sleep(250);
-t.check('Esc na busca só limpa o texto (o diálogo segue aberto)', (await t.ev(`!!${dlg} && document.querySelector('[data-testid="settings-search"]').value === ''`)) === true);
+t.check('Esc na busca só limpa o texto (a página segue aberta)', (await t.ev(`!!${dlg} && document.querySelector('[data-testid="settings-search"]').value === ''`)) === true);
 await closeDialog();
 
 // ---- abertura direta pela paleta ---------------------------------------------------------------------------------------------------------------------------------
@@ -161,7 +162,7 @@ const combo = async (field, label) => {
 };
 const closeSettings = async () => {
   await t.key('Escape');
-  await t.until(`!document.querySelector('.sd')`, 5000);
+  await t.until(`!document.querySelector('.core__pane:not([style*="display: none"]) .sd')`, 5000);
 };
 const Pane = '.core__pane:not([style*="display: none"]) ';
 const ensureRepo = async () => {
@@ -251,7 +252,9 @@ const h1 = await rowH();
 await openSection('appearance');
 await seg('density', 'Confortável');
 await sleep(300);
+await closeSettings(); // a página cobre o repositório: a linha é medida ao voltar
 t.check('densidade confortável: a linha de arquivo ganha 4 px na hora', Math.round((await rowH()) - h1) === 4 && (await ls('density')) === 'comfortable', { antes: h1, depois: await rowH() });
+await openSection('appearance');
 await combo('zoom', '125%');
 t.check('zoom: o valor escolhido vai ao processo principal e fica guardado', (await t.ev('window.gitNexus.getZoom()')) === 1.25 && (await ls('zoom')) === '1.25');
 await t.shot('configuracoes-aparencia');

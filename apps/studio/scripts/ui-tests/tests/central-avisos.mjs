@@ -107,7 +107,7 @@ t.check('"Exceções por repositório" leva às Configurações', !!(await (asyn
   await t.ev(`document.querySelector('[data-testid="alc-settings"]').click()`);
   return t.until(`document.querySelector('[data-testid="alerts-on"]')`, 5000);
 })()));
-await t.ev(`document.querySelector('.sd__close').click()`);
+await t.key('Escape'); // a página de configurações volta à tela anterior
 await sleep(300);
 
 // ---- estreito ----------------------------------------------------------------------------------------------------------------------------------------------

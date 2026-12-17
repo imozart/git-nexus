@@ -140,7 +140,7 @@ t.check('o índice não tem mais conflito', unmerged === '', { unmerged, info: a
 
 // --- Configurações > Conflitos ------------------------------------------------------------------------------------------------------------------------------
 await t.ev(`document.querySelector('[data-testid="settings-open"]').click()`);
-await t.until(`document.querySelector('[role="dialog"][aria-modal="true"]')`, 5000);
+await t.until(`document.querySelector('.core__pane:not([style*="display: none"]) [data-testid="settings-page"]')`, 5000);
 await t.ev(`document.querySelector('.sd [data-section="conflicts"]').click()`);
 await sleep(400);
 const label = await t.ev(`document.querySelector('[data-setting="new-resolver"]')?.textContent ?? ''`);

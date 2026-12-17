@@ -17,7 +17,7 @@ import ComboBox from '../ComboBox.vue';
 const upd = useUpdateStore();
 const settings = useSettingsStore();
 const tour = useTourStore();
-/** Fecha as Configurações e roda o passeio do começo (o passeio destaca controles da tela, que o diálogo cobriria). */
+/** Fecha as Configurações e roda o passeio do começo (o passeio destaca controles da tela, que a página cobriria). */
 function replayTour(): void {
   settings.close();
   tour.start(true);
