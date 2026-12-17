@@ -95,6 +95,18 @@ Tema claro: [antes e depois](media/interface/inicio-claro.gif).
 
 Tema claro: [antes e depois](media/interface/historico-claro.gif).
 
+## Submódulos, Git LFS e Versão no estilo novo (#416, parte 1)
+
+- **Submódulos** (`SubmodulesPanel.vue`): título e resumo (`sub-summary`: quantos, em outro commit, não inicializados, com alterações locais), recarregar em ícone (`sub-reload`), **Inicializar todos** e **Atualizar todos** (o primário). A lista virou uma tabela em grade (`sm__cols` + `sm__row`) com Submódulo (ícone de pacote e a marca de alterações locais), Endereço, Commit (7 caracteres; a dica traz o `describe` e a branch) e Situação, e a ação da linha no fim. A tabela é um *container*: abaixo de 640 px a coluna do endereço sai (`c-url`) e o endereço fica na dica.
+- **Git LFS** (`LfsPanel.vue`): título com o selo **instalado** (a dica traz a versão), o resumo de sempre (`lfs-summary`), recarregar em ícone e **Baixar os N** (o primário). Um cartão (`lfs-card`) com os números em destaque (arquivos, baixados, ainda como ponteiro, em amarelo quando há, e o tamanho total) e as regras do `.gitattributes`; a lista dos arquivos virou uma tabela com o filtro no topo.
+- **Versão e changelog** (`VersionPanel.vue`): duas colunas (`vp__grid`; uma só abaixo de 680 px, por *container query*). À esquerda, **Próxima versão** (`ver-next`): a tag grande (`ver-tag`), o selo do incremento, o motivo (`ver-reason`, contado das seções: feat, fix, outros e quebras), o seletor com a versão de cada incremento (`bumped()`, a partir da última tag), o campo da tag e os botões **Criar tag** (primário) e **Salvar no CHANGELOG.md**. À direita, o **CHANGELOG.md** (`ver-changelog-box`) com **Prévia | Markdown** (`ver-view`); o Markdown (`ver-md`) é o mesmo bloco que `writeChangelog` grava (seções um nível abaixo do título da versão). Copiar as notas virou um ícone no topo do cartão.
+- **Fica para depois, de propósito:** o protótipo da Versão mostra "Assinar a tag", "Criar a release no GitHub" e "pré-lançamento", e o de Submódulos tem "Adicionar submódulo"; esses fluxos ainda não existem no app e não entram num PR de visual. LFS e Submódulos continuam como duas ferramentas, porque cada uma só aparece de cara no repositório que a usa.
+- **Testes:** `ferramentas-integracao-publicar.mjs` (16 verificações): a versão, o motivo, as versões no seletor, a prévia e o Markdown, Major, salvar o changelog, criar a tag e o estado sem nada novo; a tabela dos submódulos, o resumo, as colunas alinhadas e a coluna que sai quando estreita; o tema claro. `submodules.mjs` recarrega pelo `sub-reload`.
+
+![Submódulos, Git LFS e Versão, antes e depois](media/interface/integracao-estilo-escuro.gif)
+
+Tema claro: [antes e depois](media/interface/integracao-estilo-claro.gif).
+
 ## Rebase, Tags e Limpar branches no estilo novo (#415, parte 3)
 
 - **Rebase** (`RebasePanel.vue`): o plano em duas colunas (`rb__plan`; uma só abaixo de 1150 px). À esquerda, "Arraste para reordenar · o de cima é o mais antigo" e a legenda (`rb-legend`: um `GnBadge` por ação, com a dica); a linha perdeu a borda de cartão e ganhou separadores, o seletor de ação (`row__act`) tem a cor da ação (`TONE`: manter azul, editar verde, squash e fixup amarelo, descartar vermelho), o hash foi para o fim e "publicado" virou um selo com seta (a dica explica). À direita, o **Resultado** (`rb-result`, `resultList`: descartado sai, squash e fixup somam no de cima como "+N junto(s)", reword mostra a mensagem nova), o aviso de `--force-with-lease` (`rb-published-warn`), **Executar rebase…** (amarelo quando há commits enviados) e "Dá para desfazer depois pelo histórico de operações".
