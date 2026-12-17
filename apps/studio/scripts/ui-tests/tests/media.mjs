@@ -1368,7 +1368,7 @@ scenes['resolvedor-padrao'] = async () => {
   await t.ev(`document.querySelector('[data-testid="mv-use-new"]').click()`);
   await sleep(500);
   await t.ev(`document.querySelector('[data-testid="settings-open"]').click()`);
-  await t.until(`document.querySelector('[role="dialog"][aria-modal="true"]')`, 5000);
+  await t.until(`document.querySelector('.core__pane:not([style*="display: none"]) [data-testid="settings-page"]')`, 5000);
   await t.ev(`document.querySelector('.sd [data-section="conflicts"]').click()`);
   await sleep(600);
   await frame('resolvedor-padrao', 4);
@@ -1426,7 +1426,7 @@ scenes['avisos-pr'] = async () => {
   await t.ev(`document.querySelector('[data-testid="alerts-on"]').click()`);
   await sleep(400);
   await frame('avisos-pr', 1);
-  await t.ev(`document.querySelector('.sd__close').click()`);
+  await t.key('Escape');
   await sleep(400);
   // 2. a janela vai para o segundo plano e a CI falha: o ponto vermelho aparece na aba
   await t.ev(`window.dispatchEvent(new Event('blur'))`);
@@ -2055,6 +2055,34 @@ scenes['pesquisa'] = async () => {
   await t.key('Escape');
   await t.ev(`localStorage.removeItem('gitnexus.searchView')`);
   for (const g of (await t.ev('window.gitNexus.getRepoGroups()')).groups) await t.ev(`window.gitNexus.changeRepoGroups({ type: 'delete', id: ${lit(g.id)} })`);
+};
+
+// ---------- Configurações em página (#420): Geral, Aparência, Git e a busca "assinar". Só seletores que o código antigo (o diálogo) também tem ----------
+scenes['configuracoes'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  await openDemo('loja', mk('loja', { 'README.md': '# loja\n', 'a.txt': 'um\n' }));
+  await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+  const go = async (s) => {
+    await t.ev(`(() => { const b = document.querySelector('[data-section="${s}"]'); b.focus(); b.click(); })()`); // como um clique de verdade, o foco vai junto
+    await sleep(500);
+  };
+  await t.ev(`document.querySelector('[data-testid="settings-open"]').click()`);
+  await t.until(`document.querySelector('[data-section="general"]')`, 8000);
+  await sleep(500);
+  // um aviso de erro do app traz o caminho do log da máquina: nunca entra na captura
+  await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+  await frame('configuracoes', 1);
+  await go('appearance');
+  await frame('configuracoes', 2);
+  await go('git');
+  await frame('configuracoes', 3);
+  await t.ev(`document.querySelector('[data-testid="settings-search"]').focus()`);
+  await t.send('Input.insertText', { text: 'assinar' });
+  await sleep(500);
+  await frame('configuracoes', 4);
+  await t.key('Escape');
+  await t.key('Escape');
+  await sleep(300);
 };
 
 // ---------- Paleta de comandos (#419): Ctrl+K sem busca e com "api" (os repositórios de um grupo). Só seletores que o código antigo também tem ----------

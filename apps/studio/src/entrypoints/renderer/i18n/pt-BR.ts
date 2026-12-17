@@ -559,6 +559,7 @@ const ptBR = {
   'settings.autoUpdate': 'Verificar atualizações automaticamente',
   'settings.autoFetch': 'Buscar automaticamente',
   'settings.autoFetchHint': 'Busca em segundo plano, sem alterar seus arquivos.',
+  'settings.pageHint': 'As mudanças valem na hora e ficam guardadas na pasta do app.',
   'settings.nav': 'Seções das configurações',
   'settings.search': 'Buscar nas configurações',
   'settings.searchResults': 'Resultados da busca',

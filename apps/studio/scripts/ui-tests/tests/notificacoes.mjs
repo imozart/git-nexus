@@ -107,7 +107,7 @@ const openAlertSettings = async () => {
   await sleep(200);
 };
 const closeSettings = async () => {
-  await t.ev(`document.querySelector('.sd__close').click()`);
+  await t.key('Escape'); // a página de configurações volta à tela anterior
   await sleep(300);
 };
 

@@ -561,6 +561,7 @@ const en: Partial<Record<MessageKey, string>> = {
   'settings.autoUpdate': 'Check for updates automatically',
   'settings.autoFetch': 'Fetch automatically',
   'settings.autoFetchHint': 'Fetches in the background, without changing your files.',
+  'settings.pageHint': 'Changes apply right away and are kept in the app folder.',
   'settings.nav': 'Settings sections',
   'settings.search': 'Search settings',
   'settings.searchResults': 'Search results',
