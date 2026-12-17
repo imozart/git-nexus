@@ -1872,6 +1872,47 @@ export interface HostingInfo {
   branches: string[];
 }
 
+// ---- Contas de GitHub e GitLab (Configurações › Contas e integrações, #420). O token nunca aparece aqui.
+/** O que se guarda de uma conta, fora o token (que fica cifrado à parte). */
+export interface AccountMeta {
+  kind?: ProviderKind;
+  /** `http` só quando a pessoa digitou `http://` (servidor interno sem HTTPS). */
+  scheme?: 'http' | 'https';
+  login?: string;
+  /** Quando o token vence (ISO), se o provedor disser. `null` = o provedor disse que não vence. */
+  expiresAt?: string | null;
+  /** Os escopos do token, quando o provedor os mostra. */
+  scopes?: string[];
+  /** A versão do servidor de uma instância própria (GitLab 17.2, GitHub Enterprise 3.12). */
+  version?: string;
+  /** Último teste (ms desde 1970) e o resultado: sem `error` = deu certo. */
+  checkedAt?: number;
+  error?: AccountErrorCode;
+}
+
+export type AccountErrorCode = 'auth' | 'forbidden' | 'offline' | 'rateLimited' | 'other';
+
+/** Uma linha da lista de contas, como vai para a tela. */
+export interface HostingAccount extends AccountMeta {
+  host: string;
+  /** O token está cifrado pelo sistema (`false` = só na memória, até fechar o app). */
+  secure: boolean;
+}
+
+/** O resultado de "Testar": a conta como ficou e, se falhou, a mensagem pronta. */
+export interface AccountCheck {
+  account: HostingAccount;
+  ok: boolean;
+  message?: string;
+}
+
+export interface ConnectAccountInput {
+  /** O que a pessoa digitou: `github.com`, `gitlab.empresa.com.br`, `https://ghe.empresa.com.br/` ou `http://10.0.0.5:8080`. */
+  server: string;
+  kind: ProviderKind;
+  token: string;
+}
+
 export interface ChangeRequestSuggestion {
   title: string;
   /** Descrição em Markdown montada dos Conventional Commits. */
@@ -2184,6 +2225,14 @@ export interface GitNexusApi extends GitNexusIPC {
   hostingRemoveToken(repoPath: string): Promise<void>;
   /** Os servidores com conta conectada no app (só os nomes, nunca o token). */
   hostingHosts(): Promise<string[]>;
+  /** As contas conectadas, com o que se sabe de cada uma (conta, validade, último teste), nunca o token (#420). */
+  hostingAccounts(): Promise<HostingAccount[]>;
+  /** "Conectar conta" das Configurações: valida o token no servidor e só então o guarda. Não precisa de repositório. */
+  hostingConnect(input: ConnectAccountInput): Promise<HostingAccount>;
+  /** "Testar": confere o token guardado no servidor. A falha volta como resultado, com a mensagem. */
+  hostingTestAccount(host: string): Promise<AccountCheck>;
+  /** Apaga o token e o que se sabia da conta. */
+  hostingDisconnect(host: string): Promise<void>;
   listChangeRequests(repoPath: string, state: ChangeRequestState): Promise<ChangeRequest[]>;
   getCiStatus(repoPath: string, sha: string): Promise<CiStatus>;
   getChangeRequestReview(repoPath: string, number: number): Promise<ChangeRequestReview>;

@@ -2057,6 +2057,64 @@ scenes['pesquisa'] = async () => {
   for (const g of (await t.ev('window.gitNexus.getRepoGroups()')).groups) await t.ev(`window.gitNexus.changeRepoGroups({ type: 'delete', id: ${lit(g.id)} })`);
 };
 
+// ---------- Contas e integrações (#420): um GitHub Enterprise vencendo e um GitLab próprio, simulados. O código antigo não tem a seção: o "antes"
+// mostra a página como era (sem Contas), e cada passo novo só roda se o seletor existir ----------
+scenes['contas'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  const day = 86_400_000;
+  const fake = (routes) =>
+    new Promise((resolve) => {
+      const s = createServer((req, res) => {
+        const auth = req.headers.authorization ?? req.headers['private-token'];
+        const send = (data, status = 200, headers = {}) => {
+          res.writeHead(status, { 'Content-Type': 'application/json', ...headers });
+          res.end(JSON.stringify(data));
+        };
+        if (auth !== 'Bearer ghe-demo' && auth !== 'gl-demo') return send({ message: 'Bad credentials' }, 401);
+        const r = routes[req.url];
+        return r ? send(...r()) : send({ message: 'Not Found' }, 404);
+      });
+      s.listen(0, '127.0.0.1', () => resolve({ s, host: `127.0.0.1:${s.address().port}` }));
+    });
+  const utc = (ms) => new Date(ms).toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC');
+  const ghe = await fake({ '/api/v3/user': () => [{ login: 'ana-souza' }, 200, { 'github-authentication-token-expiration': utc(Date.now() + 5.5 * day) }], '/api/v3/meta': () => [{ installed_version: '3.12.4' }] });
+  const gl = await fake({ '/api/v4/user': () => [{ username: 'asouza' }], '/api/v4/personal_access_tokens/self': () => [{ expires_at: new Date(Date.now() + 120 * day).toISOString().slice(0, 10) }], '/api/v4/version': () => [{ version: '17.2.1-ee' }] });
+  await reload();
+  await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+  const hasAccounts = await t.ev(`typeof window.gitNexus.hostingConnect === 'function'`);
+  if (hasAccounts) {
+    await t.ev(`window.gitNexus.hostingConnect({ server: ${lit(`http://${ghe.host}`)}, kind: 'github', token: 'ghe-demo' })`);
+    await t.ev(`window.gitNexus.hostingConnect({ server: ${lit(`http://${gl.host}`)}, kind: 'gitlab', token: 'gl-demo' })`);
+  }
+  await t.ev(`document.querySelector('[data-testid="settings-open"]').click()`);
+  await t.until(`document.querySelector('[data-section="general"]')`, 8000);
+  await t.ev(`(() => { const b = document.querySelector('[data-section="accounts"]') ?? document.querySelector('[data-section="git"]'); b.focus(); b.click(); })()`);
+  await sleep(800);
+  await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+  await frame('contas', 1);
+  if (hasAccounts) {
+    await t.ev(`document.querySelector('[data-testid="acc-connect"]').click()`);
+    await t.until(`document.querySelector('[data-testid="acc-dialog"]')`, 5000);
+    await t.ev(`[...document.querySelectorAll('[data-testid="acc-kind"] .gn-seg__opt')].find((b) => b.textContent.trim() === 'GitLab').click()`);
+    await sleep(300);
+  }
+  await frame('contas', 2);
+  if (hasAccounts) {
+    await t.key('Escape');
+    await sleep(300);
+    const more = `[data-testid="acc-row"][data-host="${ghe.host}"] [data-testid="acc-more"]`;
+    await t.ev(`document.querySelector(${lit(more)}).click()`);
+    await sleep(400);
+  }
+  await frame('contas', 3);
+  await t.key('Escape');
+  if (hasAccounts) for (const h of [ghe.host, gl.host]) await t.ev(`window.gitNexus.hostingDisconnect(${lit(h)})`);
+  await t.key('Escape');
+  await sleep(300);
+  ghe.s.close();
+  gl.s.close();
+};
+
 // ---------- Configurações em página (#420): Geral, Aparência, Git e a busca "assinar". Só seletores que o código antigo (o diálogo) também tem ----------
 scenes['configuracoes'] = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);

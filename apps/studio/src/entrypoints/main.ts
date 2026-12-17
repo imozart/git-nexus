@@ -233,6 +233,13 @@ const tokenStore = new SecureTokenStore(join(dataDir, 'hosting.json'));
 const hosting = new HostingService(tokenStore);
 // as contas esperadas pelo time (#409) aparecem como conectadas ou não: só os nomes dos servidores
 ipcMain.handle(channel('hostingHosts'), () => tokenStore.connectedHosts());
+// as contas das Configurações (#420): nenhum destes devolve o token
+ipcMain.handle(channel('hostingAccounts'), () => hosting.accounts());
+ipcMain.handle(channel('hostingConnect'), (_e: unknown, input: { server?: unknown; kind?: unknown; token?: unknown }) =>
+  hosting.connectAccount({ server: String(input?.server ?? ''), kind: input?.kind === 'gitlab' ? 'gitlab' : 'github', token: String(input?.token ?? '') }),
+);
+ipcMain.handle(channel('hostingTestAccount'), (_e: unknown, host: string) => hosting.testAccount(String(host)));
+ipcMain.handle(channel('hostingDisconnect'), (_e: unknown, host: string) => hosting.disconnectAccount(String(host)));
 ipcMain.handle(channel('hostingInfo'), needsGit((_e: unknown, repoPath: string) => hosting.hostingInfo(String(repoPath))));
 ipcMain.handle(
   channel('hostingSaveToken'),

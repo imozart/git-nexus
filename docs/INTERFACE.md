@@ -107,6 +107,17 @@ Tema claro: [antes e depois](media/interface/historico-claro.gif).
   - As seções (`components/settings/*`) não mudaram de marcação. O CSS da página faz de cada `.sd__field` uma linha em grade (título e explicação à esquerda, controle à direita) e de cada `.sd__chk` uma linha com a caixa à direita, desenhada como chave (continua `checkbox` para o leitor de tela).
   - Os títulos `.sd__h` viram separadores do cartão, em maiúsculas pequenas.
 - **Testes:** `settings.mjs` (a página: título, foco, engrenagem marcada, Esc, a paleta por cima, a seção lembrada, 960×600) e `configuracoes.mjs` (a busca, a abertura direta e as seções). Os testes que usavam o diálogo procuram a página visível (`.core__pane` sem `display: none`).
+- **Contas e integrações (parte 2):**
+  - **A regra pura** fica em `shared/hosting-accounts.ts` (teste em `hosting-accounts.test.ts`):
+    - `parseServer` entende o servidor digitado.
+    - `accountStatus` dá a situação, na ordem de quem precisa de ação: token inválido no último teste, venceu, vence em até 7 dias (`EXPIRING_DAYS`), sem resposta, conectado.
+    - `primaryAction` escolhe entre Testar e Renovar; `accountDetail` monta a linha de baixo; `sortAccounts` ordena a lista.
+    - `githubExpiry`, `githubScopes` e `gitlabExpiry` leem o que o provedor manda.
+  - **O serviço** (`HostingService`): `accounts`, `connectAccount` (sem repositório), `testAccount` (a falha volta como resultado e fica anotada) e `disconnectAccount`. O `probe` pergunta `/user` e, de quebra, a validade e os escopos: no GitHub pelos cabeçalhos `github-authentication-token-expiration` e `x-oauth-scopes`, no GitLab por `/personal_access_tokens/self`. Também pergunta a versão de uma instância própria (`/meta`, `/version`). Só o `/user` precisa dar certo.
+  - **O que se guarda:** o `TokenStore` ganhou `hosts`, `getMeta` e `setMeta`. O `hosting.json` guarda, ao lado do token cifrado, um `meta` sem nada secreto: a conta, o esquema (`http` só se a pessoa digitou), a validade, os escopos, a versão e o último teste. O token nunca volta para a tela.
+  - **IPC:** `hostingAccounts`, `hostingConnect`, `hostingTestAccount` e `hostingDisconnect` (`ipc.ts`). Os tipos (`HostingAccount`, `AccountMeta`, `AccountCheck`) também estão lá.
+  - **Tela:** `components/settings/SettingsAccounts.vue` (a lista, com `GnBadge` da situação, Testar ou Renovar e o menu "…" no `ContextMenu`) e `AccountConnectDialog.vue` (provedor, servidor e token num campo de senha; ao renovar, o provedor e o servidor ficam fixos). Desconectar pede confirmação (`ConfirmDialog`). O painel de Ferramentas › PRs e CI ganhou o botão "Todas as contas, nas Configurações" (`hp-accounts`).
+  - **Teste de interface:** `contas.mjs`, contra um GitHub Enterprise e um GitLab simulados.
 - **Config global do Git nos testes:** o runner (`scripts/ui-tests/run.mjs`) sempre aponta `GIT_CONFIG_GLOBAL` para uma cópia de exemplo. Um teste que grave no escopo global nunca toca a configuração de quem roda os testes.
 
 ## Pesquisa em vários repositórios (#419)
@@ -760,7 +771,7 @@ O mesmo arquivo trava a **tipografia** (bloco `tipografia`): `font-family` e `fo
 - **Economia:** as respostas ficam guardadas com o `ETag`, e a próxima consulta manda `If-None-Match`. No GitHub, uma resposta 304 não conta no limite. As conversas não resolvidas (GraphQL no GitHub, `discussions` no GitLab) só são consultadas de novo quando o PR muda. Depois de um 429, ou de um 403 com `x-ratelimit-remaining: 0`, nenhum pedido sai para aquele host antes da hora.
 - **Detalhes:** um `GnDialog` (prende o foco e o devolve ao selo). Ele é aberto pelo clique ou pelo Enter no selo.
 - **Região viva:** `aria-live="polite"` fora do botão. Ela anuncia o estado só quando ele muda, não na primeira leitura.
-- **Sem a tela de Integrações:** a issue pedia uma explicação em Configurações › Integrações quando não há conta. Essa tela ainda não existe; por enquanto, a conta é conectada em Ferramentas › PRs / MRs e CI.
+- **Contas:** desde a #420, as contas de todos os servidores ficam em Configurações › Contas e integrações. A conta de um repositório também pode ser conectada em Ferramentas › PRs / MRs e CI.
 - **Testes:** `hosting-branch-status.test.ts` (o serviço contra um GitHub e um GitLab simulados, contando os pedidos, e o agendador com relógio falso), `hosting-selo.test.ts` (o texto de cada estado) e `hosting-selo.mjs` (a tela, com um GitHub simulado dentro do teste).
 
 ## Previsão de conflito (#298)

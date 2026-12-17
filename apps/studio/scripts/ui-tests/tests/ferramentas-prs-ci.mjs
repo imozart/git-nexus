@@ -170,6 +170,13 @@ t.check('tema claro: a lista e o detalhe', (await t.count(P + '[data-testid="hp-
 await t.shot('prs-claro');
 await t.ev(`localStorage.setItem('gitnexus.theme', 'dark')`);
 
+// o botão de engrenagem do painel leva às contas das Configurações (#420), já com o servidor deste repositório na lista
+await t.ev(`document.querySelector(${lit(P + '[data-testid="hp-accounts"]')}).click()`);
+await t.until(`document.querySelector('.core__pane:not([style*="display: none"]) [data-testid="settings-accounts"] [data-testid="acc-row"]')`, 8000);
+t.check('"Todas as contas, nas Configurações" abre a seção de contas, com este servidor', (await t.ev(`[...document.querySelectorAll('[data-testid="acc-row"]')].map((r) => r.dataset.host)`)).includes(host) && (await t.ev(`document.getElementById('sd-sec-title').textContent.trim()`)) === 'Contas e integrações');
+await t.key('Escape');
+await sleep(300);
+
 const errs = t.errors().filter((e) => !/favicon|Failed to fetch|ERR_CONNECTION|Failed to load resource|chrome-extension|Could not establish connection|asynchronous response/.test(String(e)));
 t.check('nenhum erro da interface no console', errs.length === 0, errs);
 t.close();

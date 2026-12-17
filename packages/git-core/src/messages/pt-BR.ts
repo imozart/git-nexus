@@ -26,6 +26,10 @@ const messages = {
   // PR/MR a partir de outra branch (hosting-service.ts)
   'hosting.noLocalBranch': 'A branch local "{branch}" não existe.',
   // PR/MR e CI do branch atual (hosting-service.ts, #312)
+  'hosting.badServer': 'Informe o servidor, como github.com ou gitlab.empresa.com.br.',
+  'hosting.noAccount': 'Não há conta conectada em {host}.',
+  'hosting.tokenRequired': 'Informe o token (sem espaços).',
+  'hosting.kindRequired': 'Informe se este servidor é GitHub ou GitLab.',
   'hosting.rateLimited': '{host} pediu para esperar (limite de pedidos). O app tenta de novo às {time}.',
   'hosting.badBranch': 'Nome de branch inválido: {branch}',
   'hosting.badNumber': 'Número de PR inválido.',

@@ -1294,6 +1294,16 @@ Tema claro: [a mesma sequência](media/interface/configuracoes-pagina-claro.gif)
   Tema claro: [a mesma sequência](media/interface/ferramentas-externas-claro.gif).
 - **Aparência:** **Tema** (lista: Sistema, Escuro ou Claro), **Movimento**, **Fonte da interface** e **Fonte do código** (JetBrains Mono ou Sistema) e **Ligaduras de código** (por exemplo `!==` ou `=>` viram um símbolo só). Uma **pré-visualização** mostra um trecho de código e uma linha de texto com a escolha feita.
 - **Git:** **identidade** (nome e e-mail), **assinatura de commits** (assinar todos, formato OpenPGP, SSH ou X.509, chave), **ao puxar** (merge ou rebase), **nome do ramo inicial** e **quebras de linha** (`core.autocrlf`, com a explicação). Tudo é gravado com o próprio `git config`, no escopo que você escolhe em **Onde gravar**: **Global** ou **Só este repositório** (o da aba ativa); o que o Git mostra no terminal é o que está aqui, e o valor herdado do global aparece como dica. Texto vazio ou **Remover** tira o valor daquele escopo. O e-mail inválido e os demais erros aparecem em um aviso, sem gravar.
+- **Contas e integrações:** as contas do GitHub e do GitLab conectadas no app, inclusive as instâncias da empresa (GitHub Enterprise, GitLab próprio).
+  - **Conectar conta** pede o provedor, o servidor (`github.com`, `gitlab.com` ou o endereço da empresa) e o token. O app confere o token no servidor antes de guardar e nunca o mostra de volta.
+  - Cada linha mostra o servidor, a conta, a versão de uma instância própria, onde o token fica (com a criptografia do sistema, ou só na memória até fechar o app) e quando ele vence.
+  - O selo diz a situação: **conectado**, **vence logo** (até 7 dias), **venceu**, **token inválido** (o último teste foi recusado) ou **sem resposta** (o servidor não respondeu; o token pode estar bom).
+  - **Testar** confere o token agora. **Renovar** aparece quando o token venceu, vai vencer ou foi recusado: troca o token mantendo o servidor. O menu **…** tem a outra ação e **Desconectar**, que apaga o token deste computador.
+  - Em Ferramentas › PRs e CI, o botão de engrenagem leva a esta lista.
+
+  ![Contas e integrações: GitHub Enterprise vencendo e GitLab próprio conectado](media/interface/contas-escuro.gif)
+
+  Tema claro: [a mesma sequência](media/interface/contas-claro.gif).
 - **Conflitos:** **usar a tela antiga** de conflitos (até a 1.37), **lembrar resoluções** (`rerere`) e o **estilo dos marcadores** (`merge`, `diff3` ou `zdiff3`).
 - **Atalhos:** a lista de **todos os comandos** com o atalho de cada um, filtrável. **Alterar** captura a nova combinação (Esc cancela), avisa se outro comando já a usa (ou se é da paleta, `Ctrl+K`) e guarda; vale **na hora**. **Sem atalho** e **Restaurar** (por comando) e **Restaurar todos os atalhos** desfazem. Só valem combinações com Ctrl (Cmd no macOS), Alt ou uma tecla de função, para não atrapalhar a digitação.
 - **Avançado:** abrir a **pasta de dados** e a dos **logs**; **Exportar** e **Importar** as preferências do app (um JSON versionado: idioma, tema, fontes, atalhos…, sem repositórios, credenciais nem a configuração do Git; importar substitui as preferências e recarrega); **Redefinir tudo** (pede confirmação; não mexe em repositórios nem no `git config`).
