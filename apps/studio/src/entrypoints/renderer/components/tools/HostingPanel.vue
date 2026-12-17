@@ -179,10 +179,28 @@ async function loadList(): Promise<void> {
     error.value = errMsg(e);
   }
 }
+/** PR pedido de fora (a caixa de pull requests, #417): abre a lista de abertos com ele escolhido. */
+let wanted: number | null = null;
 watch(state, () => {
-  picked.value = null;
+  picked.value = wanted;
+  wanted = null;
   void loadList();
 });
+watch(
+  () => ws.toolsTarget,
+  (tg) => {
+    const n = tg && tg.repoId === props.repo.id && tg.section === 'hosting' && /^pr:\d+$/.test(tg.mode ?? '') ? Number(tg.mode!.slice(3)) : null;
+    if (n === null) return;
+    mode.value = 'list';
+    who.value = 'all'; // o PR pedido tem de estar na lista
+    if (state.value === 'open') picked.value = n;
+    else {
+      wanted = n;
+      state.value = 'open';
+    }
+  },
+  { immediate: true },
+);
 
 // os mesmos textos do selo do cabeçalho ("CI passou")
 const CI_LABEL: Record<CiState, MessageKey> = { success: 'prb.ci.success', failure: 'prb.ci.failure', pending: 'prb.ci.pending', none: 'prb.ci.none' };

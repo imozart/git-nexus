@@ -1,11 +1,9 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import type { RepositoryMeta } from '@git-nexus/git-core/pure';
-import { t } from '../i18n';
 import type { NavArea } from '../app-frame-core';
 import { useCommandsStore } from './commands';
 import { useSearchStore } from './search';
-import { useUpdateStore } from './update';
 import { HOME_TAB, useWorkspaceStore } from './workspace';
 
 /**
@@ -16,7 +14,6 @@ export const useFrameStore = defineStore('frame', () => {
   const ws = useWorkspaceStore();
   const cmds = useCommandsStore();
   const search = useSearchStore();
-  const upd = useUpdateStore();
 
   /** Menu aberto e onde (canto do elemento que o abriu). */
   const menu = ref<{ kind: 'alerts' | 'teams' | 'help'; x: number; y: number } | null>(null);
@@ -41,16 +38,7 @@ export const useFrameStore = defineStore('frame', () => {
       ws.activeId = HOME_TAB;
       return;
     }
-    if (area === 'prs') {
-      const repo = currentRepo();
-      if (!repo) {
-        ws.activeId = HOME_TAB;
-        upd.say(t('nav.prsNoRepo'));
-        return;
-      }
-      ws.openTools(repo, 'hosting');
-      return;
-    }
+    if (area === 'prs') return ws.openPrs(); // a caixa de pull requests de todos os repositórios do time (#417)
     if (area === 'search') {
       const repo = currentRepo();
       if (repo) search.open(repo);

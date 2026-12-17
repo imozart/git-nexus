@@ -10,6 +10,8 @@ export const ICON_MAP = {
   'arrow-up': 'arrow-up',
   'arrows-swap': 'arrows-left-right',
   bell: 'bell',
+  'brand-github': 'brand-github',
+  'brand-gitlab': 'brand-gitlab',
   check: 'check',
   'cherry-pick': 'git-cherry-pick',
   'chevron-down': 'chevron-down',

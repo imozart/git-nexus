@@ -1760,6 +1760,21 @@ export interface ChangeRequestReview {
   conflict: boolean | null;
 }
 
+/** Um PR/MR aberto na caixa de pull requests (#417): o da lista, com o CI, as revisões e o conflito já consultados. */
+export interface InboxItem extends ChangeRequest {
+  ci: CiState;
+  reviewers: PrReviewer[];
+  review: 'approved' | 'changes' | 'none';
+  /** `null`: o provedor ainda está calculando (ou não disse). */
+  conflict: boolean | null;
+}
+
+/** Os PRs/MRs abertos de um repositório para a caixa (#417). `off`: sem integração (nenhum pedido saiu); `error`: o provedor falhou. */
+export type InboxRepoResult =
+  | { state: 'off'; reason: 'noRemote' | 'unknownHost' | 'noToken'; host?: string }
+  | { state: 'error'; code: string; message: string; host: string; retryAt?: number }
+  | { state: 'ok'; kind: ProviderKind; host: string; projectPath: string; webUrl: string; login?: string; items: InboxItem[] };
+
 export type CiState = 'success' | 'failure' | 'pending' | 'none';
 
 export interface CiCheck {
@@ -2172,6 +2187,8 @@ export interface GitNexusApi extends GitNexusIPC {
   listChangeRequests(repoPath: string, state: ChangeRequestState): Promise<ChangeRequest[]>;
   getCiStatus(repoPath: string, sha: string): Promise<CiStatus>;
   getChangeRequestReview(repoPath: string, number: number): Promise<ChangeRequestReview>;
+  /** Os PRs/MRs abertos do repositório, com CI, revisões e conflito, para a caixa de pull requests (#417). */
+  prInbox(repoPath: string): Promise<InboxRepoResult>;
   /** PR/MR e CI de um branch (padrão: o atual). Sem integração não faz pedido nenhum; os erros voltam como resultado, não como exceção. */
   branchStatus(repoPath: string, branch?: string): Promise<BranchStatusResult>;
   /** `head`: a branch de origem (padrão: a atual), por exemplo o alvo de uma comparação. */

@@ -11,7 +11,7 @@ import { useCiAlertsStore } from '../stores/ci-alerts';
 import { shortcutLabel, useCommandsStore } from '../stores/commands';
 import { useFrameStore } from '../stores/frame';
 import { useSettingsStore } from '../stores/settings';
-import { HOME_TAB, TEAMS_TAB, useWorkspaceStore } from '../stores/workspace';
+import { PRS_TAB, TEAMS_TAB, useWorkspaceStore } from '../stores/workspace';
 
 const frame = useFrameStore();
 const alerts = useCiAlertsStore();
@@ -19,10 +19,8 @@ const settings = useSettingsStore();
 const cmds = useCommandsStore();
 const ws = useWorkspaceStore();
 
-/** A área na frente: a tela inicial e as abas de repositório são "Repositórios"; a ferramenta de PRs, "Pull requests". */
-const current = computed<NavArea>(() =>
-  ws.activeId === TEAMS_TAB ? 'teams' : ws.activeId !== HOME_TAB && ws.active?.view === 'tools' && ws.toolsTarget?.section === 'hosting' && ws.toolsTarget.repoId === ws.active.repo?.id ? 'prs' : 'repos',
-);
+/** A área na frente: a tela inicial e as abas de repositório são "Repositórios"; a caixa de PRs (#417), "Pull requests". */
+const current = computed<NavArea>(() => (ws.activeId === TEAMS_TAB ? 'teams' : ws.activeId === PRS_TAB ? 'prs' : 'repos'));
 /** Dica com o atalho que vale agora (a pessoa pode ter remapeado em Configurações > Atalhos). */
 const tip = (label: string, command: string, sc: string) => {
   const now = cmds.shortcutOf({ id: command, shortcut: sc });

@@ -2021,6 +2021,97 @@ scenes['stash-arquivo'] = async () => {
   await frame('stash-arquivo', 2);
 };
 
+// ---------- Caixa de pull requests (#417), contra um GitHub e um GitLab simulados. A barra da esquerda abre "Pull requests": antes, os PRs do
+// repositório aberto; depois, a caixa com os de todos os repositórios. Só seletores que o código antigo também tem ----------
+scenes['caixa-prs'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  let gh = '';
+  let gl = '';
+  const ago = (min) => new Date(Date.now() - min * 60_000).toISOString();
+  const pull = (proj, number, title, author, c, min, over = {}) => ({
+    number, title, user: { login: author }, state: 'open', draft: false, head: { ref: `b${number}`, sha: c.repeat(40) }, base: { ref: 'main' },
+    html_url: `http://${gh}/pagamentos-org/${proj}/pull/${number}`, created_at: ago(min + 600), updated_at: ago(min), mergeable: true, mergeable_state: 'clean', requested_reviewers: [], ...over,
+  });
+  const pulls = {
+    'api-pagamentos': [
+      pull('api-pagamentos', 41, 'fix: timeout do gateway', 'bruno-lima', 'b', 30, { requested_reviewers: [{ login: 'ana-souza' }] }),
+      pull('api-pagamentos', 39, 'feat(checkout): Pix com QR', 'ana-souza', 'c', 1500),
+    ],
+    'api-pedidos': [pull('api-pedidos', 42, 'feat(relatorios): filtro por região', 'ana-souza', 'a', 5)],
+    'antifraude-regras': [pull('antifraude-regras', 118, 'feat: score v2 com novo peso', 'davi-rocha', 'd', 120, { requested_reviewers: [{ login: 'ana-souza' }] })],
+    'infra-terraform': [pull('infra-terraform', 12, 'chore: novo bucket de logs', 'davi-rocha', 'e', 4300, { draft: true })],
+  };
+  const reviews = { 39: [{ user: { login: 'bruno-lima' }, state: 'CHANGES_REQUESTED' }], 42: [{ user: { login: 'carla-dias' }, state: 'APPROVED' }] };
+  const ci = { a: 'success', b: null, c: 'failure', d: 'success', e: 'none' };
+  const send = (res, d, s = 200) => {
+    res.writeHead(s, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(d));
+  };
+  const ghSrv = createServer((req, res) => {
+    const u = req.url;
+    if (req.headers.authorization !== 'Bearer tok-demo') return send(res, { message: 'Bad credentials' }, 401);
+    if (u === '/api/v3/user') return send(res, { login: 'ana-souza' });
+    const m = /^\/api\/v3\/repos\/pagamentos-org\/([\w-]+)\/(.*)$/.exec(u);
+    if (!m) return send(res, { message: 'Not Found' }, 404);
+    const list = pulls[m[1]] ?? [];
+    if (/^pulls\?/.test(m[2])) return send(res, /state=closed|head=/.test(m[2]) ? [] : list);
+    const pr = /^pulls\/(\d+)(\/reviews)?/.exec(m[2]);
+    if (pr) return pr[2] ? send(res, reviews[pr[1]] ?? []) : send(res, list.find((p) => String(p.number) === pr[1]) ?? {});
+    const cr = /^commits\/(\w)\w*\/check-runs/.exec(m[2]);
+    if (cr) return send(res, { check_runs: ci[cr[1]] === 'none' ? [] : [{ name: 'build', status: ci[cr[1]] ? 'completed' : 'in_progress', conclusion: ci[cr[1]], html_url: `http://${gh}/run` }] });
+    if (/\/status$/.test(m[2])) return send(res, { statuses: [] });
+    if (u === '/api/graphql') return send(res, { data: { repository: { pullRequest: { reviewThreads: { nodes: [] } } } } });
+    return send(res, { message: 'Not Found' }, 404);
+  });
+  const glSrv = createServer((req, res) => {
+    const u = req.url;
+    if (req.headers['private-token'] !== 'tok-demo') return send(res, { message: '401 Unauthorized' }, 401);
+    const p = '/api/v4/projects/loja%2Floja-web';
+    const mr = { iid: 77, title: 'feat: frete grátis acima de R$ 199', author: { username: 'carla-dias' }, state: 'opened', draft: false, source_branch: 'feat/frete', target_branch: 'main', sha: 'f'.repeat(40), reviewers: [{ username: 'bruno-lima' }, { username: 'davi-rocha' }], web_url: `http://${gl}/loja/loja-web/-/merge_requests/77`, created_at: ago(2000), updated_at: ago(1400) };
+    if (u === '/api/v4/user') return send(res, { username: 'ana-souza' });
+    if (u.startsWith(`${p}/merge_requests?`)) return send(res, /state=(merged|closed)/.test(u) ? [] : [mr]);
+    if (u === `${p}/merge_requests/77`) return send(res, { ...mr, has_conflicts: false, detailed_merge_status: 'mergeable', head_pipeline: { id: 5, status: 'success' } });
+    if (u === `${p}/merge_requests/77/approvals`) return send(res, { approved_by: [{ user: { username: 'bruno-lima' } }] });
+    if (u === `${p}/merge_requests/77/reviewers`) return send(res, [{ user: { username: 'bruno-lima' }, state: 'reviewed' }, { user: { username: 'davi-rocha' }, state: 'unreviewed' }]);
+    if (u.startsWith(`${p}/pipelines`)) return send(res, [{ id: 5, status: 'success' }]);
+    return send(res, { message: '404 Not Found' }, 404);
+  });
+  await new Promise((r) => ghSrv.listen(0, '127.0.0.1', r));
+  await new Promise((r) => glSrv.listen(0, '127.0.0.1', r));
+  gh = `127.0.0.1:${ghSrv.address().port}`;
+  gl = `127.0.0.1:${glSrv.address().port}`;
+  try {
+    const mkp = (name, remote) => {
+      const dir = join(DEMO, name);
+      rmSync(dir, { recursive: true, force: true });
+      const r = mkRepo(DEMO, name, { files: { 'README.md': `# ${name}\n` } });
+      git(r, 'remote', 'add', 'origin', remote);
+      git(r, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+      return r;
+    };
+    mkdirSync(DEMO, { recursive: true });
+    const others = [mkp('pagamentos-cx', `http://${gh}/pagamentos-org/api-pagamentos.git`), mkp('antifraude-cx', `http://${gh}/pagamentos-org/antifraude-regras.git`), mkp('infra-cx', `http://${gh}/pagamentos-org/infra-terraform.git`), mkp('loja-web-cx', `http://${gl}/loja/loja-web.git`)];
+    for (const r of others) await t.ev(`window.gitNexus.addRepositoryPath(${lit(r)})`);
+    const repo = await openDemo('api-pedidos-cx', () => mkp('api-pedidos-cx', `http://${gh}/pagamentos-org/api-pedidos.git`));
+    await t.ev(`window.gitNexus.hostingSaveToken(${lit(repo)}, 'tok-demo', 'github')`);
+    await t.ev(`window.gitNexus.hostingSaveToken(${lit(others[3])}, 'tok-demo', 'gitlab')`);
+    const pane = '.core__pane:not([style*="display: none"]) ';
+    await t.ev(`document.querySelector('[data-nav="prs"]').click()`);
+    await sleep(800);
+    // antes: a ferramenta de PRs do repositório aberto (pode ter aberto antes do token: Recarregar); depois: a caixa
+    await t.ev(`document.querySelector(${lit(pane + '[data-testid="hp-refresh"]')})?.click() ?? document.querySelector(${lit(pane + '[data-testid="prx-refresh"]')})?.click()`);
+    await t.until(`document.querySelectorAll(${lit(pane + '[data-testid="prx-row"]')}).length === 6 || document.querySelectorAll(${lit(pane + '[data-testid="hp-item"]')}).length === 1`, 30000);
+    await sleep(2500); // o CI e as revisões chegam em segundo plano
+    // um aviso de erro do app traz o caminho do log da máquina: nunca entra na captura
+    await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+    await sleep(300);
+    await frame('caixa-prs', 1);
+  } finally {
+    ghSrv.close();
+    glSrv.close();
+  }
+};
+
 // ---------- PRs e CI no estilo novo (#416, parte 2), contra um GitHub simulado. Só seletores que o código antigo também tem: grava o antes e o depois ----------
 scenes['prs-estilo'] = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);

@@ -245,6 +245,7 @@ ipcMain.handle(
 );
 ipcMain.handle(channel('getCiStatus'), needsGit((_e: unknown, repoPath: string, sha: string) => hosting.getCiStatus(String(repoPath), String(sha))));
 ipcMain.handle(channel('getChangeRequestReview'), needsGit((_e: unknown, repoPath: string, n: number) => hosting.getChangeRequestReview(String(repoPath), Number(n))));
+ipcMain.handle(channel('prInbox'), needsGit((_e: unknown, repoPath: string) => hosting.prInbox(String(repoPath))));
 ipcMain.handle(channel('branchStatus'), needsGit((_e: unknown, repoPath: string, branch?: string) => hosting.branchStatus(String(repoPath), typeof branch === 'string' ? branch : undefined)));
 ipcMain.handle(channel('suggestChangeRequest'), needsGit((_e: unknown, repoPath: string, base: string, head?: string) => hosting.suggestChangeRequest(String(repoPath), String(base), head === undefined ? undefined : String(head))));
 ipcMain.handle(
