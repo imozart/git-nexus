@@ -3,13 +3,15 @@ import { computed, onMounted, reactive, ref, watch } from 'vue';
 import { GnBadge, GnButton, GnIcon, GnIconButton, GnSegmented, GnTooltip, type GnIconName } from '@git-nexus/ui-kit';
 import type { ChangeRequest, ChangeRequestReview, ChangeRequestState, CiState, CiStatus, HostingInfo, ProviderKind, RepositoryMeta, ReviewState } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
+import { useSettingsStore } from '../../stores/settings';
 import { useWorkspaceStore } from '../../stores/workspace';
 import ComboBox from '../ComboBox.vue';
 import { dateLocale, t, type MessageKey } from '../../i18n';
 import { avatarOf } from '../../graph-core';
 import { REVIEW_KEY, shortDuration } from '../../pr-badge-core';
 
-const props = defineProps<{ repo: RepositoryMeta }>();
+const props = defineProps<{ repo: RepositoryMeta }>();
+const settings = useSettingsStore();
 const ws = useWorkspaceStore();
 
 const info = ref<HostingInfo | null>(null);
@@ -276,6 +278,8 @@ onMounted(loadInfo);
         </p>
       </div>
       <GnButton v-if="info?.supported && info.hasToken" size="sm" variant="ghost" tone="danger" data-testid="hp-disconnect" @click="disconnect">{{ t('hp.disconnect') }}<GnTooltip :text="t('hp.disconnectTip')" /></GnButton>
+      <!-- todas as contas (de todos os servidores), com validade, Testar e Renovar, ficam nas Configurações (#420) -->
+      <GnIconButton icon="settings" :label="t('hp.accounts')" data-testid="hp-accounts" @click="settings.open('accounts', 'accounts-list')" />
       <GnIconButton icon="refresh" :label="t('rv.refresh')" :disabled="loading" data-testid="hp-refresh" @click="loadInfo" />
       <GnButton
         v-if="info?.supported && info.hasToken"

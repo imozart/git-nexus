@@ -14,6 +14,7 @@ import { checkForUpdate } from '../../src/entrypoints/update';
 import { isAllowedUpdateUrl } from '../../src/shared/update';
 import { GIT_FREE_WORKER_METHODS } from '../../src/shared/git-install';
 import { HostingService, type TokenStore } from '../../src/worker/hosting-service';
+import type { AccountMeta } from '../../src/shared/hosting-accounts';
 
 const [, , root = 'dist/renderer', dataDir = '.harness-data', portArg = '5199'] = process.argv;
 // eventos da busca v2 (lotes e fim): a página pergunta por eles, como nos outros eventos do harness
@@ -41,6 +42,9 @@ class PlainTokenStore implements TokenStore {
   getKind = async (h: string) => this.kinds.get(h);
   setKind = async (h: string, k: 'github' | 'gitlab') => void this.kinds.set(h, k);
   secure = () => true;
+  private metas = new Map<string, AccountMeta>();
+  getMeta = async (h: string) => this.metas.get(h) ?? {};
+  setMeta = async (h: string, m: AccountMeta) => void this.metas.set(h, m);
 }
 const tokenStore = new PlainTokenStore();
 const hosting = new HostingService(tokenStore);
@@ -103,6 +107,10 @@ const MAIN_STUBS: Record<string, (...a: any[]) => unknown> = {
   hostingSaveToken: (p: string, t: string, k?: 'github' | 'gitlab') => hosting.saveToken(p, t, k),
   hostingRemoveToken: (p: string) => hosting.removeToken(p),
   hostingHosts: async () => tokenStore.hosts(),
+  hostingAccounts: () => hosting.accounts(),
+  hostingConnect: (i: Parameters<HostingService['connectAccount']>[0]) => hosting.connectAccount(i),
+  hostingTestAccount: (h: string) => hosting.testAccount(h),
+  hostingDisconnect: (h: string) => hosting.disconnectAccount(h),
   listChangeRequests: (p: string, s: 'open' | 'merged' | 'closed') => hosting.listChangeRequests(p, s),
   getCiStatus: (p: string, sha: string) => hosting.getCiStatus(p, sha),
   getChangeRequestReview: (p: string, n: number) => hosting.getChangeRequestReview(p, n),

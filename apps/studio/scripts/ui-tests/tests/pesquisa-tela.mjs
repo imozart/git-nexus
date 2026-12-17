@@ -120,7 +120,10 @@ t.check('Aa desligado: acha de novo', (await t.count('[data-testid="pv-file"]'))
 await t.ev(`[...document.querySelectorAll('[data-testid="pv-file"]')].find((f) => f.dataset.file === 'src/api/vendas.ts').querySelectorAll('[data-testid="pv-line"]')[1].click()`);
 await t.until(`document.querySelector('[data-testid="search-window"]')`, 10000);
 await t.until(`document.querySelector('[data-testid="sw-path"]')?.textContent.includes('vendas.ts')`, 15000);
-t.check('clicar numa linha abre o repositório e a janela de pesquisa naquele arquivo, na linha clicada', (await t.ev(`document.querySelector('[data-testid="sw-list"] [aria-selected="true"], [data-testid="sw-list"] .sw__row--sel')?.textContent.trim().startsWith('2')`)) === true && (await t.ev(`[...document.querySelectorAll('.core__tabs [role="tab"][aria-selected="true"]')].some((x) => /api-pedidos/.test(x.textContent))`)) && /vendas\.ts/.test((await t.text('[data-testid="sw-path"]')) ?? ''));
+// a seleção da linha clicada chega depois dos resultados: numa máquina lenta (CI), ela vem um pouco depois do caminho do arquivo
+const SEL = `document.querySelector('[data-testid="sw-list"] [aria-selected="true"], [data-testid="sw-list"] .sw__row--sel')`;
+await t.until(`${SEL}?.textContent.trim().startsWith('2')`, 10000).catch(() => undefined);
+t.check('clicar numa linha abre o repositório e a janela de pesquisa naquele arquivo, na linha clicada', (await t.ev(`${SEL}?.textContent.trim().startsWith('2')`)) === true && (await t.ev(`[...document.querySelectorAll('.core__tabs [role="tab"][aria-selected="true"]')].some((x) => /api-pedidos/.test(x.textContent))`)) && /vendas\.ts/.test((await t.text('[data-testid="sw-path"]')) ?? ''), await t.ev(`${SEL}?.textContent.trim().slice(0, 60) ?? null`));
 await t.ev(`document.querySelector('[data-testid="sw-close"]').click()`);
 await sleep(400);
 

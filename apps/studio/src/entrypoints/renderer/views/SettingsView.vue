@@ -12,6 +12,7 @@ import { SETTINGS_SECTIONS, searchSettings, type SettingMeta, type SettingsSecti
 import { useSettingsStore } from '../stores/settings';
 import SettingsAdvanced from '../components/settings/SettingsAdvanced.vue';
 import SettingsAlerts from '../components/settings/SettingsAlerts.vue';
+import SettingsAccounts from '../components/settings/SettingsAccounts.vue';
 import SettingsAppearance from '../components/settings/SettingsAppearance.vue';
 import SettingsConflicts from '../components/settings/SettingsConflicts.vue';
 import SettingsGeneral from '../components/settings/SettingsGeneral.vue';
@@ -30,6 +31,7 @@ const SECTION_ICON: Record<SettingsSection, GnIconName> = {
   general: 'settings',
   appearance: 'eye',
   git: 'git-branch',
+  accounts: 'cloud',
   conflicts: 'git-merge',
   search: 'search',
   tools: 'external',
@@ -95,7 +97,7 @@ function onSearchKey(e: KeyboardEvent): void {
 function onEsc(e: KeyboardEvent): void {
   if (e.key !== 'Escape' || e.defaultPrevented || !settings.isOpen) return;
   const el = e.target as HTMLElement | null;
-  if (el?.closest?.('[data-dialog-esc="own"], [aria-expanded="true"]')) return;
+  if (el?.closest?.('[data-dialog-esc="own"], [aria-expanded="true"], [role="menu"]')) return;
   if (document.querySelector('[role="dialog"][aria-modal="true"], [role="alertdialog"]')) return;
   e.preventDefault();
   settings.close();
@@ -157,6 +159,7 @@ const openResult = (m: SettingMeta): Promise<void> => go(m.section, m.id);
           <SettingsGeneral v-if="section === 'general'" />
           <SettingsAppearance v-else-if="section === 'appearance'" />
           <SettingsGit v-else-if="section === 'git'" />
+          <SettingsAccounts v-else-if="section === 'accounts'" />
           <SettingsConflicts v-else-if="section === 'conflicts'" />
           <SettingsSearch v-else-if="section === 'search'" />
           <SettingsTools v-else-if="section === 'tools'" />

@@ -46,6 +46,17 @@ import {
   type ParsedRemote,
   type SuggestCommit,
 } from '../shared/hosting';
+import {
+  githubExpiry,
+  githubScopes,
+  gitlabExpiry,
+  parseServer,
+  type AccountCheck,
+  type AccountErrorCode,
+  type AccountMeta,
+  type ConnectAccountInput,
+  type HostingAccount,
+} from '../shared/hosting-accounts';
 
 /** Onde ficam os tokens (por host) e a escolha de provedor dos hosts não reconhecidos. */
 export interface TokenStore {
@@ -56,6 +67,11 @@ export interface TokenStore {
   setKind(host: string, kind: ProviderKind): Promise<void>;
   /** O armazenamento é criptografado pelo sistema (senão o token só vive na memória). */
   secure(): boolean;
+  /** Os servidores com token (só os nomes). */
+  hosts(): string[];
+  /** O que se sabe da conta além do token: a conta, a validade, o último teste (#420). Nunca guarda o token. */
+  getMeta(host: string): Promise<AccountMeta>;
+  setMeta(host: string, meta: AccountMeta): Promise<void>;
 }
 
 interface Ctx {
@@ -157,16 +173,109 @@ export class HostingService {
     const c = await this.ctx(repoPath);
     const kind = kindArg ?? c.kind;
     if (!kind) throw new Error(tm('Informe se este host é GitHub ou GitLab.', 'Say whether this host is GitHub or GitLab.'));
-    const user = (await this.call(kind, c.remote, t, 'GET', '/user')) as { login?: string; username?: string };
+    const meta = await this.probe(kind, c.remote, t);
     if (kindArg) await this.store.setKind(c.remote.host, kindArg);
     await this.store.setToken(c.remote.host, t);
+    await this.store.setMeta(c.remote.host, { ...meta, scheme: c.remote.scheme === 'http' ? 'http' : 'https' });
     this.forget(c.remote.host);
-    return { login: user.login ?? user.username ?? '?' };
+    return { login: meta.login ?? '?' };
+  }
+
+  // ---- contas (Configurações › Contas e integrações, #420) -------------------------------------
+  /**
+   * Pergunta ao provedor quem é o dono do token (`/user`) e o que se sabe dele: validade e escopos (GitHub, pelos cabeçalhos; GitLab, por
+   * `/personal_access_tokens/self`) e a versão de uma instância própria. Só o `/user` precisa dar certo: o resto é extra e falha calado.
+   */
+  private async probe(kind: ProviderKind, remote: ParsedRemote, token: string): Promise<AccountMeta> {
+    let headers: Headers | undefined;
+    const user = (await this.call(kind, remote, token, 'GET', '/user', undefined, { onHeaders: (h) => (headers = h) })) as { login?: string; username?: string };
+    const meta: AccountMeta = { kind, login: user.login ?? user.username ?? undefined, checkedAt: this.now() };
+    const name = remote.host.split(':')[0];
+    if (kind === 'github') {
+      const exp = githubExpiry(headers?.get('github-authentication-token-expiration') ?? null);
+      meta.expiresAt = exp ?? null;
+      meta.scopes = githubScopes(headers?.get('x-oauth-scopes') ?? null);
+      if (name !== 'github.com') {
+        const m = (await this.call(kind, remote, token, 'GET', '/meta').catch(() => null)) as { installed_version?: unknown } | null;
+        if (typeof m?.installed_version === 'string') meta.version = m.installed_version;
+      }
+    } else {
+      const self = (await this.call(kind, remote, token, 'GET', '/personal_access_tokens/self').catch(() => null)) as { expires_at?: unknown; scopes?: unknown } | null;
+      if (self) {
+        const exp = gitlabExpiry(self.expires_at);
+        if (exp !== undefined) meta.expiresAt = exp;
+        if (Array.isArray(self.scopes)) meta.scopes = self.scopes.filter((s): s is string => typeof s === 'string');
+      }
+      if (name !== 'gitlab.com') {
+        const v = (await this.call(kind, remote, token, 'GET', '/version').catch(() => null)) as { version?: unknown } | null;
+        if (typeof v?.version === 'string') meta.version = v.version.split('-')[0];
+      }
+    }
+    return meta;
+  }
+
+  private remoteOf(host: string, meta: AccountMeta): ParsedRemote {
+    return { scheme: meta.scheme === 'http' ? 'http' : 'https', host, projectPath: '' };
+  }
+
+  private async account(host: string): Promise<HostingAccount> {
+    const meta = await this.store.getMeta(host);
+    const kind = (await this.store.getKind(host)) ?? meta.kind ?? detectKind(host) ?? undefined;
+    return { ...meta, ...(kind ? { kind } : {}), host, secure: this.store.secure() };
+  }
+
+  /** As contas conectadas (só o que se sabe delas, nunca o token), na ordem dos servidores. */
+  async accounts(): Promise<HostingAccount[]> {
+    return Promise.all(this.store.hosts().map((h) => this.account(h)));
+  }
+
+  /** "Conectar conta": valida o token no servidor digitado e, só se der certo, o guarda. Não precisa de repositório. */
+  async connectAccount(input: ConnectAccountInput): Promise<HostingAccount> {
+    const server = parseServer(String(input.server ?? ''));
+    if (!server) throw new Error(tm('hosting.badServer'));
+    const kind: ProviderKind = input.kind === 'gitlab' ? 'gitlab' : 'github';
+    const t = String(input.token ?? '').trim();
+    if (!t || /\s/.test(t)) throw new Error(tm('hosting.tokenRequired'));
+    const remote: ParsedRemote = { scheme: server.scheme, host: server.host, projectPath: '' };
+    const meta = await this.probe(kind, remote, t);
+    await this.store.setKind(server.host, kind);
+    await this.store.setToken(server.host, t);
+    await this.store.setMeta(server.host, { ...meta, scheme: server.scheme });
+    this.forget(server.host);
+    return this.account(server.host);
+  }
+
+  /** "Testar": usa o token guardado. Falha vira resultado (com a mensagem), não exceção, e fica anotada na conta. */
+  async testAccount(host: string): Promise<AccountCheck> {
+    const h = String(host).toLowerCase();
+    const token = await this.store.getToken(h);
+    if (!token) throw new Error(tm('hosting.noAccount', { host: h }));
+    const old = await this.store.getMeta(h);
+    const kind = (await this.store.getKind(h)) ?? old.kind ?? detectKind(h);
+    if (!kind) throw new Error(tm('hosting.kindRequired'));
+    try {
+      const meta = await this.probe(kind, this.remoteOf(h, old), token);
+      await this.store.setMeta(h, { ...meta, scheme: old.scheme });
+      return { account: await this.account(h), ok: true };
+    } catch (e) {
+      const code: AccountErrorCode = e instanceof HostingError && ['auth', 'forbidden', 'offline', 'rateLimited'].includes(e.code) ? (e.code as AccountErrorCode) : 'other';
+      await this.store.setMeta(h, { ...old, checkedAt: this.now(), error: code });
+      return { account: await this.account(h), ok: false, message: (e as Error).message };
+    }
+  }
+
+  /** Desconecta: apaga o token e o que se sabia da conta. Os repositórios desse servidor deixam de ver PRs e CI até conectar de novo. */
+  async disconnectAccount(host: string): Promise<void> {
+    const h = String(host).toLowerCase();
+    await this.store.removeToken(h);
+    await this.store.setMeta(h, {});
+    this.forget(h);
   }
 
   async removeToken(repoPath: string): Promise<void> {
     const host = (await this.ctx(repoPath)).remote.host;
     await this.store.removeToken(host);
+    await this.store.setMeta(host, {});
     this.forget(host);
   }
 
@@ -195,7 +304,7 @@ export class HostingService {
 
   // ---- chamadas à API --------------------------------------------------------------------------
   /** `cache`: guarda a resposta com o ETag e manda `If-None-Match` na próxima vez (só GET). `url`: endereço completo, no lugar de `path`. */
-  private async call(kind: ProviderKind, remote: ParsedRemote, token: string, method: string, path: string, body?: unknown, opts: { cache?: boolean; url?: string } = {}): Promise<unknown> {
+  private async call(kind: ProviderKind, remote: ParsedRemote, token: string, method: string, path: string, body?: unknown, opts: { cache?: boolean; url?: string; onHeaders?: (h: Headers) => void } = {}): Promise<unknown> {
     const url = opts.url ?? apiBase(kind, remote.host, remote.scheme) + path;
     const key = `${remote.host} ${url}`;
     const cached = opts.cache && method === 'GET' ? this.etags.get(key) : undefined;
@@ -214,6 +323,7 @@ export class HostingService {
     }
     if (res.status === 304 && cached) return cached.body;
     if (res.ok) {
+      opts.onHeaders?.(res.headers);
       const data = res.status === 204 ? null : await res.json();
       const etag = res.headers.get('etag');
       if (opts.cache && etag) {
