@@ -1350,6 +1350,20 @@ function applyPreset(): void {
   prefs.include = p.include ?? '';
   prefs.folder = p.folder ?? '';
   prefs.scope = p.scope ?? 'worktree';
+  if (p.revision !== undefined) prefs.revision = p.revision;
+  if (p.caseSensitive !== undefined) prefs.caseSensitive = p.caseSensitive;
+  if (p.wholeWord !== undefined) prefs.wholeWord = p.wholeWord;
+  if (p.regex !== undefined) prefs.regex = p.regex;
+  // vindo da tela Pesquisa (#419): os repositórios dela; com um só, a janela procura só no dela
+  if (p.repoIds) {
+    if (p.repoIds.length > 1) prefs.repoIds = p.repoIds.slice(0, MAX_SELECTED);
+    prefs.multi = p.repoIds.length > 1;
+  }
+  // a linha clicada na tela Pesquisa: a janela abre nela, como reabre a última ocorrência
+  if (p.line && p.include && !prefs.multi) {
+    lastOpen.set(props.repo.id, `${p.include}:${p.line}`);
+    selectedKey.value = null;
+  }
 }
 
 function applySeed(): void {

@@ -124,9 +124,9 @@ t.check('Ctrl+2 leva à caixa de pull requests e "Pull requests" vira a área at
 await t.key('1', 2); // Ctrl+1
 await sleep(400);
 t.check('Ctrl+1 volta à tela inicial', await visible('li.repo'));
-await t.key('3', 2); // Ctrl+3: pesquisa no último repositório aberto
-t.check('Ctrl+3 abre a pesquisa', !!(await t.until(`document.querySelector('[data-testid="search-window"], .sw')`, 6000)));
-await t.key('Escape');
+await t.key('3', 2); // Ctrl+3: a tela de pesquisa em vários repositórios (#419)
+t.check('Ctrl+3 abre a tela de pesquisa e "Pesquisa" vira a área atual', !!(await t.until(`document.querySelector('.core__pane:not([style*="display: none"]) [data-testid="search-view"]') && document.querySelector('[data-nav="search"]').getAttribute('aria-current') === 'page'`, 6000)));
+await t.key('1', 2);
 await sleep(300);
 
 // --- 1280 px: nada compacto, nada transbordando --------------------------------------------------------------------------------------------
