@@ -13,8 +13,16 @@ await t.ev(`localStorage.setItem('gitnexus.locale', 'pt-BR')`);
 await t.ev(`localStorage.setItem('gitnexus.autoFetch', '0')`);
 await t.ev(`localStorage.setItem('gitnexus.toolsSection', 'stash')`);
 
+// datas distintas para os commits (no CI eles cairiam no mesmo segundo e a barra de idade não teria o que mostrar); só no processo do teste
+const at = (days) => (process.env.GIT_COMMITTER_DATE = process.env.GIT_AUTHOR_DATE = new Date(Date.now() - days * 86400_000).toISOString());
+const now = () => {
+  delete process.env.GIT_COMMITTER_DATE;
+  delete process.env.GIT_AUTHOR_DATE;
+};
 const root = tmpRoot('gn-sa-');
+at(90);
 const repo = mkRepo(root, 'stasharq', { files: { 'a.txt': 'a1\na2\na3\n', 'b.txt': 'b\n', 'c.txt': 'c\n' } });
+now();
 // um stash antigo (60 dias), em outra branch
 git(repo, 'checkout', '-qb', 'feat/frete');
 writeFileSync(join(repo, 'c.txt'), 'c antigo\n');
@@ -26,7 +34,9 @@ delete process.env.GIT_AUTHOR_DATE;
 git(repo, 'checkout', '-q', 'main');
 // a história do a.txt: três commits que mudam linhas diferentes
 writeFileSync(join(repo, 'a.txt'), 'a1\nA2\na3\n');
+at(20);
 git(repo, 'commit', '-qam', 'feat: muda a linha 2');
+now();
 writeFileSync(join(repo, 'a.txt'), 'a1\nA2\nA3\n');
 git(repo, 'commit', '-qam', 'feat: muda a linha 3');
 // alterações para guardar pela tela
