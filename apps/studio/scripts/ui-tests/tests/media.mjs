@@ -2021,6 +2021,67 @@ scenes['stash-arquivo'] = async () => {
   await frame('stash-arquivo', 2);
 };
 
+// ---------- PRs e CI no estilo novo (#416, parte 2), contra um GitHub simulado. Só seletores que o código antigo também tem: grava o antes e o depois ----------
+scenes['prs-estilo'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  let host = '';
+  const pull = (number, title, author, ref, c, over = {}) => ({
+    number, title, user: { login: author }, state: 'open', draft: false, head: { ref, sha: c.repeat(40) }, base: { ref: 'main' },
+    html_url: `http://${host}/pagamentos-org/api-pedidos/pull/${number}`, created_at: '2026-12-10T10:00:00Z', updated_at: new Date(Date.now() - 3 * 3600e3).toISOString(),
+    mergeable: true, mergeable_state: 'clean', requested_reviewers: [], ...over,
+  });
+  const open = [
+    pull(42, 'feat(relatorios): filtro por região', 'ana-nunes', 'feat/relatorio-vendas', 'a'),
+    pull(41, 'fix: timeout do gateway', 'bruno-lima', 'fix/timeout', 'b', { requested_reviewers: [{ login: 'ana-nunes' }] }),
+    pull(39, 'feat(checkout): Pix com QR', 'ana-nunes', 'feat/checkout-pix', 'c'),
+    pull(36, 'docs: guia do time', 'eduarda-p', 'docs/guia', 'e', { draft: true }),
+  ];
+  const reviews = { 42: [{ user: { login: 'davi-rocha' }, state: 'APPROVED' }, { user: { login: 'carla-dias' }, state: 'APPROVED' }], 41: [{ user: { login: 'davi-rocha' }, state: 'APPROVED' }], 39: [{ user: { login: 'bruno-lima' }, state: 'CHANGES_REQUESTED' }] };
+  const run = (name, conclusion, secs) => ({ name, status: conclusion ? 'completed' : 'in_progress', conclusion, html_url: `http://${host}/x/${name}`, started_at: '2026-12-16T10:00:00Z', completed_at: secs ? new Date(Date.parse('2026-12-16T10:00:00Z') + secs * 1000).toISOString() : null });
+  const runs = { a: [run('build', 'success', 150), run('testes', 'success', 252), run('lint', 'success', 38)], b: [run('build', null, 0)], c: [run('build', 'success', 140), run('testes', 'failure', 95)] };
+  const srv = createServer((req, res) => {
+    const u = req.url;
+    const send = (d, s = 200) => {
+      res.writeHead(s, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(d));
+    };
+    if (req.headers.authorization !== 'Bearer tok-demo') return send({ message: 'Bad credentials' }, 401);
+    const gh = '/api/v3/repos/pagamentos-org/api-pedidos';
+    if (u === '/api/v3/user') return send({ login: 'ana-nunes' });
+    if (u.startsWith(`${gh}/pulls?`)) return send(/state=closed|head=/.test(u) ? [] : open);
+    const pr = /\/pulls\/(\d+)(\/reviews)?/.exec(u);
+    if (pr) return pr[2] ? send(reviews[pr[1]] ?? []) : send(open.find((p) => String(p.number) === pr[1]) ?? {});
+    const cr = /\/commits\/(\w)\w*\/check-runs/.exec(u);
+    if (cr) return send({ check_runs: runs[cr[1]] ?? [] });
+    if (/\/status$/.test(u)) return send({ statuses: [] });
+    if (u === '/api/graphql') return send({ data: { repository: { pullRequest: { reviewThreads: { nodes: [] } } } } });
+    return send({ message: 'Not Found' }, 404);
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  host = `127.0.0.1:${srv.address().port}`;
+  try {
+    const repo = await openDemo('api-pedidos-prs', () => {
+      const r = mkRepo(DEMO, 'api-pedidos-prs', { files: { 'README.md': '# api-pedidos\n' } });
+      git(r, 'remote', 'add', 'origin', `http://${host}/pagamentos-org/api-pedidos.git`);
+      git(r, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+      return r;
+    });
+    await t.ev(`window.gitNexus.hostingSaveToken(${lit(repo)}, 'tok-demo', 'github')`);
+    const pane = '.core__pane:not([style*="display: none"]) ';
+    await t.ev(`[...document.querySelectorAll('[data-testid="repo-view-tab"]')].find((b) => /Ferramentas/.test(b.textContent))?.click()`);
+    await t.until(`document.querySelector(${lit(pane + '[role="tab"][data-tool="hosting"]')})`, 15000);
+    await t.ev(`document.querySelector(${lit(pane + '[role="tab"][data-tool="hosting"]')}).click()`);
+    await sleep(800);
+    // o painel pode ter aberto antes do token: recarregar mostra a lista
+    await t.ev(`document.querySelector(${lit(pane + '[data-testid="hp-refresh"]')})?.click() ?? [...document.querySelectorAll(${lit(pane + '.hp button')})].find((b) => b.textContent.trim() === 'Recarregar')?.click()`);
+    await t.until(`document.querySelectorAll(${lit(pane + '[data-testid="hp-item"], ' + pane + '.cr')}).length === 4`, 20000);
+    await sleep(3000); // o CI e as revisões chegam em segundo plano
+    await frame('prs-estilo', 1);
+  } finally {
+    srv.close();
+  }
+};
+
 // ---------- Rebase, Tags e Limpar branches no estilo novo (#415, parte 3). Só seletores que o código antigo também tem: grava o antes e o depois ----------
 scenes['reescrever-estilo'] = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);

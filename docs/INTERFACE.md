@@ -106,6 +106,18 @@ Tema claro: [antes e depois](media/interface/historico-claro.gif).
 
 Tema claro: [antes e depois](media/interface/reescrever-estilo-claro.gif).
 
+## PRs e CI no estilo novo (#416, parte 2)
+
+- **Topo** (`HostingPanel.vue`): "Pull requests e CI" (ou "Merge requests e CI"), o endereço do projeto e "conectado como <login>" (`hp-where`), **Desconectar** (fantasma, vermelho), recarregar em ícone e **Criar PR** (o primário; no formulário vira **Voltar à lista**, `hp-create`). A troca Lista/Criar por segmentado saiu.
+- **Lista e detalhe** (`hp__split`, duas colunas; uma só abaixo de 720 px por *container query*). A lista (`hp__list`, também *container*) tem **Abertos N / Mergeados / Fechados** (`hp-state`) e **Todos / Meus / Para eu revisar** (`hp-who`, só com o login da conta); cada linha (`hp-item`, `role="option"`, foco itinerante com setas, Home e End) mostra o ícone pela situação, o título, `#n · branch ·` avatar do autor, e os selos: CI (`hp-ci`, os textos do selo do cabeçalho), revisão (`hp-review`, `reviewBadge`) e os avatares de quem revisa (`hp-avatars`). Abaixo de 600 px de lista, os selos descem para baixo do título.
+- **Detalhe** (`hp-detail`): "PR #n", **Abrir no GitHub** e copiar o link (ícone), o título, branches · autor · atualizado · conflito com a base; **Revisões** (`hp-reviewers`, cada um com o selo de `REVIEW_KEY`) e **Checks · todos passaram / N falharam / rodando** (`hp-checks`, com a duração de `shortDuration` e **Log**).
+- **Dados novos** (worker): `ChangeRequest.requested` (quem foi chamado, da própria listagem), `HostingInfo.login` (`GET /user`, com ETag) e `getChangeRequestReview(repo, n)`: revisores (`githubReviewers`/`gitlabReviewers`), o resumo e o conflito, para cada aberto, em segundo plano (3 por vez, como o CI).
+- **Testes:** `ferramentas-prs-ci.mjs` (22 verificações, contra um GitHub simulado): os selos de CI e de revisão e os avatares, o detalhe com revisões, conflito e checks com duração, o teclado, Meus e Para eu revisar, Mergeados, copiar o link, criar e voltar, a coluna única quando estreito e o tema claro. `hosting.test.ts`: `requested`, `login` e as revisões no GitHub e no GitLab.
+
+![PRs e CI, antes e depois](media/interface/prs-estilo-escuro.gif)
+
+Tema claro: [antes e depois](media/interface/prs-estilo-claro.gif).
+
 ## Stash e Arquivo no estilo novo (#415, parte 2)
 
 - **Stash** (`StashPanel.vue`): o topo tem o título, a explicação, *Recuperar apagado…* e **Guardar alterações**, que abre o formulário de guardar (aberto sozinho quando não há stash e há alterações). Embaixo, os cartões (`stash-item`: ícone, nome, `stash@{n}` · branch · idade, e o aviso `stash-old` de mais de 30 dias numa faixa amarela) e o detalhe numa caixa (`stash-detail`). No detalhe, o nome e as ações: **Aplicar** (a única sólida; some do azul enquanto o formulário de guardar está aberto), **Aplicar e remover**, **Nova branch** (campo no próprio detalhe; antes só existia na prévia) e os ícones **Renomear** e **Excluir**. A frase "Criado em *branch* *há…*" e "N arquivo(s) · escolha o que trazer" com todos marcados: com parte marcada, Aplicar restaura só esses (`restoreStashFiles`) e *Aplicar e remover* desliga. O diff do primeiro arquivo já vem aberto; cada pedido de diff tem um número e só o último escreve, para duas recargas seguidas não deixarem o diff vazio.

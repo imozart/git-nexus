@@ -143,9 +143,12 @@ beforeAll(async () => {
       if (!good) return ok({ message: 'Bad credentials' }, 401);
       // ---- GitHub (estilo Enterprise: /api/v3)
       if (u === '/api/v3/user') return ok({ login: 'ana' });
+      // revisões de um PR da lista (#416)
+      if (u === '/api/v3/repos/dono/repo/pulls/5') return ok({ state: 'open', mergeable: false, mergeable_state: 'dirty', requested_reviewers: [{ login: 'davi' }] });
+      if (u === '/api/v3/repos/dono/repo/pulls/5/reviews?per_page=100') return ok([{ user: { login: 'carla' }, state: 'COMMENTED' }, { user: { login: 'carla' }, state: 'APPROVED' }]);
       if (u.startsWith('/api/v3/repos/dono/repo/pulls?') && req.method === 'GET')
         return ok([
-          { number: 5, title: 'feat: nova tela', user: { login: 'ana' }, state: 'open', draft: false, head: { ref: 'feat/tela', sha: SHA }, base: { ref: 'main' }, html_url: `http://${host}/dono/repo/pull/5`, created_at: 'a', updated_at: 'b' },
+          { number: 5, title: 'feat: nova tela', user: { login: 'ana' }, state: 'open', draft: false, head: { ref: 'feat/tela', sha: SHA }, base: { ref: 'main' }, requested_reviewers: [{ login: 'davi' }], html_url: `http://${host}/dono/repo/pull/5`, created_at: 'a', updated_at: 'b' },
           { number: 4, title: 'fix: bug', user: { login: 'beto' }, state: 'closed', merged_at: '2026-01-02', head: { ref: 'fix/bug', sha: 'd'.repeat(40) }, base: { ref: 'main' }, html_url: 'x', created_at: 'a', updated_at: 'b' },
         ]);
       if (u === '/api/v3/repos/dono/repo/pulls' && req.method === 'POST') return ok({ html_url: `http://${host}/dono/repo/pull/9`, number: 9 }, 201);
@@ -153,8 +156,11 @@ beforeAll(async () => {
       if (u.includes('/commits/') && u.endsWith('/status')) return ok({ statuses: [] });
       // ---- GitLab (/api/v4)
       if (u === '/api/v4/user') return ok({ username: 'carla' });
+      if (u === '/api/v4/projects/grupo%2Fsub%2Fproj/merge_requests/3') return ok({ state: 'opened', has_conflicts: false, detailed_merge_status: 'mergeable' });
+      if (u === '/api/v4/projects/grupo%2Fsub%2Fproj/merge_requests/3/approvals') return ok({ approved_by: [{ user: { username: 'beto' } }] });
+      if (u === '/api/v4/projects/grupo%2Fsub%2Fproj/merge_requests/3/reviewers') return ok([{ user: { username: 'ana' }, state: 'requested_changes' }, { user: { username: 'beto' }, state: 'unreviewed' }]);
       if (u.startsWith('/api/v4/projects/grupo%2Fsub%2Fproj/merge_requests?') && req.method === 'GET')
-        return ok([{ iid: 3, title: 'Draft: wip', author: { username: 'carla' }, state: 'opened', draft: true, source_branch: 'feat/x', target_branch: 'main', sha: SHA, web_url: `http://${host}/grupo/sub/proj/-/merge_requests/3`, created_at: 'a', updated_at: 'b' }]);
+        return ok([{ iid: 3, title: 'Draft: wip', author: { username: 'carla' }, state: 'opened', draft: true, source_branch: 'feat/x', target_branch: 'main', sha: SHA, reviewers: [{ username: 'ana' }], web_url: `http://${host}/grupo/sub/proj/-/merge_requests/3`, created_at: 'a', updated_at: 'b' }]);
       if (u === '/api/v4/projects/grupo%2Fsub%2Fproj/merge_requests' && req.method === 'POST') return ok({ web_url: `http://${host}/grupo/sub/proj/-/merge_requests/8`, iid: 8 }, 201);
       if (u.startsWith('/api/v4/projects/grupo%2Fsub%2Fproj/pipelines?')) return ok([{ id: 77, status: 'success', web_url: 'http://pipe/77' }]);
       return ok({ message: 'Not Found' }, 404);
@@ -211,10 +217,22 @@ describe('HostingService (GitHub)', () => {
     const d = await repo('dono/repo');
     expect(await svc.saveToken(d, 'tok-gh', 'github')).toEqual({ login: 'ana' });
     expect(store.kinds.get(host)).toBe('github');
-    expect(await svc.hostingInfo(d)).toMatchObject({ supported: true, kind: 'github', hasToken: true, needsKind: false });
+    expect(await svc.hostingInfo(d)).toMatchObject({ supported: true, kind: 'github', hasToken: true, needsKind: false, login: 'ana' });
 
     const open = await svc.listChangeRequests(d, 'open');
     expect(open.map((p) => [p.number, p.state, p.sourceBranch])).toEqual([[5, 'open', 'feat/tela']]);
+    expect(open[0]!.requested).toEqual(['davi']); // quem foi chamado vem na própria listagem
+    const merged0 = (await svc.listChangeRequests(d, 'merged'))[0]!;
+    expect('requested' in merged0).toBe(false); // sem ninguém chamado, o campo não vem
+
+    // revisões de um PR da lista: a última decisão vale, quem foi chamado e não revisou fica pendente, e o conflito com a base
+    expect(await svc.getChangeRequestReview(d, 5)).toEqual({
+      reviewers: [{ login: 'carla', state: 'approved' }, { login: 'davi', state: 'pending' }],
+      review: 'approved',
+      conflict: true,
+    });
+    await expect(svc.getChangeRequestReview(d, 0)).rejects.toThrow('inválido');
+    await expect(svc.getChangeRequestReview(d, 1.5)).rejects.toThrow('inválido');
     const merged = await svc.listChangeRequests(d, 'merged');
     expect(merged.map((p) => p.number)).toEqual([4]);
 
@@ -316,7 +334,14 @@ describe('HostingService (GitLab)', () => {
 
     const mrs = await svc.listChangeRequests(d, 'open');
     expect(mrs).toHaveLength(1);
-    expect(mrs[0]).toMatchObject({ number: 3, draft: true, author: 'carla', sourceBranch: 'feat/x' });
+    expect(mrs[0]).toMatchObject({ number: 3, draft: true, author: 'carla', sourceBranch: 'feat/x', requested: ['ana'] });
+    expect((await svc.hostingInfo(d)).login).toBe('carla');
+    // mudanças pedidas pesam mais que a aprovação; quem aprovou sai de "não revisou"
+    expect(await svc.getChangeRequestReview(d, 3)).toEqual({
+      reviewers: [{ login: 'ana', state: 'changes' }, { login: 'beto', state: 'approved' }],
+      review: 'changes',
+      conflict: false,
+    });
     expect((await svc.getCiStatus(d, SHA)).state).toBe('success');
 
     await runGit(d, ['checkout', '-b', 'feat/x']);
