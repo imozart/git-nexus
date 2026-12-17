@@ -40,6 +40,7 @@ import { useGitLogStore } from './stores/gitlog';
 import { useGitInstallStore } from './stores/git-install';
 import { useUpdateStore } from './stores/update';
 import { HOME_TAB, tabIdOf, useWorkspaceStore } from './stores/workspace';
+import { repoHint } from './palette-core';
 
 const cmds = useCommandsStore();
 const ws = useWorkspaceStore();
@@ -255,7 +256,10 @@ function globalCommands(): Command[] {
       id: `open.${r.id}`,
       title: t('cmd.open', { name: r.name }),
       group: reposGroup,
-      keywords: r.path,
+      kind: 'repo',
+      label: r.name,
+      hint: repoHint(r.id, repos.groups),
+      keywords: `${r.path} ${repoHint(r.id, repos.groups)}`,
       pinned: repos.isFavorite(r.id),
       run: async () => {
         ws.openRepo(r);
