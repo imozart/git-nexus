@@ -70,14 +70,14 @@ await reload();
 t.check('sem nada guardado, o primeiro uso aparece', await open());
 const v1 = await view();
 t.check('é um diálogo modal com título e explicação ligados, e o fundo inerte', !!v1?.title && v1.described && (await t.ev(`document.getElementById('app').hasAttribute('inert')`)), v1);
-t.check('as etapas à esquerda: Idioma e tema (atual), Git encontrado e Seu time (por vir), "1 de 3"', v1?.marks.join('|') === 'current:1 Idioma e tema|todo:2 Git encontrado|todo:3 Seu time' || v1?.marks.join('|') === 'current:1 Language and theme|todo:2 Git found|todo:3 Your team', v1);
+t.check('as etapas à esquerda: Idioma e tema (atual); Git encontrado, Seu time, Contas e Repositórios (por vir)', v1?.marks.join('|') === 'current:1 Idioma e tema|todo:2 Git encontrado|todo:3 Seu time|todo:4 Contas|todo:5 Repositórios' || v1?.marks.join('|') === 'current:1 Language and theme|todo:2 Git found|todo:3 Your team|todo:4 Accounts|todo:5 Repositories', v1);
 t.check('o foco começa no título da etapa', v1?.focus, v1);
 
 // ---- 2. Idioma e tema --------------------------------------------------------------------------------------------------------------------
 await t.ev(`document.querySelector('[data-testid="first-run-locale"][value="pt-BR"]').click()`);
 await sleep(400);
 const v2 = await view();
-t.check('escolher Português troca a interface na hora e grava', v2?.title === 'Bem-vindo ao GitNexus' && v2.count === 'Primeiro uso · 1 de 3' && (await ls('gitnexus.locale')) === 'pt-BR', v2);
+t.check('escolher Português troca a interface na hora e grava', v2?.title === 'Bem-vindo ao GitNexus' && v2.count === 'Primeiro uso · 1 de 5' && (await ls('gitnexus.locale')) === 'pt-BR', v2);
 await t.ev(`[...document.querySelectorAll('[data-testid="first-run-theme"] button, [data-testid="first-run-theme"] [role="radio"]')].find((b) => b.textContent.trim() === 'Claro').click()`);
 await sleep(300);
 t.check('escolher Claro troca o tema na hora e grava', (await t.ev(`document.documentElement.dataset.theme`)) === 'light' && (await ls('gitnexus.theme')) === 'light');
@@ -99,7 +99,7 @@ await click('first-run-next');
 
 // ---- 4. Seu time: erro, depois entrar pelo arquivo -------------------------------------------------------------------------------------------
 const v4 = await view();
-t.check('Seu time: "Entrar num time" já vem marcado, e Continuar espera o arquivo', v4?.step === 'team' && v4.nextOff && v4.next === 'Concluir' && (await t.ev(`document.querySelector('[data-testid="first-run-join"]').checked`)), v4);
+t.check('Seu time: "Entrar num time" já vem marcado, e Continuar espera o arquivo', v4?.step === 'team' && v4.nextOff && v4.next === 'Continuar' && (await t.ev(`document.querySelector('[data-testid="first-run-join"]').checked`)), v4);
 await t.shot('first-run-time');
 await type('[data-testid="first-run-where"]', join(root, 'nao-existe'));
 await click('first-run-next');
@@ -107,9 +107,12 @@ await t.until(`document.querySelector('[data-testid="first-run-error"]') || !doc
 t.check('um caminho que não tem o arquivo: o erro diz o que houve e a janela fica na etapa', (await open()) && (await view())?.step === 'team' && !!(await t.text('[data-testid="first-run-error"]')), await t.text('[data-testid="first-run-error"]'));
 await type('[data-testid="first-run-where"]', cfg);
 await click('first-run-next');
-await t.until(`!document.querySelector('[data-testid="first-run"]')`, 10000);
+await t.until(`document.querySelector('[data-testid="first-run"]')?.dataset.step === 'accounts'`, 10000);
 const st1 = await teams();
-t.check('com a pasta do arquivo: entra no time, passa a usá-lo e o primeiro uso termina', !(await open()) && st1.teams.some((x) => x.name === 'Pagamentos' && x.id === st1.active) && (await ls('gitnexus.localeAsked')) === '1', st1.teams.map((x) => x.name));
+t.check('com a pasta do arquivo: entra no time, passa a usá-lo e segue para Contas', (await view())?.step === 'accounts' && st1.teams.some((x) => x.name === 'Pagamentos' && x.id === st1.active), st1.teams.map((x) => x.name));
+await click('first-run-skip');
+await click('first-run-skip');
+t.check('"Pular e terminar" na última etapa fecha e conta como visto', !(await open()) && (await ls('gitnexus.localeAsked')) === '1');
 await reload();
 t.check('depois de terminar, não volta sozinho', !(await open()));
 
@@ -137,7 +140,8 @@ t.check('um endereço de repositório pede a pasta onde clonar (e Continuar espe
 await type('[data-testid="first-run-clone-to"]', cloneTo);
 await sleep(200);
 await click('first-run-next');
-await t.until(`!document.querySelector('[data-testid="first-run"]')`, 30000);
+await t.until(`document.querySelector('[data-testid="first-run"]')?.dataset.step === 'accounts'`, 30000);
+await click('first-run-close');
 const st2 = await teams();
 t.check('pelo endereço: clona o repositório do time e entra no time', st2.teams.some((x) => x.name === 'Plataforma' && x.id === st2.active), st2.teams.map((x) => x.name + ':' + x.source.path));
 
@@ -150,7 +154,9 @@ t.check('"Pular" passa a etapa sem mudar nada', (await view())?.step === 'team')
 await click('first-run-solo');
 t.check('"Usar sozinho": Continuar já vale, sem arquivo', (await view())?.nextOff === false);
 await click('first-run-next');
-t.check('"Usar sozinho" e Concluir fecham', !(await open()) && (await ls('gitnexus.localeAsked')) === '1');
+await click('first-run-next');
+await click('first-run-next');
+t.check('"Usar sozinho", depois Contas e Repositórios, e Concluir fecha', !(await open()) && (await ls('gitnexus.localeAsked')) === '1');
 await clear();
 await reload();
 await t.key('Escape');
@@ -176,7 +182,7 @@ await sleep(300);
 await click('first-run-next');
 await click('first-run-next');
 const en = await view();
-t.check('em inglês: "How will you use GitNexus?", "2 of 3" já passou, botão "Finish"', en?.title === 'How will you use GitNexus?' && en.count === 'First run · 3 of 3' && en.next === 'Finish', en);
+t.check('em inglês: "How will you use GitNexus?", "3 of 5", botão "Continue"', en?.title === 'How will you use GitNexus?' && en.count === 'First run · 3 of 5' && en.next === 'Continue', en);
 await t.shot('first-run-claro-en');
 await click('first-run-close');
 

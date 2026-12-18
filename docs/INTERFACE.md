@@ -841,7 +841,7 @@ A lista de repositórios (`views/ConnectionInterface.vue`) tem **um só HTML** p
 
 - **A janela de primeiro uso** (#422: `FirstRunDialog.vue`, `stores/first-run.ts`, `first-run-core.ts`):
   - Substitui a antiga escolha de idioma (`LocaleWelcome`). A primeira etapa é o idioma e o tema.
-  - **As etapas** ficam em `FIRST_RUN_STEPS`: `look` (idioma e tema), `git` (Git encontrado) e `team` (seu time).
+  - **As etapas** ficam em `FIRST_RUN_STEPS`: `look` (idioma e tema), `git` (Git encontrado), `team` (seu time), `accounts` (contas) e `repos` (repositórios).
     - A coluna da esquerda marca cada uma como feita, atual ou por vir (`stepMark`), com `aria-current="step"` na atual.
     - Só as feitas abrem com um clique.
     - A cada etapa, o foco vai para o título dela.
@@ -851,10 +851,13 @@ A lista de repositórios (`views/ConnectionInterface.vue`) tem **um só HTML** p
   - **Seu time:** usa `teams.join`.
     - Um endereço de repositório (`isRepoAddress`: `https://`, `ssh://`, `git://`, `file://` e o formato do scp) pede a pasta onde clonar. O app clona com `cloneRepository` e entra pela pasta clonada.
     - Um caminho do Windows (`C:\times`) não conta como endereço.
+  - **Contas:** as `accounts` do time ativo, com `accountConnected` (o mesmo da tela Times). **Conectar** abre o `AccountConnectDialog` com as props `server` e `provider` (`providerFor`: o do arquivo, ou `gitlab.*` é GitLab, o resto GitHub); ao conectar, a lista de servidores com conta é lida de novo.
+  - **Repositórios:** `teamRepos` separa os do time que já estão nesta máquina (`repoId`) dos que faltam, sem repetir a chave. Os que faltam são clonados um por vez com `cloneRepository`; um erro fica na linha (`data-state="error"`) e não para os outros. Depois o catálogo e o time são lidos de novo. **Varrer uma pasta** usa `scanPaths`.
   - **Reabrir:** `settings-first-run` (Configurações > Geral) e o comando `app.firstRun` da paleta.
   - **Testes:**
     - `first-run-core.test.ts`: quando abre, as marcas e o que é endereço.
-    - `first-run.mjs`: o caminho inteiro, inclusive entrar pelo arquivo e pelo endereço de um repositório (clonado de verdade), o erro, pular, Esc, o X, reabrir, quem atualiza, inglês e tema claro.
+    - `first-run-time.mjs`: o caminho completo de quem chega num time, com um GitLab simulado e um servidor HTTP com repositórios de verdade: conectar a conta que o time espera, clonar os que faltam (com um que falha), varrer uma pasta, e as duas etapas sem time, em inglês.
+    - `first-run.mjs`: as três primeiras etapas, inclusive entrar pelo arquivo e pelo endereço de um repositório (clonado de verdade), o erro, pular, Esc, o X, reabrir, quem atualiza, inglês e tema claro.
 
 
 - **Passeio** (`TourOverlay.vue`, `stores/tour.ts`, `tour-core.ts`): os cinco passos têm um alvo `data-tour="…"` no HTML (`repos`, `views`, `commit`, `palette`, `settings`); um controle novo só entra no passeio ganhando o atributo e um passo em `TOUR_STEPS`. O cartão é um `role="dialog"` com `aria-modal="false"` (não bloqueia): o fundo é `pointer-events: none`, só o cartão recebe o mouse; o Tab circula entre os botões dele; Esc pula; o foco volta a quem o tinha. O estado é `gitnexus.tour` (`{ done, step }`). Começa sozinho só com `shouldAutoStart` (catálogo lido e vazio, idioma escolhido, não terminado). **No harness** (`lib.mjs`) o passeio vem marcado como visto, senão apareceria em todo teste; `primeiro-uso.mjs` liga `gitnexus.testTour` para vê-lo de verdade.

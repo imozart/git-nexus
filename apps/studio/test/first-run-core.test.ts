@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { FIRST_RUN_STEPS, isRepoAddress, shouldOpenFirstRun, stepMark } from '../src/entrypoints/renderer/first-run-core';
+import { FIRST_RUN_STEPS, isRepoAddress, providerFor, shouldOpenFirstRun, stepMark, teamRepos } from '../src/entrypoints/renderer/first-run-core';
 
 // Primeiro uso em etapas (#422): quando abre, as marcas da coluna e o que conta como endereço de repositório.
 describe('shouldOpenFirstRun', () => {
@@ -15,11 +15,11 @@ describe('shouldOpenFirstRun', () => {
 });
 
 describe('etapas', () => {
-  it('idioma e tema, Git e time, nessa ordem', () => {
-    expect([...FIRST_RUN_STEPS]).toEqual(['look', 'git', 'team']);
+  it('idioma e tema, Git, time, contas e repositórios, nessa ordem', () => {
+    expect([...FIRST_RUN_STEPS]).toEqual(['look', 'git', 'team', 'accounts', 'repos']);
   });
   it('antes da atual: feita; a atual; depois: por vir', () => {
-    expect([0, 1, 2].map((i) => stepMark(i, 1))).toEqual(['done', 'current', 'todo']);
+    expect([0, 1, 2, 3].map((i) => stepMark(i, 1))).toEqual(['done', 'current', 'todo', 'todo']);
   });
 });
 
@@ -32,4 +32,27 @@ describe('isRepoAddress', () => {
     '%s não é (é arquivo, pasta ou incompleto)',
     (s) => expect(isRepoAddress(s)).toBe(false),
   );
+});
+
+describe('teamRepos', () => {
+  const r = (key: string, repoId: string | null) => ({ name: key.split('/').pop()!, url: `https://${key}.git`, key, repoId });
+  it('separa os que estão nesta máquina dos que faltam, sem repetir o que está em dois grupos', () => {
+    const team = { groups: [{ name: 'Backend', repos: [r('github.com/org/api', 'id1'), r('github.com/org/pix', null)] }, { name: 'Todos', repos: [r('github.com/org/pix', null), r('github.com/org/web', null)] }] };
+    const { here, missing } = teamRepos(team);
+    expect(here.map((x) => x.key)).toEqual(['github.com/org/api']);
+    expect(missing.map((x) => x.key)).toEqual(['github.com/org/pix', 'github.com/org/web']);
+  });
+  it('sem time: nada', () => {
+    expect(teamRepos(null)).toEqual({ here: [], missing: [] });
+  });
+});
+
+describe('providerFor', () => {
+  it('o que o arquivo do time diz vale; sem isso, gitlab.* é GitLab e o resto GitHub', () => {
+    expect(providerFor({ host: 'git.empresa.com', provider: 'gitlab' })).toBe('gitlab');
+    expect(providerFor({ host: 'gitlab.empresa.com.br', provider: null })).toBe('gitlab');
+    expect(providerFor({ host: 'gitlab.com', provider: null })).toBe('gitlab');
+    expect(providerFor({ host: 'github.com', provider: null })).toBe('github');
+    expect(providerFor({ host: 'meugitlab.com', provider: null })).toBe('github'); // "gitlab" no meio do nome não conta
+  });
 });

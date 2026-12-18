@@ -1211,6 +1211,11 @@ Na primeira abertura, uma janela leva pelas etapas, listadas à esquerda:
 3. **Seu time:**
    - **Entrar num time da empresa:** informe o arquivo do time (`.gitnexus-time.json`), a pasta que o tem na raiz ou o endereço de um repositório que tenha esse arquivo. Com um endereço, o app pede a pasta onde clonar, clona e entra no time.
    - **Usar sozinho:** começa com a lista vazia; dá para entrar num time depois, em **Times**.
+4. **Contas:** as contas que o time espera (GitHub, GitLab ou o servidor da empresa), cada uma "conectada" ou "sem conta". **Conectar** abre o diálogo de sempre, já com o servidor e o provedor do time; o token fica só neste computador. Sem time, dá para conectar uma conta qualquer.
+5. **Repositórios:**
+   - Os do time aparecem uma vez só, mesmo os que estão em dois grupos. Os que já estão nesta máquina vêm marcados como tal.
+   - Os que faltam vêm todos marcados: escolha a pasta e **Clonar**. O app clona um de cada vez; o que falhar mostra o motivo e não para os outros. Os clonados entram na lista.
+   - **Varrer uma pasta** traz os repositórios que já estão nela.
 
 Tudo pode ser pulado:
 - **Pular** passa a etapa sem mudar nada.
@@ -1223,6 +1228,10 @@ Quem atualiza de uma versão anterior não vê a janela.
 ![O primeiro uso, antes e depois](media/interface/primeiro-uso-escuro.gif)
 
 Tema claro: [a mesma sequência](media/interface/primeiro-uso-claro.gif).
+
+![As etapas Contas e Repositórios, antes e depois](media/interface/primeiro-uso-contas-escuro.gif)
+
+Tema claro: [Contas e Repositórios](media/interface/primeiro-uso-contas-claro.gif).
 
 ### O passeio de boas-vindas
 

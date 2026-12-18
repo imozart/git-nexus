@@ -3,11 +3,14 @@
 // etapa. Tudo pode ser pulado: "Pular" passa a etapa, Esc e o X fecham tudo (conta como visto), e Configurações > Geral > Primeiro uso reabre.
 // Substitui a escolha de idioma da primeira abertura: a primeira etapa é o idioma (e o tema).
 import { computed, nextTick, ref, useId, watch } from 'vue';
-import { GnAlert, GnButton, GnDialog, GnIcon, GnIconButton, GnSegmented, type GnIconName } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnDialog, GnIcon, GnIconButton, GnSegmented, type GnIconName } from '@git-nexus/ui-kit';
+import type { TeamInfo } from '@git-nexus/git-core/pure';
+import AccountConnectDialog from './settings/AccountConnectDialog.vue';
+import { accountConnected } from '../teams-core';
 import { api, errMsg } from '../api';
 import { LOCALES, locale, setLocalePref, t, type MessageKey } from '../i18n';
 import { setThemePref, themePref, type ThemePref } from '../theme';
-import { FIRST_RUN_STEPS, isRepoAddress, stepMark, type FirstRunStep } from '../first-run-core';
+import { FIRST_RUN_STEPS, isRepoAddress, providerFor, stepMark, teamRepos, type FirstRunStep } from '../first-run-core';
 import { useFirstRunStore } from '../stores/first-run';
 import { useGitInstallStore } from '../stores/git-install';
 import { useTeamsStore } from '../stores/teams';
@@ -22,9 +25,9 @@ const titleId = useId();
 const textId = useId();
 const main = ref<HTMLElement>();
 
-const STEP_LABEL: Record<FirstRunStep, MessageKey> = { look: 'fr.step.look', git: 'fr.step.git', team: 'fr.step.team' };
-const STEP_TITLE: Record<FirstRunStep, MessageKey> = { look: 'fr.look.title', git: 'fr.git.title', team: 'fr.team.title' };
-const STEP_TEXT: Record<FirstRunStep, MessageKey> = { look: 'fr.look.text', git: 'fr.git.text', team: 'fr.team.text' };
+const STEP_LABEL: Record<FirstRunStep, MessageKey> = { look: 'fr.step.look', git: 'fr.step.git', team: 'fr.step.team', accounts: 'fr.step.accounts', repos: 'fr.step.repos' };
+const STEP_TITLE: Record<FirstRunStep, MessageKey> = { look: 'fr.look.title', git: 'fr.git.title', team: 'fr.team.title', accounts: 'fr.acc.title', repos: 'fr.repos.title' };
+const STEP_TEXT: Record<FirstRunStep, MessageKey> = { look: 'fr.look.text', git: 'fr.git.text', team: 'fr.team.text', accounts: 'fr.acc.text', repos: 'fr.repos.text' };
 const current = computed<FirstRunStep>(() => FIRST_RUN_STEPS[fr.step]!);
 const isLast = computed(() => fr.step === fr.total - 1);
 
@@ -86,6 +89,72 @@ async function joinTeam(): Promise<boolean> {
   }
 }
 const canJoin = computed(() => !!where.value.trim() && (!address.value || !!cloneTo.value.trim()));
+
+// --- Contas: as que o time espera, com "conectada" ou "Conectar" (o diálogo de sempre, com o servidor e o provedor já preenchidos)
+const team = computed(() => teams.active);
+const connecting = ref<{ server: string; provider: 'github' | 'gitlab' } | null>(null);
+function openConnect(a?: TeamInfo['accounts'][number]): void {
+  connecting.value = a ? { server: a.host, provider: providerFor(a) } : { server: '', provider: 'github' };
+}
+async function onConnected(): Promise<void> {
+  connecting.value = null;
+  teams.hosts = await api.hostingHosts().catch(() => teams.hosts);
+}
+
+// --- Repositórios: clonar os do time que faltam (todos marcados) numa pasta, ou varrer uma pasta que já tem repositórios
+const repoList = computed(() => teamRepos(team.value));
+const picked = ref(new Set<string>());
+watch(
+  () => repoList.value.missing.map((r) => r.key).join('\n'),
+  () => (picked.value = new Set(repoList.value.missing.map((r) => r.key))),
+  { immediate: true },
+);
+function toggle(key: string): void {
+  const s = new Set(picked.value);
+  if (s.has(key)) s.delete(key);
+  else s.add(key);
+  picked.value = s;
+}
+const parent = ref('');
+const cloneState = ref<Record<string, 'busy' | 'done' | 'error'>>({});
+const cloneError = ref<Record<string, string>>({});
+const toClone = computed(() => repoList.value.missing.filter((r) => picked.value.has(r.key) && cloneState.value[r.key] !== 'done'));
+async function pickParent(): Promise<void> {
+  const [dir] = await api.pickDirectories().catch(() => [] as string[]);
+  if (dir) parent.value = dir;
+}
+/** Um por vez (o Git pede usuário e senha de um de cada vez); o que falha não para os outros. */
+async function cloneTeam(): Promise<void> {
+  busy.value = true;
+  for (const r of toClone.value) {
+    cloneState.value = { ...cloneState.value, [r.key]: 'busy' };
+    try {
+      await api.cloneRepository({ url: r.url, parentDir: parent.value.trim(), name: repoNameFromUrl(r.url) });
+      cloneState.value = { ...cloneState.value, [r.key]: 'done' };
+    } catch (e) {
+      cloneState.value = { ...cloneState.value, [r.key]: 'error' };
+      cloneError.value = { ...cloneError.value, [r.key]: errMsg(e) };
+    }
+  }
+  // o catálogo e o time de novo: os clonados passam a contar como "nesta máquina" e aparecem na tela inicial do time
+  await repos.load().catch(() => undefined);
+  await teams.load().catch(() => undefined);
+  busy.value = false;
+}
+const scanDir = ref('');
+const scanned = ref('');
+async function pickScan(): Promise<void> {
+  const [dir] = await api.pickDirectories().catch(() => [] as string[]);
+  if (dir) scanDir.value = dir;
+}
+async function scan(): Promise<void> {
+  busy.value = true;
+  scanned.value = '';
+  await repos.scanPaths([scanDir.value.trim()]);
+  scanned.value = repos.message?.text ?? '';
+  if (team.value) await teams.load().catch(() => undefined);
+  busy.value = false;
+}
 
 // --- botões
 const canContinue = computed(() => !busy.value && (current.value !== 'team' || mode.value === 'solo' || !!joined.value || canJoin.value));
@@ -166,7 +235,7 @@ const markIcon = (i: number): GnIconName | null => (stepMark(i, fr.step) === 'do
         </div>
 
         <!-- Seu time -->
-        <div v-else class="fr__body">
+        <div v-else-if="current === 'team'" class="fr__body">
           <fieldset class="fr__choices">
             <legend class="fr__sr">{{ t('fr.team.title') }}</legend>
             <label class="fr__card" :class="{ 'fr__card--on': mode === 'join' }">
@@ -206,6 +275,79 @@ const markIcon = (i: number): GnIconName | null => (stepMark(i, fr.step) === 'do
           <GnAlert v-if="error" data-testid="first-run-error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
         </div>
 
+        <!-- Contas -->
+        <div v-else-if="current === 'accounts'" class="fr__body" data-testid="first-run-accounts">
+          <ul v-if="team?.accounts.length" class="fr__rows">
+            <li v-for="a in team.accounts" :key="a.host" class="fr__row" data-testid="first-run-account" :data-host="a.host">
+              <GnIcon :name="providerFor(a) === 'gitlab' ? 'brand-gitlab' : 'brand-github'" :size="16" aria-hidden="true" />
+              <span class="fr__rowmain">
+                <strong>{{ a.host }}</strong>
+                <small v-if="a.org">{{ a.org }}</small>
+              </span>
+              <GnBadge v-if="accountConnected(a.host, teams.hosts)" tone="success" data-testid="first-run-account-on">{{ t('teams.connected') }}</GnBadge>
+              <template v-else>
+                <GnBadge tone="warn">{{ t('teams.notConnected') }}</GnBadge>
+                <GnButton size="sm" :aria-label="t('fr.acc.connectHost', { host: a.host })" data-testid="first-run-connect" @click="openConnect(a)">{{ t('teams.connect') }}</GnButton>
+              </template>
+            </li>
+          </ul>
+          <template v-else>
+            <p class="fr__note">{{ team ? t('teams.accountsNone') : t('fr.acc.noTeam') }}</p>
+            <div><GnButton data-testid="first-run-connect-any" @click="openConnect()">{{ t('fr.acc.connectAny') }}</GnButton></div>
+          </template>
+          <p class="fr__hint">{{ t('teams.accountsNote') }}</p>
+        </div>
+
+        <!-- Repositórios -->
+        <div v-else class="fr__body" data-testid="first-run-repos">
+          <template v-if="team && (repoList.missing.length || repoList.here.length)">
+            <span class="fr__label">{{ t('fr.repos.team', { name: team.name }) }}</span>
+            <ul class="fr__rows">
+              <li v-for="r in repoList.here" :key="r.key" class="fr__row" data-testid="first-run-repo" data-state="here">
+                <GnIcon name="success" :size="16" class="fr__okicon" aria-hidden="true" />
+                <span class="fr__rowmain"><strong>{{ r.name }}</strong><small>{{ r.url }}</small></span>
+                <GnBadge tone="success">{{ t('teams.here') }}</GnBadge>
+              </li>
+              <li v-for="r in repoList.missing" :key="r.key" class="fr__row" data-testid="first-run-repo" :data-state="cloneState[r.key] ?? 'todo'">
+                <label class="fr__check">
+                  <input type="checkbox" :checked="picked.has(r.key)" :disabled="busy || cloneState[r.key] === 'done'" data-testid="first-run-repo-pick" @change="toggle(r.key)" />
+                  <span class="fr__rowmain"><strong>{{ r.name }}</strong><small>{{ r.url }}</small></span>
+                </label>
+                <small v-if="cloneState[r.key] === 'busy'" class="fr__muted">{{ t('fr.repos.cloning') }}</small>
+                <GnBadge v-else-if="cloneState[r.key] === 'done'" tone="success">{{ t('fr.repos.cloned') }}</GnBadge>
+                <GnBadge v-else-if="cloneState[r.key] === 'error'" tone="danger">{{ t('fr.repos.failed') }}</GnBadge>
+                <small v-if="cloneError[r.key]" class="fr__err" data-testid="first-run-repo-error">{{ cloneError[r.key] }}</small>
+              </li>
+            </ul>
+            <template v-if="toClone.length">
+              <label class="fr__field">
+                <span class="fr__label">{{ t('fr.team.cloneTo') }}</span>
+                <span class="fr__inline">
+                  <input v-model="parent" class="fr__input" data-testid="first-run-parent" :placeholder="t('clone.parentPh')" spellcheck="false" autocomplete="off" :disabled="busy" />
+                  <GnButton :disabled="busy" @click="pickParent">{{ t('teams.pickFolder') }}</GnButton>
+                </span>
+              </label>
+              <div>
+                <GnButton :disabled="busy || !parent.trim()" data-testid="first-run-clone" @click="cloneTeam">
+                  <GnIcon name="down" />{{ t('fr.repos.clone', { n: toClone.length }) }}
+                </GnButton>
+              </div>
+            </template>
+          </template>
+          <p v-else class="fr__note">{{ team ? t('fr.repos.noneTeam') : t('fr.repos.noTeam') }}</p>
+          <label class="fr__field">
+            <span class="fr__label">{{ t('fr.repos.scan') }}</span>
+            <span class="fr__inline">
+              <input v-model="scanDir" class="fr__input" data-testid="first-run-scan-dir" :placeholder="t('fr.repos.scanPh')" spellcheck="false" autocomplete="off" :disabled="busy" />
+              <GnButton :disabled="busy" @click="pickScan">{{ t('teams.pickFolder') }}</GnButton>
+              <GnButton :disabled="busy || !scanDir.trim()" data-testid="first-run-scan" @click="scan">{{ t('fr.repos.scanGo') }}</GnButton>
+            </span>
+            <small class="fr__hint">{{ t('fr.repos.scanHint') }}</small>
+          </label>
+          <p v-if="scanned" class="fr__muted" role="status" data-testid="first-run-scanned">{{ scanned }}</p>
+          <p v-if="repos.repos.length" class="fr__muted" data-testid="first-run-total">{{ t('fr.repos.total', { n: repos.repos.length }) }}</p>
+        </div>
+
         <footer class="fr__foot">
           <GnButton v-if="fr.step > 0" variant="ghost" data-testid="first-run-back" :disabled="busy" @click="fr.back()">{{ t('fr.back') }}</GnButton>
           <span class="fr__gap" />
@@ -217,6 +359,7 @@ const markIcon = (i: number): GnIconName | null => (stepMark(i, fr.step) === 'do
       </section>
     </div>
   </GnDialog>
+  <AccountConnectDialog v-if="connecting" :server="connecting.server" :provider="connecting.provider" @done="onConnected" @close="connecting = null" />
 </template>
 
 <style scoped lang="scss">
@@ -321,6 +464,26 @@ const markIcon = (i: number): GnIconName | null => (stepMark(i, fr.step) === 'do
   }
   &__ok, &__joined :deep(svg) { color: var(--gn-success); }
   &__joined { display: flex; align-items: center; gap: 8px; margin: 0; }
+  &__rows { list-style: none; margin: 0; padding: 0; border: 1px solid var(--gn-border); border-radius: var(--gn-radius); max-height: 220px; overflow: auto; }
+  &__row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 12px;
+    & + & { border-top: 1px solid var(--gn-border); }
+  }
+  &__rowmain {
+    flex: 1;
+    min-width: 0;
+    strong { display: block; }
+    small { display: block; color: var(--gn-muted); font-size: var(--gn-fs-detail); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  }
+  &__check { display: flex; align-items: center; gap: 10px; flex: 1; min-width: 0; cursor: pointer; input { margin: 0; accent-color: var(--gn-accent); } }
+  &__okicon { color: var(--gn-success); }
+  &__err { flex-basis: 100%; color: var(--gn-danger); font-size: var(--gn-fs-detail); }
+  &__note { margin: 0; }
+  &__muted { margin: 0; color: var(--gn-muted); font-size: var(--gn-fs-detail); }
   &__foot { display: flex; align-items: center; gap: 8px; margin-top: 20px; }
   &__gap { flex: 1; }
   &__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
