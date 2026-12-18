@@ -345,7 +345,7 @@ const markIcon = (i: number): GnIconName | null => (stepMark(i, fr.step) === 'do
             <small class="fr__hint">{{ t('fr.repos.scanHint') }}</small>
           </label>
           <p v-if="scanned" class="fr__muted" role="status" data-testid="first-run-scanned">{{ scanned }}</p>
-          <p class="fr__muted" data-testid="first-run-total">{{ t('fr.repos.total', { n: repos.repos.length }) }}</p>
+          <p v-if="repos.repos.length" class="fr__muted" data-testid="first-run-total">{{ t('fr.repos.total', { n: repos.repos.length }) }}</p>
         </div>
 
         <footer class="fr__foot">
