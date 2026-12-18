@@ -55,6 +55,14 @@ await t.ev(`document.querySelector('[data-testid="toast"]').dispatchEvent(new Mo
 await t.until(`document.querySelectorAll('[data-testid="toast"]').length === 0`, 8000);
 t.check('ao tirar o mouse, o relógio volta (com o tempo que faltava) e o aviso some', (await t.count('[data-testid="toast"]')) === 0);
 
+// o app regrava o arquivo ao desfazer: por um instante ele pode não existir
+const readA = () => {
+  try {
+    return readFileSync(join(repo, 'a.txt'), 'utf8');
+  } catch {
+    return null;
+  }
+};
 // ---- 3. Desfazer --------------------------------------------------------------------------------------------------------------------------------------
 writeFileSync(join(repo, 'a.txt'), 'mexido\n');
 await t.ev(`window.dispatchEvent(new Event('focus'))`);
@@ -70,8 +78,8 @@ const undo = (await toasts())[0];
 t.check('descartar: o aviso tem a ação "Desfazer"', undo?.action === 'Desfazer' && /descartad/i.test(undo.title), undo);
 await t.shot('avisos-desfazer');
 await t.ev(`document.querySelector('[data-testid="toast-action"]').click()`);
-for (let i = 0; i < 75 && readFileSync(join(repo, 'a.txt'), 'utf8') !== 'mexido\n'; i++) await sleep(200);
-const afterUndo = { file: readFileSync(join(repo, 'a.txt'), 'utf8'), actions: await t.count('[data-testid="toast-action"]'), toasts: await toasts() };
+for (let i = 0; i < 75 && readA() !== 'mexido\n'; i++) await sleep(200);
+const afterUndo = { file: readA(), actions: await t.count('[data-testid="toast-action"]'), toasts: await toasts() };
 t.check('"Desfazer" devolve o arquivo e fecha o aviso', afterUndo.file === 'mexido\n' && afterUndo.actions === 0, afterUndo);
 
 // ---- 4. o X fecha; tema claro e inglês ---------------------------------------------------------------------------------------------------------------
