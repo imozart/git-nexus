@@ -3585,6 +3585,12 @@ const en: Partial<Record<MessageKey, string>> = {
   'err.closeNote': 'Dismiss',
   // avisos que somem sozinhos (#421, parte 3)
   'toast.region': 'Notifications',
+  // a confirmação (#421, parte 4)
+  'confirm.dontAsk': "Don't ask again",
+  'confirm.askOff': "It won't ask first anymore.",
+  'confirm.askOffWhere': 'To ask again: Settings > General > Ask before.',
+  'tags.alsoRemote': 'Also delete it on the remote',
+  'tags.deletedBoth': "Tag '{name}' deleted here and on the remote.",
   'ops.loadError': 'Couldn\'t read the operations',
   'stash.loadError': 'Couldn\'t read the stashes',
   'tags.loadError': 'Couldn\'t read the tags',

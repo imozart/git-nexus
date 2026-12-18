@@ -3588,6 +3588,12 @@ const ptBR = {
   'err.closeNote': 'Fechar o aviso',
   // avisos que somem sozinhos (#421, parte 3)
   'toast.region': 'Avisos',
+  // a confirmação (#421, parte 4)
+  'confirm.dontAsk': 'Não perguntar de novo',
+  'confirm.askOff': 'Não vai mais perguntar antes.',
+  'confirm.askOffWhere': 'Para voltar a perguntar: Configurações > Geral > Perguntar antes de.',
+  'tags.alsoRemote': 'Apagar também no remoto',
+  'tags.deletedBoth': "Tag '{name}' apagada aqui e no remoto.",
   'ops.loadError': 'Não consegui ler as operações',
   'stash.loadError': 'Não consegui ler os stashes',
   'tags.loadError': 'Não consegui ler as tags',

@@ -31,6 +31,9 @@ const creating = ref(false);
 
 type Pending = { kind: 'delete-local' | 'delete-remote' | 'go'; tag: TagInfo };
 const confirm = ref<Pending | null>(null);
+/** A opção extra da confirmação: apagar a tag local e também a do remoto, numa ação só. */
+const alsoRemote = ref(false);
+watch(confirm, () => (alsoRemote.value = false));
 
 const onRemote = (name: string) => !!remote.value?.ok && remote.value.names.includes(name);
 /** Todas, só as locais (ainda não enviadas) ou só as que já estão no remoto; só aparece depois de consultar o servidor. */
@@ -134,7 +137,15 @@ async function runConfirm(): Promise<void> {
   confirm.value = null;
   if (!c) return;
   if (c.kind === 'go') await act(() => api.checkoutRevision(props.repo.path, c.tag.name));
-  else await act(() => api.deleteTag(props.repo.path, c.tag.name, c.kind === 'delete-remote'));
+  else if (c.kind === 'delete-local' && alsoRemote.value && onRemote(c.tag.name)) {
+    // primeiro no remoto: se falhar (sem acesso, tag protegida), a local continua e nada fica pela metade
+    await act(async () => {
+      const r = await api.deleteTag(props.repo.path, c.tag.name, true);
+      if (!r.ok) return r;
+      const l = await api.deleteTag(props.repo.path, c.tag.name, false);
+      return l.ok ? { ok: true, message: t('tags.deletedBoth', { name: c.tag.name }) } : l;
+    });
+  } else await act(() => api.deleteTag(props.repo.path, c.tag.name, c.kind === 'delete-remote'));
 }
 
 const when = (s: number) => new Date(s * 1000).toLocaleDateString(dateLocale.value);
@@ -262,6 +273,9 @@ watch(() => ws.versions[props.repo.id], load);
       :lines="[t(confirm.kind === 'go' ? 'tags.goBody' : confirm.kind === 'delete-remote' ? 'tags.deleteRemoteBody' : 'tags.deleteBody')]"
       :confirm-label="t(confirm.kind === 'go' ? 'tags.go' : 'tags.delete')"
       :danger="confirm.kind !== 'go'"
+      :icon="confirm.kind === 'go' ? undefined : 'trash'"
+      :option-label="confirm.kind === 'delete-local' && onRemote(confirm.tag.name) ? t('tags.alsoRemote') : undefined"
+      v-model:option="alsoRemote"
       @confirm="runConfirm"
       @cancel="confirm = null"
     />

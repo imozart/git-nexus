@@ -290,8 +290,8 @@ const confirmView = computed(() => {
     return { title: t('bp.rebaseTitle', p), lines: [t('bp.rebaseLine1', p), t('bp.rebaseLine2')], label: t('bp.rebaseConfirm'), danger: true, forecast: { op: 'rebase', onto: c.b.name } as const };
   }
   return c.force
-    ? { title: t('bp.deleteForceTitle', { name: c.b.name }), lines: [t('bp.deleteForceLine')], label: t('bp.deleteForceConfirm'), danger: true }
-    : { title: t('bp.deleteTitle', { name: c.b.name }), lines: [t('bp.deleteLine')], label: t('bp.delete'), danger: true };
+    ? { title: t('bp.deleteForceTitle', { name: c.b.name }), lines: [t('bp.deleteForceLine')], label: t('bp.deleteForceConfirm'), danger: true, icon: 'trash' as const }
+    : { title: t('bp.deleteTitle', { name: c.b.name }), lines: [t('bp.deleteLine')], label: t('bp.delete'), danger: true, icon: 'trash' as const };
 });
 
 async function doConfirm(): Promise<void> {
@@ -580,7 +580,7 @@ onBeforeUnmount(() => {
     @rename="submitRename"
     @cancel="closeDialog"
   />
-  <ConfirmDialog v-if="confirmView" :title="confirmView.title" :lines="confirmView.lines" :confirm-label="confirmView.label" :danger="confirmView.danger" @confirm="doConfirm" @cancel="confirm = null">
+  <ConfirmDialog v-if="confirmView" :title="confirmView.title" :lines="confirmView.lines" :confirm-label="confirmView.label" :danger="confirmView.danger" :icon="'icon' in confirmView ? confirmView.icon : undefined" @confirm="doConfirm" @cancel="confirm = null">
     <ConflictForecast v-if="'forecast' in confirmView && confirmView.forecast" :repo-path="repo.path" :request="confirmView.forecast" />
   </ConfirmDialog>
 </template>

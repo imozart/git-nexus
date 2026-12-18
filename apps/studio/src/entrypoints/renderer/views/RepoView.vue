@@ -8,7 +8,7 @@ import { AUTO_FETCH_TICK_MS, autoFetch } from '../auto-fetch';
 import { chosen } from '../external-tools';
 import { useToastsStore } from '../stores/toasts';
 import type { ToastTone } from '../toasts-core';
-import { asksBefore } from '../prefs';
+import { asksBefore, setAsksBefore } from '../prefs';
 import { useBand } from '../use-element-width';
 import { BODY_LIMITS, DIFF_LIMITS, HEAD_LIMITS, PANELS } from '../width-core';
 import { newCommitsFromFetch } from '../notifications-core';
@@ -623,6 +623,8 @@ async function onStageLines(p: { content: string; what: 'linha' | 'bloco'; direc
 
 // --- descarte de arquivos inteiros -----------------------------------------------------------
 const confirm = ref<{ title: string; lines: string[]; label: string; run: () => Promise<void> } | null>(null);
+/** "Não perguntar de novo" na confirmação de descartar: desliga a mesma opção de Configurações > Geral. */
+const dontAsk = ref(false);
 
 /** Pergunta antes, ou faz direto se a pessoa desligou esta confirmação (a cópia e o Desfazer continuam). */
 function askDiscard(paths: string[]): void {
@@ -671,6 +673,11 @@ function askDiscard(paths: string[]): void {
 async function runConfirm(): Promise<void> {
   const c = confirm.value;
   confirm.value = null;
+  if (c && dontAsk.value) {
+    setAsksBefore('discard', false);
+    toasts.toast({ tone: 'info', text: t('confirm.askOff'), detail: t('confirm.askOffWhere') });
+  }
+  dontAsk.value = false;
   await c?.run();
 }
 
@@ -909,8 +916,11 @@ watch(() => ws.versions[props.repo.id], () => void refresh());
       :lines="confirm.lines"
       :confirm-label="confirm.label"
       danger
+      icon="trash"
+      :option-label="t('confirm.dontAsk')"
+      v-model:option="dontAsk"
       @confirm="runConfirm"
-      @cancel="confirm = null"
+      @cancel="(confirm = null), (dontAsk = false)"
     />
   </div>
 </template>

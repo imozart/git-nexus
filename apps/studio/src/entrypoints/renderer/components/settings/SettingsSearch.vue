@@ -93,7 +93,7 @@ const nameOf = (p: string): string => p.split(/[\\/]/).filter(Boolean).pop() ?? 
 
     <p class="sd__status sd__status--ok" role="status" data-testid="settings-search-status">{{ status }}</p>
     <GnAlert v-if="error" data-testid="settings-search-error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
-    <ConfirmDialog v-if="asking" :title="t('settings.search.deleteTitle')" :lines="[t('settings.search.deleteBody', { size: total }), t('settings.search.deleteBody2')]" :confirm-label="t('settings.search.delete')" danger @confirm="deleteAll" @cancel="asking = false" />
+    <ConfirmDialog v-if="asking" :title="t('settings.search.deleteTitle')" :lines="[t('settings.search.deleteBody', { size: total }), t('settings.search.deleteBody2')]" :confirm-label="t('settings.search.delete')" danger icon="trash" @confirm="deleteAll" @cancel="asking = false" />
   </div>
 </template>
 

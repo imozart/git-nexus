@@ -141,6 +141,7 @@ watch(() => ws.versions[props.repo.id], load);
       :lines="[t('rr.askAllText'), t('rr.askUndo')]"
       :confirm-label="t('rr.forgetAll', { n: entries.length })"
       danger
+      icon="trash"
       @confirm="forgetAll"
       @cancel="asking = null"
     />
@@ -150,6 +151,7 @@ watch(() => ws.versions[props.repo.id], load);
       :lines="[t('rr.askPruneText', { r: ov?.resolvedDays ?? 60, u: ov?.unresolvedDays ?? 15 }), t('rr.askUndo')]"
       :confirm-label="t('rr.prune', { n: ov?.prunable ?? 0 })"
       danger
+      icon="trash"
       @confirm="prune"
       @cancel="asking = null"
     />
