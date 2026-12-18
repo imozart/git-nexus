@@ -118,7 +118,7 @@ const gh = await t.ev(`(() => { const e = ${q('.gv__head')}; return { band: e.da
 t.check('a 1280 px, com a barra lateral aberta, a barra do Grafo fica numa linha só', gh.h <= 50 && gh.sobra <= 0, gh);
 await t.shot('lateral-grafo-1280');
 await t.ev(`${q('[data-section="stashes"] [data-row]')}.click()`);
-await t.need(`${q('[data-view="tools"]')}?.getAttribute('aria-selected') === 'true' && ${q('[data-testid="stash-name"]')}`, 10000, 'o stash nas ferramentas');
+await t.need(`${q('[data-view="tools"]')}?.getAttribute('aria-selected') === 'true' && ${q('[data-testid="stash-save-open"]')}`, 10000, 'o stash nas ferramentas');
 t.check('o stash abre em Ferramentas › Stash', true);
 await t.ev(`${q('[data-view="repo"]')}.click()`);
 await sleep(400);

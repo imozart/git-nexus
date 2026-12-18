@@ -13,6 +13,7 @@ await t.ev(`localStorage.setItem('gitnexus.locale', 'pt-BR')`);
 await t.ev(`localStorage.setItem('gitnexus.autoFetch', '0')`);
 // ninguém escolheu nada: é o caso da migração que vira a tela nova
 for (const k of ['newConflictResolver', 'oldResolverLog', 'oldResolverAsked', 'mergeView.sideBySide', 'mergeView.ignoreSpace', 'mergeView.invisibles']) await t.ev(`localStorage.removeItem('gitnexus.${k}')`);
+await t.ev(`localStorage.setItem('gitnexus.mergeView.sideBySide', '0')`); // estes testes são da visão em cartões; a de três colunas (padrão desde a #414) tem o conflitos-tres-colunas.mjs
 
 const FILE = 'rotas.js';
 const BASE = ['export const rotas = [', "  '/inicio',", '];', ''].join('\n');
@@ -139,7 +140,7 @@ t.check('o índice não tem mais conflito', unmerged === '', { unmerged, info: a
 
 // --- Configurações > Conflitos ------------------------------------------------------------------------------------------------------------------------------
 await t.ev(`document.querySelector('[data-testid="settings-open"]').click()`);
-await t.until(`document.querySelector('[role="dialog"][aria-modal="true"]')`, 5000);
+await t.until(`document.querySelector('.core__pane:not([style*="display: none"]) [data-testid="settings-page"]')`, 5000);
 await t.ev(`document.querySelector('.sd [data-section="conflicts"]').click()`);
 await sleep(400);
 const label = await t.ev(`document.querySelector('[data-setting="new-resolver"]')?.textContent ?? ''`);

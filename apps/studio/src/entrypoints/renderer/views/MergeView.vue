@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnIcon, GnIconButton, GnTooltip } from '@git-nexus/ui-kit';
 import { buildMerge, detectLockfile, type InProgressKind, type MergeConflictBlock, type RepositoryMeta, type RerereState } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { useWorkspaceStore } from '../stores/workspace';
@@ -16,7 +16,8 @@ import { newConflictResolver, recordLegacyUse } from '../conflict-resolver-pref'
 import { clearDraft, draftKey, loadDraft } from '../merge-draft';
 import { isChoiceKind, kindShortKey, type Stage } from '../merge-choice-core';
 import { draftSignature, fileSummary, orient } from '../merge-resolver-core';
-import { t } from '../i18n';
+import { shortcutLabel } from '../stores/commands';
+import { t, type MessageKey } from '../i18n';
 
 const props = defineProps<{ repo: RepositoryMeta }>();
 const ws = useWorkspaceStore();
@@ -254,10 +255,22 @@ function nextFile(): void {
   current.value = list[(i + 1) % list.length]!.filePath;
 }
 
-const summaryText =(file: string): string => {
+const summaryText = (file: string): string => {
   const s = summaries.value[file];
   return s && s.conflicts !== null ? t('mv.fileSummary', { n: s.conflicts, done: s.resolved }) : '';
 };
+
+/** O quadro de atalhos do canto da lista (#414): o essencial para resolver só pelo teclado. As teclas são as do resolvedor (`MergeResolver.vue`). */
+const KEYS: Array<[string, MessageKey]> = [
+  ['Alt+ArrowUp / Alt+ArrowDown', 'mv.keys.step'],
+  ['Alt+1', 'mv.keys.mine'],
+  ['Alt+2', 'mv.keys.theirs'],
+  ['Alt+3', 'mv.keys.both'],
+  ['Alt+E', 'mv.keys.edit'],
+  ['Alt+Enter', 'mv.keys.resolve'],
+];
+const keyLabel = (k: string): string => k.split(' / ').map(shortcutLabel).join(' / ');
+
 
 watch(current, refreshSummaries);
 onMounted(() => {
@@ -272,10 +285,10 @@ watch(() => ws.versions[props.repo.id], load);
     <ToolStripe side="left" :items="stripe" @toggle="showList = !showList" />
     <aside v-show="showList" class="mv__side">
       <div class="mv__sidehead">
-        <strong>{{ t('mv.files') }}</strong>
+        <strong class="mv__title">{{ t('mv.filesShort') }}<GnTooltip :text="t('mv.files')" /> <GnBadge data-testid="mv-count">{{ conflicts.length }}</GnBadge></strong>
         <span class="mv__headbtns">
-          <GnButton v-if="conflicts.length > 1" size="sm" data-testid="mv-next-file" @click="nextFile">{{ t('mv.nextFile') }}</GnButton>
-          <GnButton size="sm" :disabled="loading" @click="load">{{ t('rv.refresh') }}</GnButton>
+          <GnIconButton v-if="conflicts.length > 1" icon="down" size="sm" :label="t('mv.nextFile')" data-testid="mv-next-file" @click="nextFile" />
+          <GnIconButton icon="refresh" size="sm" :label="t('rv.refresh')" :disabled="loading" data-testid="mv-refresh" @click="load" />
         </span>
       </div>
       <label v-if="newConflictResolver" class="mv__rerere" data-testid="mv-rerere-label">
@@ -296,19 +309,21 @@ watch(() => ws.versions[props.repo.id], load);
         data-testid="mv-file"
         @click="current = c.filePath"
       >
+        <GnIcon :name="c.hasUnresolvedMarkers ? 'alert' : 'success'" class="item__icon" :class="c.hasUnresolvedMarkers ? 'item__icon--warn' : 'item__icon--ok'" />
         <span class="item__main">
           <span class="item__name">{{ c.filePath }}<GnTooltip :text="c.filePath" /></span>
           <small v-if="detectLockfile(c.filePath)" class="item__sum item__lock" data-testid="mv-file-lockfile">{{ t('lock.listTag') }}</small>
           <small v-if="newConflictResolver && isChoiceKind(c.kind)" class="item__sum" data-testid="mv-file-kind">{{ t(kindShortKey(c)) }}</small>
           <small v-else-if="newConflictResolver && summaryText(c.filePath)" class="item__sum" data-testid="mv-file-summary">{{ summaryText(c.filePath) }}</small>
         </span>
-        <GnBadge :tone="c.hasUnresolvedMarkers ? 'warn' : 'success'">{{ c.hasUnresolvedMarkers ? t('tree.statePending') : t('mcr.noMarkers') }}</GnBadge>
+        <small class="item__state" :class="{ 'item__state--ok': !c.hasUnresolvedMarkers, 'item__sr': c.hasUnresolvedMarkers }" data-testid="mv-file-state">{{ c.hasUnresolvedMarkers ? t('tree.statePending') : t('mcr.noMarkers') }}</small>
       </div>
       <template v-if="shownResolved.length">
         <div class="mv__group">{{ t('mv.resolvedList') }}</div>
         <div v-for="f in shownResolved" :key="f" class="item item--resolved" data-testid="mv-resolved-file">
+          <GnIcon name="success" class="item__icon item__icon--ok" />
           <span class="item__main"><span class="item__name">{{ f }}<GnTooltip :text="f" /></span></span>
-          <GnBadge tone="success">{{ t('mv.resolvedFile') }}</GnBadge>
+          <small class="item__state item__state--ok">{{ t('mv.resolvedFile') }}</small>
           <GnButton size="sm" variant="ghost" data-testid="mv-reopen" @click.stop="reopen(f)">{{ t('mv.reopen') }}<GnTooltip :text="t('mv.reopenTip')" /></GnButton>
         </div>
       </template>
@@ -317,6 +332,16 @@ watch(() => ws.versions[props.repo.id], load);
       <div v-if="!conflicts.length && info && !inProgress && !rebasing" class="next">
         <GnButton variant="primary" size="sm" @click="ws.open('repo', repo)">{{ t('mv.goCommit') }}</GnButton>
       </div>
+      <!-- o quadro de atalhos: resolver um conflito inteiro só pelo teclado -->
+      <section v-if="newConflictResolver && conflicts.length" class="mv__keys" :aria-label="t('mv.keys.title')" data-testid="mv-shortcuts">
+        <strong>{{ t('mv.keys.title') }}</strong>
+        <dl>
+          <template v-for="[k, label] in KEYS" :key="k">
+            <dt><kbd>{{ keyLabel(k) }}</kbd></dt>
+            <dd>{{ t(label) }}</dd>
+          </template>
+        </dl>
+      </section>
     </aside>
 
     <main class="mv__main">
@@ -335,7 +360,7 @@ watch(() => ws.versions[props.repo.id], load);
             @resolved="onLockResolved(c)"
             @open="current = $event"
           />
-          <MergeToolBar v-if="!isChoiceKind(c.kind)" :key="c.filePath" :repo-id="repo.id" :repo-path="repo.path" :file-path="c.filePath" :busy="saving" @use="(text: string, done: () => Promise<void>) => useMergeTool(c, text, done)" />
+          <MergeToolBar v-if="!isChoiceKind(c.kind) && !useNew(c.filePath)" :key="c.filePath" :repo-id="repo.id" :repo-path="repo.path" :file-path="c.filePath" :busy="saving" @use="(text: string, done: () => Promise<void>) => useMergeTool(c, text, done)" />
           <div v-if="newConflictResolver" class="mv__legacy">
             <GnButton v-if="useNew(c.filePath)" size="sm" variant="ghost" data-testid="mv-use-legacy" @click="useLegacy(c.filePath, true)">{{ t('mv.useLegacy') }}<GnTooltip :text="t('mv.useLegacyTip')" /></GnButton>
             <GnButton v-else size="sm" variant="ghost" data-testid="mv-use-new" @click="useLegacy(c.filePath, false)">{{ t('mv.useNew') }}</GnButton>
@@ -358,7 +383,11 @@ watch(() => ws.versions[props.repo.id], load);
             :draft-key="draftKey(repo.id, c.filePath)"
             @resolve="(m: string) => resolve(c, m)"
             @forget="forgetRecorded(c)"
-          />
+          >
+            <template #tools>
+              <MergeToolBar :key="c.filePath" inline :repo-id="repo.id" :repo-path="repo.path" :file-path="c.filePath" :busy="saving" @use="(text: string, done: () => Promise<void>) => useMergeTool(c, text, done)" />
+            </template>
+          </MergeResolver>
           <MergeConflictResolver v-else :block="c" :busy="saving" @resolve="(m: string) => resolve(c, m)" />
         </template>
       </template>
@@ -384,9 +413,17 @@ watch(() => ws.versions[props.repo.id], load);
 <style scoped lang="scss">
 .mv {
   display: flex; height: 100%;
-  &__side { flex: none; width: 270px; border-right: 1px solid var(--gn-border); overflow: auto; }
+  &__side { flex: none; width: 270px; border-right: 1px solid var(--gn-border); overflow: auto; display: flex; flex-direction: column; }
+  &__title { font-size: 11px; text-transform: uppercase; letter-spacing: 0.05em; color: var(--gn-muted); font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+  &__keys {
+    margin: auto 10px 10px; padding: 8px 10px; border: 1px solid var(--gn-border); border-radius: var(--gn-radius); background: var(--gn-bg); font-size: 11px;
+    > strong { display: block; margin-bottom: 4px; font-size: 12px; }
+    dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 8px; margin: 0; align-items: center; }
+    dt { margin: 0; } dd { margin: 0; color: var(--gn-muted); }
+    kbd { padding: 0 5px; border: 1px solid var(--gn-border); border-radius: var(--gn-radius-sm); color: var(--gn-text); font-family: var(--gn-mono); font-size: 10.5px; white-space: nowrap; }
+  }
   &__sidehead { display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 10px 12px; border-bottom: 1px solid var(--gn-border); }
-  &__headbtns { display: flex; gap: 6px; }
+  &__headbtns { display: flex; gap: 2px; }
   &__filter { width: calc(100% - 24px); margin: 8px 12px; }
   &__rerere { display: flex; align-items: center; gap: 6px; padding: 6px 12px 0; font-size: 12px; cursor: pointer; }
   &__rerere-note { margin: 0; padding: 2px 12px 0 30px; font-size: 11px; color: var(--gn-muted); }
@@ -397,11 +434,15 @@ watch(() => ws.versions[props.repo.id], load);
 .item {
   display: flex; justify-content: space-between; align-items: center; gap: 6px; padding: 6px 12px; cursor: pointer;
   &:hover { background: var(--gn-surface-2); }
-  &--on { background: color-mix(in srgb, var(--gn-accent) 18%, transparent); }
-  &--resolved { cursor: default; flex-wrap: wrap; &:hover { background: none; } .item__main { flex-basis: 100%; } }
+  margin: 1px 6px; border-radius: var(--gn-radius);
+  &--on { background: color-mix(in srgb, var(--gn-accent) 14%, transparent); }
+  &--resolved { cursor: default; flex-wrap: wrap; &:hover { background: none; } }
   &__main { display: flex; flex-direction: column; min-width: 0; flex: 1; }
   &__name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; direction: rtl; text-align: left; }
-  &__sum { color: var(--gn-muted); font-size: 11px; }
+  &__icon { flex: none; &--warn { color: var(--gn-warn); } &--ok { color: var(--gn-success); } }
+  &__state { flex: none; color: var(--gn-warn); font-size: 11px; &--ok { color: var(--gn-success); } }
+  &__sum { color: var(--gn-muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  &__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   &__lock { color: var(--gn-warn); }
 }
 .muted { color: var(--gn-muted); }

@@ -14,6 +14,9 @@ import { checkForUpdate } from '../../src/entrypoints/update';
 import { isAllowedUpdateUrl } from '../../src/shared/update';
 import { GIT_FREE_WORKER_METHODS } from '../../src/shared/git-install';
 import { HostingService, type TokenStore } from '../../src/worker/hosting-service';
+import type { AccountMeta } from '../../src/shared/hosting-accounts';
+import { applyNetworkEnv, networkEnv, normalizeNetwork, pickNetworkEnv, type NetworkSettings } from '../../src/shared/network';
+import { networkInputMessage } from '../../src/entrypoints/network';
 
 const [, , root = 'dist/renderer', dataDir = '.harness-data', portArg = '5199'] = process.argv;
 // eventos da busca v2 (lotes e fim): a página pergunta por eles, como nos outros eventos do harness
@@ -41,9 +44,24 @@ class PlainTokenStore implements TokenStore {
   getKind = async (h: string) => this.kinds.get(h);
   setKind = async (h: string, k: 'github' | 'gitlab') => void this.kinds.set(h, k);
   secure = () => true;
+  private metas = new Map<string, AccountMeta>();
+  getMeta = async (h: string) => this.metas.get(h) ?? {};
+  setMeta = async (h: string, m: AccountMeta) => void this.metas.set(h, m);
 }
 const tokenStore = new PlainTokenStore();
 const hosting = new HostingService(tokenStore);
+
+// Rede da empresa: a mesma validação e as mesmas variáveis do Git do app (o git do harness roda neste processo). Sem Chromium aqui: o proxy do
+// sistema aparece sempre como direto. Começa no padrão a cada execução.
+const netBase = pickNetworkEnv(process.env);
+let netSettings: NetworkSettings = normalizeNetwork({});
+function setNetwork(input: unknown) {
+  const bad = networkInputMessage(input);
+  if (bad) throw new Error(bad);
+  netSettings = normalizeNetwork(input);
+  applyNetworkEnv(process.env, networkEnv(netBase, netSettings, { general: null }, process.platform));
+  return { settings: { ...netSettings }, systemProxy: null, platform: process.platform };
+}
 
 /** Comando próprio (Ferramentas externas): roda DE VERDADE, pelo mesmo código do app. A pergunta de permissão é simulada: um comando com "NEGAR" é recusado. */
 async function customTool(kind: ToolKind, dir: string, input: unknown, files?: MergeToolFiles): Promise<{ app: string } | null> {
@@ -103,8 +121,16 @@ const MAIN_STUBS: Record<string, (...a: any[]) => unknown> = {
   hostingSaveToken: (p: string, t: string, k?: 'github' | 'gitlab') => hosting.saveToken(p, t, k),
   hostingRemoveToken: (p: string) => hosting.removeToken(p),
   hostingHosts: async () => tokenStore.hosts(),
+  hostingAccounts: () => hosting.accounts(),
+  hostingConnect: (i: Parameters<HostingService['connectAccount']>[0]) => hosting.connectAccount(i),
+  hostingTestAccount: (h: string) => hosting.testAccount(h),
+  hostingDisconnect: (h: string) => hosting.disconnectAccount(h),
+  networkSettings: async () => ({ settings: { ...netSettings }, systemProxy: null, platform: process.platform }),
+  setNetworkSettings: async (s: unknown) => setNetwork(s),
   listChangeRequests: (p: string, s: 'open' | 'merged' | 'closed') => hosting.listChangeRequests(p, s),
   getCiStatus: (p: string, sha: string) => hosting.getCiStatus(p, sha),
+  getChangeRequestReview: (p: string, n: number) => hosting.getChangeRequestReview(p, n),
+  prInbox: (p: string) => hosting.prInbox(p),
   branchStatus: (p: string, b?: string) => hosting.branchStatus(p, b),
   suggestChangeRequest: (p: string, b: string, h?: string) => hosting.suggestChangeRequest(p, b, h),
   createChangeRequest: (p: string, i: Parameters<HostingService['createChangeRequest']>[1]) => hosting.createChangeRequest(p, i),

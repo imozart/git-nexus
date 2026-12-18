@@ -11,7 +11,6 @@ import LocaleWelcome from './components/LocaleWelcome.vue';
 import ShortcutsSheet from './components/ShortcutsSheet.vue';
 import TourOverlay from './components/TourOverlay.vue';
 import SearchWindow from './components/SearchWindow.vue';
-import SettingsDialog from './components/SettingsDialog.vue';
 import { LOCALE_ASKED_KEY, shouldAskLocale } from './i18n/core';
 import { isDialogOpen } from '@git-nexus/ui-kit';
 import { api } from './api';
@@ -40,6 +39,7 @@ import { useGitLogStore } from './stores/gitlog';
 import { useGitInstallStore } from './stores/git-install';
 import { useUpdateStore } from './stores/update';
 import { HOME_TAB, tabIdOf, useWorkspaceStore } from './stores/workspace';
+import { repoHint } from './palette-core';
 
 const cmds = useCommandsStore();
 const ws = useWorkspaceStore();
@@ -255,7 +255,10 @@ function globalCommands(): Command[] {
       id: `open.${r.id}`,
       title: t('cmd.open', { name: r.name }),
       group: reposGroup,
-      keywords: r.path,
+      kind: 'repo',
+      label: r.name,
+      hint: repoHint(r.id, repos.groups),
+      keywords: `${r.path} ${repoHint(r.id, repos.groups)}`,
       pinned: repos.isFavorite(r.id),
       run: async () => {
         ws.openRepo(r);
@@ -264,7 +267,8 @@ function globalCommands(): Command[] {
     });
   }
   // atalhos para as abas do repositório ativo
-  const repo = ws.active?.repo;
+  // na página de configurações (#420) valem os comandos do repositório de onde a pessoa veio: a seção Atalhos lista e remapeia todos
+  const repo = ws.active?.repo ?? (settings.isOpen ? settings.fromRepo : null);
   if (repo) {
     list.push(
       // Ctrl+F e Ctrl+Shift+F abrem a mesma janela; com o foco num editor, o Ctrl+F é da barra daquele arquivo (o editor trata antes e este atalho nem dispara)
@@ -453,7 +457,6 @@ onBeforeUnmount(() => {
 <template>
   <CoreInterface />
   <CommandPalette />
-  <SettingsDialog v-if="settings.isOpen" @close="settings.close()" />
   <SearchWindow v-if="search.isOpen && search.repo" :repo="search.repo" :seed="search.seed" :preset="search.preset ?? undefined" :replace="search.replace" :open-n="search.n" @close="search.close()" />
   <LocaleWelcome v-if="askLocale" @done="askLocale = false" />
   <ShortcutsSheet v-if="cmds.sheetOpen" @close="cmds.sheetOpen = false" />

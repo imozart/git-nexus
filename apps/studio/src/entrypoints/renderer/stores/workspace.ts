@@ -10,10 +10,15 @@ export interface RepoOp {
   step?: number;
   total?: number;
   branch?: string;
+  /** O que entra e onde entra ("feat/frete → main"), quando dá para saber pelos marcadores do conflito (#414). */
+  from?: string;
+  into?: string;
+  /** Arquivos já resolvidos nesta operação (a faixa mostra "1 de 3 arquivos resolvidos"). */
+  resolved?: number;
 }
 
 /** Uma aba é a tela inicial, a tela Times (#409) ou UM repositório; as visões do repositório ficam dentro da aba (`RepoViewKind`). */
-export type TabKind = 'home' | 'teams' | 'repo';
+export type TabKind = 'home' | 'teams' | 'prs' | 'alerts' | 'search' | 'settings' | 'repo';
 /** As visões de um repositório: Staging (`repo`), Grafo / Histórico, Conflitos (`merge`) e Ferramentas. */
 export type RepoViewKind = 'repo' | 'graph' | 'merge' | 'tools';
 export const REPO_VIEWS: readonly RepoViewKind[] = ['repo', 'graph', 'tools', 'merge'];
@@ -33,6 +38,14 @@ export interface WorkspaceTab {
 export const HOME_TAB = 'home';
 /** A tela Times (#409): uma aba fixa, como a inicial, criada na primeira visita e fora da faixa de abas. */
 export const TEAMS_TAB = 'teams';
+/** A caixa de pull requests (#417): outra aba fixa, como a de Times. */
+export const PRS_TAB = 'prs';
+/** A central de avisos (#418): outra aba fixa. */
+export const ALERTS_TAB = 'alerts';
+/** A pesquisa em vários repositórios (#419): outra aba fixa. */
+export const SEARCH_TAB = 'search';
+/** As configurações (#420): uma página numa aba fixa, não mais uma janela por cima. */
+export const SETTINGS_TAB = 'settings';
 const VIEW_KEY = 'gitnexus.repoView.';
 
 /** A visão que o repositório tinha na última vez (lembrada entre aberturas do app); `repo` (Staging) se não houver. */
@@ -84,6 +97,30 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   function openTeams(): void {
     if (!tabs.value.some((x) => x.id === TEAMS_TAB)) tabs.value.push({ id: TEAMS_TAB, kind: 'teams' });
     activeId.value = TEAMS_TAB;
+  }
+
+  /** Abre a caixa de pull requests (a barra da esquerda, Ctrl+2 e a paleta). */
+  function openPrs(): void {
+    if (!tabs.value.some((x) => x.id === PRS_TAB)) tabs.value.push({ id: PRS_TAB, kind: 'prs' });
+    activeId.value = PRS_TAB;
+  }
+
+  /** Abre a central de avisos (a barra da esquerda, Ctrl+4 e a paleta). */
+  function openAlerts(): void {
+    if (!tabs.value.some((x) => x.id === ALERTS_TAB)) tabs.value.push({ id: ALERTS_TAB, kind: 'alerts' });
+    activeId.value = ALERTS_TAB;
+  }
+
+  /** Abre a pesquisa em vários repositórios (a barra da esquerda, Ctrl+3 e a paleta). */
+  function openSearch(): void {
+    if (!tabs.value.some((x) => x.id === SEARCH_TAB)) tabs.value.push({ id: SEARCH_TAB, kind: 'search' });
+    activeId.value = SEARCH_TAB;
+  }
+
+  /** Abre a página de configurações (a engrenagem, Ctrl+, e a paleta, pelo store `settings`). */
+  function openSettings(): void {
+    if (!tabs.value.some((x) => x.id === SETTINGS_TAB)) tabs.value.push({ id: SETTINGS_TAB, kind: 'settings' });
+    activeId.value = SETTINGS_TAB;
   }
 
   const toolsTarget = ref<{ repoId: string; section: string; file?: string; mode?: string; n: number } | null>(null);
@@ -160,7 +197,7 @@ export const useWorkspaceStore = defineStore('workspace', () => {
   }
 
   function close(id: string): void {
-    if (id === HOME_TAB || id === TEAMS_TAB) return;
+    if (id === HOME_TAB || id === TEAMS_TAB || id === PRS_TAB || id === ALERTS_TAB || id === SEARCH_TAB || id === SETTINGS_TAB) return;
     const idx = tabs.value.findIndex((t) => t.id === id);
     if (idx === -1) return;
     delete ops.value[tabs.value[idx]!.repo?.id ?? ''];
@@ -180,5 +217,5 @@ export const useWorkspaceStore = defineStore('workspace', () => {
     versions.value[repoId] = (versions.value[repoId] ?? 0) + 1;
   }
 
-  return { tabs, activeId, active, activeView, versions, ops, hasConflictView, logRequest, toggleLog, branchRequest, requestBranch, openTeams, toolsTarget, historyTarget, compareTarget, graphTarget, bisect, isViewActive, open, openRepo, openTools, openHistory, openCompare, openCommit, setView, close, closeRepo, bump };
+  return { tabs, activeId, active, activeView, versions, ops, hasConflictView, logRequest, toggleLog, branchRequest, requestBranch, openTeams, openPrs, openAlerts, openSearch, openSettings, toolsTarget, historyTarget, compareTarget, graphTarget, bisect, isViewActive, open, openRepo, openTools, openHistory, openCompare, openCommit, setView, close, closeRepo, bump };
 });

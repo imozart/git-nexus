@@ -38,6 +38,8 @@ const P = '.core__pane:not([style*="display: none"]) ';
 const q = (sel) => `document.querySelector(${lit(P + sel)})`;
 const qa = (sel) => `[...document.querySelectorAll(${lit(P + sel)})]`;
 const inputOf = (id) => t.ev(`${q(`[data-testid="${id}"] input`)}?.value ?? null`);
+/** O resumo em selos (#413): "N commits a mais", "N commits a menos". */
+const sumNums = () => t.ev(`[${q('[data-testid="cmp-ahead"]')}, ${q('[data-testid="cmp-behind"]')}].map((e) => parseInt(e.textContent.trim(), 10))`);
 
 // 1. seletor de branch: "Comparar 'feat' com 'main'" abre o grafo já comparando
 await t.ev(`document.querySelector('.bp__btn').click()`);
@@ -49,7 +51,7 @@ t.check('o menu da branch tem "Comparar \'feat\' com \'main\'" (antes de Excluir
 await t.ev(`[...document.querySelectorAll('.bp__fitem')].find((b) => b.textContent.trim().startsWith('Comparar')).click()`);
 await t.until(`${q('[data-testid="cmp-summary"]')}`, 15000);
 const ahead = subj('main..feat');
-t.check('abre a comparação no grafo: base main, alvo feat, e o resumo como o git', (await inputOf('cmp-base')) === 'main' && (await inputOf('cmp-target')) === 'feat' && (await t.text(`${P}[data-testid="cmp-summary"]`)).includes(`${ahead.length} · 1`), { base: await inputOf('cmp-base'), target: await inputOf('cmp-target'), sum: await t.text(`${P}[data-testid="cmp-summary"]`) });
+t.check('abre a comparação no grafo: base main, alvo feat, e o resumo como o git', (await inputOf('cmp-base')) === 'main' && (await inputOf('cmp-target')) === 'feat' && JSON.stringify(await sumNums()) === JSON.stringify([ahead.length, 1]), { base: await inputOf('cmp-base'), target: await inputOf('cmp-target'), sum: await t.text(`${P}[data-testid="cmp-summary"]`) });
 t.check('o painel do seletor fechou', (await t.count('.bp__panel')) === 0);
 
 // 2. cherry-pick dos escolhidos: o primeiro e o terceiro, na ordem do mais antigo ao mais novo
@@ -71,7 +73,7 @@ t.check('aplica os dois numa sequência só, na ordem certa (conferido no git)',
 t.check('nenhuma operação ficou aberta', !git(R, 'status').includes('cherry-pick'));
 await t.ev(`${q('[data-testid="cmp-pick-all"]')}.click()`);
 await sleep(200);
-t.check('"Escolher todos" marca todos os "a mais" e vira "Desmarcar todos"', (await t.ev(`${qa('[data-testid="cmp-pick"]')}.every((c) => c.checked)`)) && (await t.text(`${P}[data-testid="cmp-pick-all"]`)) === 'Desmarcar todos');
+t.check('a caixa do título do grupo marca todos os "a mais" e passa a dizer "Desmarcar todos"', (await t.ev(`${qa('[data-testid="cmp-pick"]')}.every((c) => c.checked)`)) && (await t.ev(`${q('[data-testid="cmp-pick-all"]')}.checked`)) && (await t.ev(`${q('[data-testid="cmp-pick-all"]')}.getAttribute('aria-label')`)) === 'Desmarcar todos');
 await t.ev(`${q('[data-testid="cmp-pick-all"]')}.click()`);
 await sleep(200);
 t.check('a comparação continua aberta depois do cherry-pick (o grafo recarrega por trás)', (await t.count(`${P}[data-testid="cmp"]`)) === 1, await t.ev(`[...document.querySelectorAll('[data-testid="cmp"]')].length + ' cmp; panes: ' + [...document.querySelectorAll('.core__pane')].map((p) => p.getAttribute('style')).join('|')`));
@@ -87,7 +89,7 @@ await t.until(`document.querySelector('[data-tag="v1"] [data-testid="tag-compare
 await t.ev(`document.querySelector('[data-tag="v1"] [data-testid="tag-compare"]').click()`);
 await t.until(`${q('[data-testid="cmp-summary"]')}`, 15000);
 const sinceTag = subj('v1..HEAD');
-t.check('"Comparar" na tag abre o grafo com base v1 e alvo HEAD, e o resumo confere com `git log v1..HEAD`', (await inputOf('cmp-base')) === 'v1' && (await inputOf('cmp-target')) === 'HEAD' && (await t.text(`${P}[data-testid="cmp-summary"]`)).includes(`${sinceTag.length} · 0`), { base: await inputOf('cmp-base'), sum: await t.text(`${P}[data-testid="cmp-summary"]`), sinceTag });
+t.check('"Comparar" na tag abre o grafo com base v1 e alvo HEAD, e o resumo confere com `git log v1..HEAD`', (await inputOf('cmp-base')) === 'v1' && (await inputOf('cmp-target')) === 'HEAD' && JSON.stringify(await sumNums()) === JSON.stringify([sinceTag.length, 0]), { base: await inputOf('cmp-base'), sum: await t.text(`${P}[data-testid="cmp-summary"]`), sinceTag });
 
 t.check('sem erro de página', t.errors().filter((e) => !/favicon|Failed to fetch/.test(e)).length === 0, t.errors());
 t.close();

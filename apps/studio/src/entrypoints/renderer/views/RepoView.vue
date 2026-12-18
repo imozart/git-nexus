@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
 import { GnBadge, GnButton, GnIcon, GnIconButton, GnSegmented, GnStatusLetter, GnTooltip } from '@git-nexus/ui-kit';
 import type { BaseComparison, FileEntry, FileSides, RebaseState, RepoSummary, RepositoryMeta } from '@git-nexus/git-core/pure';
+import { sideLabels } from '../merge-resolver-core';
 import { api, errMsg } from '../api';
 import { AUTO_FETCH_TICK_MS, autoFetch } from '../auto-fetch';
 import { chosen } from '../external-tools';
@@ -192,7 +193,13 @@ async function refresh(keepError = false): Promise<void> {
     ]);
     rebase.value = rb;
     // a faixa de operação, o seletor de visão e o título da aba leem isto (`RepoOperationBar`)
-    ws.ops[props.repo.id] = { kind: rb?.inProgress ? 'rebase' : op, conflicts: new Set(conflicts.map((c) => c.filePath)).size, step: rb?.step, total: rb?.total, branch: rb?.branch };
+    const kind = rb?.inProgress ? 'rebase' : op;
+    const files = new Set(conflicts.map((c) => c.filePath));
+    // a faixa diz "Merge em andamento: feat/x → main" e quantos arquivos já foram resolvidos (#414); sem conflito com marcador, fica o nome que já se sabia
+    const before = ws.ops[props.repo.id];
+    const from = (kind && kind !== 'rebase' && sideLabels(conflicts.find((c) => c.workingContent)?.workingContent, false).theirs) || (before?.kind === kind ? before?.from : undefined);
+    const resolvedN = kind ? (await api.getResolvedConflictFiles(props.repo.path).catch(() => [] as string[])).filter((f) => !files.has(f)).length : 0;
+    ws.ops[props.repo.id] = { kind, conflicts: files.size, step: rb?.step, total: rb?.total, branch: rb?.branch, from: from || undefined, into: st.branch || undefined, resolved: resolvedN };
     ws.bisect[props.repo.id] = bis ?? undefined; // a faixa de operação mostra a bissecção em andamento (#303)
     sync.value = summary;
     base.value = cmp;

@@ -9,11 +9,14 @@ import { api, errMsg } from '../../api';
 import { t } from '../../i18n';
 import { useGitInstallStore } from '../../stores/git-install';
 import { useWorkspaceStore } from '../../stores/workspace';
+import { useSettingsStore } from '../../stores/settings';
 import ComboBox from '../ComboBox.vue';
 import { worktreeBase } from '../../worktree-prefs';
 
 const ws = useWorkspaceStore();
-const repo = computed(() => ws.active?.repo ?? null);
+const settings = useSettingsStore();
+// a página de configurações é uma aba (#420): vale o repositório de onde a pessoa veio
+const repo = computed(() => ws.active?.repo ?? settings.fromRepo);
 const scope = ref<GitConfigScope>('global');
 const entries = ref<Partial<Record<GitConfigKey, GitConfigEntry>>>({});
 const error = ref('');

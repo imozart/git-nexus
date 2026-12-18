@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  COLUMN_DEFAULT, COLUMN_MAX, COLUMN_MIN, LANE_COLORS, MESSAGE_MIN, abbreviateChips, avatarOf, clampWidth, commitState, contrastRatio, fitColumns, gridTemplate, laneMetrics, nearEnd, parseColumnPrefs, parseDensity, parseRefs, scrollToRow, visibleColumns, visibleRange,
+  COLUMN_DEFAULT, COLUMN_MAX, COLUMN_MIN, GRAPH_STROKE, LANE_COLORS, MESSAGE_MIN, ROW_HEIGHT, abbreviateChips, avatarOf, clampWidth, commitState, contrastRatio, fitColumns, gridTemplate, laneMetrics, nearEnd, parseColumnPrefs, parseDensity, parseRefs, scrollToRow, visibleColumns, visibleRange,
 } from '../src/entrypoints/renderer/graph-core';
 
 describe('colunas', () => {
@@ -69,6 +69,28 @@ describe('traçado', () => {
       for (const c of colors) for (const bg of bgs) expect(contrastRatio(c, bg), `${name}: ${c} sobre ${bg}`).toBeGreaterThanOrEqual(3);
     }
     expect(LANE_COLORS.dark).toHaveLength(LANE_COLORS.light.length);
+  });
+
+  it('são 8 cores suaves e distintas por tema (saturação HSL até 0,7) (#413)', () => {
+    const sat = (h: string): number => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255) as [number, number, number];
+      const max = Math.max(r, g, b);
+      const min = Math.min(r, g, b);
+      const l = (max + min) / 2;
+      return max === min ? 0 : (max - min) / (1 - Math.abs(2 * l - 1));
+    };
+    for (const colors of [LANE_COLORS.dark, LANE_COLORS.light]) {
+      expect(colors).toHaveLength(8);
+      expect(new Set(colors).size).toBe(8);
+      for (const c of colors) expect(sat(c), c).toBeLessThanOrEqual(0.7);
+    }
+  });
+
+  it('o traço é fino (1,5 px) e os nós pequenos; o escolhido cresce (#413)', () => {
+    expect(GRAPH_STROKE.line).toBe(1.5);
+    expect(GRAPH_STROKE.dot).toBeLessThan(GRAPH_STROKE.dotOn);
+    expect(GRAPH_STROKE.ring).toBeLessThan(GRAPH_STROKE.ringOn);
+    expect(GRAPH_STROKE.dotOn).toBeLessThanOrEqual(ROW_HEIGHT.compact / 4);
   });
 
   it('o contraste confere com valores conhecidos (preto sobre branco 21:1, igual 1:1)', () => {

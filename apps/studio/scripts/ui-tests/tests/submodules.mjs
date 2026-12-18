@@ -64,7 +64,7 @@ const rows = () => t.ev(`[...document.querySelectorAll('[data-testid="sub-row"]'
 const btn = (label) => t.ev(`[...document.querySelectorAll('[data-testid="submodules-panel"] button')].filter((b) => b.textContent.trim() === ${lit(label)} && !b.disabled).forEach((b) => b.click())`);
 /** Recarrega e espera a lista mostrar o que se espera (a lista antiga fica na tela enquanto lê, então só esperar um tempo leria o estado velho). */
 const reload = async (untilExpr) => {
-  await btn('Recarregar');
+  await t.ev(`document.querySelector('[data-testid="sub-reload"]').click()`);
   await t.until(untilExpr, 30000);
   await sleep(200);
 };

@@ -5,12 +5,15 @@ import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from '
 import { dirname } from 'node:path';
 import { safeStorage } from 'electron';
 import type { ProviderKind } from '@git-nexus/git-core/pure';
+import type { AccountMeta } from '../shared/hosting-accounts';
 import type { TokenStore } from '../worker/hosting-service';
 
 interface Entry {
   kind?: ProviderKind;
   /** Token cifrado, em base64. */
   token?: string;
+  /** O que se sabe da conta (a conta, a validade, o último teste): nada secreto (#420). */
+  meta?: Omit<AccountMeta, 'kind'>;
 }
 type Data = Record<string, Entry>;
 
@@ -68,6 +71,27 @@ export class SecureTokenStore implements TokenStore {
   }
 
   /** Os servidores com conta conectada (token guardado ou só na memória). Só os nomes: o token nunca sai daqui. */
+  hosts(): string[] {
+    return this.connectedHosts();
+  }
+
+  async getMeta(host: string): Promise<AccountMeta> {
+    const e = this.read()[host];
+    return { ...(e?.meta ?? {}), ...(e?.kind ? { kind: e.kind } : {}) };
+  }
+
+  /** Guarda o que se sabe da conta (a escolha de provedor continua em `kind`, à parte). Meta vazio apaga. */
+  async setMeta(host: string, meta: AccountMeta): Promise<void> {
+    const d = this.read();
+    const { kind: _kind, ...rest } = meta;
+    void _kind;
+    const entry = { ...d[host] };
+    if (Object.keys(rest).length) entry.meta = rest;
+    else delete entry.meta;
+    d[host] = entry;
+    this.write(d);
+  }
+
   connectedHosts(): string[] {
     const saved = this.secure() ? Object.entries(this.read()).flatMap(([h, e]) => (e.token ? [h] : [])) : [];
     return [...new Set([...this.memory.keys(), ...saved])].sort();

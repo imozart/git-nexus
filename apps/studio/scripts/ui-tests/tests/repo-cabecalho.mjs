@@ -110,9 +110,9 @@ await t.ev(`${q('[data-view="graph"]')}.click()`);
 await t.until(q('[data-testid="gv-row"]'), 15000);
 await sleep(500);
 const g1 = await t.ev(`({ band: ${q('.gv__head')}.dataset.band, h: Math.round(${q('.gv__head')}.getBoundingClientRect().height) })`);
-await width(1200);
+await width(1000); // a barra única do histórico (#413) fica larga até ~1000 px de conteúdo
 const g2 = await t.ev(`({ band: ${q('.gv__head')}.dataset.band, h: Math.round(${q('.gv__head')}.getBoundingClientRect().height), names: [...${q('.gv__head')}.querySelectorAll('button')].every((b) => (b.getAttribute('aria-label') || b.textContent).trim()) })`);
-t.check('Grafo: a 1200 px os últimos botões viram ícones com nome, numa linha só', g1.band === 'wide' && g2.band === 'compact' && g2.h === g1.h && g2.names, { g1, g2 });
+t.check('Grafo: a 1000 px Comparar e Exibir viram ícones com nome, numa linha só', g1.band === 'wide' && g2.band === 'compact' && g2.h === g1.h && g2.names, { g1, g2 });
 await width(760);
 t.check('Grafo: a 760 px nada transborda', (await t.ev(`(() => { const e = ${q('.gv__head')}; return e.scrollWidth <= e.clientWidth + 1; })()`)) === true);
 await t.shot('cabecalho-grafo-760');

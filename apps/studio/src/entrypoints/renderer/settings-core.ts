@@ -4,7 +4,7 @@ import type { MessageKey } from './i18n';
 
 // ---- seções e busca ---------------------------------------------------------------------------------------------------------------------------------------------
 
-export const SETTINGS_SECTIONS = ['general', 'appearance', 'git', 'conflicts', 'search', 'tools', 'alerts', 'shortcuts', 'advanced'] as const;
+export const SETTINGS_SECTIONS = ['general', 'appearance', 'git', 'accounts', 'network', 'conflicts', 'search', 'tools', 'alerts', 'shortcuts', 'advanced'] as const;
 export type SettingsSection = (typeof SETTINGS_SECTIONS)[number];
 
 export interface SettingMeta {
@@ -57,6 +57,11 @@ export const SETTINGS_INDEX: readonly SettingMeta[] = [
   { id: 'tool-editor', section: 'tools', label: 'settings.tools.editor', keywords: 'editor externo vscode code intellij sublime notepad comando programa abrir external ide command open' },
   { id: 'tool-terminal', section: 'tools', label: 'settings.tools.terminal', keywords: 'terminal externo console prompt powershell bash comando programa abrir external shell command open' },
   { id: 'tool-merge', section: 'tools', label: 'settings.tools.merge', keywords: 'mesclador externo merge conflito kdiff3 meld winmerge p4merge beyond compare vscode comando mergetool external merge tool command' },
+  { id: 'accounts-connect', section: 'accounts', label: 'acc.connectBtn', keywords: 'conta contas conectar token github gitlab enterprise instância servidor login integração account accounts connect token server instance integration' },
+  { id: 'accounts-list', section: 'accounts', label: 'acc.title', keywords: 'contas conectadas testar renovar vence vencido expirado desconectar token accounts connected test renew expires expired disconnect' },
+  { id: 'net-proxy', section: 'network', label: 'net.proxy', keywords: 'rede proxy pac empresa corporativo firewall wpad network company corporate' },
+  { id: 'net-certs', section: 'network', label: 'net.certs', keywords: 'certificado certificados ssl tls https autoridade ca interno empresa schannel certificate certificates authority internal company' },
+  { id: 'net-rate', section: 'network', label: 'net.rate', keywords: 'limite pedidos rate limit esperar 429 requests wait' },
   { id: 'alerts-on', section: 'alerts', label: 'settings.alerts.on', keywords: 'avisos notificação notificações ci pr mr pipeline falhou passou aprovado mesclado alerts notifications failed passed approved merged' },
   { id: 'alerts-kinds', section: 'alerts', label: 'settings.alerts.kinds', keywords: 'avisos tipos ci falhou passou aprovado mudanças mesclado fechado conversa comentário alerts kinds failed passed approved changes merged closed comment' },
   { id: 'alerts-quiet', section: 'alerts', label: 'settings.alerts.quiet', keywords: 'silencioso silenciar silêncio pausar não perturbe avisos quiet mute pause do not disturb alerts' },

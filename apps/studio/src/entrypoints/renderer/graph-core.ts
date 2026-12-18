@@ -72,11 +72,14 @@ export function laneMetrics(lanes: number): { colW: number; graphW: number } {
   return { colW, graphW: n * colW + 8 };
 }
 
-/** Cores das lanes por tema: cada uma com 3:1 ou mais sobre os fundos do tema (elemento gráfico), verificado em `graph-core.test.ts`. */
+/** As 8 cores suaves e fixas das lanes (#413), por tema: saturação contida (nada de cor gritante ao lado do texto) e 3:1 ou mais sobre os fundos do tema
+ *  (elemento gráfico), verificado em `graph-core.test.ts`. A lane N usa sempre a mesma cor, então uma branch não troca de cor ao rolar. */
 export const LANE_COLORS: Record<'dark' | 'light', readonly string[]> = {
-  dark: ['#5b92ff', '#4fb56a', '#e0a93b', '#c678dd', '#ef6a62', '#2bb5c9', '#e58f4a', '#8bc34a'],
-  light: ['#2a62d6', '#2b8a47', '#9a6200', '#9a3fb3', '#c93a32', '#0b7083', '#b5561a', '#4a7410'],
+  dark: ['#78a0e6', '#5dbf8e', '#a690e6', '#d6a65e', '#e07d8e', '#55b6c2', '#d98f63', '#98b86c'],
+  light: ['#3f6fc9', '#2f8058', '#7357c2', '#8f6420', '#b2496a', '#257985', '#a2552a', '#5a7530'],
 };
+/** Traço das lanes e raio dos nós (#413): linha de 1,5 px e nós pequenos; o commit escolhido cresce um pouco. */
+export const GRAPH_STROKE = { line: 1.5, lineOn: 2, dot: 3.5, dotOn: 4.5, ring: 4, ringOn: 5, ringW: 1.5 } as const;
 
 const hexToRgb = (h: string): [number, number, number] => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)) as [number, number, number];
 const lin = (c: number): number => {

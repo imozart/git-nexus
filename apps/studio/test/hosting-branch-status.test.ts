@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { runGit, type BranchStatusResult, type ProviderKind } from '@git-nexus/git-core';
 import { HostingService, type TokenStore } from '../src/worker/hosting-service';
+import type { AccountMeta } from '../src/shared/hosting-accounts';
 import { BranchPoller } from '../src/shared/branch-poller';
 import { ciFromGithub, ciFromGitlabJobs, githubConflict, githubReviewers, gitlabConflict, gitlabReviewers, gitlabUnresolved, pickBranchPr, rateLimitUntil, reviewSummary } from '../src/shared/hosting';
 
@@ -114,6 +115,10 @@ class MemStore implements TokenStore {
   getKind = async (h: string) => this.kinds.get(h);
   setKind = async (h: string, k: ProviderKind) => void this.kinds.set(h, k);
   secure = () => true;
+  metas = new Map<string, AccountMeta>();
+  hosts = () => [...this.tokens.keys()].sort();
+  getMeta = async (h: string) => this.metas.get(h) ?? {};
+  setMeta = async (h: string, m: AccountMeta) => void this.metas.set(h, m);
 }
 
 const SHA = 'a'.repeat(40);

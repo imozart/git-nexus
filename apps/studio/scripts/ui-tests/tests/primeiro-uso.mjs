@@ -88,7 +88,7 @@ await t.ev(`document.querySelector('[data-testid="settings-open"]').click()`);
 await t.until(`document.querySelector('[data-testid="settings-tour"]')`, 5000);
 await t.ev(`document.querySelector('[data-testid="settings-tour"]').click()`);
 await t.until(`document.querySelector('[data-testid="tour"]')`, 4000);
-t.check('"Rever o passeio" nas Configurações fecha o diálogo e recomeça do passo 1', (await t.count('[data-testid="settings-nav"]')) === 0 && (await progress()) === 'Passo 1 de 5');
+t.check('"Rever o passeio" nas Configurações sai da página e recomeça do passo 1', (await t.count('.core__pane:not([style*="display: none"]) [data-testid="settings-nav"]')) === 0 && (await progress()) === 'Passo 1 de 5');
 await t.key('Escape');
 await sleep(400);
 t.check('Esc pula o passeio (some na hora)', (await t.count('[data-testid="tour"]')) === 0);

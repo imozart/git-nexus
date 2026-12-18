@@ -1,10 +1,11 @@
 <script setup lang="ts">
-// O painel "Buscar na história" do grafo (fase 9 da #233; barra compacta na #292): UMA linha com o campo da pesquisa (Aa, ab, .*), o modo (quando entrou ou
-// saiu, linhas alteradas que casam, mensagem), Buscar e o botão Filtros; o escopo, o autor, o período e o arquivo ou máscara moram num popover (não modal), e os
-// filtros ativos aparecem como chips que se removem um a um. Roda no worker (`startHistorySearch`): os commits chegam em lotes, dá para parar e a página de 200
+// O painel "Buscar na história" do grafo (fase 9 da #233; barra compacta na #292; barra única na #413): o campo da pesquisa (Aa, ab, .*) abre a barra do
+// histórico, e quem usa põe o resto dela no slot `after` (filtros do grafo, Comparar, Exibir). "Buscar" só aparece quando há o que buscar (Enter também busca);
+// o modo (quando entrou ou saiu, linhas alteradas que casam, mensagem), o escopo, o autor, o período e o arquivo ou máscara moram no popover "Opções da busca"
+// (não modal), e os filtros ativos aparecem como chips que se removem um a um. Roda no worker (`startHistorySearch`): os commits chegam em lotes, dá para parar e a página de 200
 // tem "carregar mais". O painel não desenha a lista: entrega os commits achados a quem o usa (`v-model:hits`), que os mostra na lista do grafo.
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnChip, GnIconButton, GnSearchField, GnTooltip, regexProblem } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnChip, GnIcon, GnIconButton, GnSearchField, GnTooltip, regexProblem } from '@git-nexus/ui-kit';
 import { summarizeHistory, type HistoryDone, type HistoryHit, type HistoryQuery, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { t } from '../i18n';
@@ -66,6 +67,7 @@ const summary = computed(() => summarizeHistory(hits.value ?? []));
 const summaryOn = computed(() => !sumHidden.value && active.value?.mode === 'pickaxe' && !!active.value.text && !!hits.value?.length && !!(summary.value.firstAdded || summary.value.lastRemoved));
 const more = computed(() => !!done.value?.truncated && done.value.nextSkip !== undefined);
 const hint = computed(() => t(('hs.mode.hint.' + form.mode) as 'hs.mode.hint.pickaxe'));
+const modeLabel = computed(() => modeOptions.value.find((o) => o.value === form.mode)?.label ?? '');
 
 // --- filtros ativos: um chip por filtro, que o remove (e refaz a busca, se havia uma) -------------------------------------------------------------------------------
 interface FilterChip {
@@ -258,8 +260,8 @@ defineExpose({ run, stop, clear, focusField });
     >
       {{ t('hs.range', { file: form.lines.file, start: form.lines.start, end: form.lines.end }) }}
     </GnChip>
-    <!-- a barra: uma linha só (o modo, o que ele faz em tooltip) -->
-    <form class="hs__bar" @submit.prevent="run()">
+    <!-- a barra: uma linha só; o campo cede espaço e o resto da barra do histórico vem de quem usa (slot "after") -->
+    <div class="hs__bar">
       <div v-if="!form.lines" ref="fieldWrap" class="hs__fieldwrap">
         <GnSearchField
           v-model="form.text"
@@ -275,17 +277,28 @@ defineExpose({ run, stop, clear, focusField });
           @escape="clear"
         />
       </div>
-      <ComboBox v-if="!form.lines" v-model="form.mode" :options="modeOptions" :aria-label="t('hs.mode')" :title="hint" data-testid="hs-mode" />
-      <GnButton v-if="!running" tone="accent" size="sm" type="submit" :disabled="!ready" data-testid="hs-go">{{ t('hs.search') }}</GnButton>
-      <GnButton v-else size="sm" data-testid="hs-stop" @click="stop">{{ t('hs.stop') }}</GnButton>
-      <GnButton ref="filtersBtn" size="sm" :tone="chips.length ? 'accent' : undefined" aria-haspopup="dialog" :aria-expanded="popOpen" aria-controls="hs-pop" data-testid="hs-filters" @click="togglePop">
-        {{ t('hs.filters') }}<GnBadge v-if="chips.length" tone="accent" class="hs__badge" data-testid="hs-filters-n" :aria-label="t('hs.filtersActive', { n: chips.length })">{{ chips.length }}</GnBadge>
-        <GnTooltip :text="t('hs.filtersTitle')" />
+      <GnButton
+        ref="filtersBtn"
+        size="sm"
+        variant="ghost"
+        aria-haspopup="dialog"
+        :aria-expanded="popOpen"
+        aria-controls="hs-pop"
+        :aria-label="chips.length ? `${t('hs.options')} (${t('hs.filtersActive', { n: chips.length })})` : t('hs.options')"
+        data-testid="hs-filters"
+        @click="togglePop"
+      >
+        <GnIcon name="adjustments" /><GnBadge v-if="chips.length" tone="accent" class="hs__badge" data-testid="hs-filters-n">{{ chips.length }}</GnBadge>
+        <GnTooltip :text="t('hs.optionsTip', { mode: modeLabel })" />
       </GnButton>
+      <GnButton v-if="!running && (form.text || form.lines || chips.length)" tone="accent" size="sm" :disabled="!ready" data-testid="hs-go" @click="run()">{{ t('hs.search') }}</GnButton>
+      <GnButton v-else-if="running" size="sm" data-testid="hs-stop" @click="stop">{{ t('hs.stop') }}</GnButton>
       <GnButton v-if="hits || form.text || form.lines" size="sm" variant="ghost" data-testid="hs-clear" @click="clear">{{ t('hs.clear') }}</GnButton>
-      <span class="hs__count" role="status" aria-live="polite" :aria-busy="running" data-testid="hs-count">{{ hits || running ? counter : '' }}</span>
+      <span v-if="hits || running" class="hs__count" role="status" aria-live="polite" :aria-busy="running" data-testid="hs-count">{{ counter }}</span>
       <GnButton v-if="more" size="sm" data-testid="hs-more" @click="run(true)">{{ t('hs.more') }}</GnButton>
-    </form>
+      <span class="hs__spacer" />
+      <slot name="after" />
+    </div>
 
     <!-- os filtros ativos, um chip cada: remover o chip refaz a busca -->
     <div v-if="chips.length || form.folder" class="hs__chips" role="list" :aria-label="t('hs.filtersTitle')" data-testid="hs-chips">
@@ -295,6 +308,11 @@ defineExpose({ run, stop, clear, focusField });
 
     <!-- o popover (não modal): escopo, autor, período e arquivo. Fica montado e escondido: o estado dos campos não se perde ao fechar -->
     <div v-show="popOpen" id="hs-pop" ref="pop" class="hs__pop" role="dialog" aria-modal="false" :aria-label="t('hs.filtersTitle')" data-testid="hs-pop" @keydown="onPopKey">
+      <div v-if="!form.lines" class="hs__modeline">
+        <span class="hs__lbl">{{ t('hs.mode') }}</span>
+        <ComboBox v-model="form.mode" :options="modeOptions" :aria-label="t('hs.mode')" data-testid="hs-mode" />
+        <span class="hs__hint">{{ hint }}</span>
+      </div>
       <div class="hs__grid">
         <ComboBox v-model="form.scope" :options="scopeOptions" :aria-label="t('hs.scope')" data-testid="hs-scope" />
         <input
@@ -340,10 +358,14 @@ defineExpose({ run, stop, clear, focusField });
 
 <style scoped lang="scss">
 .hs {
-  position: relative; display: flex; flex-direction: column; gap: 4px; padding: 4px 14px; border-bottom: 1px solid var(--gn-border);
+  position: relative; display: flex; flex-direction: column; gap: 4px; padding: 6px 14px; border-bottom: 1px solid var(--gn-border);
   // a barra: 36 px de altura, sem quebrar em duas linhas (o campo cede)
   &__bar { display: flex; align-items: center; gap: 6px; min-height: 36px; flex-wrap: nowrap; }
-  &__fieldwrap { flex: 1 1 200px; min-width: 160px; }
+  &__fieldwrap { flex: 1 1 240px; min-width: 160px; max-width: 760px; }
+  &__spacer { flex: 0 1 8px; }
+  &__modeline { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+  &__lbl { font-size: 12px; color: var(--gn-muted); }
+  &__hint { flex-basis: 100%; font-size: 11.5px; color: var(--gn-muted); white-space: normal; }
   &__field { width: 100%; }
   &__badge { margin-left: 5px; }
   &__count { flex-shrink: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; color: var(--gn-muted); }

@@ -1,6 +1,7 @@
-// Diálogo de configurações (abas Geral e Aparência; idioma e tema em ComboBox): abre por Ctrl+, pela paleta e pela engrenagem; é um GnDialog (aria-modal com nome, foco preso, #app inerte, Esc,
-// clique no fundo, foco devolvido); as fontes e as ligaduras mudam o app e a pré-visualização na hora, ficam guardadas e "Restaurar padrões" volta ao início.
-// Idioma, atualização automática, busca automática e tema usam os MESMOS estados dos controles de antes: mudar no diálogo muda o controle de origem e vice-versa.
+// Configurações (abas Geral e Aparência; idioma e tema em ComboBox): abre por Ctrl+, pela paleta e pela engrenagem; desde a #420 é uma PÁGINA numa aba fixa
+// (título para o leitor de tela, a engrenagem como área atual, Esc volta à tela anterior, a seção fica lembrada); as fontes e as ligaduras mudam o app e a
+// pré-visualização na hora, ficam guardadas e "Restaurar padrões" volta ao início. Idioma, atualização automática, busca automática e tema usam os MESMOS
+// estados dos controles de antes: mudar na página muda o controle de origem e vice-versa.
 import { join } from 'node:path';
 import { connect, git, lit, mkRepo, sleep, tmpRoot } from '../lib.mjs';
 
@@ -15,8 +16,10 @@ const reload = async () => {
   await sleep(600);
 };
 const clearFonts = () => t.ev(`['gitnexus.fontUi', 'gitnexus.fontCode', 'gitnexus.ligatures'].forEach((k) => localStorage.removeItem(k))`);
-const dlg = (expr) => t.ev(`(() => { const d = document.querySelector('[role="dialog"][aria-modal="true"]'); return d ? (${expr}) : null; })()`);
-const isOpen = async () => !!(await t.ev(`!!document.querySelector('[role="dialog"][aria-modal="true"]')`));
+const PAGE = `.core__pane:not([style*="display: none"]) [data-testid="settings-page"]`;
+const dlg = (expr) => t.ev(`(() => { const d = document.querySelector(${lit(PAGE)}); return d ? (${expr}) : null; })()`);
+const isOpen = async () => !!(await t.ev(`!!document.querySelector(${lit(PAGE)})`));
+const title = () => t.ev(`document.getElementById('settings-title')?.textContent.trim()`);
 const attrs = () => t.ev(`(() => { const d = document.documentElement.dataset; return [d.fontUi, d.fontCode, d.ligatures].join('|'); })()`);
 const css = (sel, prop) => t.ev(`getComputedStyle(document.querySelector(${lit(sel)})).${prop}`);
 const fieldOf = (label) => `[...document.querySelectorAll('.sd__field')].find((f) => f.querySelector(':scope > span')?.textContent.trim() === ${lit(label)})`;
@@ -26,7 +29,7 @@ const goTab = async (name) => {
   await sleep(250);
 };
 const tabState = () => t.ev(`(() => { const a = document.activeElement; const sel = document.querySelector('.sd [role="tab"][aria-selected="true"]'); return { selected: sel?.textContent.trim(), focused: a?.getAttribute('role') === 'tab' ? a.textContent.trim() : null }; })()`);
-/** ComboBox do diálogo: abre a lista (no body), escolhe no mousedown (é onde o ComboBox confirma) e devolve como a lista se apresentou. */
+/** ComboBox da página: abre a lista (no body), escolhe no mousedown (é onde o ComboBox confirma) e devolve como a lista se apresentou. */
 const pickCombo = async (label, option) => {
   await t.ev(`${fieldOf(label)}.querySelector('.cbx__btn').click()`);
   await t.until(`document.querySelector('.cbx__list')`, 3000);
@@ -39,7 +42,7 @@ const comboValue = (label) => t.ev(`${fieldOf(label)}.querySelector('.cbx__value
 const checked = (label, option) => t.ev(`[...${fieldOf(label)}.querySelectorAll('.gn-seg__opt')].find((b) => b.getAttribute('aria-checked') === 'true')?.textContent.trim()`);
 const openGear = async () => {
   await t.ev(`(() => { const g = document.querySelector('[data-testid="settings-open"]'); g.focus(); g.click(); })()`);
-  await t.until(`document.querySelector('[role="dialog"][aria-modal="true"]')`, 5000);
+  await t.until(`document.querySelector(${lit(PAGE)})`, 5000);
   await sleep(300);
 };
 const escape = async () => {
@@ -56,15 +59,15 @@ const gear = await t.ev(`(() => { const g = document.querySelector('[data-testid
 t.check('a engrenagem tem o nome "Configurações" e o atalho no tooltip', gear.label === 'Configurações' && /Ctrl\+,/.test(gear.title), gear);
 t.check('a engrenagem fica na metade de baixo da barra da esquerda, inteira dentro dela e com tamanho de clique (≥ 28 px)', gear.inNav && gear.inside && gear.low && gear.w >= 28, gear);
 
-// 2. Ctrl+, abre; é um diálogo modal com nome acessível; foco dentro; o fundo fica inerte
+// 2. Ctrl+, abre a página; título para o leitor de tela; foco na seção ativa; a engrenagem vira a área atual; nada fica inerte
 await t.key(',', 2);
-await t.until(`document.querySelector('[role="dialog"][aria-modal="true"]')`, 5000);
+await t.until(`document.querySelector(${lit(PAGE)})`, 5000);
 await sleep(300);
-t.check('Ctrl+, abre o diálogo de configurações', await isOpen());
-t.check('o diálogo tem nome acessível pelo título "Configurações"', (await dlg(`document.getElementById(d.getAttribute('aria-labelledby'))?.textContent.trim()`)) === 'Configurações');
-t.check('o foco foi para dentro do diálogo (a aba ativa, Geral)', (await dlg(`d.contains(document.activeElement)`)) && (await tabState()).focused === 'Geral', await tabState());
-t.check('o fundo (#app) está inerte', await t.ev(`document.getElementById('app').hasAttribute('inert')`));
-t.check('há nove seções no menu lateral (Geral, Aparência, Git, Conflitos, Busca, Ferramentas externas, Avisos de PR e CI, Atalhos, Avançado) e a Geral abre selecionada', (await t.ev(`[...document.querySelectorAll('.sd [role="tab"]')].map((x) => x.textContent.trim()).join('|')`)) === 'Geral|Aparência|Git|Conflitos|Busca|Ferramentas externas|Avisos de PR e CI|Atalhos|Avançado' && (await tabState()).selected === 'Geral');
+t.check('Ctrl+, abre a página de configurações', await isOpen());
+t.check('a página tem o título "Configurações" (h1) e a seção ativa nomeia o painel', (await title()) === 'Configurações' && (await dlg(`document.getElementById(d.querySelector('[role="tabpanel"]').getAttribute('aria-labelledby'))?.textContent.trim()`)) === 'Geral');
+t.check('o foco foi para a seção ativa (Geral)', (await dlg(`d.contains(document.activeElement)`)) && (await tabState()).focused === 'Geral', await tabState());
+t.check('é uma página, não uma janela: nada fica inerte e a engrenagem vira a área atual', (await t.ev(`!document.getElementById('app').hasAttribute('inert') && !document.querySelector('[role="dialog"][aria-modal="true"]')`)) && (await t.ev(`document.querySelector('[data-testid="settings-open"]').getAttribute('aria-current')`)) === 'page' && (await t.count('[data-testid="app-nav"] [aria-current="page"]')) === 1);
+t.check('há onze seções no menu lateral (Geral, Aparência, Git, Contas e integrações, Rede da empresa, Conflitos, Busca, Ferramentas externas, Avisos de PR e CI, Atalhos, Avançado) e a Geral abre selecionada', (await t.ev(`[...document.querySelectorAll('.sd [role="tab"]')].map((x) => x.textContent.trim()).join('|')`)) === 'Geral|Aparência|Git|Contas e integrações|Rede da empresa|Conflitos|Busca|Ferramentas externas|Avisos de PR e CI|Atalhos|Avançado' && (await tabState()).selected === 'Geral');
 t.check('aba Geral: idioma (ComboBox, não o select nativo), atualização e busca automáticas; nada de fonte aqui', await dlg(`['Idioma', 'Verificar atualizações automaticamente', 'Buscar automaticamente'].every((x) => d.textContent.includes(x)) && !!d.querySelector('.cbx') && !d.querySelector('select') && !d.textContent.includes('Fonte da interface')`));
 await t.key('ArrowDown');
 t.check('seta para baixo troca para a seção Aparência e leva o foco', JSON.stringify(await tabState()) === JSON.stringify({ selected: 'Aparência', focused: 'Aparência' }), await tabState());
@@ -76,22 +79,17 @@ await goTab('Aparência');
 t.check('aba Aparência: tema (ComboBox), as duas fontes, as ligaduras e a pré-visualização', await dlg(`['Tema', 'Fonte da interface', 'Fonte do código', 'Ligaduras de código', 'Pré-visualização'].every((x) => d.textContent.includes(x)) && !!d.querySelector('.cbx') && !d.textContent.includes('Verificar atualizações')`));
 t.check('o botão Restaurar padrões só aparece na aba Aparência', await dlg(`[...d.querySelectorAll('button')].some((b) => b.textContent.trim() === 'Restaurar padrões')`));
 
-// 3. Ctrl+K com o diálogo aberto não abre a paleta (a paleta está dentro do #app, inerte)
+// 3. numa página, a paleta abre por cima (Ctrl+K) e o Esc dela fecha só a paleta
 await t.key('k', 2);
-await sleep(300);
-t.check('Ctrl+K com o diálogo aberto não abre a paleta', await t.ev(`!document.querySelector('.cp__input')`));
+await t.until(`document.querySelector('.cp__input')`, 3000);
+t.check('Ctrl+K na página abre a paleta', await t.ev(`!!document.querySelector('.cp__input')`));
+await escape();
+t.check('o Esc da paleta fecha só a paleta: a página continua', (await t.ev(`!document.querySelector('.cp__input')`)) && (await isOpen()));
 
-// 4. foco preso: Tab e Shift+Tab nunca saem do diálogo
-let inside = true;
-for (let i = 0; i < 9; i++) {
-  await t.key('Tab');
-  inside = inside && !!(await dlg(`d.contains(document.activeElement)`));
-}
-for (let i = 0; i < 9; i++) {
-  await t.key('Tab', 8);
-  inside = inside && !!(await dlg(`d.contains(document.activeElement)`));
-}
-t.check('Tab e Shift+Tab circulam só dentro do diálogo (18 teclas)', inside);
+// 4. Shift+Tab da seção ativa chega à busca, que fica no alto do menu
+await t.ev(`document.querySelector('.sd [role="tab"][tabindex="0"]').focus()`);
+await t.key('Tab', 8);
+t.check('Shift+Tab da seção ativa chega à busca, no alto do menu', await t.ev(`document.activeElement?.dataset.testid === 'settings-search'`));
 
 // 5. valores padrão e troca na hora
 t.check('de início: JetBrains Mono nas duas fontes e ligaduras desligadas', (await attrs()) === 'jetbrains|jetbrains|off', await attrs());
@@ -116,33 +114,26 @@ await reload();
 t.check('depois de recarregar as escolhas continuam aplicadas', (await attrs()) === 'system|system|on', await attrs());
 await openGear();
 await goTab('Aparência');
-t.check('e o diálogo as mostra (Sistema, Sistema, ligaduras marcadas)', (await checked('Fonte da interface')) === 'Sistema' && (await checked('Fonte do código')) === 'Sistema' && !!(await t.ev(`document.querySelector('[data-testid="settings-ligatures"]').checked`)));
+t.check('e a página as mostra (Sistema, Sistema, ligaduras marcadas)', (await checked('Fonte da interface')) === 'Sistema' && (await checked('Fonte do código')) === 'Sistema' && !!(await t.ev(`document.querySelector('[data-testid="settings-ligatures"]').checked`)));
 
 // 7. restaurar padrões
 await t.ev(`[...document.querySelectorAll('.sd button')].find((b) => b.textContent.trim() === 'Restaurar padrões')?.click()`);
 await sleep(400);
 t.check('"Restaurar padrões" volta a JetBrains Mono, JetBrains Mono e ligaduras desligadas', (await attrs()) === 'jetbrains|jetbrains|off', await attrs());
 t.check('e apaga o que estava guardado', (await t.ev(`['gitnexus.fontUi', 'gitnexus.fontCode', 'gitnexus.ligatures'].map((k) => localStorage.getItem(k)).join('|')`)) === '||');
-t.check('o diálogo segue aberto e mostra os padrões', (await isOpen()) && (await checked('Fonte da interface')) === 'JetBrains Mono' && !(await t.ev(`document.querySelector('[data-testid="settings-ligatures"]').checked`)));
+t.check('a página segue aberta e mostra os padrões', (await isOpen()) && (await checked('Fonte da interface')) === 'JetBrains Mono' && !(await t.ev(`document.querySelector('[data-testid="settings-ligatures"]').checked`)));
 
-// 8. fechar: Esc devolve o foco à engrenagem; o fundo deixa de ser inerte
+// 8. sair: Esc volta à tela de onde a pessoa veio (a inicial); a engrenagem deixa de ser a área atual
 await escape();
-t.check('Esc fecha o diálogo', !(await isOpen()));
-t.check('o fundo deixa de ser inerte', await t.ev(`!document.getElementById('app').hasAttribute('inert')`));
-t.check('o foco volta à engrenagem', await t.ev(`document.activeElement?.getAttribute('data-testid') === 'settings-open'`));
+t.check('Esc sai da página e volta à tela anterior', !(await isOpen()) && (await t.ev(`!!document.querySelector('.core__pane:not([style*="display: none"]) li.repo, .core__pane:not([style*="display: none"]) .home')`)));
+t.check('a engrenagem deixa de ser a área atual', (await t.ev(`document.querySelector('[data-testid="settings-open"]').getAttribute('aria-current')`)) === null);
 
-// 9. "Fechar" e clique no fundo (só vale com mousedown e mouseup no fundo)
+// 9. a página lembra a seção; a barra da esquerda sai dela como de qualquer área
 await openGear();
-await t.ev(`[...document.querySelectorAll('.sd button')].find((b) => b.textContent.trim() === 'Fechar')?.click()`);
+t.check('reabrir pela engrenagem volta à última seção (Aparência)', (await tabState()).selected === 'Aparência');
+await t.ev(`document.querySelector('[data-nav="repos"]').click()`);
 await sleep(300);
-t.check('o botão Fechar fecha o diálogo', !(await isOpen()));
-await openGear();
-await t.ev(`(() => { const o = document.querySelector('.gn-dlg'); const b = document.querySelector('.gn-dlg__box'); b.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); o.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); })()`);
-await sleep(300);
-t.check('mousedown dentro da caixa e mouseup no fundo NÃO fecha (seleção de texto)', await isOpen());
-await t.ev(`(() => { const o = document.querySelector('.gn-dlg'); o.dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); o.dispatchEvent(new MouseEvent('mouseup', { bubbles: true })); })()`);
-await sleep(300);
-t.check('clique no fundo (mousedown e mouseup nele) fecha', !(await isOpen()));
+t.check('"Repositórios" na barra da esquerda sai da página', !(await isOpen()));
 
 // 10. pela paleta de comandos
 await t.key('k', 2);
@@ -152,8 +143,8 @@ await sleep(300);
 const found = await t.ev(`[...document.querySelectorAll('.cp__list [role="option"], .cp__list .cp__item')].map((e) => e.textContent.trim())`);
 t.check('a busca "configura" acha "Abrir as configurações" com o atalho Ctrl+,', found.some((x) => x.includes('Abrir as configurações') && /Ctrl\+,/.test(x)), found);
 await t.ev(`[...document.querySelectorAll('.cp__list [role="option"], .cp__list .cp__item')].find((e) => e.textContent.includes('Abrir as configurações'))?.click()`);
-await t.until(`document.querySelector('[role="dialog"][aria-modal="true"]')`, 5000);
-t.check('o comando da paleta abre o diálogo', await isOpen());
+await t.until(`document.querySelector(${lit(PAGE)})`, 5000);
+t.check('o comando da paleta abre a página', await isOpen());
 await escape();
 
 // 10b. seção Geral e Tema: cada campo reflete o controle de origem e o altera na hora, nos dois sentidos
@@ -177,15 +168,15 @@ const paletteRun = async (query, title) => {
 await openGear();
 t.check('aba Geral: o idioma atual (Português) vem no ComboBox', (await comboValue('Idioma')) === 'Português (Brasil)');
 const langList = await pickCombo('Idioma', 'English');
-t.check('a lista do idioma tem cantos arredondados, fica acima do diálogo e traz Sistema e os dois idiomas pelo nome nativo', langList.radius >= 6 && langList.above && langList.items.length === 3 && langList.items.some((x) => x.startsWith('Sistema')) && langList.items.includes('English'), langList);
+t.check('a lista do idioma tem cantos arredondados, fica acima da página e traz Sistema e os dois idiomas pelo nome nativo', langList.radius >= 6 && langList.above && langList.items.length === 3 && langList.items.some((x) => x.startsWith('Sistema')) && langList.items.includes('English'), langList);
 await sleep(300);
-t.check('Idioma "English" no diálogo troca o app e o próprio diálogo, sem recarregar', (await dlg(`document.getElementById(d.getAttribute('aria-labelledby'))?.textContent.trim()`)) === 'Settings' && (await ls('gitnexus.locale')) === 'en');
+t.check('Idioma "English" na página troca o app e a própria página, sem recarregar', (await title()) === 'Settings' && (await ls('gitnexus.locale')) === 'en');
 await escape();
 t.check('o seletor de idioma da barra mostra EN', (await t.ev(`document.querySelector('.lang__code')?.textContent.trim()`)) === 'EN');
 // idioma: paleta -> dialogo
 t.check('o comando da paleta volta ao português', await paletteRun('language', 'Language: Português (Brasil)'));
 await openGear();
-t.check('o diálogo mostra o idioma escolhido na paleta (Português) e está em português', (await comboValue('Idioma')) === 'Português (Brasil)');
+t.check('a página mostra o idioma escolhido na paleta (Português) e está em português', (await comboValue('Idioma')) === 'Português (Brasil)');
 
 // "Sistema": segue o idioma do sistema e deixa de guardar o idioma (o padrão não guarda chave)
 await pickCombo('Idioma', 'Sistema');
@@ -203,7 +194,7 @@ t.check('desmarcar guarda gitnexus.updateCheck=0', (await ls('gitnexus.updateChe
 await escape();
 t.check('e o comando da paleta passa a oferecer "Ligar a verificação automática"', await paletteRun('verificacao automatica', 'Ligar a verificação automática'));
 await openGear();
-t.check('o comando da paleta (ligar) marca a caixa do diálogo de novo', await t.ev(`${chk('settings-auto-update')}.checked`) && (await ls('gitnexus.updateCheck')) === '1');
+t.check('o comando da paleta (ligar) marca a caixa da página de novo', await t.ev(`${chk('settings-auto-update')}.checked`) && (await ls('gitnexus.updateCheck')) === '1');
 
 // busca automática: dialogo -> caixa do seletor de branch e de volta
 t.check('"Buscar automaticamente" reflete o estado atual (desligada neste teste)', !(await t.ev(`${chk('settings-auto-fetch')}.checked`)));
@@ -221,16 +212,16 @@ await t.ev(`document.querySelector('[data-testid="auto-fetch"]').click()`);
 await sleep(300);
 await escape();
 await openGear();
-t.check('desmarcar na caixa do seletor de branch desmarca no diálogo', !(await t.ev(`${chk('settings-auto-fetch')}.checked`)) && (await ls('gitnexus.autoFetch')) === '0');
+t.check('desmarcar na caixa do seletor de branch desmarca na página', !(await t.ev(`${chk('settings-auto-fetch')}.checked`)) && (await ls('gitnexus.autoFetch')) === '0');
 
 // tema: dialogo -> app e paleta -> dialogo
 await goTab('Aparência');
 t.check('Tema: o padrão é "Escuro" (o tema que o app sempre teve)', (await comboValue('Tema')) === 'Escuro');
-// Esc com a lista aberta fecha só a lista; o diálogo continua
+// Esc com a lista aberta fecha só a lista; a página continua
 await t.ev(`${fieldOf('Tema')}.querySelector('.cbx__btn').focus(); ${fieldOf('Tema')}.querySelector('.cbx__btn').click()`);
 await t.until(`document.querySelector('.cbx__list')`, 3000);
 await escape();
-t.check('Esc com o ComboBox aberto fecha a lista e NÃO o diálogo', (await t.ev(`!document.querySelector('.cbx__list')`)) && (await isOpen()));
+t.check('Esc com o ComboBox aberto fecha a lista e NÃO a página', (await t.ev(`!document.querySelector('.cbx__list')`)) && (await isOpen()));
 const themeList = await pickCombo('Tema', 'Claro');
 t.check('a lista do tema traz Sistema, Escuro e Claro, com cantos arredondados', themeList.items.join('|') === 'Sistema|Escuro|Claro' && themeList.radius >= 6 && themeList.above, themeList);
 await sleep(400);
@@ -240,7 +231,7 @@ t.check('o comando da paleta oferece o tema Sistema e o aplica', await paletteRu
 await sleep(300);
 await openGear();
 await goTab('Aparência');
-t.check('o diálogo mostra "Sistema" (escolhido na paleta)', (await comboValue('Tema')) === 'Sistema');
+t.check('a página mostra "Sistema" (escolhido na paleta)', (await comboValue('Tema')) === 'Sistema');
 await pickCombo('Tema', 'Escuro');
 await escape();
 await t.ev(`localStorage.removeItem('gitnexus.theme'); localStorage.removeItem('gitnexus.updateCheck')`);
@@ -249,14 +240,14 @@ await t.ev(`localStorage.removeItem('gitnexus.theme'); localStorage.removeItem('
 await t.ev(`localStorage.setItem('gitnexus.locale', 'en')`);
 await reload();
 await t.key(',', 2);
-await t.until(`document.querySelector('[role="dialog"][aria-modal="true"]')`, 5000);
+await t.until(`document.querySelector(${lit(PAGE)})`, 5000);
 await sleep(300);
-t.check('em inglês: título "Settings", abas e a aba Geral', (await dlg(`document.getElementById(d.getAttribute('aria-labelledby'))?.textContent.trim()`)) === 'Settings' && (await t.ev(`[...document.querySelectorAll('.sd [role="tab"]')].map((x) => x.textContent.trim()).join('|')`)) === 'General|Appearance|Git|Conflicts|Search|External tools|PR and CI alerts|Shortcuts|Advanced' && (await dlg(`['Language', 'Check for updates automatically', 'Fetch automatically', 'Close'].every((x) => d.textContent.includes(x))`)));
+t.check('em inglês: título "Settings", abas e a aba Geral', (await title()) === 'Settings' && (await t.ev(`[...document.querySelectorAll('.sd [role="tab"]')].map((x) => x.textContent.trim()).join('|')`)) === 'General|Appearance|Git|Accounts and integrations|Company network|Conflicts|Search|External tools|PR and CI alerts|Shortcuts|Advanced' && (await dlg(`['Language', 'Check for updates automatically', 'Fetch automatically'].every((x) => d.textContent.includes(x))`)));
 await goTab('Appearance');
 t.check('em inglês: aba Appearance com os campos', await dlg(`['Theme', 'Interface font', 'Code font', 'Code ligatures', 'Preview', 'Restore defaults'].every((x) => d.textContent.includes(x))`));
 await escape();
 
-// 12. janela mínima 960x600: o diálogo cabe e a engrenagem não esconde nada da barra
+// 12. janela mínima 960x600: a página cabe e a engrenagem não esconde nada da barra
 await t.send('Emulation.setDeviceMetricsOverride', { width: 960, height: 600, deviceScaleFactor: 1, mobile: false });
 await reload();
 await t.ev(`localStorage.setItem('gitnexus.locale', 'pt-BR')`);
@@ -264,14 +255,14 @@ await reload();
 const bar = await t.ev(`(() => { const top = document.querySelector('.core__top'); const g = document.querySelector('[data-testid="settings-open"]').getBoundingClientRect(); const kids = [...top.children].map((c) => c.getBoundingClientRect()); const over = kids.filter((r) => r !== null).some((r, i) => kids.some((q, j) => j > i && Math.min(r.right, q.right) - Math.max(r.left, q.left) > 2 && Math.min(r.bottom, q.bottom) - Math.max(r.top, q.top) > 2)); return { right: g.right, w: window.innerWidth, over, scroll: document.documentElement.scrollWidth }; })()`);
 t.check('960px: a engrenagem cabe na barra, sem sobreposição e sem rolagem horizontal da página', bar.right <= bar.w && !bar.over && bar.scroll <= bar.w, bar);
 await t.key(',', 2);
-await t.until(`document.querySelector('[role="dialog"][aria-modal="true"]')`, 5000);
+await t.until(`document.querySelector(${lit(PAGE)})`, 5000);
 await sleep(400);
 const box = await dlg(`(() => { const r = d.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: window.innerWidth, h: window.innerHeight }; })()`);
-t.check('960x600: o diálogo cabe inteiro na janela', box.l >= 0 && box.t >= 0 && box.r <= box.w && box.b <= box.h, box);
+t.check('960x600: a página cabe inteira na janela, sem rolagem horizontal', box.l >= 0 && box.t >= 0 && box.r <= box.w && box.b <= box.h, box);
 await t.shot('settings-960');
 await goTab('Aparência');
 const box2 = await dlg(`(() => { const r = d.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, w: window.innerWidth, h: window.innerHeight }; })()`);
-t.check('960x600: o diálogo também cabe na aba Aparência (a maior)', box2.l >= 0 && box2.t >= 0 && box2.r <= box2.w && box2.b <= box2.h, box2);
+t.check('960x600: a página também cabe na aba Aparência (a maior)', box2.l >= 0 && box2.t >= 0 && box2.r <= box2.w && box2.b <= box2.h, box2);
 await t.shot('settings-960-aparencia');
 await escape();
 await t.send('Emulation.clearDeviceMetricsOverride', {});

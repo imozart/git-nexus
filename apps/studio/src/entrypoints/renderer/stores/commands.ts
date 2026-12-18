@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia';
 import { computed, ref } from 'vue';
+import type { GnIconName } from '@git-nexus/ui-kit';
 import { canonicalShortcut } from '../settings-core';
 
 export interface Command {
@@ -13,6 +14,14 @@ export interface Command {
   alias?: string;
   /** Palavras extras para a busca. */
   keywords?: string;
+  /** O ícone na paleta; sem ele, a paleta escolhe pelo id (palette-core.ts). */
+  icon?: GnIconName;
+  /** `repo` = abrir um repositório: vai para a seção Repositórios da paleta. */
+  kind?: 'repo';
+  /** Nome curto na paleta (o nome do repositório); a busca e as Configurações usam o `title`. */
+  label?: string;
+  /** Texto à direita na paleta, quando não há atalho (os grupos do repositório). */
+  hint?: string;
   /** Sobe na busca da paleta (um repositório favorito). */
   pinned?: boolean;
   /** Quando devolve false o comando some da paleta e o atalho não dispara (ex.: só na aba ativa). */
@@ -84,6 +93,9 @@ export function matches(ev: Pick<KeyboardEvent, 'ctrlKey' | 'metaKey' | 'altKey'
 }
 
 /** Texto do atalho para exibir (⌘ no macOS). */
+/** As setas aparecem como símbolo ("Alt+↓"), não pelo nome da tecla. */
+const ARROWS: Record<string, string> = { arrowup: '↑', arrowdown: '↓', arrowleft: '←', arrowright: '→' };
+
 export function shortcutLabel(s: string): string {
   const mac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform);
   return s
@@ -93,6 +105,8 @@ export function shortcutLabel(s: string): string {
       if (l === 'mod') return mac ? '⌘' : 'Ctrl';
       if (l === 'pageup') return 'PgUp';
       if (l === 'pagedown') return 'PgDn';
+      const arrow = ARROWS[l];
+      if (arrow) return arrow;
       return p.trim().length === 1 ? p.trim().toUpperCase() : p.trim();
     })
     .join(mac ? '' : '+');
