@@ -1229,6 +1229,10 @@ Quem atualiza de uma versão anterior não vê a janela.
 
 Tema claro: [a mesma sequência](media/interface/primeiro-uso-claro.gif).
 
+![As etapas Contas e Repositórios, antes e depois](media/interface/primeiro-uso-contas-escuro.gif)
+
+Tema claro: [Contas e Repositórios](media/interface/primeiro-uso-contas-claro.gif).
+
 ### O passeio de boas-vindas
 
 Quem está chegando (nenhum repositório catalogado e o passeio ainda não terminado) vê, depois da janela de primeiro uso, um **passeio de cinco passos** sobre a tela de verdade, não um tutorial à parte: (1) onde começar (adicionar, clonar, varrer uma pasta raiz), (2) uma aba por repositório e as visões, (3) o commit com o linter, (4) a paleta (**Ctrl+K**) e (5) as Configurações. Cada passo **destaca o controle real** e leva um cartão com **Voltar, Próximo e Pular**; o fundo só escurece (não captura cliques, o controle destacado segue utilizável) e **Esc pula**. Passo cujo controle não está na tela naquele momento (as visões, sem repositório aberto) só explica e avisa.
