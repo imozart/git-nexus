@@ -839,6 +839,24 @@ A lista de repositórios (`views/ConnectionInterface.vue`) tem **um só HTML** p
 
 ## Primeiro uso: passeio, folha de atalhos, dicas e "Novidades"
 
+- **A janela de primeiro uso** (#422: `FirstRunDialog.vue`, `stores/first-run.ts`, `first-run-core.ts`):
+  - Substitui a antiga escolha de idioma (`LocaleWelcome`). A primeira etapa é o idioma e o tema.
+  - **As etapas** ficam em `FIRST_RUN_STEPS`: `look` (idioma e tema), `git` (Git encontrado) e `team` (seu time).
+    - A coluna da esquerda marca cada uma como feita, atual ou por vir (`stepMark`), com `aria-current="step"` na atual.
+    - Só as feitas abrem com um clique.
+    - A cada etapa, o foco vai para o título dela.
+  - **Quando abre sozinha** (`shouldOpenFirstRun`): sem nada guardado, como a escolha de idioma de antes, e só com o Git certo. Sem Git, o `GitGate` vem antes, e a janela abre quando ele sai.
+    - Terminar, pular tudo, Esc ou o X gravam a mesma marca de antes (`gitnexus.localeAsked`). Por isso o harness dos testes continua valendo, e quem já viu a escolha de idioma não vê a janela.
+    - O passeio só começa depois que ela fecha.
+  - **Seu time:** usa `teams.join`.
+    - Um endereço de repositório (`isRepoAddress`: `https://`, `ssh://`, `git://`, `file://` e o formato do scp) pede a pasta onde clonar. O app clona com `cloneRepository` e entra pela pasta clonada.
+    - Um caminho do Windows (`C:\times`) não conta como endereço.
+  - **Reabrir:** `settings-first-run` (Configurações > Geral) e o comando `app.firstRun` da paleta.
+  - **Testes:**
+    - `first-run-core.test.ts`: quando abre, as marcas e o que é endereço.
+    - `first-run.mjs`: o caminho inteiro, inclusive entrar pelo arquivo e pelo endereço de um repositório (clonado de verdade), o erro, pular, Esc, o X, reabrir, quem atualiza, inglês e tema claro.
+
+
 - **Passeio** (`TourOverlay.vue`, `stores/tour.ts`, `tour-core.ts`): os cinco passos têm um alvo `data-tour="…"` no HTML (`repos`, `views`, `commit`, `palette`, `settings`); um controle novo só entra no passeio ganhando o atributo e um passo em `TOUR_STEPS`. O cartão é um `role="dialog"` com `aria-modal="false"` (não bloqueia): o fundo é `pointer-events: none`, só o cartão recebe o mouse; o Tab circula entre os botões dele; Esc pula; o foco volta a quem o tinha. O estado é `gitnexus.tour` (`{ done, step }`). Começa sozinho só com `shouldAutoStart` (catálogo lido e vazio, idioma escolhido, não terminado). **No harness** (`lib.mjs`) o passeio vem marcado como visto, senão apareceria em todo teste; `primeiro-uso.mjs` liga `gitnexus.testTour` para vê-lo de verdade.
 - **Folha de atalhos** (`ShortcutsSheet.vue`, `shortcuts-sheet-core.ts`): lê `useCommandsStore().listed()`, o mesmo registro da paleta e de Configurações > Atalhos. A paleta e a folha são comandos (`app.palette`, `app.shortcuts`) para aparecerem na própria folha e entrarem na checagem de conflito ao remapear. `?` abre fora de `input`, `textarea`, editores de código e conteúdo editável (`questionMarkOpensSheet`). Comando novo aparece na folha sozinho.
 - **Dicas** (`stores/tips.ts`, `tips-core.ts`, `TipNote.vue`): `offer()` só mostra se a dica não foi dispensada (`gitnexus.tipsDismissed`) e se ainda não houve uma na sessão. Dica nova = uma avaliação em `evaluate` (barata: sem Git quando não há o que mostrar) e um id.

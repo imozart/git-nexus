@@ -2156,6 +2156,26 @@ scenes['vazios'] = async () => {
   await frame('vazios', 3);
 };
 
+// ---------- Primeiro uso em etapas (#422): a janela da primeira abertura. Antes era só a escolha de idioma (locale-welcome) ----------
+scenes['primeiro-uso'] = async () => {
+  const light = process.env.GN_MEDIA_THEME === 'light';
+  await t.ev(`localStorage.setItem('gitnexus.testNoSeed', '1'); localStorage.removeItem('gitnexus.locale'); localStorage.removeItem('gitnexus.localeAsked'); ${light ? "localStorage.setItem('gitnexus.theme', 'light')" : "localStorage.removeItem('gitnexus.theme')"}`);
+  await reload();
+  await t.until(`document.querySelector('[data-testid="first-run"], [data-testid="locale-welcome"]')`, 15000);
+  await t.ev(`document.querySelector('[data-testid="first-run-locale"][value="pt-BR"], [data-testid="locale-welcome"] input[value="pt-BR"]')?.click()`);
+  await sleep(600);
+  await frame('primeiro-uso', 1);
+  if (await t.ev(`!!document.querySelector('[data-testid="first-run"]')`)) {
+    for (const i of [2, 3]) {
+      await t.ev(`document.querySelector('[data-testid="first-run-next"]').click()`);
+      await sleep(600);
+      await frame('primeiro-uso', i);
+    }
+    await t.ev(`document.querySelector('[data-testid="first-run-close"]').click()`);
+  } else await t.ev(`document.querySelector('[data-testid="locale-welcome-continue"]')?.click()`);
+  await t.ev(`localStorage.removeItem('gitnexus.testNoSeed'); localStorage.setItem('gitnexus.localeAsked', '1')`);
+};
+
 // ---------- Confirmação de ação que apaga (#421, parte 4): apagar uma tag que está no remoto e descartar um arquivo. Os seletores existem no
 // código antigo e no novo ----------
 scenes['confirmacao'] = async () => {

@@ -153,7 +153,7 @@ export async function connect(OUT, results) {
   // a escolha de idioma da primeira abertura cobriria a tela de todos os testes: marca como já mostrada, a menos que o teste dela peça o contrário (gitnexus.testNoSeed)
   const SEED = "try { if (localStorage.getItem('gitnexus.testNoSeed') === null) localStorage.setItem('gitnexus.localeAsked', '1'); if (localStorage.getItem('gitnexus.testTour') === null) localStorage.setItem('gitnexus.tour', '{\"done\":true,\"step\":0}'); if (localStorage.getItem('gitnexus.testGroupsTip') === null) localStorage.setItem('gitnexus.groupsTip', '1'); } catch {}";
   await send('Page.addScriptToEvaluateOnNewDocument', { source: SEED });
-  await send('Runtime.evaluate', { expression: SEED + "; document.querySelector('[data-testid=\"locale-welcome-skip\"]')?.click()" });
+  await send('Runtime.evaluate', { expression: SEED + "; document.querySelector('[data-testid=\"first-run-close\"]')?.click()" });
   await send('Runtime.enable');
   await send('Log.enable');
   // no navegador headless a tela é fixa em 1500x900; na janela real do Electron vale o tamanho que o app abriu
