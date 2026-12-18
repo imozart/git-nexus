@@ -286,6 +286,7 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onOutside, true)
   &__h { margin: var(--gn-space-3) var(--gn-space-2) var(--gn-space-1); font-size: var(--gn-fs-detail); font-weight: var(--gn-fw-label); color: var(--gn-muted); text-transform: uppercase; letter-spacing: 0.06em; }
   &__f.gn-btn { width: 100%; justify-content: flex-start; gap: var(--gn-space-2); color: var(--gn-text-2); }
   &__f.gn-btn[aria-pressed='true'] { color: var(--gn-text); background: color-mix(in srgb, var(--gn-accent) 16%, transparent); }
+  &__f.gn-btn[aria-pressed='true'] &__n { color: var(--gn-text-2); } // no fundo azul tingido o --gn-muted fica abaixo de 4,5:1 no tema claro
   &__fl { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
   &__n { color: var(--gn-muted); font-size: var(--gn-fs-detail); font-variant-numeric: tabular-nums; }
   &__i--danger { color: var(--gn-t-red); }

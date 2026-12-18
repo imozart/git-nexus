@@ -2196,6 +2196,36 @@ scenes['termos'] = async () => {
   await frame('termos', 3);
 };
 
+// ---------- Contraste e teclado (#424): contagem do item escolhido na lateral do Início e da Caixa de PRs, o Log do Git e o foco na pesquisa ----------
+scenes['acessibilidade'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  await t.ev(`localStorage.setItem('gitnexus.showGitLog', '1')`);
+  await openDemo('vitrine', mk('vitrine', { 'README.md': '# vitrine\n', 'src/app.ts': 'export const versao = 1;\n' }));
+  writeFileSync(join(DEMO, 'vitrine', 'src/app.ts'), 'export const versao = 2;\n');
+  await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+  await t.ev(`document.querySelector('[data-testid="app-nav"] [data-nav="repos"]').click()`);
+  await t.until(`document.querySelector('li.repo')`, 15000);
+  await sleep(800);
+  await frame('acessibilidade', 1);
+  await t.ev(`document.querySelector('[data-testid="app-nav"] [data-nav="prs"]').click()`);
+  await sleep(1200);
+  await frame('acessibilidade', 2);
+  await t.ev(`document.querySelector('[data-testid="app-nav"] [data-nav="repos"]').click()`);
+  await t.until(`document.querySelector('li.repo .repo__btns button')`, 15000);
+  await t.ev(`document.querySelector('li.repo .repo__btns button').click()`);
+  await t.until(`document.querySelector('[data-testid="log-bg"]')`, 20000);
+  await sleep(800);
+  await frame('acessibilidade', 3);
+  await t.ev(`document.querySelector('[data-testid="settings-open"]').click()`);
+  await t.until(`document.querySelector('[data-testid="settings-search"]')`, 8000);
+  await t.ev(`document.activeElement?.blur?.()`);
+  for (let i = 0; i < 40 && !(await t.ev(`document.activeElement?.dataset.testid === 'settings-search'`)); i++) await t.key('Tab');
+  await t.ev(`document.querySelectorAll('*').forEach((e) => { if (e.scrollTop) e.scrollTop = 0; })`);
+  await sleep(500);
+  await frame('acessibilidade', 4);
+  await t.ev(`localStorage.setItem('gitnexus.showGitLog', '0')`);
+};
+
 // ---------- Primeiro uso em etapas (#422): a janela da primeira abertura. Antes era só a escolha de idioma (locale-welcome) ----------
 scenes['primeiro-uso'] = async () => {
   const light = process.env.GN_MEDIA_THEME === 'light';
