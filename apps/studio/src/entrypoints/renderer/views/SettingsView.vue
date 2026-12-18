@@ -17,6 +17,7 @@ import SettingsAppearance from '../components/settings/SettingsAppearance.vue';
 import SettingsConflicts from '../components/settings/SettingsConflicts.vue';
 import SettingsGeneral from '../components/settings/SettingsGeneral.vue';
 import SettingsGit from '../components/settings/SettingsGit.vue';
+import SettingsNetwork from '../components/settings/SettingsNetwork.vue';
 import SettingsSearch from '../components/settings/SettingsSearch.vue';
 import SettingsShortcuts from '../components/settings/SettingsShortcuts.vue';
 import SettingsTools from '../components/settings/SettingsTools.vue';
@@ -32,6 +33,7 @@ const SECTION_ICON: Record<SettingsSection, GnIconName> = {
   appearance: 'eye',
   git: 'git-branch',
   accounts: 'cloud',
+  network: 'world',
   conflicts: 'git-merge',
   search: 'search',
   tools: 'external',
@@ -160,6 +162,7 @@ const openResult = (m: SettingMeta): Promise<void> => go(m.section, m.id);
           <SettingsAppearance v-else-if="section === 'appearance'" />
           <SettingsGit v-else-if="section === 'git'" />
           <SettingsAccounts v-else-if="section === 'accounts'" />
+          <SettingsNetwork v-else-if="section === 'network'" />
           <SettingsConflicts v-else-if="section === 'conflicts'" />
           <SettingsSearch v-else-if="section === 'search'" />
           <SettingsTools v-else-if="section === 'tools'" />
