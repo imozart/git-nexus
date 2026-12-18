@@ -93,15 +93,15 @@ O aplicativo empacota 61 bibliotecas (as dependências de execução do que entr
 | @lezer/python | 1.1.19 | MIT |
 | @lezer/xml | 1.0.6 | MIT |
 | @marijn/find-cluster-break | 1.0.4 | MIT |
-| @vue/compiler-core | 3.5.46 | MIT |
-| @vue/compiler-dom | 3.5.46 | MIT |
-| @vue/compiler-sfc | 3.5.46 | MIT |
-| @vue/compiler-ssr | 3.5.46 | MIT |
-| @vue/reactivity | 3.5.46 | MIT |
-| @vue/runtime-core | 3.5.46 | MIT |
-| @vue/runtime-dom | 3.5.46 | MIT |
-| @vue/server-renderer | 3.5.46 | MIT |
-| @vue/shared | 3.5.46 | MIT |
+| @vue/compiler-core | 3.5.47 | MIT |
+| @vue/compiler-dom | 3.5.47 | MIT |
+| @vue/compiler-sfc | 3.5.47 | MIT |
+| @vue/compiler-ssr | 3.5.47 | MIT |
+| @vue/reactivity | 3.5.47 | MIT |
+| @vue/runtime-core | 3.5.47 | MIT |
+| @vue/runtime-dom | 3.5.47 | MIT |
+| @vue/server-renderer | 3.5.47 | MIT |
+| @vue/shared | 3.5.47 | MIT |
 | crelt | 1.0.7 | MIT |
 | csstype | 3.2.4 | MIT |
 | entities | 7.0.1 | BSD-2-Clause |
@@ -112,12 +112,12 @@ O aplicativo empacota 61 bibliotecas (as dependências de execução do que entr
 | nostics | 1.3.0 | MIT |
 | picocolors | 1.1.1 | ISC |
 | pinia | 4.1.0 | MIT |
-| postcss | 8.5.32 | MIT |
+| postcss | 8.5.34 | MIT |
 | safer-buffer | 2.1.2 | MIT |
-| source-map-js | 1.2.2 | BSD-3-Clause |
 | source-map-js | 1.2.4 | BSD-3-Clause |
+| source-map-js | 1.3.0 | BSD-3-Clause |
 | style-mod | 4.1.4 | MIT |
-| vue | 3.5.46 | MIT |
+| vue | 3.5.47 | MIT |
 | w3c-keyname | 2.2.8 | MIT |
 
 ### @babel/helper-string-parser 7.29.14
@@ -1099,7 +1099,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### @vue/compiler-core 3.5.46
+### @vue/compiler-core 3.5.47
 
 Licença: MIT · https://github.com/vuejs/core/tree/main/packages/compiler-core#readme
 
@@ -1127,7 +1127,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### @vue/compiler-dom 3.5.46
+### @vue/compiler-dom 3.5.47
 
 Licença: MIT · https://github.com/vuejs/core/tree/main/packages/compiler-dom#readme
 
@@ -1155,7 +1155,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### @vue/compiler-sfc 3.5.46
+### @vue/compiler-sfc 3.5.47
 
 Licença: MIT · https://github.com/vuejs/core/tree/main/packages/compiler-sfc#readme
 
@@ -1183,7 +1183,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### @vue/compiler-ssr 3.5.46
+### @vue/compiler-ssr 3.5.47
 
 Licença: MIT · https://github.com/vuejs/core/tree/main/packages/compiler-ssr#readme
 
@@ -1211,7 +1211,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### @vue/reactivity 3.5.46
+### @vue/reactivity 3.5.47
 
 Licença: MIT · https://github.com/vuejs/core/tree/main/packages/reactivity#readme
 
@@ -1239,7 +1239,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### @vue/runtime-core 3.5.46
+### @vue/runtime-core 3.5.47
 
 Licença: MIT · https://github.com/vuejs/core/tree/main/packages/runtime-core#readme
 
@@ -1267,7 +1267,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### @vue/runtime-dom 3.5.46
+### @vue/runtime-dom 3.5.47
 
 Licença: MIT · https://github.com/vuejs/core/tree/main/packages/runtime-dom#readme
 
@@ -1295,7 +1295,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### @vue/server-renderer 3.5.46
+### @vue/server-renderer 3.5.47
 
 Licença: MIT · https://github.com/vuejs/core/tree/main/packages/server-renderer#readme
 
@@ -1323,7 +1323,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### @vue/shared 3.5.46
+### @vue/shared 3.5.47
 
 Licença: MIT · https://github.com/vuejs/core/tree/main/packages/shared#readme
 
@@ -1581,7 +1581,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### postcss 8.5.32
+### postcss 8.5.34
 
 Licença: MIT · https://postcss.org/
 
@@ -1636,7 +1636,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ```
 
-### source-map-js 1.2.2
+### source-map-js 1.2.4
 
 Licença: BSD-3-Clause · https://github.com/7rulnik/source-map-js
 
@@ -1670,7 +1670,7 @@ OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
 OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ```
 
-### source-map-js 1.2.4
+### source-map-js 1.3.0
 
 Licença: BSD-3-Clause · https://github.com/7rulnik/source-map-js
 
@@ -1730,7 +1730,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### vue 3.5.46
+### vue 3.5.47
 
 Licença: MIT · https://vuejs.org/
 
