@@ -48,7 +48,7 @@ Cada repositório aberto ocupa **uma aba** (o nome do repositório e, ao lado, a
 
 Trocar de visão, a faixa de operação e os avisos têm uma animação curta (140 ms).
 
-- **Avisos:** até três ficam empilhados, com o mais novo em cima. Cada um some sozinho em 20 segundos. **Desfazer** só aparece no mais novo.
+- **Avisos:** aparecem sempre no canto de baixo à direita, acima da barra de status. Até três ficam empilhados, com o mais novo embaixo. Cada um some sozinho depois de alguns segundos, mas espera enquanto o mouse ou o foco estiver nele. Os de **Desfazer** ficam 20 segundos, e **Desfazer** só aparece no mais novo. O **X** fecha.
 - **Sem movimento:** escolha *Reduzido* em **Configurações > Aparência > Movimento**. O app também obedece ao pedido do sistema.
 
 ![Dois avisos empilhados](media/interface/transicoes-avisos-escuro.png)
@@ -77,6 +77,17 @@ Quando a lista está vazia por causa de um filtro ou de uma busca, o botão é *
 ![Favoritos, Stash e Tags vazios](media/interface/vazios-escuro.gif)
 
 Tema claro: [a mesma sequência](media/interface/vazios-claro.gif).
+
+### Avisos
+
+O que acabou de acontecer aparece num aviso no canto de baixo à direita: "Terminal aberto", "Hash copiado", "Merge concluído", "Grupo criado".
+- Quando dá para voltar atrás, o aviso traz **Desfazer**.
+- O aviso some sozinho, mas espera enquanto o mouse ou o foco estiver nele.
+- O **X** fecha na hora.
+
+![Avisos no canto da tela](media/interface/avisos-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/avisos-claro.gif).
 
 ### Quando algo dá errado
 

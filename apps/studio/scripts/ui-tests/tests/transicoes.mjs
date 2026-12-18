@@ -86,12 +86,12 @@ t.check('trocar várias vezes seguidas termina na última visão escolhida', (aw
 const n1 = await watch(`${q('[data-testid="open-terminal"]')}.click()`, 900);
 t.check('o aviso entra com a transição', n1.classes.includes('gn-list-enter-active') && n1.maxMs === 140 && onlyCheap(n1), n1);
 await watch(`${q('[data-testid="open-editor"]')}.click()`, 900);
-const texts = () => t.ev(`[...document.querySelectorAll(${lit(P + '.rv__notice > span')})].map((e) => e.textContent)`);
+const texts = () => t.ev(`[...document.querySelectorAll(${lit('[data-testid="toast"] .gn-toast__title')})].map((e) => e.textContent)`);
 const two = await texts();
 t.check('os avisos empilham, o mais novo em cima', two.length === 2 && /editor/.test(two[0]) && /Terminal/.test(two[1]), two);
 await t.shot('transicoes-avisos-empilhados');
-t.check('a pilha é uma região viva que anuncia só o que entrou', await t.ev(`(() => { const e = ${q('[data-testid="notices"]')}; return e.getAttribute('role') === 'status' && e.getAttribute('aria-atomic') === 'false'; })()`));
-const close = await watch(`${q('.rv__notice button')}.click()`);
+t.check('cada aviso é anunciado (status) e a pilha tem nome', await t.ev(`(() => { const e = document.querySelectorAll('[data-testid="toast"]'); return e.length === 2 && [...e].every((x) => x.getAttribute('role') === 'status') && !!document.querySelector('[data-testid="toasts"]').getAttribute('aria-label'); })()`));
+const close = await watch(`document.querySelector('[data-testid="toast-close"]').click()`);
 t.check('fechar o de cima: ele sai com a transição e o de baixo desliza até o lugar', close.classes.includes('gn-list-leave-active') && close.classes.includes('gn-list-move') && onlyCheap(close), close);
 t.check('sobra só o outro aviso', /Terminal/.test((await texts()).join()) && (await texts()).length === 1);
 

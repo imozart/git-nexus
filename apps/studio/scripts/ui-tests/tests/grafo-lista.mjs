@@ -211,7 +211,7 @@ await sleep(400);
 t.check('Ctrl+C copia o hash do commit selecionado', (await (await fetch(`${t.base}/clipboard`)).text()) === log[1].hash, await (await fetch(`${t.base}/clipboard`)).text());
 await t.ev(`${q('[data-testid="gv-row"][aria-selected="true"] [data-testid="gv-hash"]')}.click()`);
 await sleep(300);
-t.check('clicar no hash também copia, com aviso curto', (await t.text(`${P}.gv__note`)) === 'Hash copiado');
+t.check('clicar no hash também copia, com aviso curto', (await t.text('[data-testid="toast"] .gn-toast__title')) === 'Hash copiado');
 
 // --- menu da linha: teclado e criar branch aqui ---------------------------------------------------------------------------------------------------------------------------------
 await t.ev(`${q('[data-testid="gv-list"]')}.focus()`);

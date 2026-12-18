@@ -30,6 +30,7 @@ import GraphDisplay from '../components/GraphDisplay.vue';
 import GraphFilters from '../components/GraphFilters.vue';
 import HistorySearch from '../components/HistorySearch.vue';
 import SyncIndicator from '../components/SyncIndicator.vue';
+import { useToastsStore } from '../stores/toasts';
 
 const props = defineProps<{ repo: RepositoryMeta }>();
 const ws = useWorkspaceStore();
@@ -60,6 +61,8 @@ const fixupTargets = computed(() => {
 const lanes = ref(1);
 const hasMore = ref(false);
 const error = ref(''); // uma ação do detalhe falhou (nota com X)
+const toasts = useToastsStore();
+let markedToast = 0;
 const loadError = ref(''); // ler o histórico falhou: o estado de erro, ou a nota se já havia commits na tela
 const loading = ref(true); // a carga começa ao montar: sem um quadro de "sem commits" antes dela
 const selectedHash = ref('');
@@ -382,9 +385,7 @@ function jump(h: string): void {
   const i = shown.value.findIndex((c) => c.hash === h);
   if (i >= 0) void select(i);
   else {
-    note.value = t('gv.parentHidden');
-    clearTimeout(noteTimer);
-    noteTimer = setTimeout(() => (note.value = ''), 2600);
+    toasts.toast({ tone: 'warn', text: t('gv.parentHidden'), ms: 4000 });
   }
 }
 
@@ -412,14 +413,15 @@ function onRowClick(e: MouseEvent, c: CommitInfo): void {
   e.preventDefault();
   if (!marked.value) {
     marked.value = c.hash;
-    note.value = t('gv.marked', { hash: c.shortHash });
+    // fica até o segundo Ctrl+clique (ou desmarcar): é a instrução do que fazer agora
+    markedToast = toasts.toast({ tone: 'info', text: t('gv.marked', { hash: c.shortHash }), ms: null });
   } else if (marked.value === c.hash) {
     marked.value = '';
-    note.value = '';
+    toasts.dismiss(markedToast);
   } else {
     compare.value = { base: marked.value, target: c.hash };
     marked.value = '';
-    note.value = '';
+    toasts.dismiss(markedToast);
   }
 }
 const cmds = useCommandsStore();
@@ -437,14 +439,10 @@ onBeforeUnmount(() => offCmds());
 
 // --- copiar ------------------------------------------------------------------------------------------------------------------------------------------------------------------
 /** Aviso curto ("Hash copiado ✓") que some sozinho. */
-const note = ref('');
-let noteTimer: ReturnType<typeof setTimeout> | undefined;
 function say(key: MessageKey): void {
-  note.value = t(key);
-  clearTimeout(noteTimer);
-  noteTimer = setTimeout(() => (note.value = ''), 1800);
+  toasts.toast({ tone: key === 'gv.commitNotFound' ? 'warn' : 'success', text: t(key), ms: 2500 });
 }
-onBeforeUnmount(() => clearTimeout(noteTimer));
+onBeforeUnmount(() => toasts.dismiss(markedToast));
 
 // --- selecionar um commit pedido de fora (o culpado do bisect, #303) --------------------------------------------------------------------------------------------------
 // espera a primeira página e, se o commit não está nela, carrega as próximas (até um limite de tempo); sem achar, avisa em vez de ficar parado
@@ -629,7 +627,6 @@ async function createBranchHere(): Promise<void> {
     <div ref="headEl" class="gv__head" :data-band="headBand">
       <HistorySearch v-model:hits="hits" v-model:active="active" v-model:running="searching" :repo="repo" :target="target" :selected="selectedHash" @select="(h: string) => (selectedHash = h)" @consumed="ws.historyTarget = null">
         <template #after>
-          <Transition name="gn-list"><span v-if="note" class="gv__note" role="status">{{ note }}</span></Transition>
           <span class="muted gv__count" :style="waiting && !hits ? { visibility: 'hidden' } : undefined" data-testid="gv-count">{{ hits ? t('gv.results', { n: hits.length }) : counts ? t('gv.commitsOf', { n: counts.count, total: counts.total }) : t('gv.commitsAll', { n: commits.length }) }}{{ !hits && !counts && hasMore ? '+' : '' }}<span v-if="!hits && !counts" class="gv__scope"> {{ t('gv.allBranches') }}</span></span>
           <GraphFilters v-model="filter" :repo-path="repo.path" :repo-id="repo.id" />
           <GnButton size="sm" :aria-label="headBand === 'wide' ? undefined : t('cmp.open')" data-testid="gv-compare" @click="compare = { base: 'HEAD', target: selected?.shortHash ?? '' }"><GnIcon name="compare" /><span class="gv__lbl">{{ t('cmp.open') }}</span><GnTooltip :text="t('cmp.openTip')" /></GnButton>
@@ -872,7 +869,6 @@ async function createBranchHere(): Promise<void> {
   &__head:not([data-band='wide']) &__scope { display: none; }
   &__head[data-band='narrow'] &__count { display: none; }
   &__count { font-size: 11.5px; }
-  &__note { font-size: 11px; color: var(--gn-success); }
   &__body { flex: 1; min-height: 0; display: flex; &--bottom { flex-direction: column; } }
   &__main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
   // o cabeçalho tem a mesma grade da linha: as colunas alinham sem somar larguras na mão

@@ -5,6 +5,7 @@
 import { computed, ref, watch } from 'vue';
 import type { RepositoryMeta } from '@git-nexus/git-core/pure';
 import { t } from '../i18n';
+import { useToastsStore } from '../stores/toasts';
 import { useWorkspaceStore, type RepoViewKind } from '../stores/workspace';
 import OperationBanner from './OperationBanner.vue';
 import BisectBar from './BisectBar.vue';
@@ -19,13 +20,11 @@ const conflicts = computed(() => op.value?.conflicts ?? 0);
 const shown = computed(() => !!kind.value && !(props.view === 'merge' && conflicts.value === 0 && kind.value !== 'rebase'));
 
 /** O aviso do desfecho (região viva) e o erro (alerta). */
-const note = ref('');
 const failure = ref('');
-let timer: ReturnType<typeof setTimeout> | undefined;
+const toasts = useToastsStore();
+/** O desfecho ("Merge concluído") vai para a fila única de avisos (#421, parte 3), no grupo do repositório. */
 function say(msg: string): void {
-  note.value = msg;
-  clearTimeout(timer);
-  timer = setTimeout(() => (note.value = ''), 6000);
+  toasts.toast({ tone: 'success', text: msg, group: `repo:${props.repo.id}` });
 }
 
 function onDone(message: string): void {
@@ -72,7 +71,6 @@ watch(
     </Transition>
     <BisectBar :repo="repo" />
     <div v-if="failure" class="opbar__err" role="alert">{{ failure }}</div>
-    <div class="opbar__note" role="status" data-testid="op-note">{{ note }}</div>
   </div>
 </template>
 
@@ -80,6 +78,5 @@ watch(
 .opbar {
   overflow: clip; // a faixa entra e sai deslizando por cima (gn-slide)
   &__err { padding: 6px 14px; color: var(--gn-danger); background: color-mix(in srgb, var(--gn-danger) 10%, transparent); border-bottom: 1px solid var(--gn-danger); }
-  &__note { padding: 0 14px; font-size: 12px; color: var(--gn-muted); &:empty { display: none; } }
 }
 </style>

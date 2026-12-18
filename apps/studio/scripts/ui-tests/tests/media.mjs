@@ -2156,6 +2156,35 @@ scenes['vazios'] = async () => {
   await frame('vazios', 3);
 };
 
+// ---------- Avisos que somem sozinhos (#421, parte 3): dois avisos empilhados, o Desfazer de um descarte e "Caminho copiado". Os seletores existem
+// no código antigo e no novo (o aviso antigo ficava no alto da tela do repositório) ----------
+scenes['avisos'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  const repo = await openDemo('vitrine', mk('vitrine', { 'README.md': '# vitrine\n', 'src/app.ts': 'export const versao = 1;\n' }));
+  await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+  await t.ev(`document.querySelector('[data-testid="open-terminal"]').click()`);
+  await sleep(500);
+  await t.ev(`document.querySelector('[data-testid="open-editor"]').click()`);
+  await sleep(900);
+  await frame('avisos', 1);
+  await t.ev(`document.querySelectorAll('[data-testid="toast-close"], .rv__notice button').forEach((b) => b.click())`);
+  writeFileSync(join(repo, 'src/app.ts'), 'export const versao = 2;\n');
+  await t.ev(`window.dispatchEvent(new Event('focus'))`);
+  await t.until(`document.querySelector('.file[data-path="src/app.ts"]')`, 15000);
+  await t.ev(`document.querySelector('.file[data-path="src/app.ts"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 250 }))`);
+  await sleep(400);
+  await t.ev(`[...document.querySelectorAll('[role="menuitem"]')].find((e) => /Descartar|Discard/.test(e.textContent)).click()`);
+  await t.until(`document.querySelector('[role="alertdialog"]')`, 5000);
+  await t.ev(`[...document.querySelectorAll('.dlg__btns button')].pop().click()`);
+  await sleep(1200);
+  await frame('avisos', 2);
+  await t.ev(`document.querySelectorAll('[data-testid="toast-close"], .rv__notice button:last-child').forEach((b) => b.click())`);
+  await sleep(300);
+  await t.ev(`document.querySelector('[data-testid="repo-path"]').click()`);
+  await sleep(500);
+  await frame('avisos', 3);
+};
+
 // ---------- Estados de erro (#421, parte 2): o Stash sem conseguir ler, a atualização das Operações que falhou com a lista na tela e o erro de uma
 // ação (tag com nome inválido). A falha é simulada trocando o método do window.gitNexus; os seletores existem no código antigo e no novo ----------
 scenes['erros'] = async () => {

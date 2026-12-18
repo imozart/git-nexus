@@ -23,6 +23,7 @@ import RepoGroupsDialog from '../components/RepoGroupsDialog.vue';
 import RepoGroupsTransfer from '../components/RepoGroupsTransfer.vue';
 import { GROUP_DRAG_TYPE, REPO_DRAG_TYPE, cardMakesGroup, dropAction, dropTargets, groupMoveIndex, newGroupAction, readDrag, type DropTarget, type RepoDrag } from '../repo-drag-core';
 import SyncIndicator from '../components/SyncIndicator.vue';
+import { useToastsStore } from '../stores/toasts';
 
 const store = useRepositoriesStore();
 const ws = useWorkspaceStore();
@@ -702,23 +703,40 @@ watch(() => store.groups.groups.length, (n) => {
 const snap = (): RepoGroups => JSON.parse(JSON.stringify(store.groups)) as RepoGroups;
 /** `created`: o grupo novo, para o aviso dizer o nome que a pessoa deu. */
 const undo = ref<{ text: string; before: RepoGroups; after: RepoGroups; view: HomeView; created?: { id: string; n: number } } | null>(null);
-let undoTimer: ReturnType<typeof setTimeout> | undefined;
 const UNDO_MS = 10_000;
-function armUndo(): void {
-  clearTimeout(undoTimer);
-  undoTimer = setTimeout(() => (undo.value = null), UNDO_MS);
+/** O Desfazer aparece na fila única de avisos (#421, parte 3); o retrato dos grupos fica aqui. Quando o aviso some, o Desfazer acaba. */
+const toasts = useToastsStore();
+let undoToast = 0;
+/** Mostra (ou troca) o aviso do Desfazer. `ms: null`: o relógio só começa depois (o nome do grupo novo ainda está aberto). */
+function presentUndo(ms: number | null): void {
+  toasts.dismiss(undoToast);
+  undoToast = 0;
+  if (!undo.value) return;
+  undoToast = toasts.toast({ tone: 'success', text: undo.value.text, group: 'home-undo', ms, action: { label: t('home.undo'), run: runUndo } });
 }
+function armUndo(): void {
+  presentUndo(UNDO_MS);
+}
+watch(
+  () => toasts.list,
+  (list) => {
+    if (undoToast && !list.some((x) => x.id === undoToast)) {
+      undoToast = 0;
+      undo.value = null;
+    }
+  },
+);
 /** `wait`: o nome do grupo novo está aberto; o tempo de Desfazer só começa quando a pessoa termina o nome. */
 function undoable(before: RepoGroups, text: string, view: HomeView = store.view, wait = false): void {
   store.message = null;
   undo.value = { text, before, after: snap(), view };
-  if (wait) clearTimeout(undoTimer);
-  else armUndo();
+  presentUndo(wait ? null : UNDO_MS);
 }
 async function runUndo(): Promise<void> {
   const u = undo.value;
   undo.value = null;
-  clearTimeout(undoTimer);
+  toasts.dismiss(undoToast);
+  undoToast = 0;
   if (!u || !(await change({ type: 'restore', data: u.before, expect: u.after }))) return;
   store.view = u.view;
   store.message = { kind: 'info', text: t('home.undone') };
@@ -816,7 +834,7 @@ async function onEmoji(id: string): Promise<void> {
   if (caret >= 0) nameInput?.setSelectionRange(caret, caret);
 }
 onBeforeUnmount(() => {
-  clearTimeout(undoTimer);
+  toasts.dismiss(undoToast);
   clearTimeout(openTimer);
 });
 const removing = ref<RepoGroup | null>(null);
@@ -980,10 +998,6 @@ const nameTip = (r: RepositoryMeta): string => [r.path, footText(r)].filter(Bool
 
     <p v-if="store.busy" class="muted">{{ t('home.busy') }}</p>
     <p v-if="store.message" :class="['msg', `msg--${store.message.kind}`]">{{ store.message.text }}</p>
-    <div v-if="undo" class="msg msg--info msg--undo" role="status" data-testid="home-undo">
-      <span>{{ undo.text }}</span>
-      <GnButton size="sm" data-testid="home-undo-btn" @click="runUndo">{{ t('home.undo') }}</GnButton>
-    </div>
 
     <!-- catálogo vazio: as formas de começar (também é a porta do primeiro uso guiado) -->
     <section v-if="store.loaded && !store.repos.length && !store.busy" class="start" data-testid="home-start" :aria-label="t('home.empty')">
@@ -1307,7 +1321,6 @@ const nameTip = (r: RepositoryMeta): string => [r.path, footText(r)].filter(Bool
   margin: 0 0 10px;
   white-space: pre-wrap;
   &--info { background: color-mix(in srgb, var(--gn-success) 12%, transparent); color: var(--gn-success); }
-  &--undo { display: flex; align-items: center; gap: 10px; }
   &--error { background: color-mix(in srgb, var(--gn-danger) 12%, transparent); color: var(--gn-danger); }
 }
 

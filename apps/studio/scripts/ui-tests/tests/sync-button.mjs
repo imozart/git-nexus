@@ -45,7 +45,7 @@ await t.ev(`(() => { window.__progressCb = null; window.gitNexus.onGitProgress =
 const main = () => t.ev(`document.querySelector('[data-testid="sync-main"]').textContent.trim()`);
 const tone = () => t.ev(`[...document.querySelector('[data-testid="sync-main"]').classList].find((c) => c.startsWith('gn-btn--tone-'))`);
 const disabled = () => t.ev(`document.querySelector('[data-testid="sync-main"]').disabled`);
-const notice = () => t.text('.rv__notice');
+const notice = () => t.text('[data-testid="toast"]');
 const reload = async () => {
   await reloadRepo(t);
   await sleep(600);
@@ -75,7 +75,7 @@ await waitLabel('Buscar origin');
 t.check('em dia: "Buscar origin", neutro', (await main()) === 'Buscar origin' && (await tone()) === 'gn-btn--tone-neutral', [await main(), await tone()]);
 t.check('o botão tem o grupo acessível e a seta de detalhes', (await t.count('.gn-btn-group[aria-label="Sincronizar com o remoto"] button')) === 2);
 await click('sync-main');
-await t.until(`document.querySelector('.rv__notice')?.textContent.includes('Buscado de origin')`, 10000);
+await t.until(`document.querySelector('[data-testid="toast"]')?.textContent.includes('Buscado de origin')`, 10000);
 t.check('buscar avisa o resultado', /Buscado de origin\./.test((await notice()) ?? ''), await notice());
 t.check('terminou: o botão volta a ficar disponível e sem barra', !(await disabled()) && (await t.count('[data-testid="sync-progress"]')) === 0);
 
@@ -128,7 +128,7 @@ await waitLabel('Atualizar origin ↓1');
 await openPanel();
 t.check('com alterações locais o painel avisa que serão guardadas e devolvidas', (await t.count('[data-testid="sync-stash-note"]')) === 1);
 await click('sync-update-ff');
-await t.until(`document.querySelector('.rv__notice')?.textContent.includes('guardadas e devolvidas')`, 15000);
+await t.until(`document.querySelector('[data-testid="toast"]')?.textContent.includes('guardadas e devolvidas')`, 15000);
 t.check('a alteração local continua lá depois de atualizar', git(repo, 'diff', '--stat').includes('a.txt') && git(repo, 'log', '-1', '--format=%s').trim() === 'novidade 2');
 t.check('nada ficou esquecido no stash', git(repo, 'stash', 'list').trim() === '');
 await settled();
@@ -146,7 +146,7 @@ t.check('o painel tem o botão Enviar', (await t.count('[data-testid="sync-push"
 await t.key('Escape');
 await sleep(250);
 await click('sync-main');
-await t.until(`document.querySelector('.rv__notice')?.textContent.includes('Enviado para')`, 20000);
+await t.until(`document.querySelector('[data-testid="toast"]')?.textContent.includes('Enviado para')`, 20000);
 t.check('o commit chegou ao remoto', git(remote, 'log', '-1', '--format=%s', 'main').trim() === 'meu commit');
 await waitLabel('Buscar origin');
 
@@ -162,7 +162,7 @@ t.check('o painel lista o que ainda não foi publicado', /ainda não publicados 
 await t.key('Escape');
 await sleep(250);
 await click('sync-main');
-await t.until(`document.querySelector('.rv__notice')?.textContent.includes('publicada')`, 20000);
+await t.until(`document.querySelector('[data-testid="toast"]')?.textContent.includes('publicada')`, 20000);
 t.check('a branch foi publicada e passou a ter upstream', git(repo, 'rev-parse', '--abbrev-ref', '@{u}').trim() === 'origin/feat/publicar');
 await waitLabel('Buscar origin');
 
@@ -189,7 +189,7 @@ await sleep(300);
 t.check('cancelar não muda nada', git(repo, 'log', '--merges', '--format=%s', '-1').trim() === '' && (await t.count('[role="alertdialog"]')) === 0);
 await openPanel();
 await click('sync-update-merge');
-await t.until(`document.querySelector('.rv__notice')?.textContent.includes('Atualizado com merge')`, 20000);
+await t.until(`document.querySelector('[data-testid="toast"]')?.textContent.includes('Atualizado com merge')`, 20000);
 t.check('o merge juntou os dois lados', git(repo, 'log', '--merges', '--format=%s', '-1').includes('Merge'));
 await waitLabel('Enviar origin ↑2');
 

@@ -104,7 +104,7 @@ await t.until(`!document.querySelector('${gate}')`, 15000);
 t.check('ao terminar o aviso some, sem reiniciar o app', (await t.count(gate)) === 0);
 t.check('o app foi liberado: a chamada que dependia do Git deixou de ser recusada', !/GIT_UNAVAILABLE/.test(await call(`window.gitNexus.listBranches('/qualquer')`)));
 t.check('o fundo deixou de ser inerte', (await t.ev(`document.getElementById('app').hasAttribute('inert')`)) === false);
-const flash = (await t.text('.upd--info')) ?? '';
+const flash = (await t.text('[data-testid="toast"]')) ?? '';
 t.check('aparece o aviso de sucesso', /Git 2\.56\.1 instalado/.test(flash), flash);
 await t.shot('git-instalado');
 

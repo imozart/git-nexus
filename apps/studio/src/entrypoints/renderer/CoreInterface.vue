@@ -29,6 +29,7 @@ import TeamPicker from './components/TeamPicker.vue';
 import RepoOperationBar from './components/RepoOperationBar.vue';
 import RepoSidebar from './components/RepoSidebar.vue';
 import TipNote from './components/TipNote.vue';
+import ToastHost from './components/ToastHost.vue';
 import RepoView from './views/RepoView.vue';
 import GraphView from './views/GraphView.vue';
 import MergeView from './views/MergeView.vue';
@@ -153,13 +154,11 @@ const tabs = computed<GnTab[]>(() =>
         {{ upd.info.assetName ? t('update.download') : t('update.downloadPage') }}
         <GnTooltip :text="upd.info.assetName ?? t('update.openPage')" />
       </GnButton>
-      <span v-if="upd.flash" class="upd__err">{{ upd.flash }}</span>
       <GnButton size="sm" tone="accent" @click="upd.openNotes()">{{ t('update.notes') }}</GnButton>
       <span class="upd__sp" />
       <GnButton size="sm" variant="ghost" @click="upd.later()">{{ t('update.later') }}<GnTooltip :text="t('update.laterTitle')" /></GnButton>
       <GnButton size="sm" variant="ghost" @click="upd.skip()">{{ t('update.skip') }}<GnTooltip :text="t('update.skipTitle')" /></GnButton>
     </div>
-    <div v-else-if="upd.flash" class="upd upd--info" role="status">{{ upd.flash }}</div>
     <div v-if="appErrors.shown && appErrors.logFile" class="upd upd--error" role="alert" data-testid="app-error">
       <span class="upd__msg">{{ t('err.unexpected', { file: appErrors.logFile }) }}</span>
       <span class="upd__sp" />
@@ -209,6 +208,7 @@ const tabs = computed<GnTab[]>(() =>
       </section>
     </div>
     </div>
+    <ToastHost />
     <StatusBar class="core__foot">
       <template v-if="openFile">
         <span class="core__file">{{ openFile.path }}<GnTooltip :text="openFile.path" /></span>
@@ -255,11 +255,9 @@ const tabs = computed<GnTab[]>(() =>
   background: color-mix(in srgb, var(--gn-accent) 16%, transparent);
   border-bottom: 1px solid var(--gn-accent);
   font-size: 13px;
-  &--info { background: var(--gn-surface-2); border-bottom-color: var(--gn-border); color: var(--gn-muted); }
   &--error { background: color-mix(in srgb, var(--gn-danger) 14%, transparent); border-bottom-color: var(--gn-danger); word-break: break-all; }
   &__cur { color: var(--gn-muted); }
   &__sp { flex: 1; }
-  &__err { color: var(--gn-danger); }
   &__ok { color: var(--gn-success); }
   &__prog { display: inline-flex; align-items: center; gap: 8px; }
   &__bar { display: inline-block; width: 140px; height: 6px; background: var(--gn-border); border-radius: 3px; overflow: hidden; }

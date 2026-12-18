@@ -119,6 +119,41 @@ Tema claro: [antes e depois](media/interface/historico-claro.gif).
 
 Tema claro: [antes e depois](media/interface/vazios-claro.gif).
 
+## Avisos que somem sozinhos (#421, parte 3)
+
+Uma fila só para o app inteiro, sempre no mesmo canto: embaixo à direita, acima da barra de status.
+
+- **Componente:** `GnToast` no ui-kit, só a aparência.
+  - Tem o ícone do tom, a frase, uma linha menor embaixo (`text`), uma ação (Desfazer, Fazer pull) e o X "Fechar o aviso".
+  - O tom `danger` é anunciado como alerta; os outros, como status.
+- **A fila:** `stores/toasts.ts`, com a regra pura em `toasts-core.ts`.
+  - Qualquer tela chama `toast({ tone, text, detail, action, group, ms })`.
+  - Cabem até 3. Um texto repetido toma o lugar do antigo.
+  - No mesmo `group`, só o mais novo mantém a ação.
+  - O tempo vem do tom: 6 s para sucesso e informação, 10 s para aviso, 12 s para erro. Com Desfazer, 20 s.
+  - O tempo para enquanto o mouse ou o foco estão no aviso e volta ao sair, com pelo menos 1,5 s para ler o fim.
+  - `ms: null` deixa o aviso até alguém armar o relógio: o Desfazer do grupo novo só conta depois que o nome é digitado.
+- **A camada:** `ToastHost` fica no `CoreInterface`, com `--gn-z-toast`, acima dos diálogos. O mais novo vem primeiro na página e fica embaixo na tela (`column-reverse`).
+- **O que passou para a fila:**
+  - os avisos da tela do repositório, com o Desfazer do Staging;
+  - o desfecho da faixa de operação ("Merge concluído");
+  - "Hash copiado", "Mensagem copiada" e o commit marcado para comparar, no Grafo;
+  - o "copiado" do Log do Git e da comparação;
+  - "Caminho copiado", agora com o caminho embaixo;
+  - o Desfazer dos grupos na tela inicial;
+  - as mensagens curtas da atualização e dos atalhos (notificações, barra de tarefas), que antes eram uma faixa no alto. Os erros dessas mensagens saem em vermelho.
+- **O que ficou onde estava:**
+  - O resultado de uma ação num painel ("Tag criada", "3 arquivos descartados") continua no painel até a próxima ação, porque faz parte do que a tela mostra.
+  - A faixa fixa da tela inicial com o resultado de clonar ou criar continua lá.
+  - O aviso "chegou ao fim" da busca no arquivo fica na própria barra de busca.
+- **Testes:**
+  - `toasts-core.test.ts`: a pilha, a ação só no mais novo do grupo e o tempo por tom.
+  - `avisos.mjs`: dois empilhados no canto, o ícone, o anúncio e o X, o tempo parado com o mouse, o Desfazer de um descarte, a camada acima dos diálogos, inglês e contraste no tema claro.
+
+![Avisos, antes e depois](media/interface/avisos-escuro.gif)
+
+Tema claro: [antes e depois](media/interface/avisos-claro.gif).
+
 ## Estados de erro (#421, parte 2)
 
 Dois casos, cada um com um jeito só:
@@ -503,7 +538,7 @@ As classes ficam no `tokens.scss`. Todas usam os mesmos keyframes (`gn-move-in` 
 - **As visões continuam com `v-show`**: rolagem e estado ficam. O `v-if` da primeira visita fica no `<Transition>`, e o `v-show` fica na `<div>` de dentro. Os dois juntos na mesma `<div>` fariam a animação rodar duas vezes.
 - **Sem `mode="out-in"`**: o Grafo não espera a outra visão sair.
 - **A altura da faixa não anima**: mudar a altura obriga o navegador a recalcular a tela a cada quadro. O conteúdo abaixo muda de lugar de uma vez.
-- **Avisos** (`notices-core.ts`): até 3 na pilha, o mais novo em cima. Só o mais novo tem "Desfazer", porque desfazer uma ação antiga apagaria o que veio depois.
+- **Avisos** (`toasts-core.ts`, a fila única da #421): até 3 na pilha, o mais novo embaixo. No mesmo grupo (um repositório), só o mais novo tem "Desfazer", porque desfazer uma ação antiga apagaria o que veio depois.
 - **Testes:** o `run.mjs` abre o navegador com movimento reduzido, então os outros testes não pegam uma animação no meio. O `transicoes.mjs` liga o movimento para testá-lo.
 - **Medido com 100 mil commits** (navegador sem janela e sem placa de vídeo; quadro mais lento da troca, mediana de duas execuções):
 

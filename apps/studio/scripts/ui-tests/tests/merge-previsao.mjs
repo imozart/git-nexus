@@ -94,7 +94,7 @@ await waitForecast();
 t.check('merge limpo', (await badge()) === 'Merge limpo: nenhum conflito', await badge());
 await t.shot('previsao-merge-limpo');
 await confirm();
-await t.until(`/concluído|Merge/.test(document.querySelector('.rv__notice')?.textContent ?? '')`, 15000);
+await t.until(`/concluído|Merge/.test(document.querySelector('[data-testid="toast"]')?.textContent ?? '')`, 15000);
 t.check('confirmar faz o merge de verdade', git(R, 'merge-base', '--is-ancestor', 'limpa', 'HEAD') === '' && /outro\.txt/.test(git(R, 'ls-files')));
 
 // ---- inglês ------------------------------------------------------------------------------------------------------------------------------------------

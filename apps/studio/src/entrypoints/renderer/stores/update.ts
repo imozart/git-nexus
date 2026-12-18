@@ -6,6 +6,8 @@ import { shouldCelebrate } from '../confetti-core';
 import { notifyUser } from '../notifications';
 import { parseUpdateChannel, type UpdateChannel } from '../../../shared/update';
 import { t } from '../i18n';
+import type { ToastTone } from '../toasts-core';
+import { useToastsStore } from './toasts';
 
 const ENABLED_KEY = 'gitnexus.updateCheck';
 const CHANNEL_KEY = 'gitnexus.updateChannel';
@@ -17,8 +19,6 @@ export const useUpdateStore = defineStore('update', () => {
   const checking = ref(false);
   /** "Depois": esconde só nesta sessão. */
   const dismissed = ref(false);
-  /** Mensagem passageira (resultado de uma verificação manual). */
-  const flash = ref('');
   /** Chuva de confete em andamento: liga na primeira abertura depois de uma atualização; o componente desliga ao terminar. */
   const celebrating = ref(false);
   const enabled = ref(localStorage.getItem(ENABLED_KEY) !== '0');
@@ -41,11 +41,9 @@ export const useUpdateStore = defineStore('update', () => {
   /** Há versão nova, e a pessoa não pediu para ignorá-la nem dispensou o aviso nesta sessão. */
   const visible = computed(() => info.value?.status === 'available' && !dismissed.value && info.value.latest !== skipped.value);
 
-  let flashTimer: ReturnType<typeof setTimeout> | undefined;
-  function say(text: string, ms = 9000): void {
-    flash.value = text;
-    clearTimeout(flashTimer);
-    flashTimer = setTimeout(() => (flash.value = ''), ms);
+  /** Mensagem passageira (o resultado de uma verificação manual, um atalho que liga ou desliga algo): vai para a fila única de avisos (#421). */
+  function say(text: string, ms = 9000, tone: ToastTone = 'info'): void {
+    useToastsStore().toast({ tone, text, ms });
   }
 
   /** Primeira abertura depois de uma atualização: confirma a nova versão (a anterior fica guardada neste computador). */
@@ -53,7 +51,7 @@ export const useUpdateStore = defineStore('update', () => {
     const prev = localStorage.getItem(LAST_KEY);
     localStorage.setItem(LAST_KEY, current);
     if (shouldCelebrate(prev, current)) {
-      say(t('update.updated', { version: current }));
+      say(t('update.updated', { version: current }), 9000, 'success');
       celebrating.value = true;
     }
   }
@@ -69,10 +67,10 @@ export const useUpdateStore = defineStore('update', () => {
         dismissed.value = false;
         if (info.value.status === 'available') skipped.value = '';
         else if (info.value.status === 'up-to-date') say(t('update.upToDate', { current: info.value.current }));
-        else say(info.value.message ?? t('update.failed'));
+        else say(info.value.message ?? t('update.failed'), 12_000, 'warn');
       }
     } catch (e) {
-      if (manual) say(errMsg(e));
+      if (manual) say(errMsg(e), 12_000, 'danger');
     } finally {
       checking.value = false;
     }
@@ -114,7 +112,7 @@ export const useUpdateStore = defineStore('update', () => {
     } catch (e) {
       phase.value = 'idle';
       failed.value = true;
-      say(errMsg(e));
+      say(errMsg(e), 12_000, 'danger');
     } finally {
       off();
     }
@@ -128,7 +126,7 @@ export const useUpdateStore = defineStore('update', () => {
       // o app continua aberto (o atualizador não iniciou): mostra o motivo por mais tempo e oferece o download manual
       phase.value = 'ready';
       failed.value = true;
-      say(errMsg(e), 30000);
+      say(errMsg(e), 30_000, 'danger');
     }
   }
   async function download(): Promise<void> {
@@ -137,12 +135,12 @@ export const useUpdateStore = defineStore('update', () => {
     try {
       await api.openExternal(i.downloadUrl ?? i.url ?? '');
     } catch (e) {
-      say(errMsg(e));
+      say(errMsg(e), 12_000, 'danger');
     }
   }
   async function openNotes(): Promise<void> {
-    if (info.value?.url) await api.openExternal(info.value.url).catch((e) => say(errMsg(e)));
+    if (info.value?.url) await api.openExternal(info.value.url).catch((e) => say(errMsg(e), 12_000, 'danger'));
   }
 
-  return { say, info, checking, flash, celebrating, enabled, visible, phase, progress, percent, failed, preparing, canInstall, check, later, skip, channel, setChannel, setEnabled, download, downloadAndVerify, installAndRestart, openNotes };
+  return { say, info, checking, celebrating, enabled, visible, phase, progress, percent, failed, preparing, canInstall, check, later, skip, channel, setChannel, setEnabled, download, downloadAndVerify, installAndRestart, openNotes };
 });

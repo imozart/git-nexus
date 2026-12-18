@@ -1,12 +1,13 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { GnAlert, GnBadge, GnButton, GnIcon, GnIconButton, GnSegmented, GnStatusLetter, GnTooltip } from '@git-nexus/ui-kit';
 import type { BaseComparison, FileEntry, FileSides, RebaseState, RepoSummary, RepositoryMeta } from '@git-nexus/git-core/pure';
 import { sideLabels } from '../merge-resolver-core';
 import { api, errMsg } from '../api';
 import { AUTO_FETCH_TICK_MS, autoFetch } from '../auto-fetch';
 import { chosen } from '../external-tools';
-import { pushNotice, type Notice } from '../notices-core';
+import { useToastsStore } from '../stores/toasts';
+import type { ToastTone } from '../toasts-core';
 import { asksBefore } from '../prefs';
 import { useBand } from '../use-element-width';
 import { BODY_LIMITS, DIFF_LIMITS, HEAD_LIMITS, PANELS } from '../width-core';
@@ -464,15 +465,11 @@ async function openTool(which: 'terminal' | 'editor'): Promise<void> {
 }
 
 // --- caminho do repositório: copiar e abrir a pasta; menu "mais ações" da janela estreita --------------------
-/** "Caminho copiado" (região viva) por 2 s depois de copiar. */
-const pathCopied = ref(false);
-let pathTimer: ReturnType<typeof setTimeout> | undefined;
+/** "Caminho copiado", com o caminho embaixo, na fila de avisos. */
 async function copyRepoPath(): Promise<void> {
   try {
     await api.copyText(props.repo.path);
-    pathCopied.value = true;
-    clearTimeout(pathTimer);
-    pathTimer = setTimeout(() => (pathCopied.value = false), 2000);
+    toasts.toast({ tone: 'success', text: t('rv.pathCopied'), detail: props.repo.path, group: toastGroup, ms: 3000 });
   } catch (e) {
     error.value = errMsg(e);
   }
@@ -494,7 +491,7 @@ async function quickStash(): Promise<void> {
     showNotice(t('stash.savedAs', { name: e.message }));
     await onBranchChanged();
   } catch (err) {
-    showNotice(errMsg(err));
+    showNotice(errMsg(err), undefined, 'danger');
   } finally {
     stashing.value = false;
   }
@@ -563,7 +560,6 @@ function onMore(id: string): void {
   else if (id === 'copy') void copyRepoPath();
   else if (id === 'folder') void openRepoFolder();
 }
-onBeforeUnmount(() => clearTimeout(pathTimer));
 
 // --- aviso com "Desfazer" -------------------------------------------------------------------
 /** A branch mudou (troca, criação, merge, pull...): recarrega tudo e avisa o grafo e as ferramentas. */
@@ -584,25 +580,20 @@ async function onBranchConflict(): Promise<void> {
   if (!rebase.value?.inProgress) ws.open('merge', props.repo);
 }
 
-/** Os avisos na tela, do mais novo ao mais antigo; cada um some sozinho em 20 s. */
-const notices = shallowRef<Notice[]>([]);
-const noticeTimers = new Set<ReturnType<typeof setTimeout>>();
-let noticeId = 0;
-function closeNotice(id: number): void {
-  notices.value = notices.value.filter((n) => n.id !== id);
-}
-function showNotice(text: string, undo?: () => Promise<void>): void {
-  const id = ++noticeId;
-  notices.value = pushNotice(notices.value, { id, text, undo });
-  const timer = setTimeout(() => {
-    noticeTimers.delete(timer);
-    closeNotice(id);
-  }, 20_000);
-  noticeTimers.add(timer);
-}
-async function runUndo(n: Notice): Promise<void> {
-  closeNotice(n.id);
-  if (n.undo) await act(n.undo);
+/**
+ * Os avisos desta tela vão para a fila única do app (#421, parte 3), no grupo do repositório: só o mais novo do grupo mantém o "Desfazer"
+ * (desfazer um antigo depois de outra ação gravaria por cima do que veio no meio). Com Desfazer, fica 20 s; sem, o tempo do tom.
+ */
+const toasts = useToastsStore();
+const toastGroup = `repo:${props.repo.id}`;
+function showNotice(text: string, undo?: () => Promise<void>, tone: ToastTone = 'success'): void {
+  toasts.toast({
+    tone,
+    text,
+    group: toastGroup,
+    ms: undo ? 20_000 : undefined,
+    action: undo ? { label: t('rv.undo'), run: () => act(undo) } : undefined,
+  });
 }
 
 // --- descarte por linha / bloco ---------------------------------------------------------------
@@ -804,7 +795,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('focus', onFocus);
   clearInterval(autoFetchTimer);
   offCommands?.();
-  noticeTimers.forEach((timer) => clearTimeout(timer));
+  toasts.clearGroup(toastGroup); // a aba fechou: o Desfazer não pode mais mexer neste repositório
 });
 watch(() => ws.versions[props.repo.id], () => void refresh());
 </script>
@@ -819,7 +810,6 @@ watch(() => ws.versions[props.repo.id], () => void refresh());
           <GnButton variant="ghost" size="sm" class="rv__name" data-testid="repo-path" :aria-label="t('rv.pathCopyAria', { path: repo.path })" @click="copyRepoPath">
             <strong>{{ repo.name }}</strong><GnTooltip :text="repo.path" />
           </GnButton>
-          <span class="rv__copied" role="status" data-testid="path-copied"><Transition name="gn-list"><span v-if="pathCopied" class="rv__copiedtxt">{{ t('rv.pathCopied') }}</span></Transition></span>
           <BranchPicker :repo="repo" :branch="branch" :sync="sync" :base="base" @changed="onBranchChanged" @notice="showNotice($event)" @conflict="onBranchConflict" />
           <SyncButton ref="syncBtn" :repo="repo" :sync="sync" :base="base" @changed="onBranchChanged" @notice="showNotice($event)" @conflict="onBranchConflict" />
           <PrBadge ref="prBadge" :repo="repo" :branch="branch" />
@@ -840,14 +830,6 @@ watch(() => ws.versions[props.repo.id], () => void refresh());
     </header>
 
     <GnAlert v-if="error" class="rv__error" data-testid="rv-error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
-    <!-- região viva sempre presente: o leitor de tela anuncia só o aviso que entrou -->
-    <TransitionGroup name="gn-list" tag="div" class="rv__notices gn-list" role="status" aria-atomic="false" data-testid="notices">
-      <div v-for="n in notices" :key="n.id" class="rv__notice">
-        <span>{{ n.text }}</span>
-        <GnButton v-if="n.undo" size="sm" tone="warn" @click="runUndo(n)">{{ t('rv.undo') }}</GnButton>
-        <GnIconButton icon="x" :label="t('home.close')" @click="closeNotice(n.id)" />
-      </div>
-    </TransitionGroup>
     </Teleport>
 
     <div class="rv__main">
@@ -956,20 +938,12 @@ watch(() => ws.versions[props.repo.id], () => void refresh());
   &__btns { display: flex; align-items: center; gap: 2px; flex-shrink: 0; margin-left: auto; }
   &__sep { width: 1px; height: 18px; margin: 0 6px; background: var(--gn-border); }
   &__more { flex-shrink: 0; }
-  &__copied { font-size: 11px; color: var(--gn-success); white-space: nowrap; &:empty { display: none; } }
   // pela largura do CABEÇALHO (width-core.ts): compacto = só o ícone (o nome continua no `aria-label` e no tooltip); estreito = menu "mais"
   &__head:not([data-band='wide']) &__lbl { display: none; }
   &__head[data-band='narrow'] &__btns { display: none; }
   // barra do diff: no estreito saem o +/− e a origem; o caminho encolhe com reticências
   &__diff[data-band='narrow'] &__toolbar :is(.stat, .rv__src) { display: none; }
   &__error { margin: 8px 14px; }
-  &__copiedtxt { display: inline-block; white-space: nowrap; }
-  &__notices { flex: none; }
-  &__notice {
-    display: flex; align-items: center; gap: 8px; padding: 5px 14px;
-    background: color-mix(in srgb, var(--gn-accent) 14%, transparent); border-bottom: 1px solid var(--gn-border);
-    > span { flex: 1; }
-  }
   &__main { flex: 1; min-height: 0; display: flex; }
   &__body { flex: 1; min-width: 0; min-height: 0; display: grid; }
   &__files { border-right: 1px solid var(--gn-border); min-width: 0; min-height: 0; overflow: hidden; }

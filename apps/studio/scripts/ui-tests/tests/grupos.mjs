@@ -166,7 +166,7 @@ const drag = (repo, from, to, ctrl = false) => t.ev(`(async () => {
 const inSec = async (n) => (by(await secs(), n)?.repos ?? []).sort().join();
 const d1 = await drag('loja', 'Backend', 'Loja e site');
 t.check('arrastar de um grupo para outro move, e o destino fica marcado', d1.ok && d1.marked && (await inSec('Loja e site')) === 'api,loja' && (await inSec('Backend')) === 'api', [d1, await secs()]);
-t.check('o app diz o que mudou', /loja: agora em Loja e site/.test((await t.text('.msg')) ?? ''), await t.text('.msg'));
+t.check('o app diz o que mudou', /loja: agora em Loja e site/.test((await t.text('[data-testid="toast"]')) ?? ''), await t.text('[data-testid="toast"]'));
 await drag('loja', 'Loja e site', 'Backend', true);
 t.check('com Ctrl o repositório fica nos dois', (await inSec('Loja e site')) === 'api,loja' && (await inSec('Backend')) === 'api,loja');
 await drag('zelador', 'Sem grupo', 'Backend');
