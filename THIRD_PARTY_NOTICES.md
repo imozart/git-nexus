@@ -63,23 +63,23 @@ O aplicativo empacota 61 bibliotecas (as dependências de execução do que entr
 | @babel/parser | 7.29.14 | MIT |
 | @babel/types | 7.29.14 | MIT |
 | @codemirror/autocomplete | 6.20.4 | MIT |
-| @codemirror/commands | 6.11.1 | MIT |
+| @codemirror/commands | 6.11.2 | MIT |
 | @codemirror/lang-css | 6.3.1 | MIT |
 | @codemirror/lang-html | 6.4.12 | MIT |
 | @codemirror/lang-java | 6.0.2 | MIT |
 | @codemirror/lang-javascript | 6.2.5 | MIT |
 | @codemirror/lang-json | 6.0.2 | MIT |
-| @codemirror/lang-markdown | 6.5.2 | MIT |
+| @codemirror/lang-markdown | 6.5.3 | MIT |
 | @codemirror/lang-python | 6.2.1 | MIT |
 | @codemirror/lang-sql | 6.10.0 | MIT |
 | @codemirror/lang-xml | 6.1.0 | MIT |
 | @codemirror/language | 6.13.1 | MIT |
 | @codemirror/lint | 6.9.7 | MIT |
-| @codemirror/search | 6.7.2 | MIT |
+| @codemirror/search | 6.7.3 | MIT |
 | @codemirror/state | 6.7.6 | MIT |
 | @codemirror/streamparser | 6.0.0 | MIT |
 | @codemirror/theme-one-dark | 6.1.3 | MIT |
-| @codemirror/view | 6.43.15 | MIT |
+| @codemirror/view | 6.44.2 | MIT |
 | @jridgewell/sourcemap-codec | 1.6.0 | MIT |
 | @lezer/common | 1.5.5 | MIT |
 | @lezer/css | 1.3.9 | MIT |
@@ -261,7 +261,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### @codemirror/commands 6.11.1
+### @codemirror/commands 6.11.2
 
 Licença: MIT
 
@@ -429,7 +429,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### @codemirror/lang-markdown 6.5.2
+### @codemirror/lang-markdown 6.5.3
 
 Licença: MIT
 
@@ -597,7 +597,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### @codemirror/search 6.7.2
+### @codemirror/search 6.7.3
 
 Licença: MIT
 
@@ -709,7 +709,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### @codemirror/view 6.43.15
+### @codemirror/view 6.44.2
 
 Licença: MIT
 
