@@ -144,9 +144,10 @@ await sleep(200);
 t.check('desmarcar um tira da conta', (await t.text('[data-testid="first-run-clone"]')) === 'Clonar 2 repositórios');
 await typeIn('[data-testid="first-run-parent"]', clones);
 await click('[data-testid="first-run-clone"]');
-await t.until(`document.querySelectorAll('[data-testid="first-run-repo"][data-state="done"], [data-testid="first-run-repo"][data-state="error"]').length === 2`, 60000);
+// terminou quando o botão volta e o "sumiu" falhou; o api fica "clonado" ou, depois que o time é lido de novo, "nesta máquina"
+await t.until(`document.querySelector('[data-testid="first-run-repo"][data-state="error"]') && !document.querySelector('[data-testid="first-run-repo"][data-state="busy"]') && !document.querySelector('[data-testid="first-run-next"]').disabled`, 60000);
 const r2 = await rows('[data-testid="first-run-repo"]');
-t.check('clona um a um: api clonado; sumiu falhou, com o motivo, sem parar o outro; pix ficou como estava', r2.find((r) => /api/.test(r.text))?.state === 'done' && r2.find((r) => /sumiu/.test(r.text))?.state === 'error' && r2.find((r) => /pix/.test(r.text))?.state === 'todo' && (await t.count('[data-testid="first-run-repo-error"]')) === 1, r2);
+t.check('clona um a um: api clonado; sumiu falhou, com o motivo, sem parar o outro; pix ficou como estava', ['done', 'here'].includes(r2.find((r) => /api/.test(r.text))?.state) && r2.find((r) => /sumiu/.test(r.text))?.state === 'error' && r2.find((r) => /pix/.test(r.text))?.state === 'todo' && (await t.count('[data-testid="first-run-repo-error"]')) === 1, r2);
 t.check('o clonado está na pasta escolhida', existsSync(join(clones, 'api', '.git')));
 await t.until(`/2 repositórios na lista/.test(document.querySelector('[data-testid="first-run-total"]')?.textContent ?? '')`, 10000);
 t.check('e entra na lista (2 repositórios na lista)', /2 repositórios na lista/.test((await t.text('[data-testid="first-run-total"]')) ?? ''), await t.text('[data-testid="first-run-total"]'));
