@@ -1304,6 +1304,15 @@ Tema claro: [a mesma sequência](media/interface/configuracoes-pagina-claro.gif)
   ![Contas e integrações: GitHub Enterprise vencendo e GitLab próprio conectado](media/interface/contas-escuro.gif)
 
   Tema claro: [a mesma sequência](media/interface/contas-claro.gif).
+- **Rede da empresa:** o proxy e os certificados da empresa. Valem para o Git do app e para as chamadas ao GitHub e ao GitLab, sem mexer no seu `.gitconfig`.
+  - **Proxy da empresa:** **Do sistema (PAC)** usa o que o sistema indica (o app mostra o proxy de agora); **Manual** pede o endereço (`proxy.empresa.com.br:8080`, `socks5://proxy:1080`) e as exceções (`localhost, *.empresa.com.br`), aplicados com **Aplicar** ou Enter; **Sem proxy** conecta sempre direto. O endereço não aceita usuário e senha: o app não guarda senha de proxy.
+  - **Certificados da empresa:** confia nas autoridades instaladas no sistema (no Windows, no repositório de certificados; no macOS, nas Chaves) para servidores HTTPS internos. Desligado, só valem as autoridades públicas.
+  - **Limite de pedidos:** automático. Quando o provedor pede para esperar, o app espera e mostra até quando.
+  - Vale na hora: as próximas chamadas e os próximos comandos do Git já usam a rede nova.
+
+  ![Rede da empresa: proxy manual e certificados](media/interface/rede-escuro.gif)
+
+  Tema claro: [a mesma sequência](media/interface/rede-claro.gif).
 - **Conflitos:** **usar a tela antiga** de conflitos (até a 1.37), **lembrar resoluções** (`rerere`) e o **estilo dos marcadores** (`merge`, `diff3` ou `zdiff3`).
 - **Atalhos:** a lista de **todos os comandos** com o atalho de cada um, filtrável. **Alterar** captura a nova combinação (Esc cancela), avisa se outro comando já a usa (ou se é da paleta, `Ctrl+K`) e guarda; vale **na hora**. **Sem atalho** e **Restaurar** (por comando) e **Restaurar todos os atalhos** desfazem. Só valem combinações com Ctrl (Cmd no macOS), Alt ou uma tecla de função, para não atrapalhar a digitação.
 - **Avançado:** abrir a **pasta de dados** e a dos **logs**; **Exportar** e **Importar** as preferências do app (um JSON versionado: idioma, tema, fontes, atalhos…, sem repositórios, credenciais nem a configuração do Git; importar substitui as preferências e recarrega); **Redefinir tudo** (pede confirmação; não mexe em repositórios nem no `git config`).

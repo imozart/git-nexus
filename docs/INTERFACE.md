@@ -118,6 +118,19 @@ Tema claro: [antes e depois](media/interface/historico-claro.gif).
   - **IPC:** `hostingAccounts`, `hostingConnect`, `hostingTestAccount` e `hostingDisconnect` (`ipc.ts`). Os tipos (`HostingAccount`, `AccountMeta`, `AccountCheck`) também estão lá.
   - **Tela:** `components/settings/SettingsAccounts.vue` (a lista, com `GnBadge` da situação, Testar ou Renovar e o menu "…" no `ContextMenu`) e `AccountConnectDialog.vue` (provedor, servidor e token num campo de senha; ao renovar, o provedor e o servidor ficam fixos). Desconectar pede confirmação (`ConfirmDialog`). O painel de Ferramentas › PRs e CI ganhou o botão "Todas as contas, nas Configurações" (`hp-accounts`).
   - **Teste de interface:** `contas.mjs`, contra um GitHub Enterprise e um GitLab simulados.
+- **Rede da empresa (parte 3):**
+  - **A regra pura** fica em `shared/network.ts` (teste em `network.test.ts`): `parseProxyUrl` (recusa usuário e senha no endereço), `parseBypass`, `normalizeNetwork`, `chromiumProxy`, `pacToProxyUrl`, `gitConfigPairs` e `networkEnv`.
+  - **Onde fica:** `network.json` na pasta de dados, lido e aplicado pelo `NetworkManager` (`entrypoints/network.ts`), no processo principal. O padrão (proxy do sistema, sem os certificados do sistema) não muda nada do que o app fazia.
+  - **Chamadas aos provedores:** o `HostingService` passa a usar o `net.fetch` do Electron, na sessão padrão. O proxy vai por `session.setProxy` (`system`, `fixed_servers` com as exceções, ou `direct`). Sem os certificados do sistema, o `setCertificateVerifyProc` só aceita certificado de autoridade pública (`isIssuedByKnownRoot`).
+  - **Git:** as escolhas viram `GIT_CONFIG_COUNT`/`KEY`/`VALUE` (e `NO_PROXY` no manual) no ambiente do worker, depois das que já existiam. Manual: `http.proxy`. Sem proxy: `http.proxy` vazio, sem as variáveis `*_PROXY`. Do sistema: o PAC é perguntado (`session.resolveProxy`) para o GitHub e para cada servidor com conta; quem difere ganha `http.<url>.proxy`. Certificados no Windows: `http.sslBackend=schannel`. O `.gitconfig` da pessoa nunca é tocado.
+  - **Worker:** quando as variáveis mudam, ele é reiniciado assim que não houver chamada em andamento (`restartWorkerWhenIdle`). O primeiro só abre com a rede aplicada.
+  - **IPC:** `networkSettings` e `setNetworkSettings` (`ipc.ts`, tipos `NetworkSettings` e `NetworkState`). Endereço inválido volta como erro, com a mensagem por chave (`net.*` no núcleo).
+  - **Tela:** `components/settings/SettingsNetwork.vue`. O proxy é um `GnSegmented` (Do sistema, Manual, Sem proxy); o manual mostra o endereço, as exceções e Aplicar (Enter também). Os certificados são uma chave, com o texto do sistema em uso. O limite de pedidos é um selo "automático", só informativo. Ícone novo `world` no menu.
+  - **Teste de interface:** `rede.mjs`. Um proxy simulado confirma que o `git fetch` do app passa por ele no modo manual, e que as exceções e o "Sem proxy" vão direto.
+
+  ![Rede da empresa, antes e depois](media/interface/rede-escuro.gif)
+
+  Tema claro: [antes e depois](media/interface/rede-claro.gif).
 - **Config global do Git nos testes:** o runner (`scripts/ui-tests/run.mjs`) sempre aponta `GIT_CONFIG_GLOBAL` para uma cópia de exemplo. Um teste que grave no escopo global nunca toca a configuração de quem roda os testes.
 
 ## Pesquisa em vários repositórios (#419)
