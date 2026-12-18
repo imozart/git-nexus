@@ -87,7 +87,8 @@ await sleep(100);
 t.check('"Só quando tinha falhado antes" também', (await prefs()).passedOnlyAfterFailure === false);
 await t.ev(`document.querySelector('[data-testid="alc-quiet-2h"]').click()`);
 await sleep(200);
-t.check('silenciar por 2 h diz até quando e guarda', /^Em silêncio até \d\d:\d\d\./.test((await t.text('[data-testid="alc-quiet-state"]')) ?? '') && Number(await t.ev(`localStorage.getItem('gitnexus.ciAlertsQuiet')`)) > now + 7_000_000, await t.text('[data-testid="alc-quiet-state"]'));
+// perto da meia-noite as 2 h caem no dia seguinte, e o app mostra a data junto da hora
+t.check('silenciar por 2 h diz até quando e guarda', /^Em silêncio até (\d\d\/\d\d\/\d{4} )?\d\d:\d\d\./.test((await t.text('[data-testid="alc-quiet-state"]')) ?? '') && Number(await t.ev(`localStorage.getItem('gitnexus.ciAlertsQuiet')`)) > now + 7_000_000, await t.text('[data-testid="alc-quiet-state"]'));
 await t.ev(`document.querySelector('[data-testid="alc-resume"]').click()`);
 await sleep(200);
 t.check('"Voltar a avisar" desfaz o silêncio', (await t.count('[data-testid="alc-quiet-state"]')) === 0 && (await t.ev(`localStorage.getItem('gitnexus.ciAlertsQuiet')`)) === null);
