@@ -147,7 +147,7 @@ describe('rede: Git', () => {
 
 describe('rede: NetworkManager', () => {
   const dir = mkdtempSync(join(tmpdir(), 'gn-netm-'));
-  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 
   function fakeSession(pac: Record<string, string> = {}) {
     const calls: { proxy: unknown[]; verify: Array<unknown> } = { proxy: [], verify: [] };

@@ -15,7 +15,7 @@ const graphFile = (dir: string) => join(dir, '.git', 'objects', 'info', 'commit-
 beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), 'gitnexus-commitgraph-'));
 });
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 beforeEach(() => resetCommitGraphMemo());
 
 async function repo(): Promise<string> {

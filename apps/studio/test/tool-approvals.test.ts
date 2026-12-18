@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { ToolApprovals } from '../src/entrypoints/tool-approvals';
 
 const root = mkdtempSync(join(tmpdir(), 'gn-approvals-'));
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 let n = 0;
 const fresh = (): string => join(root, `a${++n}.json`);
 

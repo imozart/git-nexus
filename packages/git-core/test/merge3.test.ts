@@ -7,7 +7,7 @@ import { bulkChoices, buildMerge, decodeText, emptyChoices, encodeText, eolDiffe
 import type { MergeChoices, MergeModel } from '../src/index.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'gitnexus-merge3-'));
-afterAll(() => rmSync(dir, { recursive: true, force: true }));
+afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 
 const lines = (...l: string[]) => l.join('\n') + '\n';
 

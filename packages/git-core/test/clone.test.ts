@@ -45,7 +45,7 @@ beforeAll(async () => {
   await runGit(work, ['remote', 'add', 'origin', bare]);
   await runGit(work, ['push', '-q', 'origin', 'main', 'feature']);
 });
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 
 describe('nome da pasta a partir do endereço', () => {
   it.each([

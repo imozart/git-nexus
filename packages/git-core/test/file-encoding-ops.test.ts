@@ -27,7 +27,7 @@ beforeAll(async () => {
   await git('add', '.');
   await git('commit', '-m', 'init');
 });
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 
 describe('diff: lê na codificação certa', () => {
   it('arquivo Windows-1252 aparece com os acentos (antes: "�") e diz que é Windows-1252', async () => {

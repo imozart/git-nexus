@@ -61,7 +61,7 @@ describe('medição de um arquivo', () => {
 
 describe('histórico montado: merge-tree reconstrói cada conflito e a taxa sai da comparação com o commit de merge', () => {
   const dir = mkdtempSync(join(tmpdir(), 'gitnexus-eff-'));
-  afterAll(() => rmSync(dir, { recursive: true, force: true }));
+  afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
   const git = (...a: string[]) => execFileSync('git', a, { cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
   const write = (name: string, c: string) => writeFileSync(join(dir, name), c);
   const commit = (m: string) => {

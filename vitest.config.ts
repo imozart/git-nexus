@@ -4,6 +4,8 @@ export default defineConfig({
   test: {
     include: ['packages/**/test/**/*.test.ts', 'scripts/test/**/*.test.ts', 'apps/**/test/**/*.test.ts'],
     testTimeout: 30_000,
+    // os ganchos (beforeAll/afterAll) montam e apagam repositórios de verdade: no runner Windows passam dos 10 s padrão
+    hookTimeout: 60_000,
     coverage: {
       // Só roda com `pnpm test:coverage` (ou `vitest run --coverage`); `pnpm test` continua sem cobertura.
       provider: 'v8',

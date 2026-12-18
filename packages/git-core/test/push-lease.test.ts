@@ -25,8 +25,15 @@ beforeAll(async () => {
   await g(seed, 'commit', '-qm', 'base');
   await g(seed, 'push', '-q', 'origin', 'HEAD:main');
   await g(remote, 'symbolic-ref', 'HEAD', 'refs/heads/main');
+}, 60_000); // no runner Windows, init + clone + push passam dos 10 s padrão
+// o Windows pode segurar um arquivo do Git por um instante (EPERM): tenta de novo e não reprova o teste pela limpeza da pasta temporária
+afterAll(() => {
+  try {
+    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch {
+    /* a pasta fica no temporário do sistema */
+  }
 });
-afterAll(() => rmSync(root, { recursive: true, force: true }));
 
 /** Clone + branch publicada `feat/x` com um commit enviado. */
 async function published(): Promise<{ dir: string; branch: string }> {

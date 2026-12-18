@@ -5,7 +5,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { DEFAULT_WINDOW, MIN_WINDOW, fitWindowState, readWindowState, writeWindowState } from '../src/entrypoints/window-state';
 
 const dir = mkdtempSync(join(tmpdir(), 'gn-winstate-'));
-afterAll(() => rmSync(dir, { recursive: true, force: true }));
+afterAll(() => rmSync(dir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 
 describe('arquivo do estado da janela', () => {
   it('ida e volta: grava e lê o mesmo estado (inclusive em pasta que ainda não existe)', () => {

@@ -11,7 +11,7 @@ const g = (cwd: string, ...a: string[]) => runGit(cwd, a);
 beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), 'gitnexus-amend-'));
 });
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 
 async function repo(): Promise<string> {
   const dir = join(root, `r${++n}`);

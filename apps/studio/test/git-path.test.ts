@@ -6,7 +6,7 @@ import { detectGit, type Exec } from '../src/entrypoints/git-detect';
 import { checkGitPath, readGitPath, writeGitPath } from '../src/entrypoints/git-path';
 
 const root = mkdtempSync(join(tmpdir(), 'gn-gitpath-'));
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 const file = join(root, 'git-path.json');
 const exe = join(root, 'meu-git.exe');
 const says = (output: string, code = 0): Exec => async () => ({ output, code });

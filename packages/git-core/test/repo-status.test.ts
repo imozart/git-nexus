@@ -35,7 +35,7 @@ beforeAll(async () => {
   await runGit(root, ['clone', '-c', 'core.autocrlf=false', remote, b]);
   await setup(b);
 });
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 
 describe('parseSummary', () => {
   it('lê branch, upstream, ahead/behind e contagens', () => {

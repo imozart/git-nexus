@@ -33,7 +33,7 @@ beforeAll(async () => {
   await git('commit', '-m', 'init');
 });
 
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 
 describe('git-core (repositório real)', () => {
   it('varre pastas raiz e encontra o repositório', async () => {

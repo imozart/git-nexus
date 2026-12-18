@@ -10,7 +10,7 @@ import { defaultExe } from '../scripts/ui-tests/proc.mjs';
 const studio = join(__dirname, '..');
 const root = join(studio, '..', '..');
 const tmp = mkdtempSync(join(tmpdir(), 'e2e-exe-'));
-afterAll(() => rmSync(tmp, { recursive: true, force: true }));
+afterAll(() => rmSync(tmp, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 
 function fake(...parts: string[]): void {
   const file = join(tmp, ...parts);
