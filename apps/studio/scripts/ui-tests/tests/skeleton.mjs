@@ -104,7 +104,7 @@ await t.until(`document.querySelector('[data-testid="gv-skeleton"]')`, 15000);
 await sleep(700);
 const gList = `${P}[data-testid="gv-list"]`;
 const g = { list: await rects(gList), rows: (await rects(`${P}[data-testid="gv-skeleton"] > .gn-skel__row`)).slice(0, 10), sep: await rects(P + '[data-testid="gv-sep"]') };
-t.check('Grafo: carregando, a lista está ocupada e não diz que o repositório não tem commits', (await t.ev(`document.querySelector(${lit(gList)}).getAttribute('aria-busy')`)) === 'true' && !(await t.count(P + '.empty')));
+t.check('Grafo: carregando, a lista está ocupada e não diz que o repositório não tem commits', (await t.ev(`document.querySelector(${lit(gList)}).getAttribute('aria-busy')`)) === 'true' && !(await t.count(P + '[data-testid="gv-nocommits"]')));
 t.check('Grafo: as linhas cabem na lista (sem barra de rolagem)', await t.ev(`(() => { const e = document.querySelector(${lit(gList)}); return e.scrollHeight <= e.clientHeight; })()`));
 await t.shot('skeleton-grafo');
 const anim = await t.ev(`document.querySelector('[data-testid="gv-skeleton"]').getAnimations({ subtree: true }).map((a) => [a.animationName, a.effect.getTiming().duration, a.effect.getKeyframes().flatMap((k) => Object.keys(k)).filter((k) => k === 'transform' || k === 'left' || k === 'width' || k === 'backgroundPosition').join()])`);

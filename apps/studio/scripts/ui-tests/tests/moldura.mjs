@@ -109,7 +109,7 @@ t.check('no repositório, a barra de status diz a branch, o que falta enviar, o 
 const strip = await t.ev(`[...document.querySelectorAll('.core__tabs [role="tab"]')].map((x) => x.textContent.replace(/\\s+/g, ' ').trim()).join('|')`);
 t.check('a aba do repositório está na faixa (só abas de repositório)', /^moldura\s*Staging\s*×?$/.test(strip), strip);
 await t.ev(`document.querySelector('[data-testid="sb-log"]').click()`);
-t.check('clicar no Log do Git da barra de status mostra o painel do log', !!(await t.until(`[...document.querySelectorAll('.log')].some((e) => e.getClientRects().length && e.querySelector('.log__list, .log__empty, li'))`, 5000)));
+t.check('clicar no Log do Git da barra de status mostra o painel do log', !!(await t.until(`[...document.querySelectorAll('.log')].some((e) => e.getClientRects().length && e.querySelector('.log__list, [data-testid="log-empty"], li'))`, 5000)));
 await t.ev(`document.querySelector('[data-testid="sb-log"]').click()`);
 for (const view of ['graph', 'tools', 'repo']) {
   await t.ev(`document.querySelector('.core__pane:not([style*="display: none"]) [data-view="${view}"]').click()`);

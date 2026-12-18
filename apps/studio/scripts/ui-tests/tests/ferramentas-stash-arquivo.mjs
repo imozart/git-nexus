@@ -112,7 +112,7 @@ git(repo, 'checkout', '-q', 'main');
 // --- Arquivo -------------------------------------------------------------------------------------------------------------------------------------------------------
 await t.ev(`document.querySelector(${lit(P + '[role="tab"][data-tool="file"]')}).click()`);
 await t.until(`document.querySelector(${lit(P + '.fp input')})`, 10000);
-t.check('sem arquivo, o título é "Arquivo" e a explicação aparece', (await t.text(P + '[data-testid="fp-title"]')) === 'Arquivo' && /Escolha um arquivo/.test((await t.text(P + '.fp .empty')) ?? ''));
+t.check('sem arquivo, o título é "Arquivo" e a explicação aparece', (await t.text(P + '[data-testid="fp-title"]')) === 'Arquivo' && /Escolha um arquivo/.test((await t.text(P + '[data-testid="fp-intro"]')) ?? ''));
 await t.ev(`(() => { const i = document.querySelector(${lit(P + '.fp input')}); i.focus(); i.value = 'a.txt'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
 await sleep(300);
 await t.key('Enter');

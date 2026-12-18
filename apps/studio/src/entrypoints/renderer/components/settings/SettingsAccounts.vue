@@ -3,7 +3,7 @@
 // servidor, a conta, onde o token fica, quando vence e a situação (conectado, vence logo, venceu, token inválido, sem resposta), com Testar ou
 // Renovar e um menu com o resto. O token nunca volta para a tela: o processo principal só conta o que se sabe dele (`hosting-accounts.ts`).
 import { computed, onMounted, ref } from 'vue';
-import { GnBadge, GnButton, GnIcon, GnIconButton } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnEmptyState, GnIcon, GnIconButton } from '@git-nexus/ui-kit';
 import type { HostingAccount } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { t, type MessageKey } from '../../i18n';
@@ -151,7 +151,9 @@ async function remove(): Promise<void> {
         <GnIconButton icon="more" size="sm" :label="t('acc.more', { host: r.a.host })" aria-haspopup="menu" :aria-expanded="menu?.acc.host === r.a.host" data-testid="acc-more" @click="openMenu($event, r.a)" />
       </li>
     </ul>
-    <p v-else-if="loaded" class="acc__empty muted" data-setting="accounts-list" data-testid="acc-empty">{{ t('acc.empty') }}</p>
+    <GnEmptyState v-else-if="loaded" icon="cloud" :heading="t('acc.emptyTitle')" :text="t('acc.empty')" data-setting="accounts-list" data-testid="acc-empty">
+      <GnButton size="sm" data-testid="acc-empty-connect" @click="dialog = { renew: null }"><GnIcon name="plus" />{{ t('acc.connectBtn') }}</GnButton>
+    </GnEmptyState>
     <ContextMenu v-if="menu" focus-first :x="menu.x" :y="menu.y" :items="menuItems" @select="onMenu" @close="menu = null" />
     <AccountConnectDialog v-if="dialog" :renew="dialog.renew" @done="onDone" @close="dialog = null" />
     <ConfirmDialog

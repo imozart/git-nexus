@@ -52,7 +52,7 @@ t.check('copiar leva os comandos visíveis', / add /.test(clip) && !/git status/
 
 await t.clickBtn('Limpar', "document.querySelector('.log__bar')");
 await sleep(300);
-t.check('limpar esvazia e diz que ainda não há ações suas', (await t.count('.log__row')) === 0 && /Nenhum/.test((await t.text('.log__empty')) ?? ''), await t.text('.log__empty'));
+t.check('limpar esvazia e diz que ainda não há ações suas', (await t.count('.log__row')) === 0 && /Nenhum/.test((await t.text('[data-testid="log-empty"]')) ?? ''), await t.text('[data-testid="log-empty"]'));
 t.check('grip de redimensionar', (await t.count('.log__grip')) === 1);
 
 await t.ev(`document.querySelector('.log__toggle').click()`);

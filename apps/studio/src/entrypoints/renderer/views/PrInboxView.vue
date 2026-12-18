@@ -5,7 +5,7 @@
 // Sem conta conectada, a tela diz o que ligar. As consultas e o intervalo (3 a 15 min) ficam no store.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import type { ProviderKind } from '@git-nexus/git-core/pure';
-import { GnBadge, GnButton, GnIcon, GnIconButton, GnTooltip, type GnIconName } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnEmptyState, GnIcon, GnIconButton, GnSkeleton, GnTooltip, type GnIconName } from '@git-nexus/ui-kit';
 import { api, errMsg } from '../api';
 import { avatarOf } from '../graph-core';
 import { t, type MessageKey } from '../i18n';
@@ -195,7 +195,10 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onOutside, true)
       </ul>
 
       <!-- primeira leitura -->
-      <p v-if="!inbox.loaded" class="px__empty" role="status" data-testid="prx-loading">{{ t('prx.loading') }}</p>
+      <div v-if="!inbox.loaded" class="px__loading" aria-busy="true" data-testid="prx-loading">
+        <span class="gn-sr" role="status">{{ t('prx.loading') }}</span>
+        <GnSkeleton variant="row" :rows="6" :row-height="44" columns="24px 1fr 120px" :cells="3" />
+      </div>
 
       <!-- nenhum servidor conectado: o que ligar -->
       <section v-else-if="!inbox.setup.connected" class="px__setup" data-testid="prx-setup">
@@ -228,7 +231,10 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onOutside, true)
           </li>
         </ul>
 
-        <p v-if="!shown.length" class="px__empty" data-testid="prx-empty">{{ filtering ? t('prx.emptyFiltered') : t('prx.empty') }}</p>
+        <GnEmptyState v-if="!shown.length" :icon="filtering ? 'filter' : 'check'" :heading="filtering ? t('prx.emptyFiltered') : t('prx.emptyTitle')" :text="filtering ? undefined : t('prx.empty')" data-testid="prx-empty">
+          <GnButton v-if="filtering" size="sm" data-testid="prx-empty-clear" @click="filter = { ...DEFAULT_FILTER }">{{ t('empty.clearFilters') }}</GnButton>
+          <GnButton v-else size="sm" :disabled="inbox.loading" @click="inbox.refresh()"><GnIcon name="refresh" /> {{ t('rv.refresh') }}</GnButton>
+        </GnEmptyState>
         <div v-else ref="listEl" class="px__list" @keydown="onListKey">
           <section v-for="s in sections" :key="s.id" class="px__sec" :data-group="s.id" data-testid="prx-section">
             <h2 v-if="s.id !== 'all'" class="px__sh">{{ t(GROUP_LABEL[s.id]) }} <span class="px__shn">{{ s.rows.length }}</span></h2>

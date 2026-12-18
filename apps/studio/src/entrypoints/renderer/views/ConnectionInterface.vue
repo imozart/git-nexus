@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import { GnBadge, GnButton, GnChip, GnIcon, GnIconButton, GnSkeleton, GnSplitButton, GnTooltip, type GnIconName } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnChip, GnEmptyState, GnIcon, GnIconButton, GnSkeleton, GnSplitButton, GnTooltip, type GnIconName } from '@git-nexus/ui-kit';
 import { MAX_GROUP_NAME, formatBytes, freeGroupName, nameLength, syncState, type HealthBrief, type RepoGroup, type RepoGroupAction, type RepoGroups, type RepoSummary, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { HOME_DENSITIES, HOME_FILTERS, HOME_SORTS, RECENT_MAX, changesOf, defaultDir, filterCounts, homeRows, looksLikePath, rowTargets, safeToPull, sectionTotals, type HomeDensity, type HomeFilter, type HomeRow, type HomeSection, type HomeSort, type HomeView } from '../home-core';
@@ -1012,9 +1012,16 @@ const nameTip = (r: RepositoryMeta): string => [r.path, footText(r)].filter(Bool
       </div>
     </section>
     <HomeHealth v-else-if="store.view === 'health'" :repos="store.filtered" />
-    <p v-else-if="store.loaded && store.view === 'favorites' && !store.groups.favorites.length && !store.busy" class="muted empty" data-testid="home-no-favorites">{{ t('home.noFavorites') }}</p>
-    <p v-else-if="store.loaded && store.view === 'recent' && !rowTotal && !store.busy" class="muted empty" data-testid="home-no-recent">{{ t('home.noRecent') }}</p>
-    <p v-else-if="store.loaded && !rowTotal && !store.busy && !(store.view === 'groups' && focusGroup)" class="muted empty">{{ t('home.noMatch') }}</p>
+    <GnEmptyState v-else-if="store.loaded && store.view === 'favorites' && !store.groups.favorites.length && !store.busy" icon="star" :heading="t('home.noFavoritesTitle')" :text="t('home.noFavorites')" data-testid="home-no-favorites">
+      <GnButton size="sm" @click="store.view = 'all'">{{ t('empty.showAll') }}</GnButton>
+    </GnEmptyState>
+    <GnEmptyState v-else-if="store.loaded && store.view === 'recent' && !rowTotal && !store.busy" icon="history" :heading="t('home.noRecentTitle')" :text="t('home.noRecent')" data-testid="home-no-recent">
+      <GnButton size="sm" @click="store.view = 'all'">{{ t('empty.showAll') }}</GnButton>
+    </GnEmptyState>
+    <GnEmptyState v-else-if="store.loaded && !rowTotal && !store.busy && !(store.view === 'groups' && focusGroup)" icon="search" :heading="t('home.noMatch')" data-testid="home-no-match">
+      <GnButton v-if="store.query" size="sm" @click="store.query = ''">{{ t('empty.clearSearch') }}</GnButton>
+      <GnButton v-else size="sm" @click="store.view = 'all'">{{ t('empty.showAll') }}</GnButton>
+    </GnEmptyState>
 
     <div v-if="showTip" class="firsttip" role="note" data-testid="home-groups-tip">
       <GnIcon name="grip" />

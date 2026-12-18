@@ -3,7 +3,7 @@
 // Histórico e Arquivos com a contagem, os resultados agrupados por arquivo com o repositório num selo e o trecho destacado; ao lado, onde procurar
 // (os grupos), os filtros e o estado do índice. Clicar numa linha abre a janela de pesquisa do repositório naquele arquivo (lá se edita e substitui).
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnIcon, GnSearchField, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnEmptyState, GnIcon, GnSearchField, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
 import type { HistoryHit, RepositoryMeta, SearchHit, SearchIndexInfo } from '@git-nexus/git-core/pure';
 import { api } from '../api';
 import { t } from '../i18n';
@@ -340,7 +340,7 @@ function onListKey(e: KeyboardEvent): void {
 
       <div class="pv__grid">
         <section ref="listEl" class="pv__main" :aria-label="t('pv.title')" @keydown="onListKey">
-          <p v-if="empty" class="pv__empty" data-testid="pv-empty">{{ empty }}</p>
+          <GnEmptyState v-if="empty" icon="search" :heading="empty" data-testid="pv-empty" />
           <p v-if="cut && prefs.tab === 'code'" class="pv__note" data-testid="pv-cut">{{ t('pv.cut') }}</p>
           <p v-if="failed" class="pv__note pv__note--warn" data-testid="pv-failed">{{ t('pv.failed', { n: failed }) }}</p>
 

@@ -2128,6 +2128,34 @@ scenes['contas'] = async () => {
   gl.s.close();
 };
 
+// ---------- Estados vazios (#421, parte 1): Favoritos, Stash e Tags vazios. Os seletores existem no código antigo (o texto solto) e no novo ----------
+scenes['vazios'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  await openDemo('vitrine', mk('vitrine', { 'README.md': '# vitrine\n' }));
+  await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+  await t.key('1', 2);
+  await t.until(`document.querySelector('[data-testid="home-side"]')`, 8000);
+  await t.ev(`document.querySelector('[data-testid="home-side"] [data-view="favorites"]').click()`);
+  await sleep(800);
+  await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+  await frame('vazios', 1);
+  await t.ev(`document.querySelector('[data-testid="home-side"] [data-view="all"]').click()`);
+  await sleep(300);
+  await t.ev(`[...document.querySelectorAll('li.repo')].find((x) => x.querySelector('strong')?.textContent.trim() === 'vitrine').querySelector('.repo__btns button').click()`);
+  await t.until(`document.querySelector('.rv__btns')`, 20000);
+  await t.ev(`[...document.querySelectorAll('[data-testid="repo-view-tab"]')].find((b) => /Ferramentas|Tools/.test(b.textContent))?.click()`);
+  await t.until(`document.querySelector('[data-testid="tools-nav"]')`, 15000);
+  await t.ev(`document.querySelector('[data-testid="tools-nav"] [data-tool="stash"]').click()`);
+  await sleep(1200);
+  await frame('vazios', 2);
+  await t.ev(`document.querySelector('[data-testid="tools-nav"] [data-tool="tags"]').click()`);
+  await sleep(1200);
+  // a seção Tags abre o formulário sozinha quando não há tag: fecha, para o estado vazio aparecer inteiro
+  await t.ev(`document.querySelector('[data-testid="tag-form"] button[type="button"]')?.click()`);
+  await sleep(400);
+  await frame('vazios', 3);
+};
+
 // ---------- Rede da empresa (#420, parte 3): proxy, certificados e limite de pedidos. No código antigo a seção não existe: o "antes" é o menu sem ela ----------
 scenes['rede'] = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);

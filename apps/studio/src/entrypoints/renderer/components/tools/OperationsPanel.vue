@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnIcon, GnTooltip, type GnIconName } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnEmptyState, GnIcon, GnTooltip, type GnIconName } from '@git-nexus/ui-kit';
 import type { CleanupRecord, GitOperation, OperationKind, RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { useWorkspaceStore } from '../../stores/workspace';
@@ -165,7 +165,9 @@ watch(() => ws.versions[props.repo.id], load);
 
     <p v-if="error" class="err">{{ error }}</p>
     <p v-if="done" class="ok"><GnIcon name="check" /> {{ done }}</p>
-    <p v-if="!ops.length && !loading && !error" class="muted empty">{{ t('ops.empty') }}</p>
+    <GnEmptyState v-if="!ops.length && !loading && !error" icon="history" :heading="t('ops.emptyTitle')" :text="t('ops.emptyHint')" data-testid="ops-empty">
+      <GnButton size="sm" @click="load"><GnIcon name="refresh" /> {{ t('rv.refresh') }}</GnButton>
+    </GnEmptyState>
 
     <section v-if="cleanups.length" class="ops__cleanups" :aria-label="t('ops.cleanup.title')" data-testid="ops-cleanups">
       <h3>{{ t('ops.cleanup.title') }}</h3>

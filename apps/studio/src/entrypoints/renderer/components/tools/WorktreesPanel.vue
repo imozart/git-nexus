@@ -3,7 +3,7 @@
 // (cataloga a pasta; a tela inicial agrupa os worktrees do mesmo repositório), abrir no editor, no terminal ou na pasta, bloquear, mover, remover
 // (com a prévia do que se perde) e limpar as entradas órfãs (com a lista antes). A pasta principal nunca se remove nem se move.
 import { computed, onMounted, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnIcon, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnEmptyState, GnIcon, GnTooltip } from '@git-nexus/ui-kit';
 import type { RepositoryMeta, WorktreeInfo, WorktreeOverview, WorktreeRemovalPreview } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { chosen } from '../../external-tools';
@@ -214,7 +214,9 @@ watch(
         </div>
       </li>
     </ul>
-    <p v-else-if="ov && !loading" class="wt__muted">{{ t('wt.none') }}</p>
+    <GnEmptyState v-else-if="ov && !loading" icon="folder" :heading="t('wt.none')" :text="t('wt.emptyHint')" data-testid="wt-empty">
+      <GnButton size="sm" variant="primary" :disabled="busy" @click="adding = true">{{ t('wt.new') }}</GnButton>
+    </GnEmptyState>
     <p v-if="items.length === 1" class="wt__muted" data-testid="wt-only-main">{{ t('wt.onlyMain') }}</p>
 
     <WorktreeAddDialog v-if="adding && ov" :repo-path="repo.path" :overview="ov" @close="adding = false" @created="onCreated" />

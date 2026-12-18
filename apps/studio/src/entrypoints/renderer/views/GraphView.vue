@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, triggerRef, watch } from 'vue';
-import { GnBadge, GnButton, GnDialog, GnIcon, GnIconButton, GnSkeleton, GnTooltip, rowsThatFit } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnDialog, GnEmptyState, GnIcon, GnIconButton, GnSkeleton, GnTooltip, rowsThatFit } from '@git-nexus/ui-kit';
 import { createGraphBuilder, filterBreaksGraph, parseFixupSubject, wantsCommitGraph, type HistoryFilter, type CommitInfo, type FileAtRevision, type GraphRow, type HistoryHit, type HistoryQuery, type RepoSummary, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { asksBefore } from '../prefs';
@@ -647,8 +647,10 @@ async function createBranchHere(): Promise<void> {
       </HistorySearch>
     </div>
     <p v-if="error" class="err">{{ error }}</p>
-    <p v-else-if="hits && !hits.length && !searching" class="muted empty" data-testid="gv-nomatch">{{ t('gv.noMatch') }}</p>
-    <p v-else-if="!commits.length && !loading && !hits" class="muted empty">{{ t('gv.noCommits') }}</p>
+    <GnEmptyState v-else-if="hits && !hits.length && !searching" icon="search" :heading="t('gv.noMatch')" :text="t('gv.noMatchHint')" data-testid="gv-nomatch" />
+    <GnEmptyState v-else-if="!commits.length && !loading && !hits" icon="commit" :heading="t('gv.noCommitsTitle')" :text="t('gv.noCommits')" data-testid="gv-nocommits">
+      <GnButton size="sm" @click="ws.open('repo', repo)">{{ t('gv.goChanges') }}</GnButton>
+    </GnEmptyState>
 
     <ComparePanel
       v-if="compare"
@@ -849,7 +851,7 @@ async function createBranchHere(): Promise<void> {
           <GnButton size="sm" data-testid="gv-file-at-close" @click="fileAt = null">{{ t('hs.close') }}</GnButton>
         </header>
         <p v-if="fileAt.error" class="err" role="alert">{{ fileAt.error }}</p>
-        <p v-else-if="fileAtMessage" class="muted empty" role="status">{{ fileAtMessage }}</p>
+        <GnEmptyState v-else-if="fileAtMessage" icon="file" :heading="fileAtMessage" data-testid="gv-file-at-empty" />
         <div v-else-if="fileAt.data" class="gv__fa-body">
           <CodeEditor :model-value="fileAt.data.text" read-only :filename="fileAt.file" :marks="fileAtMarks" />
         </div>
@@ -909,7 +911,6 @@ async function createBranchHere(): Promise<void> {
 .spacer { flex: 1; }
 .muted { color: var(--gn-muted); }
 .err { color: var(--gn-danger); padding: 8px 14px; margin: 0; }
-.empty { padding: 30px; text-align: center; }
 // uma linha = uma grade com as mesmas colunas do cabeçalho
 .row {
   display: grid; align-items: center; column-gap: 8px; padding-right: 12px; cursor: pointer; box-sizing: border-box;

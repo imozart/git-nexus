@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnDialog, GnIcon, GnIconButton, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnDialog, GnEmptyState, GnIcon, GnIconButton, GnTooltip } from '@git-nexus/ui-kit';
 import type { FileEntry, RepositoryMeta, StashApplyPreview, StashEntry, StashFile } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { useWorkspaceStore } from '../../stores/workspace';
@@ -320,8 +320,12 @@ watch(() => ws.versions[props.repo.id], load);
       <aside class="st__left">
         <h3 class="list-title">{{ t('stash.saved', { n: stashes.length }) }}</h3>
         <input v-if="stashes.length > 3" v-model="filter" type="text" :placeholder="t('stash.filterPh')" :aria-label="t('stash.filterPh')" spellcheck="false" data-testid="stash-filter" />
-        <p v-if="!stashes.length && !loading" class="muted">{{ t('stash.none') }}</p>
-        <p v-else-if="!shown.length" class="muted">{{ t('stash.noMatch') }}</p>
+        <GnEmptyState v-if="!stashes.length && !loading" compact icon="stash" :heading="t('stash.emptyTitle')" :text="t('stash.emptyHint')" data-testid="stash-empty">
+          <GnButton size="sm" data-testid="stash-empty-save" @click="saving = true"><GnIcon name="stash" /> {{ t('stash.saveChanges') }}</GnButton>
+        </GnEmptyState>
+        <GnEmptyState v-else-if="!shown.length" compact icon="search" :heading="t('stash.noMatch')" data-testid="stash-nomatch">
+          <GnButton size="sm" @click="filter = ''">{{ t('empty.clearFilter') }}</GnButton>
+        </GnEmptyState>
         <ul class="list">
           <li v-for="s in shown" :key="s.hash" class="item" :class="{ 'item--on': selected?.hash === s.hash }" :data-selected="selected?.hash === s.hash" data-testid="stash-item" @click="select(s)">
             <div class="item__top">

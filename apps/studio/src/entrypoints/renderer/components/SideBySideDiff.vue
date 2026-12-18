@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue';
 import { applyDiscard, applyStage, blockRows, diffLines, lineEols, splitLines, type DiffRow } from '@git-nexus/git-core/pure';
-import { GnIcon, GnTooltip } from '@git-nexus/ui-kit';
+import { GnEmptyState, GnIcon, GnTooltip } from '@git-nexus/ui-kit';
 import { t } from '../i18n';
 
 const props = defineProps<{
@@ -158,7 +158,7 @@ const KIND_CLASS: Record<DiffRow['kind'], string> = { eq: '', change: 'row--chan
       <div class="sbs__label">{{ newLabel }}</div>
     </div>
 
-    <div v-if="!blocks.length" class="muted empty">{{ t('sbs.noDiff') }}</div>
+    <GnEmptyState v-if="!blocks.length" compact icon="diff-split" :heading="t('sbs.noDiff')" />
 
     <div ref="body" class="sbs__body">
       <template v-for="(it, n) in items" :key="n">
@@ -220,7 +220,7 @@ const KIND_CLASS: Record<DiffRow['kind'], string> = { eq: '', change: 'row--chan
           <span class="code" :class="{ 'code--empty': it.row.newText === undefined }">{{ it.row.newText }}</span>
         </div>
       </template>
-      <div v-if="truncated" class="muted empty">{{ t('sbs.truncated', { n: MAX_ITEMS }) }}</div>
+      <div v-if="truncated" class="muted sbs__note">{{ t('sbs.truncated', { n: MAX_ITEMS }) }}</div>
     </div>
   </div>
 </template>
@@ -307,5 +307,5 @@ const KIND_CLASS: Record<DiffRow['kind'], string> = { eq: '', change: 'row--chan
   &:hover { color: var(--gn-text); background: var(--gn-surface-2); }
 }
 .muted { color: var(--gn-muted); font-size: 12px; }
-.empty { padding: 16px; text-align: center; }
+.sbs__note { padding: 16px; text-align: center; }
 </style>

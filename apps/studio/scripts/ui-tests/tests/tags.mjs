@@ -53,8 +53,8 @@ const tagCount = () => t.text('[data-count="tags"]');
 // abre Ferramentas (a seção Tags já vem escolhida)
 await t.ev(`[...document.querySelectorAll('[data-testid="repo-view-tab"]')].find((b) => /Ferramentas/.test(b.textContent))?.click()`);
 await t.until(`document.querySelector('[data-testid="tag-form"]')`, 15000);
-await t.until(`/ainda não tem tags/.test(document.body.innerText)`, 10000);
-t.check('sem tags: mostra o estado vazio', (await t.ev(`/ainda não tem tags/.test(document.body.innerText)`)) === true);
+await t.until(`/Nenhuma tag/.test(document.body.innerText)`, 10000);
+t.check('sem tags: mostra o estado vazio', (await t.ev(`/Nenhuma tag/.test(document.body.innerText)`)) === true);
 t.check('sem mensagem o botão é "Criar tag" (leve)', /^Criar tag$/.test((await t.text('[data-testid="tag-create"]')) ?? ''));
 
 // --- tag leve --------------------------------------------------------------------------------------------------------------------------
