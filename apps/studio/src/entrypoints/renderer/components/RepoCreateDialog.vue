@@ -2,7 +2,7 @@
 // "Clonar repositório" e "Novo repositório" (git clone / git init): pasta de destino (digitada ou escolhida), nome da pasta, branch e, no novo,
 // o modelo de .gitignore. Mostra onde o repositório será criado antes de confirmar e o andamento do clone (porcentagem que o git informa).
 import { computed, onBeforeUnmount, ref } from 'vue';
-import { GnButton, GnDialog } from '@git-nexus/ui-kit';
+import { GnAlert, GnButton, GnDialog } from '@git-nexus/ui-kit';
 import { GITIGNORE_TEMPLATES, isValidBranchName, isValidFolderName, repoNameFromUrl, type GitProgressEvent, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { t } from '../i18n';
@@ -127,7 +127,7 @@ onBeforeUnmount(() => off?.());
           <span class="rc__ptext">{{ progressText || t('clone.starting') }}</span>
         </div>
 
-        <p v-if="error" class="rc__err" role="alert" data-testid="create-error">{{ error }}</p>
+        <GnAlert v-if="error" data-testid="create-error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
         <div class="rc__btns">
           <GnButton type="button" :disabled="busy" @click="emit('cancel')">{{ t('dlg.cancel') }}</GnButton>
           <GnButton type="submit" variant="primary" data-testid="create-submit" :disabled="!canSubmit">
@@ -155,7 +155,6 @@ onBeforeUnmount(() => off?.());
     &--ind i { width: var(--gn-ind-width, 35%) !important; opacity: var(--gn-ind-opacity, 1); animation: rc-slide var(--gn-motion-loop) ease-in-out infinite alternate; }
   }
   &__ptext { display: block; margin-top: 4px; font-size: 12px; color: var(--gn-muted); }
-  &__err { margin: 8px 0 0; color: var(--gn-danger); word-break: break-word; white-space: pre-wrap; }
   &__btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 }
 @keyframes rc-slide { from { margin-left: 0; } to { margin-left: 65%; } }

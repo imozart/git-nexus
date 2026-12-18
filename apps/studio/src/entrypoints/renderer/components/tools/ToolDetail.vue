@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // O detalhe do item escolhido em Operações (o que mudou entre antes e depois) e em Tags (o commit para onde a tag aponta): commits e arquivos, com as linhas contadas.
 import { computed, ref, watch } from 'vue';
-import { GnBadge, GnButton } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton } from '@git-nexus/ui-kit';
 import type { CommitFile, CommitInfo, RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { useWorkspaceStore } from '../../stores/workspace';
@@ -91,7 +91,7 @@ const spoken = computed(() => {
       <GnButton v-if="before && before !== hash" size="sm" data-testid="tool-detail-graph" @click="ws.openCompare(repo, before, hash)">{{ t('tools.d.graph') }}</GnButton>
     </header>
     <p v-if="meta" class="td__meta" data-testid="tool-detail-meta">{{ meta }}</p>
-    <p v-if="error" class="td__err" data-testid="tool-detail-error">{{ error }}</p>
+    <GnAlert v-if="error" data-testid="tool-detail-error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
     <p v-else-if="before === null" class="muted">{{ t('tools.d.noBefore') }}</p>
     <p v-else-if="loading" class="muted">{{ t('tools.d.loading') }}</p>
     <template v-else-if="data">

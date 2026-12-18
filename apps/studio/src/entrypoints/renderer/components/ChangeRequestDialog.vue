@@ -2,7 +2,7 @@
 // Criar PR/MR a partir de uma comparação (#344): a origem é o alvo da comparação e o destino é a base. Usa o mesmo fluxo da aba "PRs / MRs e CI" das Ferramentas
 // (título e descrição sugeridos pelos Conventional Commits, rascunho, enviar a branch antes), só que com as duas branches já escolhidas.
 import { computed, onMounted, reactive, ref, useId } from 'vue';
-import { GnButton, GnDialog } from '@git-nexus/ui-kit';
+import { GnAlert, GnButton, GnDialog } from '@git-nexus/ui-kit';
 import type { ChangeRequestSuggestion, RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { t } from '../i18n';
@@ -53,7 +53,7 @@ async function create(): Promise<void> {
   <GnDialog width="min(720px, 94vw)" max-height="88vh" :labelledby="titleId" initial-focus="[data-first]" @close="emit('close')">
     <div class="crd" data-testid="crd">
       <h3 :id="titleId">{{ t('crd.title', { cr, head, base }) }}</h3>
-      <p v-if="error" class="err" role="alert" data-testid="crd-error">{{ error }}</p>
+      <GnAlert v-if="error" data-testid="crd-error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
       <template v-if="created">
         <p class="ok" role="status" data-testid="crd-created">{{ t(created.pushed ? 'hp.createdPushed' : 'hp.created', { cr, n: created.number }) }}</p>
         <div class="crd__btns">
@@ -105,5 +105,4 @@ async function create(): Promise<void> {
 .muted { color: var(--gn-muted); }
 .small { font-size: 12px; }
 .ok { color: var(--gn-success); margin: 0; }
-.err { color: var(--gn-danger); margin: 0; font-size: 12.5px; }
 </style>

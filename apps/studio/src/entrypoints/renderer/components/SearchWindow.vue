@@ -72,7 +72,7 @@ function saveHistory(repoId: string, list: HistoryEntry[]): void {
 
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import { GnBadge, GnButton, GnChip, GnDialog, GnIcon, GnIconButton, GnSearchField, GnSkeleton, GnTooltip, regexProblem, rowsThatFit } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnChip, GnDialog, GnIcon, GnIconButton, GnSearchField, GnSkeleton, GnTooltip, regexProblem, rowsThatFit } from '@git-nexus/ui-kit';
 import { encodingLabel, type RepositoryMeta, type SearchDone, type SearchHit, type WorkingFileInfo } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { locale, t, type MessageKey } from '../i18n';
@@ -1554,7 +1554,7 @@ const splitPct = computed(() => Math.round(prefs.split * 100));
         <GnButton v-for="k in changed" :key="k" size="sm" variant="ghost" tone="accent" :data-testid="'sw-chip-' + k" @click="filtersOpen = true">{{ chipText(k) }}</GnButton>
       </div>
       </div>
-      <p v-if="searchError" class="sw__error" role="alert" data-testid="sw-error">{{ searchError }}</p>
+      <GnAlert v-if="searchError" data-testid="sw-error" :dismiss-label="t('err.closeNote')" @dismiss="searchError = ''">{{ searchError }}</GnAlert>
       <div v-else-if="notes || canMore || hiddenCount" class="sw__notes" data-testid="sw-notes">
         <span v-if="notes">{{ notes }}</span>
         <GnButton v-if="canMore" size="sm" data-testid="sw-more" @click="loadMore">{{ t('sw.more') }}</GnButton>

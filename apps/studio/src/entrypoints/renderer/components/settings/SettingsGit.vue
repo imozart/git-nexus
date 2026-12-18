@@ -3,7 +3,7 @@
 // escolhido (global ou só o repositório da aba ativa), e vale na hora: o campo grava ao confirmar (Enter ou sair do campo). Texto vazio remove o valor do escopo.
 // Nunca há arquivo de configuração paralelo: o que se vê aqui é o que o `git config` mostra no terminal.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { GnButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
+import { GnAlert, GnButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
 import { GitConfigError, validateGitConfigValue, type GitConfigEntry, type GitConfigKey, type GitConfigScope } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { t } from '../../i18n';
@@ -237,7 +237,7 @@ async function pickWorktreeBase(): Promise<void> {
     </div>
 
     <p class="sd__status sd__status--ok" role="status" data-testid="settings-git-status">{{ saved ? t('settings.git.saved') : '' }}</p>
-    <p v-if="error" class="sd__status sd__status--err" role="alert" data-testid="settings-git-error">{{ error }}</p>
+    <GnAlert v-if="error" data-testid="settings-git-error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
   </div>
 </template>
 

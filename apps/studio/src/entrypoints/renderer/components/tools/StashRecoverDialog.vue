@@ -2,7 +2,7 @@
 // "Recuperar apagado…" do painel Stash (issue #301): os stashes apagados que ainda dá para trazer de volta. Os apagados pelo app estão guardados
 // (não dependem do `git gc`); os apagados por fora (terminal, outro programa) só valem enquanto o Git não coletar os objetos, e a janela diz isso.
 import { onMounted, ref, useId } from 'vue';
-import { GnBadge, GnButton, GnDialog, GnIcon } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnDialog, GnIcon } from '@git-nexus/ui-kit';
 import type { DroppedStash, DroppedStashes } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { dateLocale, t } from '../../i18n';
@@ -53,7 +53,7 @@ function toggle(h: string): void {
       <h3 :id="titleId">{{ t('stash.rec.title') }}</h3>
       <p class="sr__hint">{{ t('stash.rec.intro') }}</p>
       <p v-if="!found && !error" class="sr__hint" role="status">{{ t('stash.rec.searching') }}</p>
-      <p v-if="error" class="sr__err" role="alert">{{ error }}</p>
+      <GnAlert v-if="error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
       <template v-if="found">
         <p class="sr__hint" role="status" data-testid="stash-rec-count">
           {{ found.entries.length ? t('stash.rec.found', { n: found.entries.length }) : t('stash.rec.none') }}
@@ -87,7 +87,6 @@ function toggle(h: string): void {
   padding: 18px 20px; display: flex; flex-direction: column; gap: 8px;
   h3 { margin: 0; font-size: 15px; }
   &__hint { margin: 0; color: var(--gn-muted); font-size: 12px; }
-  &__err { margin: 0; color: var(--gn-danger); }
   &__list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow: auto; }
   &__item { border: 1px solid var(--gn-border); border-radius: 6px; padding: 6px 8px; }
   &__row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }

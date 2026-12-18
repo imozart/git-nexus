@@ -3,7 +3,8 @@
 // (cataloga a pasta; a tela inicial agrupa os worktrees do mesmo repositório), abrir no editor, no terminal ou na pasta, bloquear, mover, remover
 // (com a prévia do que se perde) e limpar as entradas órfãs (com a lista antes). A pasta principal nunca se remove nem se move.
 import { computed, onMounted, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnEmptyState, GnIcon, GnTooltip } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnEmptyState, GnIcon, GnTooltip } from '@git-nexus/ui-kit';
+import LoadError from '../LoadError.vue';
 import type { RepositoryMeta, WorktreeInfo, WorktreeOverview, WorktreeRemovalPreview } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { chosen } from '../../external-tools';
@@ -22,6 +23,7 @@ const ov = ref<WorktreeOverview | null>(null);
 const loading = ref(false);
 const busy = ref(false);
 const error = ref('');
+const loadError = ref('');
 const done = ref('');
 const submodules = ref(false);
 const adding = ref(false);
@@ -37,14 +39,14 @@ let seq = 0;
 async function load(): Promise<void> {
   const mine = ++seq;
   loading.value = true;
-  error.value = '';
+  error.value = loadError.value = '';
   try {
     const [r, usage] = await Promise.all([api.listWorktrees(props.repo.path), api.getToolsUsage(props.repo.path).catch(() => null)]);
     if (mine !== seq) return;
     ov.value = r;
     submodules.value = !!usage?.submodules;
   } catch (e) {
-    if (mine === seq) error.value = errMsg(e);
+    if (mine === seq) loadError.value = errMsg(e);
   } finally {
     if (mine === seq) loading.value = false;
   }
@@ -180,7 +182,8 @@ watch(
     <p v-if="ov?.wsl" class="wt__muted" data-testid="wt-wsl">{{ t('wt.wslNote') }}</p>
     <p v-if="submodules" class="wt__muted" data-testid="wt-submodules">{{ t('wt.submodulesNote') }}</p>
 
-    <p v-if="error" class="wt__err" role="alert" data-testid="wt-error">{{ error }}</p>
+    <GnAlert v-if="error" data-testid="wt-error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
+    <LoadError v-if="loadError" :heading="t('wt.loadError')" :error="loadError" :busy="loading" :stale="!!ov" @retry="load" />
     <p class="wt__ok" role="status" data-testid="wt-done">{{ done }}</p>
 
     <ul v-if="items.length" class="wt__list" :aria-label="t('wt.listLabel', { n: items.length })">
@@ -214,7 +217,7 @@ watch(
         </div>
       </li>
     </ul>
-    <GnEmptyState v-else-if="ov && !loading" icon="folder" :heading="t('wt.none')" :text="t('wt.emptyHint')" data-testid="wt-empty">
+    <GnEmptyState v-else-if="ov && !loading && !loadError" icon="folder" :heading="t('wt.none')" :text="t('wt.emptyHint')" data-testid="wt-empty">
       <GnButton size="sm" variant="primary" :disabled="busy" @click="adding = true">{{ t('wt.new') }}</GnButton>
     </GnEmptyState>
     <p v-if="items.length === 1" class="wt__muted" data-testid="wt-only-main">{{ t('wt.onlyMain') }}</p>

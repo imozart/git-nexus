@@ -119,6 +119,33 @@ Tema claro: [antes e depois](media/interface/historico-claro.gif).
 
 Tema claro: [antes e depois](media/interface/vazios-claro.gif).
 
+## Estados de erro (#421, parte 2)
+
+Dois casos, cada um com um jeito só:
+
+- **Não deu para carregar uma área** (`LoadError`):
+  - A área vira o estado de erro: o `GnEmptyState` no tom `danger`, anunciado como alerta.
+  - O título diz o que não carregou ("Não consegui ler os stashes"), e a frase diz o que continua funcionando.
+  - "Tentar de novo" carrega de novo. "Ver detalhes" (`aria-expanded`) abre a mensagem do Git ou do servidor como veio, em fonte de código.
+  - O estado vazio não aparece por baixo: uma lista que não foi lida não é uma lista vazia.
+  - Se a lista já estava na tela e só a atualização falhou (`stale`), nada some: entra uma nota acima dela, "… O que está na tela é da leitura anterior.", com os mesmos dois botões.
+  - Na ferramenta de PRs e em Contas, o ícone é a nuvem e a frase manda conferir a rede e a conta.
+  - Onde entrou: Operações, Stash, Tags, Submódulos, Worktrees, Resoluções gravadas, Git LFS, Versão, PRs e CI, Saúde, Arquivo, Grafo, Conflitos e Configurações › Contas.
+- **Uma ação falhou** (`GnAlert` no ui-kit):
+  - É uma nota na linha, perto de onde se pediu, e o conteúdo continua na tela.
+  - Tem o ícone do tom, a mensagem e o X "Fechar o aviso".
+  - O tom `danger` é anunciado como alerta; `warn` e `info`, como status.
+  - O slot `actions` leva botões. A Caixa de PRs usa isso no erro de cada servidor, com "Tentar de novo".
+  - Substituiu os parágrafos vermelhos soltos, cada um com uma cor e um espaço, nos painéis, diálogos e páginas de Configurações.
+  - Exceção: a barra do índice da pesquisa é uma linha de status e mantém o erro como texto na própria linha.
+- **Testes:**
+  - `error-state.test.ts` (ui-kit): os papéis, o X com nome, o "Ver detalhes" ligado ao detalhe, as 14 áreas com `LoadError` e nenhum `{{ error }}` solto.
+  - `estados-erro.mjs`: a falha é simulada trocando o método do `window.gitNexus`. Cobre o estado de erro do Stash (detalhes, tentar de novo), a nota das Operações com a lista ainda na tela, o erro de uma ação nas Tags (X fecha), inglês e contraste no tema claro.
+
+![Estados de erro, antes e depois](media/interface/erros-escuro.gif)
+
+Tema claro: [antes e depois](media/interface/erros-claro.gif).
+
 ## Configurações em página (#420)
 
 - **Uma página, não mais um diálogo:** `views/SettingsView.vue` (antes `components/SettingsDialog.vue`) abre numa aba fixa (`SETTINGS_TAB`, como Pesquisa e Avisos), por `ws.openSettings()`. Quem abre continua sendo o store `settings`: `settings.open('git', 'git-sign')` leva à seção e ao campo; `settings.close()` volta à aba de onde a pessoa veio. `settings.isOpen` agora quer dizer "a página está na frente".

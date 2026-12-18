@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue';
-import { GnBadge, GnButton, GnIcon, GnIconButton, GnSegmented, GnStatusLetter, GnTooltip } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnIcon, GnIconButton, GnSegmented, GnStatusLetter, GnTooltip } from '@git-nexus/ui-kit';
 import type { BaseComparison, FileEntry, FileSides, RebaseState, RepoSummary, RepositoryMeta } from '@git-nexus/git-core/pure';
 import { sideLabels } from '../merge-resolver-core';
 import { api, errMsg } from '../api';
@@ -839,7 +839,7 @@ watch(() => ws.versions[props.repo.id], () => void refresh());
       </div>
     </header>
 
-    <p v-if="error" class="rv__error">{{ error }}</p>
+    <GnAlert v-if="error" class="rv__error" data-testid="rv-error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
     <!-- região viva sempre presente: o leitor de tela anuncia só o aviso que entrou -->
     <TransitionGroup name="gn-list" tag="div" class="rv__notices gn-list" role="status" aria-atomic="false" data-testid="notices">
       <div v-for="n in notices" :key="n.id" class="rv__notice">
@@ -962,7 +962,7 @@ watch(() => ws.versions[props.repo.id], () => void refresh());
   &__head[data-band='narrow'] &__btns { display: none; }
   // barra do diff: no estreito saem o +/− e a origem; o caminho encolhe com reticências
   &__diff[data-band='narrow'] &__toolbar :is(.stat, .rv__src) { display: none; }
-  &__error { margin: 0; padding: 6px 14px; color: var(--gn-danger); background: color-mix(in srgb, var(--gn-danger) 10%, transparent); white-space: pre-wrap; }
+  &__error { margin: 8px 14px; }
   &__copiedtxt { display: inline-block; white-space: nowrap; }
   &__notices { flex: none; }
   &__notice {

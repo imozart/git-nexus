@@ -3,7 +3,7 @@
 // gerenciador, partindo de um dos lados. Mostra o comando antes, pede confirmação na primeira vez em cada repositório, e mostra a saída e o diff antes
 // de marcar como resolvido. Sem o gerenciador, orienta (com o comando para copiar) e não marca nada.
 import { computed, onMounted, ref, useId, watch } from 'vue';
-import { GnBadge, GnButton } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton } from '@git-nexus/ui-kit';
 import type { LockfilePlan, LockfileRegenResult } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { t } from '../i18n';
@@ -130,7 +130,7 @@ const REASON: Record<NonNullable<LockfileRegenResult['reason']>, Parameters<type
       <GnButton v-if="result?.ok" variant="primary" tone="success" data-testid="lock-accept" @click="accept">{{ t('lock.accept') }}</GnButton>
     </div>
 
-    <p v-if="error" class="lk__err" role="alert">{{ error }}</p>
+    <GnAlert v-if="error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
     <div v-if="result" class="lk__result" role="status" data-testid="lock-result" :data-ok="result.ok">
       <p v-if="result.ok" class="lk__ok">{{ t('lock.done', { added: result.added, removed: result.removed }) }}</p>
       <p v-else class="lk__err">{{ t(REASON[result.reason ?? 'failed']) }}</p>

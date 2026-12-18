@@ -3,7 +3,7 @@
 // "pausado"), propõe "Acelerar as buscas neste repositório" quando a regra de ativação pede, e abre o diálogo para escolher o modo (Automático, Sempre, Nunca), o
 // limite de disco e criar, pausar, continuar, reconstruir ou apagar. O índice só muda o tempo da busca, nunca o resultado.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnDialog, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnDialog, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
 import type { RepositoryMeta, SearchDone, SearchIndexAction, SearchIndexInfo, SearchIndexMode } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { dateLocale, t } from '../i18n';
@@ -208,7 +208,7 @@ const measured = computed(() => {
           <GnButton v-if="state !== 'none'" size="sm" tone="danger" :disabled="busy" data-testid="sid-delete" @click="act('delete')">{{ t('si.delete') }}</GnButton>
           <GnButton size="sm" variant="ghost" data-testid="sid-close" @click="dialog = false">{{ t('si.close') }}</GnButton>
         </div>
-        <p v-if="error" class="sid__msg" role="alert">{{ error }}</p>
+        <GnAlert v-if="error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
       </div>
     </GnDialog>
   </div>

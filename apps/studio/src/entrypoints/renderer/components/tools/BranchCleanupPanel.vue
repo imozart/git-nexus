@@ -2,7 +2,7 @@
 // Limpar branches (#297): escolher a base, ver a prévia (nada é apagado), confirmar e ler o resultado. Antes de apagar, o worker grava o relatório de
 // restauração. A tabela é a mesma do começo ao fim: só o estado de cada linha muda.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { GnBadge, GnButton, GnIcon, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnIcon, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
 import type { CleanupBlock, CleanupCandidate, CleanupItemResult, CleanupList, CleanupRunDone, CleanupState, CleanupTarget, RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { t, type MessageKey } from '../../i18n';
@@ -275,7 +275,7 @@ const resultOf = (b: CleanupCandidate): CleanupItemResult | undefined => results
     </p>
 
     <p v-if="busy" class="bc__muted" role="status">{{ t('cleanup.looking') }}</p>
-    <p v-if="error" class="bc__err" role="alert" data-testid="cleanup-error">{{ error }}</p>
+    <GnAlert v-if="error" data-testid="cleanup-error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
     <p v-if="notice" class="bc__muted" role="status" data-testid="cleanup-notice">{{ notice }}</p>
 
     <template v-if="list && step !== 'choose'">
@@ -392,7 +392,6 @@ const resultOf = (b: CleanupCandidate): CleanupItemResult | undefined => results
   &__grow { flex: 1; }
   &__chip { font-family: var(--gn-mono); }
   &__muted { color: var(--gn-muted); font-size: 12px; }
-  &__err { color: var(--gn-danger); overflow-wrap: anywhere; }
   &__warn { color: var(--gn-danger); font-weight: 600; }
   &__sum { font-weight: 600; font-size: 12.5px; }
   &__scroll { max-height: min(460px, 55vh); overflow: auto; border: 1px solid var(--gn-border); border-radius: var(--gn-radius); background: var(--gn-surface); }

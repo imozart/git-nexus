@@ -3,7 +3,7 @@
 // nova a partir de um ponto, de um commit destacado ou de um PR/MR (quando o provedor do origin é conhecido). A pasta é sugerida ao lado do repositório
 // (ou na pasta-base das Configurações) e conferida enquanto se digita: fora do repositório, sem sobrescrever nada.
 import { computed, onMounted, ref, useId, watch } from 'vue';
-import { GnButton, GnDialog, GnSegmented } from '@git-nexus/ui-kit';
+import { GnAlert, GnButton, GnDialog, GnSegmented } from '@git-nexus/ui-kit';
 import { suggestWorktreePath, type BranchList, type WorktreeAddMode, type WorktreeOverview } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { t } from '../../i18n';
@@ -186,7 +186,7 @@ async function create(): Promise<void> {
       </div>
 
       <label class="wa__chk"><input v-model="openAfter" type="checkbox" data-testid="wt-add-open" /> {{ t('wt.add.openAfter') }}</label>
-      <p v-if="error" class="wa__err" role="alert" data-testid="wt-add-error">{{ error }}</p>
+      <GnAlert v-if="error" data-testid="wt-add-error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
       <div class="wa__btns">
         <GnButton @click="emit('close')">{{ t('wt.cancel') }}</GnButton>
         <GnButton type="submit" variant="primary" :disabled="!ready" data-testid="wt-add-go">{{ busy ? t('wt.add.creating') : t('wt.add.go') }}</GnButton>

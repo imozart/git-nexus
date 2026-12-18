@@ -2,7 +2,7 @@
 // Exportar e importar grupos (#307). Exportar: escolhe a pasta raiz e baixa o arquivo. Importar: lê o arquivo, mostra com o que cada repositório casou
 // e deixa corrigir; nada é gravado antes de "Importar".
 import { computed, onMounted, ref, shallowRef } from 'vue';
-import { GnBadge, GnButton, GnDialog } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnDialog } from '@git-nexus/ui-kit';
 import { MAX_GROUPS_FILE, type GroupsExport, type GroupsImportPlan } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { t } from '../i18n';
@@ -156,7 +156,7 @@ onMounted(() => {
       </template>
 
       <p v-if="busy" class="rt__muted" role="status">{{ t('groups.transfer.busy') }}</p>
-      <p v-if="error" class="rt__err" role="alert" data-testid="groups-transfer-error">{{ error }}</p>
+      <GnAlert v-if="error" data-testid="groups-transfer-error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
       <div class="rt__btns">
         <GnButton @click="emit('close')">{{ t('dlg.cancel') }}</GnButton>
         <GnButton v-if="exporting" variant="primary" :disabled="busy || !out" data-testid="groups-export-go" @click="download">{{ t('groups.export.go') }}</GnButton>
@@ -183,7 +183,6 @@ onMounted(() => {
   &__from { display: grid; min-width: 0; strong, small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } small { color: var(--gn-muted); font-family: var(--gn-mono); font-size: 11px; } }
   &__how { min-width: 0; }
   &__chk { display: flex; align-items: center; gap: 8px; margin-bottom: 12px; cursor: pointer; }
-  &__err { color: var(--gn-danger); overflow-wrap: anywhere; }
   &__btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 }
 </style>

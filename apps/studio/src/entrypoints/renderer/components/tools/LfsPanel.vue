@@ -2,7 +2,8 @@
 // Git LFS: se o repositório usa, quais arquivos são do LFS e em que estado estão (só o ponteiro × conteúdo baixado), e o botão de baixar.
 // A leitura funciona mesmo sem o git-lfs instalado; baixar precisa dele (o painel avisa).
 import { computed, onMounted, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnIcon, GnIconButton, GnTooltip } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnIcon, GnIconButton, GnTooltip } from '@git-nexus/ui-kit';
+import LoadError from '../LoadError.vue';
 import type { LfsFile, LfsInfo, RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { t } from '../../i18n';
@@ -15,6 +16,7 @@ const info = ref<LfsInfo | null>(null);
 const loading = ref(false);
 const busy = ref('');
 const error = ref('');
+const loadError = ref('');
 const done = ref('');
 const filter = ref('');
 
@@ -47,10 +49,11 @@ const tone = (f: LfsFile) => (f.state === 'downloaded' ? 'success' : f.state ===
 
 async function load(): Promise<void> {
   loading.value = true;
+  loadError.value = '';
   try {
     info.value = await api.getLfsInfo(props.repo.path);
   } catch (e) {
-    error.value = errMsg(e);
+    loadError.value = errMsg(e);
   } finally {
     loading.value = false;
   }
@@ -94,7 +97,8 @@ watch(() => props.repo.id, load);
       </GnButton>
     </header>
 
-    <p v-if="error" class="lf__err" role="alert" data-testid="lfs-error">{{ error }}</p>
+    <GnAlert v-if="error" data-testid="lfs-error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
+    <LoadError v-if="loadError" :heading="t('lfs.loadError')" :error="loadError" :busy="loading" :stale="!!info" @retry="load" />
     <p v-if="done" class="lf__ok" role="status" data-testid="lfs-done">{{ done }}</p>
     <p v-if="info && !info.enabled" class="lf__muted" data-testid="lfs-off">{{ t('lfs.off') }}</p>
 

@@ -5,7 +5,7 @@
 // (não modal), e os filtros ativos aparecem como chips que se removem um a um. Roda no worker (`startHistorySearch`): os commits chegam em lotes, dá para parar e a página de 200
 // tem "carregar mais". O painel não desenha a lista: entrega os commits achados a quem o usa (`v-model:hits`), que os mostra na lista do grafo.
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnChip, GnIcon, GnIconButton, GnSearchField, GnTooltip, regexProblem } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnChip, GnIcon, GnIconButton, GnSearchField, GnTooltip, regexProblem } from '@git-nexus/ui-kit';
 import { summarizeHistory, type HistoryDone, type HistoryHit, type HistoryQuery, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { t } from '../i18n';
@@ -337,7 +337,7 @@ defineExpose({ run, stop, clear, focusField });
       </div>
     </div>
 
-    <p v-if="error" class="hs__err" role="alert" data-testid="hs-error">{{ error }}</p>
+    <GnAlert v-if="error" data-testid="hs-error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
     <p v-else-if="done?.ok && done.message" class="hs__note" role="status" data-testid="hs-note">{{ done.message }}</p>
     <p v-if="done?.ok && done.reason === 'noCommits'" class="hs__note" role="status">{{ done.message }}</p>
     <!-- o resumo vira uma faixa fina, dispensável -->
@@ -378,7 +378,6 @@ defineExpose({ run, stop, clear, focusField });
   &__in { width: 150px; &--wide { width: 100%; } }
   &__chk { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; }
   &__popbtns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 10px; }
-  &__err { margin: 0; color: var(--gn-danger); font-size: 12.5px; }
   &__note { margin: 0; color: var(--gn-warn); font-size: 12.5px; }
   &__sum { margin: 0; font-size: 12px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; padding: 2px 0; }
   &__sumx { margin-left: auto; }

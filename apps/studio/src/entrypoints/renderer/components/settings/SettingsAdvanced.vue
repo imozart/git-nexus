@@ -2,7 +2,7 @@
 // Configurações > Avançado: abrir a pasta de dados e a dos logs, exportar e importar as preferências do app (JSON versionado, `settings-core.ts`) e redefinir.
 // Exportar não inclui repositórios, credenciais nem a configuração do Git (essa é do `git config`).
 import { computed, ref } from 'vue';
-import { GnButton } from '@git-nexus/ui-kit';
+import { GnAlert, GnButton } from '@git-nexus/ui-kit';
 import { api, errMsg } from '../../api';
 import { dateLocale, t } from '../../i18n';
 import { PREF_KEYS, buildExport, collectPrefs, parseImport } from '../../settings-core';
@@ -115,7 +115,7 @@ function reset(): void {
     </div>
 
     <p class="sd__status sd__status--ok" role="status" data-testid="settings-adv-status">{{ info }}</p>
-    <p v-if="error" class="sd__status sd__status--err" role="alert" data-testid="settings-adv-error">{{ error }}</p>
+    <GnAlert v-if="error" data-testid="settings-adv-error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
     <ConfirmDialog v-if="askReset" :title="t('settings.adv.resetTitle')" :lines="[t('settings.adv.resetBody')]" :confirm-label="t('settings.adv.resetBtn').replace('…', '')" danger @confirm="reset" @cancel="askReset = false" />
   </div>
 </template>

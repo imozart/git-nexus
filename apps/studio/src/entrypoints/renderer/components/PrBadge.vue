@@ -4,7 +4,7 @@
 // desconhecido) não aparece nada e nenhum pedido sai. As consultas seguem o agendador educado (`branch-poller.ts`).
 // Cada leitura também vai para os avisos de PR e CI (#313): com avisos ligados para o repositório, as consultas continuam com a janela em segundo plano.
 import { computed, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue';
-import { GnButton, GnDialog, GnIcon } from '@git-nexus/ui-kit';
+import { GnAlert, GnButton, GnDialog, GnIcon } from '@git-nexus/ui-kit';
 import type { BranchStatusResult, RepositoryMeta } from '@git-nexus/git-core/pure';
 import { BranchPoller } from '../../../shared/branch-poller';
 import { api, errMsg } from '../api';
@@ -203,7 +203,7 @@ function alertSetup(): void {
       </h3>
 
       <p v-if="result?.state === 'error'" class="prd__err" role="alert" data-testid="prd-error">{{ text }}</p>
-      <p v-if="error" class="prd__err" role="alert">{{ error }}</p>
+      <GnAlert v-if="error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
 
       <template v-if="status">
         <dl class="prd__facts" data-testid="prd-facts">

@@ -5,7 +5,7 @@
 // Estilo novo (#413): cabeçalho numa linha (base → alvo, inverter, as ações à direita), resumo em selos (a mais, a menos, arquivos e o conflito previsto ao
 // trazer o alvo para a base) e os commits "a mais" numa lista com caixa de marcar e "marcar todos" no título do grupo.
 import { computed, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnIcon, GnIconButton, GnSegmented, GnTabs, GnTooltip } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnIcon, GnIconButton, GnSegmented, GnTabs, GnTooltip } from '@git-nexus/ui-kit';
 import type { CommitInfo, CompareMode, CompareResult, ConflictPreview, RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { t } from '../i18n';
@@ -240,7 +240,7 @@ const same = computed(() => !!result.value && !result.value.aheadCount && !resul
       <GnSegmented v-model="mode" :options="modeOptions" :aria-label="t('cmp.mode')" data-testid="cmp-mode" />
       <span class="muted" data-testid="cmp-help">{{ modeHelp }}</span>
     </div>
-    <p v-if="error" class="err" role="alert" data-testid="cmp-error">{{ error }}</p>
+    <GnAlert v-if="error" data-testid="cmp-error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
     <p v-if="busy" class="muted" role="status">{{ t('cd.loading') }}</p>
 
     <template v-if="result">

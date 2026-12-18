@@ -2,7 +2,7 @@
 // Configurações > Rede da empresa (#420): o proxy (do sistema, manual ou nenhum), os certificados do sistema e o limite de pedidos (automático, só
 // informativo). A escolha fica no processo principal, que a aplica ao Git (variáveis do worker) e às chamadas aos provedores (rede do Chromium).
 import { computed, nextTick, onMounted, ref } from 'vue';
-import { GnBadge, GnButton, GnSegmented } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnSegmented } from '@git-nexus/ui-kit';
 import type { NetworkSettings, NetworkState, ProxyMode } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { t, type MessageKey } from '../../i18n';
@@ -111,7 +111,7 @@ const setCerts = (on: boolean) => save({ ...current(), proxy: state.value?.setti
     </div>
 
     <p class="sd__status sd__status--ok" role="status" data-testid="net-status">{{ info }}</p>
-    <p v-if="error" class="sd__status sd__status--err" role="alert" data-testid="net-error">{{ error }}</p>
+    <GnAlert v-if="error" data-testid="net-error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
   </div>
 </template>
 

@@ -4,6 +4,7 @@
 // Renovar e um menu com o resto. O token nunca volta para a tela: o processo principal só conta o que se sabe dele (`hosting-accounts.ts`).
 import { computed, onMounted, ref } from 'vue';
 import { GnBadge, GnButton, GnEmptyState, GnIcon, GnIconButton } from '@git-nexus/ui-kit';
+import LoadError from '../LoadError.vue';
 import type { HostingAccount } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { t, type MessageKey } from '../../i18n';
@@ -135,7 +136,7 @@ async function remove(): Promise<void> {
       <div><GnButton size="sm" variant="primary" data-testid="acc-connect" @click="dialog = { renew: null }"><GnIcon name="plus" />{{ t('acc.connectBtn') }}</GnButton></div>
       <small class="sd__hint sd__hint--field">{{ t('acc.hint') }}</small>
     </div>
-    <p v-if="loadError" class="sd__status sd__status--err" role="alert">{{ loadError }}</p>
+    <LoadError v-if="loadError" compact icon="cloud" :heading="t('acc.loadError')" :error="loadError" @retry="load" />
     <ul v-else-if="rows.length" class="acc__list" data-setting="accounts-list" :aria-label="t('acc.listLabel')">
       <li v-for="r in rows" :key="r.a.host" class="acc__row" data-testid="acc-row" :data-host="r.a.host" :data-status="r.status">
         <GnIcon :name="r.a.kind === 'gitlab' ? 'brand-gitlab' : 'brand-github'" class="acc__icon" />

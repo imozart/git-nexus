@@ -2,7 +2,7 @@
 // Diálogo do seletor de branch: "Nova branch" (nome + de onde criar), "Ir para tag ou commit" e "Renomear" (#411). A criação pode nascer da versão MAIS RECENTE
 // do remoto (origin/main): nesse caso o app busca a base antes de criar, para não partir de uma cópia local velha.
 import { computed, ref } from 'vue';
-import { GnButton, GnDialog } from '@git-nexus/ui-kit';
+import { GnAlert, GnButton, GnDialog } from '@git-nexus/ui-kit';
 import type { BranchList } from '@git-nexus/git-core/pure';
 import { t } from '../i18n';
 import ComboBox from './ComboBox.vue';
@@ -94,7 +94,7 @@ const title = computed(() => (props.mode === 'new' ? t('bd.newTitle') : props.mo
           <p class="bd__hint">{{ t('bd.revHint') }}</p>
         </template>
 
-        <p v-if="error" class="bd__err" role="alert">{{ error }}</p>
+        <GnAlert v-if="error" data-testid="bd-error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
         <div class="bd__btns">
           <GnButton type="button" @click="emit('cancel')">{{ t('dlg.cancel') }}</GnButton>
           <GnButton type="submit" variant="primary" :disabled="!canSubmit">
@@ -114,7 +114,6 @@ const title = computed(() => (props.mode === 'new' ? t('bd.newTitle') : props.mo
   &__field { display: grid; gap: 4px; margin-bottom: 12px; > span { font-size: 12px; color: var(--gn-muted); } select, input { width: 100%; } }
   &__chk { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; cursor: pointer; }
   &__hint { margin: 0 0 4px; font-size: 12px; color: var(--gn-muted); }
-  &__err { margin: 8px 0 0; color: var(--gn-danger); word-break: break-word; }
   &__btns { display: flex; justify-content: flex-end; gap: 8px; margin-top: 14px; }
 }
 </style>

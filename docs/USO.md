@@ -78,6 +78,20 @@ Quando a lista está vazia por causa de um filtro ou de uma busca, o botão é *
 
 Tema claro: [a mesma sequência](media/interface/vazios-claro.gif).
 
+### Quando algo dá errado
+
+Se uma lista não carrega, por exemplo porque o Git falhou ou o servidor não respondeu, a área diz o que não deu certo e que o resto do app continua funcionando:
+- **Tentar de novo** carrega de novo;
+- **Ver detalhes** mostra a mensagem como veio, para copiar ou pesquisar.
+
+Se a lista já estava na tela, ela fica, e um aviso acima diz que a atualização falhou.
+
+Quando uma ação falha, como criar uma tag com nome inválido, o aviso aparece perto de onde você pediu e se fecha no **X**.
+
+![O estado de erro do Stash e o aviso de uma ação](media/interface/erros-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/erros-claro.gif).
+
 ### Janela estreita
 
 Com pouco espaço, os botões viram ícones e os painéis do Staging encolhem, para sobrar lugar para o diff. O nome de cada botão aparece na dica. Para ganhar mais espaço, feche o painel de commit com **Ctrl+Shift+B**.

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 // Saúde do repositório (#310): quanto ele ocupa e o botão de otimizar. Abrir o painel só mostra a última medida; medir e otimizar são sempre um clique da pessoa.
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnTooltip } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnTooltip } from '@git-nexus/ui-kit';
+import LoadError from '../LoadError.vue';
 import { HUGE_BYTES, MANY_OBJECTS, filterRepoCommand, formatBytes, isLfsCandidate, type BigFile, type HealthInfo, type HealthOption, type HealthTip, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { dateLocale, t, type MessageKey } from '../../i18n';
@@ -17,6 +18,7 @@ const doing = ref<'' | Doing>('');
 const DOING: Record<Doing, MessageKey> = { analyze: 'health.analyzing', optimize: 'health.optimizing', big: 'health.big.searching', option: 'health.tips.changing' };
 const stopping = ref(false);
 const error = ref('');
+const loadError = ref('');
 const done = ref('');
 const asking = ref(false);
 const askingBig = ref(false);
@@ -46,11 +48,11 @@ const advice = computed(() => {
 async function load(): Promise<void> {
   info.value = null;
   loaded.value = false;
-  error.value = done.value = '';
+  error.value = loadError.value = done.value = '';
   try {
     info.value = await api.getHealth(props.repo.path);
   } catch (e) {
-    error.value = errMsg(e);
+    loadError.value = errMsg(e);
   }
   loaded.value = true;
 }
@@ -181,9 +183,10 @@ onBeforeUnmount(() => clearInterval(timer));
 
     <p v-if="doing" class="hp__muted" role="status" data-testid="health-doing">{{ t(DOING[doing]) }}</p>
     <p v-if="doing" class="hp__muted" aria-hidden="true">{{ t('health.elapsed', { n: seconds }) }}</p>
-    <p v-if="error" class="hp__err" role="alert" data-testid="health-error">{{ error }}</p>
+    <GnAlert v-if="error" data-testid="health-error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
+    <LoadError v-if="loadError" :heading="t('health.loadError')" :error="loadError" :busy="!loaded" @retry="load" />
     <p v-if="done" class="hp__ok" role="status" data-testid="health-done">{{ done }}</p>
-    <p v-if="loaded && !info && !doing" class="hp__muted" data-testid="health-none">{{ t('health.none') }}</p>
+    <p v-if="loaded && !info && !doing && !loadError" class="hp__muted" data-testid="health-none">{{ t('health.none') }}</p>
 
     <template v-if="info">
       <p class="hp__muted" data-testid="health-when">{{ t('health.when', { when }) }}</p>

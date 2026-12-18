@@ -2,7 +2,8 @@
 // Ferramentas > Resoluções gravadas (issue #305): o que o `rerere` guardou neste repositório, com a prévia de cada resolução, e as ações de esquecer
 // (uma ou todas), reaplicar agora e podar as antigas. Esquecer todas e podar pedem confirmação com a contagem.
 import { computed, onMounted, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnEmptyState, GnTooltip } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnEmptyState, GnTooltip } from '@git-nexus/ui-kit';
+import LoadError from '../LoadError.vue';
 import { formatBytes, type RepositoryMeta, type RerereEntry, type RerereOverview } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { dateLocale, locale, t } from '../../i18n';
@@ -16,6 +17,7 @@ const ov = ref<RerereOverview | null>(null);
 const loading = ref(false);
 const busy = ref(false);
 const error = ref('');
+const loadError = ref('');
 const done = ref('');
 const open = ref(new Set<string>());
 const asking = ref<'all' | 'prune' | null>(null);
@@ -29,12 +31,12 @@ let seq = 0;
 async function load(): Promise<void> {
   const mine = ++seq;
   loading.value = true;
-  error.value = '';
+  error.value = loadError.value = '';
   try {
     const r = await api.getRerereOverview(props.repo.path);
     if (mine === seq) ov.value = r;
   } catch (e) {
-    if (mine === seq) error.value = errMsg(e);
+    if (mine === seq) loadError.value = errMsg(e);
   } finally {
     if (mine === seq) loading.value = false;
   }
@@ -109,10 +111,11 @@ watch(() => ws.versions[props.repo.id], load);
       <span v-if="!ov.local" class="rr__muted" data-testid="rr-global">{{ ov.enabled ? t('rr.fromGlobalOn') : t('rr.fromGlobalOff') }}</span>
     </div>
 
-    <p v-if="error" class="rr__err" role="alert">{{ error }}</p>
+    <GnAlert v-if="error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
+    <LoadError v-if="loadError" :heading="t('rr.loadError')" :error="loadError" :busy="loading" :stale="!!ov" @retry="load" />
     <p v-if="done" class="rr__ok" role="status" data-testid="rr-done">{{ done }}</p>
 
-    <GnEmptyState v-if="ov && !entries.length && !loading" icon="git-merge" :heading="t('rr.emptyTitle')" :text="ov.enabled ? t('rr.empty') : t('rr.emptyOff')" data-testid="rr-empty">
+    <GnEmptyState v-if="ov && !entries.length && !loading && !loadError" icon="git-merge" :heading="t('rr.emptyTitle')" :text="ov.enabled ? t('rr.empty') : t('rr.emptyOff')" data-testid="rr-empty">
       <GnButton v-if="!ov.enabled" size="sm" variant="primary" :disabled="busy" data-testid="rr-empty-on" @click="setEnabled(true)">{{ t('rr.turnOn') }}</GnButton>
     </GnEmptyState>
 

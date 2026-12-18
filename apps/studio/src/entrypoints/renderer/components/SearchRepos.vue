@@ -2,7 +2,7 @@
 // Escolher onde pesquisar (fase 8 da #233): os repositórios do CATÁLOGO do app (nunca um caminho digitado), com os atalhos Todos, Abertos nas abas e Só este,
 // os favoritos e os grupos da tela inicial (#307). É só o formulário: quem pesquisa é a janela, e a seleção vive nas preferências dela.
 import { computed, onMounted, ref } from 'vue';
-import { GnBadge, GnButton, GnChip } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnChip } from '@git-nexus/ui-kit';
 import type { RepositoryMeta } from '@git-nexus/git-core/pure';
 import { errMsg } from '../api';
 import { t } from '../i18n';
@@ -81,7 +81,7 @@ async function saveGroup(): Promise<void> {
       </label>
       <GnButton size="sm" :disabled="!trimmed || !modelValue.length || saving" data-testid="sr-group-save" @click="saveGroup">{{ t(existing ? 'sw.mr.groupUpdate' : 'sw.mr.groupSave') }}</GnButton>
     </div>
-    <p v-if="error" class="sr__err" role="alert" data-testid="sr-group-error">{{ error }}</p>
+    <GnAlert v-if="error" data-testid="sr-group-error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
     <ul class="sr__list" data-testid="sr-list">
       <li v-for="r in shown" :key="r.id" class="sr__item" data-testid="sr-item">
         <label>
@@ -107,7 +107,6 @@ async function saveGroup(): Promise<void> {
 .sr__n { margin-left: auto; font-size: 12px; color: var(--gn-muted); }
 .sr__muted { font-size: 12px; color: var(--gn-muted); margin: 0; }
 .sr__groups { display: flex; flex-wrap: wrap; gap: 6px; max-height: 92px; overflow: auto; padding: 2px; }
-.sr__err { margin: 0; font-size: 12px; color: var(--gn-danger); }
 .sr__list { list-style: none; margin: 0; padding: 0; max-height: 168px; overflow: auto; display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 2px 14px; }
 .sr__item label { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 3px 4px; border-radius: var(--gn-radius-sm); cursor: pointer; font-size: 12.5px; &:hover { background: color-mix(in srgb, var(--gn-accent) 10%, transparent); } }
 .sr__path { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--gn-muted); font-family: var(--gn-mono); font-size: 11.5px; }

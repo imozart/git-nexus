@@ -3575,6 +3575,28 @@ const en: Partial<Record<MessageKey, string>> = {
   'home.noRecentTitle': 'Nothing opened yet',
   'mv.backToChanges': 'Back to changes',
   'acc.emptyTitle': 'No connected accounts',
+  // estados de erro (#421, parte 2)
+  'err.stillWorks': 'The rest of the app keeps working.',
+  'err.stillWorksNet': 'The rest of the app keeps working. Check the network and the account in Settings › Accounts.',
+  'err.retry': 'Try again',
+  'err.details': 'Show details',
+  'err.hideDetails': 'Hide details',
+  'err.staleNote': '{what}. What is on screen is from the previous read.',
+  'err.closeNote': 'Dismiss',
+  'ops.loadError': 'Couldn\'t read the operations',
+  'stash.loadError': 'Couldn\'t read the stashes',
+  'tags.loadError': 'Couldn\'t read the tags',
+  'sub.loadError': 'Couldn\'t read the submodules',
+  'wt.loadError': 'Couldn\'t read the worktrees',
+  'rr.loadError': 'Couldn\'t read the recorded resolutions',
+  'lfs.loadError': 'Couldn\'t read the Git LFS state',
+  'ver.loadError': 'Couldn\'t read the version and the changes',
+  'hp.loadError': 'Couldn\'t read the {cr}s',
+  'health.loadError': 'Couldn\'t read the repository health',
+  'gv.loadError': 'Couldn\'t read the history',
+  'mv.loadError': 'Couldn\'t read the conflicts',
+  'acc.loadError': 'Couldn\'t read the connected accounts',
+  'fp.loadError': 'Couldn\'t read the file history',
 };
 
 export default en;
