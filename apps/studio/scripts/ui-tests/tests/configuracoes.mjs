@@ -112,7 +112,7 @@ await closeDialog();
 // ---- Atalhos: remapear, conflito, valer na hora, restaurar -----------------------------------------------------------------------------------------------------
 await openSettings();
 await goSection('shortcuts');
-await type('[data-testid="settings-sc-filter"]', 'Grafo');
+await type('[data-testid="settings-sc-filter"]', 'Abrir Histórico');
 await sleep(300);
 await t.ev(`document.querySelector('[data-command="view.graph"] [data-testid="settings-sc-change"]').click()`);
 await sleep(200);
@@ -125,7 +125,7 @@ await sleep(300);
 t.check('a combinação da paleta é reservada', /paleta de comandos/.test((await text('[data-testid="settings-sc-warn"]')) ?? ''), await text('[data-testid="settings-sc-warn"]'));
 await t.key('9', 3); // Ctrl+Alt+9
 await sleep(300);
-t.check('uma combinação livre é aceita e anunciada', /Atalho de .*Grafo.*Ctrl\+Alt\+9/.test((await text('[data-testid="settings-sc-status"]')) ?? '') && (await t.ev(`JSON.parse(localStorage.getItem('gitnexus.shortcuts') ?? '{}')['view.graph']`)) === 'Mod+Alt+9');
+t.check('uma combinação livre é aceita e anunciada', /Atalho de .*Histórico.*Ctrl\+Alt\+9/.test((await text('[data-testid="settings-sc-status"]')) ?? '') && (await t.ev(`JSON.parse(localStorage.getItem('gitnexus.shortcuts') ?? '{}')['view.graph']`)) === 'Mod+Alt+9');
 await t.shot('config-atalhos');
 await closeDialog();
 await t.key('1', 3); // Ctrl+Alt+1: Staging

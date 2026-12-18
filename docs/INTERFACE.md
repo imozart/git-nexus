@@ -46,9 +46,9 @@ Os ícones vêm de um conjunto só, a [Tabler Icons](https://tabler.io/icons) (M
 - **Barra de status:** `role="contentinfo"`. Texto sempre ao lado do ícone, nunca só a cor. Lê `getRepoSummary` e `getRepoPolicy` da aba ativa, de novo quando a tela do repositório publica uma versão nova (juntando as leituras seguidas) e quando a janela volta ao foco. Na tela inicial, usa os resumos que a lista já tem. O que vem no slot (a codificação do arquivo aberto) fica à direita.
 - **Log do Git pela barra de status:** `ws.toggleLog(repo)` pede, e a `RepoView` daquele repositório alterna o painel (o mesmo de Ctrl+Shift+L).
 - **Barra de título integrada:** o seletor de time e os demais botões da faixa ficam fora da região de arrasto. No macOS (`inset`), o logo sai e o semáforo ocupa o canto.
-- **Espaço:** a barra da esquerda tira 56 px da largura. Para nada encolher a 1280 px, o limite compacto da barra do Grafo baixou para 1180 px, e os painéis do Staging na faixa estreita ficaram em 165 e 225 px (ver "Largura de cada parte" abaixo).
+- **Espaço:** a barra da esquerda tira 56 px da largura. Para nada encolher a 1280 px, o limite compacto da barra do Histórico baixou para 1180 px, e os painéis de Alterações na faixa estreita ficaram em 165 e 225 px (ver "Largura de cada parte" abaixo).
 
-![Tela inicial, Staging e Grafo, antes e depois da #408](media/interface/moldura-escuro.gif)
+![Tela inicial, Alterações e Histórico, antes e depois da #408](media/interface/moldura-escuro.gif)
 
 Tema claro: [antes e depois](media/interface/moldura-claro.gif).
 
@@ -95,6 +95,17 @@ Tema claro: [antes e depois](media/interface/inicio-claro.gif).
 
 Tema claro: [antes e depois](media/interface/historico-claro.gif).
 
+## Os nomes na tela (#423)
+
+- **Um sentido por palavra:** a tabela está em `docs/USO.md` ("Os nomes na tela").
+  - As áreas do repositório são **Alterações** e **Histórico** (as chaves continuam `tab.staging` e `tab.graph`).
+  - **Buscar** é só pesquisa; o fetch é **Fetch** e o pull é **Pull**.
+  - **Recarregar** é reler a tela. **Atualizar** é só instalar uma versão nova.
+  - Os submódulos têm **Alinhar**. "Histórico" é só o dos commits: a janela de pesquisa tem **Pesquisas recentes**, e as operações desfeitas, **Operações recentes**.
+- **O teste `vocabulario.test.ts` segura isso:** uma chave nova que use "Staging", "Grafo" fora da coluna, "busca" num texto de fetch, "Atualizar" fora do app e do Git, ou "Refresh" em inglês, falha.
+- **Nomes antigos:** a paleta acha os comandos por eles (palavras-chave `staging`, `grafo`, `buscar`, `atualizar`).
+- **Rebase interativo:** a dica e o nome acessível de cada ação usam `rb.gitHint` ("Mantém o commit como está (no Git: pick)").
+
 ## Estados vazios (#421, parte 1)
 
 - **Componente:** `GnEmptyState` no ui-kit.
@@ -104,11 +115,11 @@ Tema claro: [antes e depois](media/interface/historico-claro.gif).
 - **Onde entrou:** toda lista que ficava vazia com um texto solto.
   - Tela inicial: Favoritos, Abertos recentemente e a busca sem resultado.
   - Ferramentas: Stash, Tags, Operações, Submódulos, Worktrees, Resoluções gravadas, PRs e CI e Arquivo.
-  - Log do Git, Central de avisos, Caixa de PRs, Pesquisa, Grafo (sem commits e busca sem resultado), Conflitos, Configurações › Contas e o diff lado a lado sem diferença.
+  - Log do Git, Central de avisos, Caixa de PRs, Pesquisa, Histórico (sem commits e busca sem resultado), Conflitos, Configurações › Contas e o diff lado a lado sem diferença.
 - **A ação:**
   - Cada estado diz o que fazer e tem o botão que faz: "Guardar alterações", "Criar tag", "Conectar conta", "Ligar", "Ir para as alterações", "Voltar às alterações" ou "Atualizar".
   - Uma lista vazia por causa de filtro ou busca oferece "Limpar o filtro", "Limpar a busca" ou "Mostrar tudo".
-  - O Log do Git sem comando nenhum, a Pesquisa antes de digitar e a busca do Grafo sem resultado só explicam: não há ação útil ali.
+  - O Log do Git sem comando nenhum, a Pesquisa antes de digitar e a busca do Histórico sem resultado só explicam: não há ação útil ali.
 - **Ficaram como estão:** as linhas "Nenhum." dentro das seções da barra lateral do repositório, os grupos vazios da árvore de alterações e a nota do lado de dentro de um conflito. São subitens de uma lista que tem conteúdo, e um bloco inteiro ali empurraria o resto.
 - **Carregando:** a Caixa de PRs troca "Lendo os pull requests…" pelo `GnSkeleton` no formato das linhas, com o texto só para o leitor de tela (`gn-sr`).
 - **Testes:**
@@ -132,11 +143,11 @@ O `ConfirmDialog` é a única confirmação do app ("confirmar ou cancelar").
   - o padrão é o alerta;
   - quem apaga passa `icon="trash"`, e a lixeira aparece também no botão;
   - forçar o envio, abortar e reescrever ficam com o alerta.
-  - Levam a lixeira: apagar branch, tag, stash, worktree, grupo, índices de busca, resoluções gravadas, e descartar no Staging.
+  - Levam a lixeira: apagar branch, tag, stash, worktree, grupo, índices de busca, resoluções gravadas, e descartar em Alterações.
 - **Sem `danger`** (merge, cherry-pick): sem o quadrado, com o botão azul.
 - **A opção extra:** `option-label` com `v-model:option`, uma caixa de marcar que começa desmarcada a cada vez.
   - **Tags:** a tag local que também está no remoto ganha "Apagar também no remoto". O app apaga primeiro no remoto: se falhar (sem acesso, tag protegida), a local continua e nada fica pela metade.
-  - **Descartar** (Staging) e **cherry-pick ou revert** (Grafo): "Não perguntar de novo". Desliga a mesma opção de **Configurações > Geral > Perguntar antes de**, e um aviso diz onde religar.
+  - **Descartar** (Alterações) e **cherry-pick ou revert** (Histórico): "Não perguntar de novo". Desliga a mesma opção de **Configurações > Geral > Perguntar antes de**, e um aviso diz onde religar.
 - **O foco começa em Cancelar**, então Enter não apaga sem querer. Esc e clique no fundo cancelam.
 - **Ficam com diálogo próprio:**
   - o `GitGate`, que bloqueia o app sem o Git;
@@ -171,9 +182,9 @@ Uma fila só para o app inteiro, sempre no mesmo canto: embaixo à direita, acim
   - `ms: null` deixa o aviso até alguém armar o relógio: o Desfazer do grupo novo só conta depois que o nome é digitado.
 - **A camada:** `ToastHost` fica no `CoreInterface`, com `--gn-z-toast`, acima dos diálogos. O mais novo vem primeiro na página e fica embaixo na tela (`column-reverse`).
 - **O que passou para a fila:**
-  - os avisos da tela do repositório, com o Desfazer do Staging;
+  - os avisos da tela do repositório, com o Desfazer de Alterações;
   - o desfecho da faixa de operação ("Merge concluído");
-  - "Hash copiado", "Mensagem copiada" e o commit marcado para comparar, no Grafo;
+  - "Hash copiado", "Mensagem copiada" e o commit marcado para comparar, no Histórico;
   - o "copiado" do Log do Git e da comparação;
   - "Caminho copiado", agora com o caminho embaixo;
   - o Desfazer dos grupos na tela inicial;
@@ -201,7 +212,7 @@ Dois casos, cada um com um jeito só:
   - O estado vazio não aparece por baixo: uma lista que não foi lida não é uma lista vazia.
   - Se a lista já estava na tela e só a atualização falhou (`stale`), nada some: entra uma nota acima dela, "… O que está na tela é da leitura anterior.", com os mesmos dois botões.
   - Na ferramenta de PRs e em Contas, o ícone é a nuvem e a frase manda conferir a rede e a conta.
-  - Onde entrou: Operações, Stash, Tags, Submódulos, Worktrees, Resoluções gravadas, Git LFS, Versão, PRs e CI, Saúde, Arquivo, Grafo, Conflitos e Configurações › Contas.
+  - Onde entrou: Operações, Stash, Tags, Submódulos, Worktrees, Resoluções gravadas, Git LFS, Versão, PRs e CI, Saúde, Arquivo, Histórico, Conflitos e Configurações › Contas.
 - **Uma ação falhou** (`GnAlert` no ui-kit):
   - É uma nota na linha, perto de onde se pediu, e o conteúdo continua na tela.
   - Tem o ícone do tom, a mensagem e o X "Fechar o aviso".
@@ -414,10 +425,10 @@ Tema claro: [antes e depois](media/interface/alteracoes-claro.gif).
 - **Onde está:** `components/RepoSidebar.vue` (a barra), montada em `CoreInterface.vue` ao lado de `.core__views`, abaixo das abas de visão. As contas ficam em `repo-sidebar-core.ts`, com teste: `sidebarRows` (as linhas de cada seção: a atual primeiro, ↑↓ nas locais, tags das mais novas, worktree pelo nome da pasta), `sidebarSections` (filtro em todas as seções, contagem do total, limite de 30 com "Mostrar mais"), `parseSidebarPrefs` (o que fica no `localStorage`, campo a campo) e `RAIL_BELOW`.
 - **Ações de branch num lugar só:** a barra não repete as regras do seletor. Ela pede pela store (`ws.requestBranch(repo, ação, nome, kind)`, que vira `ws.branchRequest`), e o `BranchPicker` daquele repositório executa com as mesmas confirmações, diálogos, avisos e caminho até os conflitos. Só a confirmação "há alterações, trocar mesmo?" é da barra (ela lê `getRepoSummary` antes). Renomear é novo: `renameBranch` no `git-core` (`git branch -m`, com nome validado e recusa de nome repetido), canal `renameBranch` e o modo `rename` do `BranchDialog`.
 - **Acessibilidade:** `nav` com nome; cada seção é um `section` com o título num `h3` (o botão do título tem `aria-expanded`); a contagem tem `aria-label` ("4 itens"). As linhas são `GnButton` com `aria-current` na atual e foco itinerante (um ponto no Tab, setas, Home, End; Shift+F10 ou a tecla de menu abrem o menu). A borda é um `role="separator"` com `aria-valuenow`, que muda com as setas. Dobrada, cada ícone tem o nome e a contagem no `aria-label`.
-- **Largura:** a barra mede o pai (`.core__body`, cuja largura não depende dela) e, abaixo de `RAIL_BELOW`, fica só com os ícones sem mexer na preferência; abaixo de `HIDE_BELOW` some (`.rsb--gone`). Na visão de conflitos ela não aparece (`v-show` em `CoreInterface.vue`): a de três colunas precisa da largura toda. Com ela, dois limites de `width-core.ts` mudaram: `GRAPH_LIMITS.compact` foi para 1260 (o escopo "· todas as branches" só aparece quando a barra do Grafo cabe numa linha; senão a lista pularia quando o contador muda) e `DETAIL_LIMITS.compact` para 860 (Tags e Operações continuam lado a lado a 1500 px). Por isso a barra do Grafo perdeu o nome do repositório (está no cabeçalho comum) e o "· todas as branches" saiu da faixa compacta (`.gv__scope`): a 1280 px, com a barra aberta, ela continua numa linha.
+- **Largura:** a barra mede o pai (`.core__body`, cuja largura não depende dela) e, abaixo de `RAIL_BELOW`, fica só com os ícones sem mexer na preferência; abaixo de `HIDE_BELOW` some (`.rsb--gone`). Na visão de conflitos ela não aparece (`v-show` em `CoreInterface.vue`): a de três colunas precisa da largura toda. Com ela, dois limites de `width-core.ts` mudaram: `GRAPH_LIMITS.compact` foi para 1260 (o escopo "· todas as branches" só aparece quando a barra do Histórico cabe numa linha; senão a lista pularia quando o contador muda) e `DETAIL_LIMITS.compact` para 860 (Tags e Operações continuam lado a lado a 1500 px). Por isso a barra do Histórico perdeu o nome do repositório (está no cabeçalho comum) e o "· todas as branches" saiu da faixa compacta (`.gv__scope`): a 1280 px, com a barra aberta, ela continua numa linha.
 - **Cabeçalho:** o `RepoView` desenha o cabeçalho e o leva por `Teleport` até `.core__rhead` (em `CoreInterface.vue`), acima das abas, e por isso o `RepoView` agora monta sempre. Pull, Push e Fetch chamam os métodos que o `SyncButton` expõe (`doUpdate('ff')`, `doPush`, `doFetch`); Stash chama `createStash` com os arquivos novos. Copiar o caminho e Abrir a pasta foram para o **⋯ Mais ações**, que fica sempre à mostra; abaixo de 800 px recebe também Pull, Push, Fetch e Stash.
 - **Seletor de branch:** a linha continua sendo o botão `.bp__row` só com o nome (os testes leem `innerText`); a data, o "atual" e as ações (`.bp__acts`: **Trocar** e **⋯**, fora do Tab, porque o teclado já tem Enter e o menu) são irmãos dentro de `.bp__line`. "Nova branch" e "Limpar mergeadas" estão no rodapé fixo (`.bp__foot`).
-- **Testes de interface:** `repo-lateral.mjs` (seções, filtro, trocar com e sem alterações, renomear pelo menu, tag e stash, teclado, largura e dobra lembradas, janela estreita, cabeçalho e Grafo a 1280 px, seletor, tema claro em inglês). `repo-cabecalho.mjs` foi refeito para o cabeçalho novo. `lib.mjs` ganhou `reloadRepo` (Recarregar pelo menu) e `repoPathOf` (o caminho, pela dica do nome), para os testes não dependerem de onde cada controle mora.
+- **Testes de interface:** `repo-lateral.mjs` (seções, filtro, trocar com e sem alterações, renomear pelo menu, tag e stash, teclado, largura e dobra lembradas, janela estreita, cabeçalho e Histórico a 1280 px, seletor, tema claro em inglês). `repo-cabecalho.mjs` foi refeito para o cabeçalho novo. `lib.mjs` ganhou `reloadRepo` (Recarregar pelo menu) e `repoPathOf` (o caminho, pela dica do nome), para os testes não dependerem de onde cada controle mora.
 
 ![Barra lateral e cabeçalho, antes e depois da #411](media/interface/repo-lateral-escuro.gif)
 
@@ -472,7 +483,7 @@ A cor tem significado, não é enfeite. Sólido = a ação que a pessoa veio faz
 | Contexto | Como | Exemplos |
 |---|---|---|
 | Ação principal | `variant="primary"` (azul) | Adicionar repositório…, Conectar, Carregar commits, Criar tag |
-| Navegar, consultar | `tone="accent"` | Grafo / Histórico, Ferramentas, Abrir (linha da lista), Pesquisar |
+| Navegar, consultar | `tone="accent"` | Histórico, Ferramentas, Abrir (linha da lista), Pesquisar |
 | Confirmar, concluir | `tone="success"` (sólido ou contorno) | Commit, Marcar como resolvido, Criar PR, Continuar (rebase) |
 | Atenção, em andamento, reescreve histórico | `tone="warn"` | Conflitos, Executar rebase…, Pular commit, Desfazer |
 | Destrutivo | `tone="danger"` | Excluir, Abortar rebase, Desconectar, Remover |
@@ -480,7 +491,7 @@ A cor tem significado, não é enfeite. Sólido = a ação que a pessoa veio faz
 
 - **Lista com N linhas:** nunca sólido (20 repositórios não podem ter 20 botões azuis chamando atenção). Use contorno, ou `variant="ghost"` com `tone` para o leve colorido (texto na cor do tom, sem fundo nem borda até o hover). O "Remover" de cada linha é `GnIconButton` leve vermelho.
 - **"Atualizar" é neutro** em todas as telas: a mesma ação tem a mesma aparência.
-- **"Buscar" é fetch** (Início); a pesquisa no Grafo se chama **Pesquisar**.
+- **"Buscar" é fetch** (Início); a pesquisa no Histórico se chama **Pesquisar**.
 - **Contraste:** o azul sólido usa `--gn-accent-solid` (texto branco com 4,5:1) e **escurece** no hover. O azul de bordas, links e foco continua `--gn-accent`. O teste do ui-kit confere o contraste de todos os tons.
 
 ## Botões, selos, campos e abas (#406)
@@ -572,7 +583,7 @@ As classes ficam no `tokens.scss`. Todas usam os mesmos keyframes (`gn-move-in` 
 | `gn-list` | avisos (`RepoView.vue`, com `<TransitionGroup>`) e avisos curtos | entra e sai; os outros deslizam até o lugar novo | classe `gn-list`, só na pilha |
 
 - **As visões continuam com `v-show`**: rolagem e estado ficam. O `v-if` da primeira visita fica no `<Transition>`, e o `v-show` fica na `<div>` de dentro. Os dois juntos na mesma `<div>` fariam a animação rodar duas vezes.
-- **Sem `mode="out-in"`**: o Grafo não espera a outra visão sair.
+- **Sem `mode="out-in"`**: o Histórico não espera a outra visão sair.
 - **A altura da faixa não anima**: mudar a altura obriga o navegador a recalcular a tela a cada quadro. O conteúdo abaixo muda de lugar de uma vez.
 - **Avisos** (`toasts-core.ts`, a fila única da #421): até 3 na pilha, o mais novo embaixo. No mesmo grupo (um repositório), só o mais novo tem "Desfazer", porque desfazer uma ação antiga apagaria o que veio depois.
 - **Testes:** o `run.mjs` abre o navegador com movimento reduzido, então os outros testes não pegam uma animação no meio. O `transicoes.mjs` liga o movimento para testá-lo.
@@ -580,10 +591,10 @@ As classes ficam no `tokens.scss`. Todas usam os mesmos keyframes (`gn-move-in` 
 
 | Troca | Antes | Com as transições |
 |---|---|---|
-| abrir o Grafo | 33 e 50 ms | 33 e 50 ms |
-| voltar ao Staging | 17 e 17 ms | 33 e 50 ms |
+| abrir o Histórico | 33 e 50 ms | 33 e 50 ms |
+| voltar a Alterações | 17 e 17 ms | 33 e 50 ms |
 
-A volta ao Staging ficou mais pesada porque, por 140 ms, o navegador desenha as duas visões.
+A volta a Alterações ficou mais pesada porque, por 140 ms, o navegador desenha as duas visões.
 
 ## Padrão do índice e executável do Git
 
@@ -601,7 +612,7 @@ A volta ao Staging ficou mais pesada porque, por 140 ms, o navegador desenha as 
 
 ## Densidade e confirmações
 
-- **Densidade:** o `data-density` do `<html>` muda o `--gn-density`. Numa linha nova, use `--gn-gap-row` (menus e listas) ou `--gn-gap-file` (arquivos) no espaço de cima e de baixo. A tela inicial e o Grafo têm a própria densidade.
+- **Densidade:** o `data-density` do `<html>` muda o `--gn-density`. Numa linha nova, use `--gn-gap-row` (menus e listas) ou `--gn-gap-file` (arquivos) no espaço de cima e de baixo. A tela inicial e o Histórico têm a própria densidade.
 - **Confirmações:** só entra em `OPTIONAL_CONFIRMS` (`prefs-core.ts`) uma ação que tem volta. Apagar, forçar envio, abortar e reescrever a história perguntam sempre.
 - **Zoom:** quem manda é o processo principal. O `zoom.ts` guarda uma cópia, para mostrar e exportar.
 - **Canal beta:** o processo principal guarda o canal da última verificação, para baixar a mesma versão que ofereceu.
@@ -630,9 +641,9 @@ Uma parte da tela se ajusta pelo espaço que **ela** tem. A janela pode ser larg
 | Parte | Compacta abaixo de | Estreita abaixo de | O que muda |
 |---|---|---|---|
 | Cabeçalho do repositório | 1100 px | 800 px | só ícones; depois, o menu "mais" |
-| Painéis do Staging | 1200 px | 860 px | encolhem antes de esmagar o diff |
+| Painéis de Alterações | 1200 px | 860 px | encolhem antes de esmagar o diff |
 | Barra do diff | 760 px | 520 px | some o texto da opção; depois, os contadores |
-| Barra do Grafo | 1180 px | 900 px | ícones e nome cortado; depois, menos espaço |
+| Barra do Histórico | 1180 px | 900 px | ícones e nome cortado; depois, menos espaço |
 
 ## Listas que carregam (GnSkeleton)
 
@@ -649,10 +660,10 @@ Quanto espaço cada lista reserva:
 | Lista | De onde vem a quantidade |
 |---|---|
 | Tela inicial | quantos repositórios havia da última vez (`gitnexus.homeCount`) |
-| Arquivos do Staging | o estado que a tela inicial já leu; sem ele, uma linha por grupo |
-| Grafo e pesquisa | quantas linhas cabem na área à vista (`rowsThatFit`) |
+| Arquivos de Alterações | o estado que a tela inicial já leu; sem ele, uma linha por grupo |
+| Histórico e pesquisa | quantas linhas cabem na área à vista (`rowsThatFit`) |
 
-- **Limite:** se os números do Staging mudarem entre uma leitura e outra, a lista se ajusta e pode mudar de lugar.
+- **Limite:** se os números de Alterações mudarem entre uma leitura e outra, a lista se ajusta e pode mudar de lugar.
 - **Leitor de tela:** o desenho é `aria-hidden`. Quem o usa põe `aria-busy` na lista e um texto com a classe `gn-sr`.
 - **Movimento:** um reflexo só, feito com `transform` e `--gn-motion-loop`. Com movimento reduzido ele some e as barras ficam esmaecidas.
 - **Carga rápida:** as barras só aparecem depois de 120 ms, para não piscar.
@@ -754,9 +765,9 @@ Peças do renderer (não do kit: falam com a store e o `api`) que montam o `GnSe
 | `SearchWindow.vue` | Janela **Pesquisar no repositório** (`Ctrl+F`, `Ctrl+Shift+F`; `Ctrl+Shift+H` com "Substituir por") | um `GnDialog` com o campo, filtros, a lista de resultados e o arquivo editável embaixo; guarda as preferências em `gitnexus.searchWindow` |
 | `SearchFilters.vue` | Painel de filtros da janela (onde, pasta, novos, ignorados, contexto, agrupar) | só o formulário: quem refaz a busca é a janela |
 | `SearchRepos.vue` | Painel **Repositórios** da janela: onde pesquisar (os do catálogo do app), atalhos Todos / Abertos nas abas / Só este, os favoritos e os grupos da tela inicial | `v-model` dos ids; os grupos vêm da store `repositories`; `aria-pressed` no atalho que bate com a seleção; contador `role="status"` ("3 de 7 escolhidos") |
-| `HistorySearch.vue` | Barra compacta **Buscar na história** do Grafo (#292, uma linha; na #413 ela abre a barra única do histórico e recebe o resto pelo slot `after`): o `GnSearchField` (Aa, ab, .*) e **Buscar** (só quando há o que buscar); os três modos (quando entrou ou saiu, linhas alteradas, mensagem), escopo, autor, período, arquivo ou máscara e seguir renomeações ficam no popover **Opções da busca** (botão de ícone com a contagem; chips removíveis); **Ctrl+F** e **/** focam o campo no Grafo; resumo dispensável; última busca lembrada por repositório; o chip do trecho (`-L`) | só o formulário (`v-model:hits`, `v-model:active`, `v-model:running`); região `role="search"`; contador `role="status"` educado; erro `role="alert"`; o resumo "primeira vez que entrou / última que saiu" são botões; **o selo (entrou +2, saiu −3, mudou −1 +2) é sempre texto**, a cor só reforça |
+| `HistorySearch.vue` | Barra compacta **Buscar na história** do Histórico (#292, uma linha; na #413 ela abre a barra única do histórico e recebe o resto pelo slot `after`): o `GnSearchField` (Aa, ab, .*) e **Buscar** (só quando há o que buscar); os três modos (quando entrou ou saiu, linhas alteradas, mensagem), escopo, autor, período, arquivo ou máscara e seguir renomeações ficam no popover **Opções da busca** (botão de ícone com a contagem; chips removíveis); **Ctrl+F** e **/** focam o campo no Histórico; resumo dispensável; última busca lembrada por repositório; o chip do trecho (`-L`) | só o formulário (`v-model:hits`, `v-model:active`, `v-model:running`); região `role="search"`; contador `role="status"` educado; erro `role="alert"`; o resumo "primeira vez que entrou / última que saiu" são botões; **o selo (entrou +2, saiu −3, mudou −1 +2) é sempre texto**, a cor só reforça |
 | `SearchIndexBar.vue` | A linha do **índice de busca** da janela de pesquisa (situação, andamento, proposta "Acelerar as buscas neste repositório?", selo "Busca acelerada") e o diálogo (modo Automático, Sempre ou Nunca, limite de disco, criar, pausar, continuar, reconstruir, apagar) | `role="group"` nomeado; só a **mudança de situação** vai a um `role="status"` (o andamento muda a todo instante e não é anunciado); barra de progresso `role="progressbar"` com `aria-valuenow`; o selo é texto ("Busca acelerada · 2 arquivos conferidos"), não só cor; diálogo modal com o foco em "Fechar" e `Esc` fecha só ele |
-| `RepoViewSwitch.vue` | O **seletor de visão** de um repositório (uma aba por repositório): Staging, Grafo / Histórico, Ferramentas e Conflitos | `role="tablist"` nomeado, `role="tab"` com `aria-selected`/`aria-controls`, setas, Home e End; só a visão ativa entra na ordem do Tab; a contagem de conflitos é texto ("Conflitos (2)"); cada visão é um `role="tabpanel"` (`aria-labelledby`) montado na primeira visita e mantido com `v-show` |
+| `RepoViewSwitch.vue` | O **seletor de visão** de um repositório (uma aba por repositório): Alterações, Histórico, Ferramentas e Conflitos | `role="tablist"` nomeado, `role="tab"` com `aria-selected`/`aria-controls`, setas, Home e End; só a visão ativa entra na ordem do Tab; a contagem de conflitos é texto ("Conflitos (2)"); cada visão é um `role="tabpanel"` (`aria-labelledby`) montado na primeira visita e mantido com `v-show` |
 
 Regras de acessibilidade que valem para essa tela (e para qualquer lista de resultados parecida), todas cobertas por `search-teclado.mjs` e pelo teste de convenções:
 
@@ -866,19 +877,19 @@ A lista de repositórios (`views/ConnectionInterface.vue`) tem **um só HTML** p
 - **Novidades** (`changelog-new-core.ts`): `gitnexus.changelogSeen` guarda a última versão cujas notas foram vistas; `newVersions` compara versões (pré-lançamento antes da estável).
 - Testes: `primeiro-uso-core.test.ts` (unidade), `primeiro-uso.mjs`, `atalhos-folha.mjs`, `dicas-contextuais.mjs`.
 
-## Grafo: a lista de commits
+## Histórico: a lista de commits
 
 - **Contas puras** em `graph-core.ts` (com `graph-core.test.ts`): colunas gravadas (`parseColumnPrefs`), `fitColumns` (quais colunas cabem), `laneMetrics`, `parseRefs`/`abbreviateChips` (a classe do chip depende da lista de remotos: `feat/x` é local e `origin/x` é remota), `avatarOf`, `commitState`, `visibleRange` e `scrollToRow` (lista virtual). `LANE_COLORS` tem uma paleta por tema, com o contraste medido no teste contra os fundos de `tokens.scss`.
 - **Dados** (git-core): `getHistory(repo, limit, skip)` devolve uma página `--topo-order` com `authorEmail` e, se há remotos, `local` (o commit que nenhum remoto alcança). `createGraphBuilder()` calcula as lanes **aos poucos** (`append` por página) e dá o mesmo desenho que `buildGraph` de uma vez; um teste monta 100 mil commits em páginas de 2000 e confere que cada página é rápida.
 - **A lista** (`views/GraphView.vue`) é um `listbox` com `aria-activedescendant`, uma grade CSS compartilhada pelo cabeçalho e pelas linhas, e janela virtual (`transform: translateY`). A rolagem atualiza a janela **no próprio evento** (sem `requestAnimationFrame`, que o navegador pausa com a página em segundo plano). Nos testes de interface, a lista é virtual: só as linhas da janela existem no DOM (`search-historia.mjs` percorre a rolagem para juntar todas).
-- **Filtros do Grafo** (#294): o núcleo `git-core/history-filter.ts` (`HistoryFilter`, `buildLogArgs`) traduz os filtros para o `git log` (`--author` com `--regexp-ignore-case`, `--since`/`--until` grudados na opção, `--no-merges`, `--branches`/`--remotes`/`--tags`, `--not --remotes`, `--parents`, `--topo-order`/`--date-order`, `--simplify-by-decoration`, caminho depois do `--` como `:(literal)`), com `isSafeRevision`/`cleanFolder` da pesquisa; valor inválido volta como erro antes de chegar ao Git. `getHistory(repo, limit, skip, filter)` (sem filtro, todas as referências, como antes), `getHistoryCount` (o "N de M") e `getAuthors` (autocompletar) são métodos de segundo plano do worker. `graph-filter-core.ts` guarda o estado (por repositório, lido com tolerância), os chips, o período e os favoritos; `GraphFilters.vue` é o botão com selo, os chips (`role="list"`) e o painel não modal (`role="dialog"`, Esc fecha e devolve o foco, Tab preso). Testes: `grafo-filtros.test.ts` (Git de verdade, oráculos independentes), `graph-filter-core.test.ts` e `grafo-filtros.mjs`. **Não medido nesta entrega:** a primeira página com "Branch atual" em 100 mil commits (meta de 500 ms da #294).
+- **Filtros do Histórico** (#294): o núcleo `git-core/history-filter.ts` (`HistoryFilter`, `buildLogArgs`) traduz os filtros para o `git log` (`--author` com `--regexp-ignore-case`, `--since`/`--until` grudados na opção, `--no-merges`, `--branches`/`--remotes`/`--tags`, `--not --remotes`, `--parents`, `--topo-order`/`--date-order`, `--simplify-by-decoration`, caminho depois do `--` como `:(literal)`), com `isSafeRevision`/`cleanFolder` da pesquisa; valor inválido volta como erro antes de chegar ao Git. `getHistory(repo, limit, skip, filter)` (sem filtro, todas as referências, como antes), `getHistoryCount` (o "N de M") e `getAuthors` (autocompletar) são métodos de segundo plano do worker. `graph-filter-core.ts` guarda o estado (por repositório, lido com tolerância), os chips, o período e os favoritos; `GraphFilters.vue` é o botão com selo, os chips (`role="list"`) e o painel não modal (`role="dialog"`, Esc fecha e devolve o foco, Tab preso). Testes: `grafo-filtros.test.ts` (Git de verdade, oráculos independentes), `graph-filter-core.test.ts` e `grafo-filtros.mjs`. **Não medido nesta entrega:** a primeira página com "Branch atual" em 100 mil commits (meta de 500 ms da #294).
 - **Detalhe fixo e comparação** (#293, #295): `commit-detail-core.ts` (divisão lista|detalhe e sua memória, filtro e agrupamento por pasta, barra de +/−, `Lru` dos últimos 20 commits, `Visited` do Alt+←, trechos do diff) com `commit-detail-core.test.ts`; `CommitDetailPane.vue` (cabeçalho, pais, assinatura, "onde está", arquivos, diff; `aria-live="polite"` anuncia a troca de commit; só o último pedido chega ao Git, com pausa de 120 ms), `CommitFiles.vue` (`listbox`: ↑ ↓ trocam o arquivo; estado e contagem em TEXTO, a barra é `aria-hidden`), `DiffPre.vue` (região com `]` `[` `n` `p`; corte em 300 mil caracteres) e `ComparePanel.vue` (abas, erro em `role="alert"`). No git-core: `getCommitDetail` (renomeação com `oldPath`, `added`/`removed`/`binary` por arquivo, assinatura `%G?`), `getCommitRefs`, `compareRevisions` e `getCompareFileDiff` (`compare.ts`; revisão por `isSafeRevision` e `rev-parse --verify`, hashes na hora do diff; limites de 1000 commits e 5000 arquivos com aviso). Testes: `comparar-revisoes.test.ts` (Git de verdade: `git log a..b`, `git diff a...b` e `a b`, `--numstat`, renomeação, binário, merge, arquivo de 20 mil linhas) e `detalhe-comparar.mjs`. **Não incluído:** prévia de merge (depende da #298).
-- **Ações da comparação** (#344): `cherryPickCommits` (git-core, `commit-ops.ts`) aplica vários commits com **um** `git cherry-pick --empty=drop a b c` (o sequenciador do Git: continuar aplica o resto, abortar desfaz tudo), recusa merge, repetidos e operação em andamento, e diz em qual commit (i/n) parou; testes em `commit-ops.test.ts` (Git de verdade: ordem, commit já aplicado, conflito no meio e continuar, abortar). Na tela, `changeRequestRefs` e `pickOrder` (`commit-detail-core.ts`) decidem quando a comparação vira PR/MR (alvo = branch local, base = branch local ou remota) e a ordem do cherry-pick; `ChangeRequestDialog.vue` reaproveita `suggestChangeRequest` (agora com a branch de origem opcional) e `createChangeRequest`. As entradas usam `ws.openCompare(repo, base, alvo)` (`stores/workspace.ts`), que o Grafo consome. Teste de interface: `comparar-acoes.mjs`.
-- **Diff lado a lado, palavra por palavra e todos os arquivos** (#344): `diff-display-core.ts` (puro, com `diff-display-core.test.ts`) lê o diff unificado (`parseUnified`, com o número das linhas), realinha em duas colunas (`splitRows`: contexto dos dois lados, removidas × adicionadas par a par), marca o que mudou dentro de cada par (`wordMarks`, sobre o `wordDiff` do git-core, desligado acima de 2000 pares) e corta cada linha nas marcas da busca e da palavra (`segsOf`); a fila `makeQueue` limita a três os diffs pedidos ao mesmo tempo. O lado a lado **não pede ao Git as duas versões do arquivo**: sai do mesmo texto do `git show`. A preferência fica em `diff-view-prefs.ts` (`gitnexus.diffMode`, a mesma do Staging, e `gitnexus.diffWords`, ambas em `PREF_KEYS`). `DiffPre.vue` desenha os dois modos (abaixo de 640 px de largura o lado a lado vira unificado, com aviso em `role="status"`), `DiffModeTools.vue` é o par de controles e `CommitDiffList.vue` é a lista de todos os arquivos (cabeçalho com `aria-expanded`, 10 abertos de início, "Expandir todos" até 100). Teste de interface: a parte 4b de `detalhe-comparar.mjs`.
+- **Ações da comparação** (#344): `cherryPickCommits` (git-core, `commit-ops.ts`) aplica vários commits com **um** `git cherry-pick --empty=drop a b c` (o sequenciador do Git: continuar aplica o resto, abortar desfaz tudo), recusa merge, repetidos e operação em andamento, e diz em qual commit (i/n) parou; testes em `commit-ops.test.ts` (Git de verdade: ordem, commit já aplicado, conflito no meio e continuar, abortar). Na tela, `changeRequestRefs` e `pickOrder` (`commit-detail-core.ts`) decidem quando a comparação vira PR/MR (alvo = branch local, base = branch local ou remota) e a ordem do cherry-pick; `ChangeRequestDialog.vue` reaproveita `suggestChangeRequest` (agora com a branch de origem opcional) e `createChangeRequest`. As entradas usam `ws.openCompare(repo, base, alvo)` (`stores/workspace.ts`), que o Histórico consome. Teste de interface: `comparar-acoes.mjs`.
+- **Diff lado a lado, palavra por palavra e todos os arquivos** (#344): `diff-display-core.ts` (puro, com `diff-display-core.test.ts`) lê o diff unificado (`parseUnified`, com o número das linhas), realinha em duas colunas (`splitRows`: contexto dos dois lados, removidas × adicionadas par a par), marca o que mudou dentro de cada par (`wordMarks`, sobre o `wordDiff` do git-core, desligado acima de 2000 pares) e corta cada linha nas marcas da busca e da palavra (`segsOf`); a fila `makeQueue` limita a três os diffs pedidos ao mesmo tempo. O lado a lado **não pede ao Git as duas versões do arquivo**: sai do mesmo texto do `git show`. A preferência fica em `diff-view-prefs.ts` (`gitnexus.diffMode`, a mesma de Alterações, e `gitnexus.diffWords`, ambas em `PREF_KEYS`). `DiffPre.vue` desenha os dois modos (abaixo de 640 px de largura o lado a lado vira unificado, com aviso em `role="status"`), `DiffModeTools.vue` é o par de controles e `CommitDiffList.vue` é a lista de todos os arquivos (cabeçalho com `aria-expanded`, 10 abertos de início, "Expandir todos" até 100). Teste de interface: a parte 4b de `detalhe-comparar.mjs`.
 - Teste de interface: `grafo-lista.mjs`.
 - **100 mil commits** (#290): `grafo-100-mil.mjs` gera o repositório com `git fast-import` (sem commit-graph, como um clone novo; `GN_GRAPH_COMMITS` muda o tamanho) e mede o primeiro commit (sem e com o commit-graph), a carga de tudo e a rolagem. As medidas saem em `grafo-100-mil-metrics.json` e os números estão em `docs/USO.md`. Duas descobertas:
-  - **commit-graph:** sem ele, `git log --topo-order` percorre todos os commits antes do primeiro (~700 ms em 100 mil; com ele, ~115 ms). `ensureCommitGraph` (git-core, `commit-graph.ts`, com `commit-graph.test.ts`) o escreve uma vez por sessão, quando o Grafo vê `wantsCommitGraph(total)` (5 mil commits ou mais, `commit-graph-rule.ts`). Respeita `core.commitGraph`/`gc.writeCommitGraph` desligados e clone raso, e vale numa worktree vinculada (escreve onde ficam os objetos).
-  - **Formatadores do `Intl`:** a rolagem ficava em ~20 quadros por segundo porque cada linha criava formatadores novos a cada quadro: `toLocaleString` com opções na data e `new Intl.PluralRules` em toda tradução com plural ("há 3 h"). O Grafo guarda os dois `Intl.DateTimeFormat` por idioma, e `translate` (`i18n/core.ts`) guarda as regras de plural, o que vale para o app todo. Com isso, 59 quadros por segundo. Um `v-memo` nas linhas foi medido e não mudou nada, por isso não entrou.
+  - **commit-graph:** sem ele, `git log --topo-order` percorre todos os commits antes do primeiro (~700 ms em 100 mil; com ele, ~115 ms). `ensureCommitGraph` (git-core, `commit-graph.ts`, com `commit-graph.test.ts`) o escreve uma vez por sessão, quando o Histórico vê `wantsCommitGraph(total)` (5 mil commits ou mais, `commit-graph-rule.ts`). Respeita `core.commitGraph`/`gc.writeCommitGraph` desligados e clone raso, e vale numa worktree vinculada (escreve onde ficam os objetos).
+  - **Formatadores do `Intl`:** a rolagem ficava em ~20 quadros por segundo porque cada linha criava formatadores novos a cada quadro: `toLocaleString` com opções na data e `new Intl.PluralRules` em toda tradução com plural ("há 3 h"). O Histórico guarda os dois `Intl.DateTimeFormat` por idioma, e `translate` (`i18n/core.ts`) guarda as regras de plural, o que vale para o app todo. Com isso, 59 quadros por segundo. Um `v-memo` nas linhas foi medido e não mudou nada, por isso não entrou.
 
 ## Como criar um componente do kit
 

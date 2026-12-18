@@ -156,9 +156,9 @@ t.check('Ir para deixa o HEAD desanexado no commit da tag', git(repo, 'rev-parse
 git(repo, 'checkout', '-q', 'main');
 
 // --- Criar tag aqui (grafo) ------------------------------------------------------------------------------------------------------------
-await t.ev(`[...document.querySelectorAll('.gn-tab')].find((e) => /Staging/.test(e.textContent))?.click()`);
+await t.ev(`[...document.querySelectorAll('.gn-tab')].find((e) => /Alterações/.test(e.textContent))?.click()`);
 await sleep(500);
-await t.ev(`[...document.querySelectorAll('[data-testid="repo-view-tab"]')].find((b) => /Grafo/.test(b.textContent))?.click()`);
+await t.ev(`[...document.querySelectorAll('[data-testid="repo-view-tab"]')].find((b) => /Histórico/.test(b.textContent))?.click()`);
 await t.until(`document.querySelector('.row')`, 15000);
 await t.ev(`[...document.querySelectorAll('.row')].find((r) => r.textContent.includes('feat: segundo commit')).click()`);
 await t.until(`document.querySelector('[data-testid="tag-here"]')`, 8000);

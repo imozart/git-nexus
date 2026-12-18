@@ -173,7 +173,7 @@ Os números exatos estão no `package.json` de cada pacote e no `pnpm-lock.yaml`
 
 ## Estado e pendências
 
-Monorepo, núcleo Git, build, gerenciador de repositórios, abas (Staging, Grafo, Conflitos), empacotamento 64 bits e **releases multiplataforma pelo GitHub Actions** estão feitos e em uso (a lista de versões está no [CHANGELOG](../CHANGELOG.md)).
+Monorepo, núcleo Git, build, gerenciador de repositórios, abas (Alterações, Histórico, Conflitos), empacotamento 64 bits e **releases multiplataforma pelo GitHub Actions** estão feitos e em uso (a lista de versões está no [CHANGELOG](../CHANGELOG.md)).
 
 Pendências conhecidas:
 

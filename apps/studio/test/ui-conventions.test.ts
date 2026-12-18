@@ -158,10 +158,10 @@ describe('campo de busca vem do ui-kit', () => {
 });
 
 describe('cores dos botões (docs/INTERFACE.md)', () => {
-  it('"Atualizar" é neutro em todas as telas (mesma ação, mesma aparência)', () => {
+  it('"Recarregar" é neutro em todas as telas (mesma ação, mesma aparência)', () => {
     for (const f of files) {
       for (const m of template(f.text).matchAll(/<GnButton([^>]*)>\s*\{\{\s*t\('rv\.refresh'\)\s*\}\}/g)) {
-        expect(m[1], `${f.rel}: «Atualizar» com tom/variante`).not.toMatch(/tone="|variant="primary"/);
+        expect(m[1], `${f.rel}: «Recarregar» com tom/variante`).not.toMatch(/tone="|variant="primary"/);
       }
     }
   });

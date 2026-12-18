@@ -68,7 +68,7 @@ t.check('a página tem o título "Configurações" (h1) e a seção ativa nomeia
 t.check('o foco foi para a seção ativa (Geral)', (await dlg(`d.contains(document.activeElement)`)) && (await tabState()).focused === 'Geral', await tabState());
 t.check('é uma página, não uma janela: nada fica inerte e a engrenagem vira a área atual', (await t.ev(`!document.getElementById('app').hasAttribute('inert') && !document.querySelector('[role="dialog"][aria-modal="true"]')`)) && (await t.ev(`document.querySelector('[data-testid="settings-open"]').getAttribute('aria-current')`)) === 'page' && (await t.count('[data-testid="app-nav"] [aria-current="page"]')) === 1);
 t.check('há onze seções no menu lateral (Geral, Aparência, Git, Contas e integrações, Rede da empresa, Conflitos, Busca, Ferramentas externas, Avisos de PR e CI, Atalhos, Avançado) e a Geral abre selecionada', (await t.ev(`[...document.querySelectorAll('.sd [role="tab"]')].map((x) => x.textContent.trim()).join('|')`)) === 'Geral|Aparência|Git|Contas e integrações|Rede da empresa|Conflitos|Busca|Ferramentas externas|Avisos de PR e CI|Atalhos|Avançado' && (await tabState()).selected === 'Geral');
-t.check('aba Geral: idioma (ComboBox, não o select nativo), atualização e busca automáticas; nada de fonte aqui', await dlg(`['Idioma', 'Verificar atualizações automaticamente', 'Buscar automaticamente'].every((x) => d.textContent.includes(x)) && !!d.querySelector('.cbx') && !d.querySelector('select') && !d.textContent.includes('Fonte da interface')`));
+t.check('aba Geral: idioma (ComboBox, não o select nativo), atualização e busca automáticas; nada de fonte aqui', await dlg(`['Idioma', 'Verificar atualizações automaticamente', 'Fetch automático'].every((x) => d.textContent.includes(x)) && !!d.querySelector('.cbx') && !d.querySelector('select') && !d.textContent.includes('Fonte da interface')`));
 await t.key('ArrowDown');
 t.check('seta para baixo troca para a seção Aparência e leva o foco', JSON.stringify(await tabState()) === JSON.stringify({ selected: 'Aparência', focused: 'Aparência' }), await tabState());
 await t.key('ArrowUp');
@@ -197,7 +197,7 @@ await openGear();
 t.check('o comando da paleta (ligar) marca a caixa da página de novo', await t.ev(`${chk('settings-auto-update')}.checked`) && (await ls('gitnexus.updateCheck')) === '1');
 
 // busca automática: dialogo -> caixa do seletor de branch e de volta
-t.check('"Buscar automaticamente" reflete o estado atual (desligada neste teste)', !(await t.ev(`${chk('settings-auto-fetch')}.checked`)));
+t.check('"Fetch automático" reflete o estado atual (desligada neste teste)', !(await t.ev(`${chk('settings-auto-fetch')}.checked`)));
 await t.ev(`${chk('settings-auto-fetch')}.click()`);
 await sleep(300);
 t.check('marcar guarda gitnexus.autoFetch=1', (await ls('gitnexus.autoFetch')) === '1');
@@ -207,7 +207,7 @@ await t.ev(`[...document.querySelectorAll('li.repo')].find((x) => x.querySelecto
 await t.until(`document.querySelector('.bp__btn')`, 20000);
 await t.ev(`document.querySelector('.bp__btn').click()`);
 await t.until(`document.querySelector('[data-testid="auto-fetch"]')`, 5000);
-t.check('a caixa "Buscar automaticamente" do seletor de branch ficou marcada', await t.ev(`document.querySelector('[data-testid="auto-fetch"]').checked`));
+t.check('a caixa "Fetch automático" do seletor de branch ficou marcada', await t.ev(`document.querySelector('[data-testid="auto-fetch"]').checked`));
 await t.ev(`document.querySelector('[data-testid="auto-fetch"]').click()`);
 await sleep(300);
 await escape();

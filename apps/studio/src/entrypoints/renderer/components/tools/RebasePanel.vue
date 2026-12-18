@@ -43,9 +43,10 @@ const ACTIONS: Array<{ id: RebaseAction; label: MessageKey; hint: MessageKey }> 
 ];
 /** A cor de cada ação, a mesma na legenda e no seletor da linha. */
 const TONE: Record<RebaseAction, 'accent' | 'success' | 'warn' | 'neutral' | 'danger'> = { pick: 'accent', reword: 'success', squash: 'warn', fixup: 'warn', drop: 'danger' };
-const actionHint = (id: RebaseAction): string => t(ACTIONS.find((a) => a.id === id)!.hint);
+/** A dica diz também o nome da ação no Git (pick, reword, squash, fixup, drop), para quem conhece o `git rebase -i`. */
+const actionHint = (id: RebaseAction): string => t('rb.gitHint', { hint: t(ACTIONS.find((a) => a.id === id)!.hint), cmd: id });
 /** Opções do combobox de ação: rótulo + a dica de cada ação ao lado. */
-const actionOptions = computed(() => ACTIONS.map((a) => ({ value: a.id, label: t(a.label), hint: t(a.hint) })));
+const actionOptions = computed(() => ACTIONS.map((a) => ({ value: a.id, label: t(a.label), hint: actionHint(a.id) })));
 
 async function loadState(): Promise<void> {
   try {

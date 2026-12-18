@@ -223,12 +223,12 @@ function globalCommands(): Command[] {
     { id: 'repo.add', title: t('cmd.addRepo'), group: reposGroup, keywords: 'novo pasta new folder add', run: () => repos.addRepository() },
     { id: 'repo.scan', title: t('cmd.scan'), group: reposGroup, keywords: 'scanner catalogar scan catalog', run: () => repos.scanRoots() },
     { id: 'repo.cleanupGroup', title: t('cmd.cleanupGroup'), group: reposGroup, keywords: 'limpar apagar branches mergeadas vários grupo lote clean merged branches group', run: () => { ws.activeId = HOME_TAB; repos.cleanupGroup = { repos: [...new Set(repos.sections.flatMap((s) => s.repos))], group: t('gc.selection') }; } },
-    { id: 'repo.status', title: t('cmd.status'), group: reposGroup, keywords: 'refresh', run: () => repos.refreshSummaries() },
+    { id: 'repo.status', title: t('cmd.status'), group: reposGroup, keywords: 'refresh atualizar recarregar reload', run: () => repos.refreshSummaries() },
     {
       id: 'repo.fetchAll',
       title: t('cmd.fetchAll'),
       group: reposGroup,
-      keywords: 'fetch remoto remote',
+      keywords: 'fetch buscar remoto remote',
       run: () => {
         ws.activeId = HOME_TAB;
         return repos.fetchAll();
@@ -248,7 +248,7 @@ function globalCommands(): Command[] {
       id: 'repo.pullSafe',
       title: t('cmd.pullSafe'),
       group: reposGroup,
-      keywords: 'pull fast-forward',
+      keywords: 'pull atualizar fast-forward',
       run: () => {
         ws.activeId = HOME_TAB;
         return repos.pullSafe();
@@ -341,8 +341,8 @@ function globalCommands(): Command[] {
           ws.openHistory(c.repo, linesQuery(c.file, c));
         },
       },
-      { id: 'view.staging', title: t('cmd.staging'), group: nav, shortcut: 'Mod+Alt+1', keywords: 'commit alterações changes', when: inRepo, run: () => ws.open('repo', repo) },
-      { id: 'view.graph', title: t('cmd.graph'), group: nav, shortcut: 'Mod+Alt+2', keywords: 'log commits busca history search', when: inRepo, run: () => ws.open('graph', repo) },
+      { id: 'view.staging', title: t('cmd.staging'), group: nav, shortcut: 'Mod+Alt+1', keywords: 'staging stage commit alterações changes', when: inRepo, run: () => ws.open('repo', repo) },
+      { id: 'view.graph', title: t('cmd.graph'), group: nav, shortcut: 'Mod+Alt+2', keywords: 'grafo graph log commits busca history search', when: inRepo, run: () => ws.open('graph', repo) },
       { id: 'view.tools', title: t('cmd.tools'), group: nav, shortcut: 'Mod+Alt+3', keywords: 'ferramentas stash tags rebase tools', when: inRepo, run: () => ws.open('tools', repo) },
       { id: 'view.merge', title: t('cmd.merge'), group: nav, shortcut: 'Mod+Alt+4', keywords: 'merge resolver conflicts resolve', when: () => inRepo() && ws.hasConflictView(repo.id), run: () => ws.open('merge', repo) },
       { id: 'ops.abort', title: t('cmd.abortOperation'), group: nav, keywords: 'abortar merge rebase cherry-pick revert cancelar abort', when: () => inRepo() && !!ws.ops[repo.id]?.kind, run: () => document.querySelector<HTMLElement>('.core__pane:not([style*="display: none"]) [data-testid="op-abort"]')?.click() },

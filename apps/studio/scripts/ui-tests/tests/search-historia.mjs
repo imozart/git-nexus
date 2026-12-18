@@ -262,7 +262,7 @@ t.check('o resultado é uma lista (listbox) de opções: Home seleciona a primei
 // ---- páginas de 200 -----------------------------------------------------------------------------------------------------------------------------------------------------
 await closeTabs();
 await openRepoByName('hs-pages');
-await t.ev(`[...document.querySelectorAll('[data-testid="repo-view-tab"]')].find((b) => /Grafo/.test(b.textContent) && b.offsetParent)?.click()`);
+await t.ev(`[...document.querySelectorAll('[data-testid="repo-view-tab"]')].find((b) => /Histórico/.test(b.textContent) && b.offsetParent)?.click()`);
 await t.until(`document.querySelector(${lit(P)})`, 15000);
 await typeInto(`${P} [data-testid="sf-input"]`, 'alvo');
 await pick('hs-mode', 'Linhas alteradas');

@@ -100,7 +100,7 @@ git(app, 'pull', '-q');
 await reload(`document.querySelector('[data-testid="sub-state-outdated"]')`);
 r = await rows();
 t.check('depois do pull o submódulo aparece em outro commit', r[0]?.state === 'outdated', r);
-t.check('e o botão Atualizar está disponível', (await t.ev(`[...document.querySelectorAll('[data-testid="submodules-panel"] button')].some((b) => b.textContent.trim() === 'Atualizar' && !b.disabled)`)) === true);
+t.check('e o botão Alinhar está disponível', (await t.ev(`[...document.querySelectorAll('[data-testid="submodules-panel"] button')].some((b) => b.textContent.trim() === 'Alinhar' && !b.disabled)`)) === true);
 await t.shot('submodulos-desatualizado');
 
 // 4. com alterações locais a atualização é recusada
@@ -108,7 +108,7 @@ writeFileSync(join(app, 'vendor/lib', 'lib.txt'), 'meu trabalho\n');
 await reload(`/Alterações locais/.test(document.querySelector('[data-testid="sub-row"]')?.textContent ?? '')`);
 r = await rows();
 t.check('mostra "Alterações locais"', r[0]?.dirty === true, r);
-await btn('Atualizar');
+await btn('Alinhar');
 await t.until(`document.querySelector('[data-testid="sub-error"]')`, 30000);
 t.check('atualizar é recusado com a explicação', /alterações locais/.test((await t.text('[data-testid="sub-error"]')) ?? ''), [await t.text('[data-testid="sub-error"]'), await t.text('[data-testid="submodules-panel"]')]);
 t.check('o trabalho local continua lá', git(app, '-C', 'vendor/lib', 'status', '--porcelain').includes('lib.txt'));
@@ -116,7 +116,7 @@ t.check('o trabalho local continua lá', git(app, '-C', 'vendor/lib', 'status', 
 // 5. sem alterações, atualiza
 git(join(app, 'vendor/lib'), 'checkout', '--', 'lib.txt');
 await reload(`!/Alterações locais/.test(document.querySelector('[data-testid="sub-row"]')?.textContent ?? 'Alterações locais')`);
-await btn('Atualizar');
+await btn('Alinhar');
 await t.until(`document.querySelector('[data-testid="sub-done"]')`, 30000);
 await sleep(800);
 r = await rows();

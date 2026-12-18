@@ -37,14 +37,14 @@ const tip = () => t.ev(`document.querySelector('.bp__btn').dataset.tooltip`);
 await t.until(`(document.querySelector('.bp__btn')?.dataset.tooltip ?? '').includes('Em dia')`, 10000);
 await sleep(2500); // tempo de sobra para uma busca (indevida) acontecer
 t.check('desligada: o clone não soube da novidade do remoto', git(repo, 'rev-parse', 'origin/main').trim() !== remoteMain);
-t.check('desligada: o tooltip diz que nunca buscou', /Ainda não buscou no remoto/.test(await tip()), await tip());
+t.check('desligada: o tooltip diz que nunca fez fetch', /Nenhum fetch ainda/.test(await tip()), await tip());
 t.check('desligada: sem indicador no botão', (await t.count('.bp__btn .sync')) === 0);
 
 // --- a preferência aparece no painel e reflete o estado salvo --------------------------------------------------------------------------
 await t.ev(`document.querySelector('.bp__btn').click()`);
 await t.until(`document.querySelector('.bp__panel [data-testid="auto-fetch"]')`, 8000);
-t.check('a caixa "Buscar automaticamente" está no painel, desmarcada', (await t.ev(`document.querySelector('[data-testid="auto-fetch"]').checked`)) === false);
-t.check('o rótulo está em português', /Buscar automaticamente/.test((await t.ev(`document.querySelector('[data-testid="auto-fetch"]').closest('label').textContent`)) ?? ''));
+t.check('a caixa "Fetch automático" está no painel, desmarcada', (await t.ev(`document.querySelector('[data-testid="auto-fetch"]').checked`)) === false);
+t.check('o rótulo está em português', /Fetch automático/.test((await t.ev(`document.querySelector('[data-testid="auto-fetch"]').closest('label').textContent`)) ?? ''));
 
 // --- liga: a preferência é lembrada e o próximo foco da janela busca sozinho ----------------------------------------------------
 await t.ev(`document.querySelector('[data-testid="auto-fetch"]').click()`);
@@ -56,7 +56,7 @@ await t.ev(`window.dispatchEvent(new Event('focus'))`);
 await t.until(`document.querySelector('.bp__btn .sync')?.dataset.sync === 'behind'`, 15000);
 t.check('o indicador mostra ↓1 sem ninguém ter clicado em buscar', (await t.ev(`${ICON_TEXT}(document.querySelector('.bp__btn .sync'))`)) === '↓1');
 t.check('o git buscou de verdade: origin/main anda para o commit do remoto', git(repo, 'rev-parse', 'origin/main').trim() === remoteMain);
-t.check('o tooltip mostra a última busca como "agora há pouco"', /Última busca no remoto: agora há pouco/.test(await tip()), await tip());
+t.check('o tooltip mostra o último fetch como "agora há pouco"', /Último fetch: agora há pouco/.test(await tip()), await tip());
 t.check('a busca não mexeu na branch local', git(repo, 'rev-parse', 'main').trim() !== remoteMain);
 
 // --- intervalo mínimo: outro foco logo em seguida não busca de novo -----------------------------------------------------------------
