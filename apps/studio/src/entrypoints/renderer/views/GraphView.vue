@@ -648,7 +648,7 @@ async function createBranchHere(): Promise<void> {
         </template>
       </HistorySearch>
     </div>
-    <GnAlert v-if="error" class="gv__note" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
+    <GnAlert v-if="error" class="gv__alert" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
     <LoadError v-if="loadError" :heading="t('gv.loadError')" :error="loadError" :busy="loading" :stale="commits.length > 0" @retry="load()" />
     <GnEmptyState v-else-if="hits && !hits.length && !searching" icon="search" :heading="t('gv.noMatch')" :text="t('gv.noMatchHint')" data-testid="gv-nomatch" />
     <GnEmptyState v-else-if="!commits.length && !loading && !hits" icon="commit" :heading="t('gv.noCommitsTitle')" :text="t('gv.noCommits')" data-testid="gv-nocommits">
@@ -914,7 +914,7 @@ async function createBranchHere(): Promise<void> {
 .spacer { flex: 1; }
 .muted { color: var(--gn-muted); }
 .err { color: var(--gn-danger); padding: 8px 14px; margin: 0; }
-.gv__note { margin: 8px 14px; }
+.gv__alert { margin: 8px 14px; }
 // uma linha = uma grade com as mesmas colunas do cabeçalho
 .row {
   display: grid; align-items: center; column-gap: 8px; padding-right: 12px; cursor: pointer; box-sizing: border-box;
