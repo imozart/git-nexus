@@ -77,9 +77,12 @@ await t.until(`document.querySelector('[data-testid="toast-action"]')`, 10000);
 const undo = (await toasts())[0];
 t.check('descartar: o aviso tem a ação "Desfazer"', undo?.action === 'Desfazer' && /descartad/i.test(undo.title), undo);
 await t.shot('avisos-desfazer');
+const undoId = await t.ev(`document.querySelector('[data-testid="toast-action"]').closest('[data-testid="toast"]').dataset.toastId`);
 await t.ev(`document.querySelector('[data-testid="toast-action"]').click()`);
 for (let i = 0; i < 75 && readA() !== 'mexido\n'; i++) await sleep(200);
-const afterUndo = { file: readA(), actions: await t.count('[data-testid="toast-action"]'), toasts: await toasts() };
+// o aviso clicado sai com a transição: espera ele deixar a página antes de contar
+await t.until(`!document.querySelector('[data-toast-id="${undoId}"]')`, 3000).catch(() => undefined);
+const afterUndo = { file: readA(), clicked: undoId, left: await t.ev(`[...document.querySelectorAll('[data-testid="toast"]')].map((e) => e.dataset.toastId + ':' + e.className)`), actions: await t.count('[data-testid="toast-action"]'), toasts: await toasts() };
 t.check('"Desfazer" devolve o arquivo e fecha o aviso', afterUndo.file === 'mexido\n' && afterUndo.actions === 0, afterUndo);
 
 // ---- 4. o X fecha; tema claro e inglês ---------------------------------------------------------------------------------------------------------------

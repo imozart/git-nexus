@@ -20,6 +20,7 @@ const toasts = useToastsStore();
         :action-label="x.action?.label"
         :close-label="t('err.closeNote')"
         :data-tone="x.tone"
+        :data-toast-id="x.id"
         data-testid="toast"
         @mouseenter="toasts.pause(x.id)"
         @mouseleave="toasts.resume(x.id)"
