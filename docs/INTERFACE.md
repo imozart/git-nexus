@@ -101,6 +101,10 @@ A letra de estado de arquivo (M, A, D, R…) é o `GnStatusLetter`, não um selo
 - **Teclado:** tudo o que se clica também se alcança com o Tab. Cada parada tem nome para o leitor de tela e mostra o foco: o anel azul (`--gn-ring`), o contorno, ou o realce da caixa de fora no campo de pesquisa.
 - **Teste:** `acessibilidade-telas.mjs` percorre Início, Alterações, Histórico, Ferramentas, PRs, Pesquisa, Avisos, Times e Configurações nos dois temas. Em cada tela ele mede o contraste de todo texto visível e anda 30 paradas de Tab, conferindo que o foco não prende, que cada parada está visível, tem nome e mostra o foco. No fim, ele planta um texto apagado e um botão sem foco visível e confere que os dois são pegos. Ele achou e corrigiu três casos no tema claro: a contagem do item escolhido na lateral do Início e na da Caixa de PRs, e o "em segundo plano" do Log do Git.
 
+![Contraste e foco, antes e depois, tema claro](media/interface/acessibilidade-claro.gif)
+
+Tema escuro: [antes e depois](media/interface/acessibilidade-escuro.gif).
+
 ## Ícones (#407)
 
 - **Origem:** `scripts/sync-icons.mjs` copia da versão **fixa** do pacote `@tabler/icons` (só de desenvolvimento, no `package.json` da raiz) os desenhos que o app usa para `apps/ui-kit/src/components/icons.ts`. O arquivo é gerado: não se edita à mão. O CI roda `pnpm check:icons` e reprova se ele não for o que o script gera. A licença está no `THIRD_PARTY_NOTICES.md`, que vai junto com o app.
