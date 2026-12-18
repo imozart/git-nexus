@@ -2128,6 +2128,41 @@ scenes['contas'] = async () => {
   gl.s.close();
 };
 
+// ---------- Rede da empresa (#420, parte 3): proxy, certificados e limite de pedidos. No código antigo a seção não existe: o "antes" é o menu sem ela ----------
+scenes['rede'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  const DEFAULT = { proxy: 'system', proxyUrl: '', bypass: '', systemCerts: false };
+  await reload();
+  await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+  await t.ev(`document.querySelector('[data-testid="settings-open"]').click()`);
+  await t.until(`document.querySelector('[data-section="general"]')`, 8000);
+  const hasNetwork = await t.ev(`!!document.querySelector('[data-section="network"]')`);
+  await t.ev(`(() => { const b = document.querySelector('[data-section="network"]') ?? document.querySelector('[data-section="accounts"]') ?? document.querySelector('[data-section="git"]'); b.focus(); b.click(); })()`);
+  await sleep(800);
+  await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+  await frame('rede', 1);
+  if (hasNetwork) {
+    // o proxy manual de exemplo (não existe): só vale durante a cena, e volta ao padrão no fim
+    await t.ev(`window.gitNexus.setNetworkSettings(JSON.parse(${lit(JSON.stringify({ proxy: 'manual', proxyUrl: 'proxy.empresa.com.br:8080', bypass: 'localhost, *.empresa.com.br', systemCerts: true }))}))`);
+    await t.ev(`document.querySelector('[data-section="general"]').click()`);
+    await sleep(300);
+    await t.ev(`document.querySelector('[data-section="network"]').click()`);
+    await sleep(800);
+  }
+  await frame('rede', 2);
+  if (hasNetwork) {
+    await t.ev(`(() => { const i = document.querySelector('[data-testid="settings-search"]'); i.value = 'certificado'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(500);
+  }
+  await frame('rede', 3);
+  if (hasNetwork) {
+    await t.ev(`window.gitNexus.setNetworkSettings(JSON.parse(${lit(JSON.stringify(DEFAULT))}))`);
+    await t.ev(`(() => { const i = document.querySelector('[data-testid="settings-search"]'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  }
+  await t.key('Escape');
+  await sleep(300);
+};
+
 // ---------- Configurações em página (#420): Geral, Aparência, Git e a busca "assinar". Só seletores que o código antigo (o diálogo) também tem ----------
 scenes['configuracoes'] = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);

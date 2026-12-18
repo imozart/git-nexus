@@ -1906,6 +1906,27 @@ export interface AccountCheck {
   message?: string;
 }
 
+/** Rede da empresa (#420): proxy e certificados, aplicados ao Git e às chamadas aos provedores. */
+export type ProxyMode = 'system' | 'manual' | 'none';
+
+export interface NetworkSettings {
+  /** `system`: o que o sistema diz (inclusive PAC); `manual`: o endereço abaixo; `none`: sempre direto, ignorando o sistema. */
+  proxy: ProxyMode;
+  /** O proxy manual, já normalizado (`http://proxy.empresa.com.br:8080`). */
+  proxyUrl: string;
+  /** Endereços que não passam pelo proxy manual, separados por vírgula (`localhost, *.empresa.com.br`). */
+  bypass: string;
+  /** Confiar nos certificados instalados no sistema (as autoridades internas da empresa) nas conexões HTTPS. */
+  systemCerts: boolean;
+}
+
+/** O que a tela mostra junto da escolha: a escolha e o proxy que o sistema indica agora (`null` = direto). */
+export interface NetworkState {
+  settings: NetworkSettings;
+  systemProxy: string | null;
+  platform: string;
+}
+
 export interface ConnectAccountInput {
   /** O que a pessoa digitou: `github.com`, `gitlab.empresa.com.br`, `https://ghe.empresa.com.br/` ou `http://10.0.0.5:8080`. */
   server: string;
@@ -2233,6 +2254,10 @@ export interface GitNexusApi extends GitNexusIPC {
   hostingTestAccount(host: string): Promise<AccountCheck>;
   /** Apaga o token e o que se sabia da conta. */
   hostingDisconnect(host: string): Promise<void>;
+  /** A rede da empresa como está e o proxy que o sistema indica agora (#420). */
+  networkSettings(): Promise<NetworkState>;
+  /** Grava e aplica: as próximas chamadas aos provedores e os próximos comandos do Git já usam a rede nova. */
+  setNetworkSettings(settings: NetworkSettings): Promise<NetworkState>;
   listChangeRequests(repoPath: string, state: ChangeRequestState): Promise<ChangeRequest[]>;
   getCiStatus(repoPath: string, sha: string): Promise<CiStatus>;
   getChangeRequestReview(repoPath: string, number: number): Promise<ChangeRequestReview>;

@@ -4,7 +4,7 @@ import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { release as osRelease } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
-import { BrowserWindow, Menu, Notification, app, clipboard, dialog, ipcMain, nativeImage, screen, nativeTheme, shell, utilityProcess, type UtilityProcess } from 'electron';
+import { BrowserWindow, Menu, Notification, app, clipboard, dialog, ipcMain, nativeImage, net, screen, nativeTheme, session, shell, utilityProcess, type UtilityProcess } from 'electron';
 import { setMessageLocale, tm } from '@git-nexus/git-core';
 import { WORKER_METHODS, channel, type UtilityEvent, type UtilityRequest, type UtilityResponse } from '../shared/channels';
 import { isAllowedUpdateUrl, parseUpdateChannel, type UpdateChannel } from '../shared/update';
@@ -25,6 +25,7 @@ import { TITLE_BAR_ARG, TITLE_BAR_COLORS, overlayHeight, parseTitleBarColors, ti
 import { APP_LOG_NAME, UPDATE_LOG_NAME, createUpdateLog, describeError } from './update-log';
 import { HostingService } from '../worker/hosting-service';
 import { SecureTokenStore } from './hosting-store';
+import { NetworkManager, type NetSession } from './network';
 import { attachSmoke, smokeEnabled } from './smoke';
 import { Taskbar } from './taskbar';
 import { parseMaterialInput, windowMaterial, type MaterialState, type MaterialTheme } from '../shared/window-material';
@@ -106,18 +107,33 @@ function startWorker(): UtilityProcess {
     pending.delete(msg.id);
     if (msg.ok) p.resolve(msg.result);
     else p.reject(new Error(msg.error));
+    if (staleWorker && !pending.size) restartWorkerWhenIdle();
   });
   w.on('exit', (code) => {
+    if (worker !== null && worker !== w) return; // um worker trocado (rede nova) saiu depois de o novo abrir: o novo segue
     if (code !== 0) appLog(`worker do git encerrou com código ${code}; as chamadas pendentes falharam`);
     for (const p of pending.values()) p.reject(new Error('Processo utilitário encerrou.'));
     pending.clear();
     worker = null;
+    staleWorker = false;
     taskbar.workerGone();
   });
   return w;
 }
 
-function callWorker(method: UtilityRequest['method'], args: unknown[]): Promise<unknown> {
+/** O ambiente do Git mudou (a rede da empresa): o worker é reiniciado assim que não houver chamada em andamento, para não derrubar nenhuma. */
+let staleWorker = false;
+function restartWorkerWhenIdle(): void {
+  staleWorker = !!worker && pending.size > 0;
+  if (staleWorker || !worker) return;
+  const old = worker;
+  worker = null; // a próxima chamada já abre outro, com o ambiente novo
+  old.kill();
+}
+
+async function callWorker(method: UtilityRequest['method'], args: unknown[]): Promise<unknown> {
+  // o primeiro worker só abre com a rede aplicada: ele herda as variáveis do Git
+  await network.ready;
   worker ??= startWorker();
   const id = nextId++;
   return new Promise((resolve, reject) => {
@@ -230,14 +246,36 @@ ipcMain.handle(channel('pickDirectories'), async (e) => {
 
 // --- GitHub / GitLab: tokens criptografados pelo sistema (safeStorage); as chamadas à API acontecem aqui, nunca no renderer ---
 const tokenStore = new SecureTokenStore(join(dataDir, 'hosting.json'));
-const hosting = new HostingService(tokenStore);
+// a rede da empresa (#420): proxy e certificados valem para as chamadas aos provedores (net.fetch, na sessão padrão) e para o Git (variáveis do worker)
+const network = new NetworkManager({
+  file: join(dataDir, 'network.json'),
+  session: () => session.defaultSession as unknown as NetSession,
+  hosts: () => tokenStore.connectedHosts(),
+  onGitEnvChanged: restartWorkerWhenIdle,
+  env: process.env,
+  platform: process.platform,
+  log: appLog,
+});
+void app.whenReady().then(() => network.apply());
+const netFetch = (async (url: string, init?: RequestInit) => {
+  await network.ready;
+  return net.fetch(url, init);
+}) as unknown as typeof fetch;
+const hosting = new HostingService(tokenStore, netFetch);
+ipcMain.handle(channel('networkSettings'), async () => {
+  await network.ready;
+  return network.state();
+});
+ipcMain.handle(channel('setNetworkSettings'), (_e: unknown, s: unknown) => network.set(s));
 // as contas esperadas pelo time (#409) aparecem como conectadas ou não: só os nomes dos servidores
 ipcMain.handle(channel('hostingHosts'), () => tokenStore.connectedHosts());
 // as contas das Configurações (#420): nenhum destes devolve o token
 ipcMain.handle(channel('hostingAccounts'), () => hosting.accounts());
-ipcMain.handle(channel('hostingConnect'), (_e: unknown, input: { server?: unknown; kind?: unknown; token?: unknown }) =>
-  hosting.connectAccount({ server: String(input?.server ?? ''), kind: input?.kind === 'gitlab' ? 'gitlab' : 'github', token: String(input?.token ?? '') }),
-);
+ipcMain.handle(channel('hostingConnect'), async (_e: unknown, input: { server?: unknown; kind?: unknown; token?: unknown }) => {
+  const acc = await hosting.connectAccount({ server: String(input?.server ?? ''), kind: input?.kind === 'gitlab' ? 'gitlab' : 'github', token: String(input?.token ?? '') });
+  void network.apply(); // no proxy do sistema, o servidor novo é perguntado ao PAC
+  return acc;
+});
 ipcMain.handle(channel('hostingTestAccount'), (_e: unknown, host: string) => hosting.testAccount(String(host)));
 ipcMain.handle(channel('hostingDisconnect'), (_e: unknown, host: string) => hosting.disconnectAccount(String(host)));
 ipcMain.handle(channel('hostingInfo'), needsGit((_e: unknown, repoPath: string) => hosting.hostingInfo(String(repoPath))));

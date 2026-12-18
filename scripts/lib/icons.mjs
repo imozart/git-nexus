@@ -78,6 +78,7 @@ export const ICON_MAP = {
   update: 'arrow-down-left',
   upgrade: 'circle-arrow-up',
   users: 'users',
+  world: 'world',
   x: 'x',
 };
 
