@@ -74,7 +74,7 @@ await t.ev(`document.querySelector('[role="alertdialog"] .dlg__btns button:last-
 await t.until(`!document.querySelector('.bp__basechip')`, 15000);
 t.check('o merge trouxe a base para a branch', git(repo, 'merge-base', '--is-ancestor', 'origin/main', 'HEAD') === '');
 t.check('o chip sumiu: não está mais atrás', (await t.count('.bp__basechip')) === 0);
-t.check('avisa o merge', /Merge de 'origin\/main' concluído/.test((await t.text('.rv__notice')) ?? ''), await t.text('.rv__notice'));
+t.check('avisa o merge', /Merge de 'origin\/main' concluído/.test((await t.text('[data-testid="toast"]')) ?? ''), await t.text('[data-testid="toast"]'));
 await openPanel();
 t.check('já em dia com a base: a linha continua, sem botões de atualizar', (await t.count('[data-testid="base-info"]')) === 1 && (await t.count('[data-testid="base-merge"]')) === 0);
 t.check('a linha agora mostra ↓0', /↓0$/.test((await t.text('[data-testid="base-info"]')) ?? ''), await t.text('[data-testid="base-info"]'));

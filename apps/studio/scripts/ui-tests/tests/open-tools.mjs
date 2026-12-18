@@ -23,12 +23,12 @@ t.check('o cabeçalho tem Terminal e Editor', (await t.count('[data-testid="open
 t.check('os botões têm dica', /terminal/i.test(await t.ev(`document.querySelector('[data-testid="open-terminal"]').dataset.tooltip`)) && /VS Code/.test(await t.ev(`document.querySelector('[data-testid="open-editor"]').dataset.tooltip`)));
 
 await t.ev(`document.querySelector('[data-testid="open-terminal"]').click()`);
-await t.until(`/Terminal aberto/.test(document.querySelector('.rv__notice')?.textContent ?? '')`, 8000);
-t.check('Terminal: o aviso diz qual programa abriu', /Terminal aberto \(Terminal \(simulado\)\)/.test((await t.text('.rv__notice')) ?? ''), await t.text('.rv__notice'));
+await t.until(`/Terminal aberto/.test(document.querySelector('[data-testid="toast"]')?.textContent ?? '')`, 8000);
+t.check('Terminal: o aviso diz qual programa abriu', /Terminal aberto \(Terminal \(simulado\)\)/.test((await t.text('[data-testid="toast"]')) ?? ''), await t.text('[data-testid="toast"]'));
 
 await t.ev(`document.querySelector('[data-testid="open-editor"]').click()`);
-await t.until(`/editor/.test(document.querySelector('.rv__notice')?.textContent ?? '')`, 8000);
-t.check('Editor: o aviso diz qual programa abriu', /Pasta aberta no editor \(VS Code \(simulado\)\)/.test((await t.text('.rv__notice')) ?? ''), await t.text('.rv__notice'));
+await t.until(`/editor/.test(document.querySelector('[data-testid="toast"]')?.textContent ?? '')`, 8000);
+t.check('Editor: o aviso diz qual programa abriu', /Pasta aberta no editor \(VS Code \(simulado\)\)/.test((await t.text('[data-testid="toast"]')) ?? ''), await t.text('[data-testid="toast"]'));
 
 // pela paleta
 await t.key('k', 2);
@@ -38,8 +38,8 @@ await sleep(300);
 const titles = await t.ev(`[...document.querySelectorAll('.cp__list [role="option"], .cp__list .cp__item')].map((e) => e.textContent.trim())`);
 t.check('a paleta acha "Abrir o repositório no terminal"', titles.some((x) => /Abrir o repositório no terminal/.test(x)), titles);
 await t.ev(`[...document.querySelectorAll('.cp__list [role="option"], .cp__list .cp__item')].find((e) => /Abrir o repositório no terminal/.test(e.textContent))?.click()`);
-await t.until(`/Terminal aberto/.test(document.querySelector('.rv__notice')?.textContent ?? '')`, 8000);
-t.check('o comando da paleta abre o terminal', /Terminal aberto/.test((await t.text('.rv__notice')) ?? ''));
+await t.until(`/Terminal aberto/.test(document.querySelector('[data-testid="toast"]')?.textContent ?? '')`, 8000);
+t.check('o comando da paleta abre o terminal', /Terminal aberto/.test((await t.text('[data-testid="toast"]')) ?? ''));
 
 await t.key('k', 2);
 await t.until(`document.querySelector('.cp__input')`, 5000);

@@ -96,6 +96,7 @@
   /* camadas (a lista do ComboBox usa calc(var(--gn-z-dialog) + 1): abre também de dentro de diálogos) */
   --gn-z-popover: 1000;
   --gn-z-dialog: 1100;
+  --gn-z-toast: 1500; /* os avisos que somem sozinhos ficam acima dos diálogos: o Desfazer de algo feito num diálogo continua clicável */
   --gn-z-palette: 2000;
   --gn-z-tooltip: 2100;
   --gn-z-confetti: 3000;

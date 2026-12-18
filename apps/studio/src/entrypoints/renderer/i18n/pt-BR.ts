@@ -3586,6 +3586,8 @@ const ptBR = {
   'err.hideDetails': 'Esconder detalhes',
   'err.staleNote': '{what}. O que está na tela é da leitura anterior.',
   'err.closeNote': 'Fechar o aviso',
+  // avisos que somem sozinhos (#421, parte 3)
+  'toast.region': 'Avisos',
   'ops.loadError': 'Não consegui ler as operações',
   'stash.loadError': 'Não consegui ler os stashes',
   'tags.loadError': 'Não consegui ler as tags',

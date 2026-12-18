@@ -92,7 +92,7 @@ await t.until(`document.querySelector('.bp__btn .bp__name')?.textContent.trim() 
 t.check('depois do checkout o cabeçalho mostra a nova branch', (await branchLabel()) === 'feat/remote-b', await branchLabel());
 t.check('o painel fechou', (await t.count('.bp__panel')) === 0);
 t.check('o git está na branch, acompanhando a remota', git(repo, 'branch', '--show-current').trim() === 'feat/remote-b' && git(repo, 'rev-parse', '--abbrev-ref', '@{u}').trim() === 'origin/feat/remote-b');
-t.check('avisa o que aconteceu', /Agora em 'feat\/remote-b'/.test((await t.text('.rv__notice')) ?? ''), await t.text('.rv__notice'));
+t.check('avisa o que aconteceu', /Agora em 'feat\/remote-b'/.test((await t.text('[data-testid="toast"]')) ?? ''), await t.text('[data-testid="toast"]'));
 
 // --- recentes e menu de uma local -----------------------------------------------------------------------------------------------------
 await t.ev(`document.querySelector('.bp__btn').click()`);

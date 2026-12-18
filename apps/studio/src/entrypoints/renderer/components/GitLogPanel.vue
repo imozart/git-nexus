@@ -2,13 +2,14 @@
 // Log do Git do repositório: cada comando que o app executa, com horário, resultado e duração. Fica na parte de baixo da tela
 // (como o "Git Log"/"Console" do IntelliJ) e recolhe até virar uma barra de uma linha. Por padrão mostra "Minhas ações" (o que a pessoa pediu e o que
 // altera o repositório); as consultas que o app faz sozinho (status, buscas, índice) ficam em "Tudo" e "Só leitura".
-import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import { computed, nextTick, ref, watch } from 'vue';
 import type { GitCommandEvent } from '@git-nexus/git-core/pure';
 import { GnBadge, GnButton, GnEmptyState, GnIcon, GnIconButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
 import { api } from '../api';
 import { dateLocale, t, type MessageKey } from '../i18n';
 import { LOG_FILTERS, exportText, filterEntries, isError, isMine, logLine, parseFilter, stamp, type LogFilter } from '../gitlog-core';
 import { useGitLogStore } from '../stores/gitlog';
+import { useToastsStore } from '../stores/toasts';
 
 const props = defineProps<{ repoPath: string }>();
 const open = defineModel<boolean>('open', { default: false });
@@ -102,12 +103,9 @@ function dragEnd(): void {
 
 // --- ações -------------------------------------------------------------------------------------------------------------
 /** Texto de um aviso curto ("Copiado ✓") que some sozinho. */
-const note = ref('');
-let noteTimer: ReturnType<typeof setTimeout> | undefined;
+const toasts = useToastsStore();
 function say(key: MessageKey): void {
-  note.value = t(key);
-  clearTimeout(noteTimer);
-  noteTimer = setTimeout(() => (note.value = ''), 1800);
+  toasts.toast({ tone: 'success', text: t(key), ms: 2500 });
 }
 async function copyShown(): Promise<void> {
   await api.copyText(shown.value.map(logLine).join('\n'));
@@ -133,7 +131,6 @@ function exportLog(): void {
   setTimeout(() => URL.revokeObjectURL(url), 2000);
   say('log.exported');
 }
-onBeforeUnmount(() => clearTimeout(noteTimer));
 </script>
 
 <template>
@@ -152,7 +149,6 @@ onBeforeUnmount(() => clearTimeout(noteTimer));
       <template v-if="open">
         <GnSegmented v-model="filter" class="log__filter" :options="filterOptions" :aria-label="t('log.filter')" :title="t('log.filterTitle')" data-testid="log-filter" />
         <input v-model="query" class="log__q" type="text" :placeholder="t('log.search')" :aria-label="t('log.search')" data-testid="log-search" />
-        <span v-if="note" class="log__note" role="status">{{ note }}</span>
         <label class="log__opt"><input v-model="mask" type="checkbox" data-testid="log-mask" /> {{ t('log.mask') }}<GnTooltip :text="t('log.maskTitle')" /></label>
         <GnButton size="sm" :disabled="!shown.length" @click="copyShown">{{ t('log.copy') }}</GnButton>
         <GnButton size="sm" :disabled="!all.length" data-testid="log-export" @click="exportLog">{{ t('log.export') }}<GnTooltip :text="t('log.exportTitle')" /></GnButton>
@@ -201,7 +197,6 @@ onBeforeUnmount(() => clearTimeout(noteTimer));
   &__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gn-danger); flex-shrink: 0; }
   &__last { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--gn-mono); font-size: 11px; color: var(--gn-muted); &--fail { color: var(--gn-danger); } }
   &__q { width: 190px; font-size: 12px; padding: 3px 8px; }
-  &__note { font-size: 11px; color: var(--gn-success); }
   &__opt { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--gn-muted); cursor: pointer; }
   &__body { flex: 1; min-height: 0; overflow: auto; font-family: var(--gn-mono); font-size: 12px; }
   &__empty { margin: 0; padding: 16px; color: var(--gn-muted); font-family: inherit; }

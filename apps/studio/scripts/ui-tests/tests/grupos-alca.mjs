@@ -105,8 +105,8 @@ await t.send('Input.insertText', { text: 'Financeiro' });
 await t.key('Enter');
 await sleep(500);
 t.check('é só digitar e apertar Enter; a lista passa para a visão Grupos', (await groups()).join() === 'Financeiro' && /^Financeiro:api,loja/.test(await secs()), await secs());
-t.check('o aviso diz o nome dado e oferece Desfazer', /Grupo “Financeiro” criado com 2 repositórios\./.test((await t.text('[data-testid="home-undo"]')) ?? ''), await t.text('[data-testid="home-undo"]'));
-await t.ev(`document.querySelector('[data-testid="home-undo-btn"]').click()`);
+t.check('o aviso diz o nome dado e oferece Desfazer', /Grupo “Financeiro” criado com 2 repositórios\./.test((await t.text('[data-testid="toast"]')) ?? ''), await t.text('[data-testid="toast"]'));
+await t.ev(`document.querySelector('[data-testid="toast-action"]').click()`);
 await sleep(500);
 t.check('Desfazer volta exatamente ao que era, e à visão Todos', (await groups()).length === 0 && (await t.text('.msg')) === 'Desfeito.' && (await t.count('.sec__head')) === 0, [await groups(), await t.text('.msg')]);
 
@@ -155,14 +155,14 @@ await sleep(200);
 
 const moved = await drag('site', sec('Novo grupo'));
 t.check('soltar no grupo move', /Novo grupo:api,site/.test(await secs()) && !/Novo grupo 2:site/.test(await secs()), [moved, await secs()]);
-await t.ev(`document.querySelector('[data-testid="home-undo-btn"]').click()`);
+await t.ev(`document.querySelector('[data-testid="toast-action"]').click()`);
 await sleep(500);
 t.check('Desfazer o mover volta o site para onde estava', /Novo grupo:api \|/.test(await secs()) && /Novo grupo 2:site/.test(await secs()), await secs());
 
 await drag('site', sec('Novo grupo'));
 await t.ev(`(async () => window.gitNexus.changeRepoGroups({ type: 'favorite', repoId: (await window.gitNexus.getKnownRepositories()).find((r) => r.name === 'zelador').id, on: true }))()`);
 const before = await t.ev('window.gitNexus.getRepoGroups()');
-await t.ev(`document.querySelector('[data-testid="home-undo-btn"]').click()`);
+await t.ev(`document.querySelector('[data-testid="toast-action"]').click()`);
 await sleep(500);
 t.check('Desfazer depois de outra mudança: não mexe e explica', JSON.stringify(await t.ev('window.gitNexus.getRepoGroups()')) === JSON.stringify(before) && /mudaram depois disso/.test((await t.text('.msg--error')) ?? ''), await t.text('.msg--error'));
 
@@ -259,7 +259,7 @@ await t.shot('alca-teclado');
 await t.key(' ');
 await sleep(600);
 const dropped = await t.ev(`(() => { const a = document.activeElement; return { grip: a?.dataset.testid, sec: a?.closest('.sec')?.getAttribute('aria-label'), repo: a?.closest('li.repo')?.dataset.repo }; })()`);
-t.check('Espaço solta: o repositório vai para o grupo, o foco volta à alça dele no lugar novo, e dá para desfazer', /🛒 Comercial:site/.test(await secs()) && dropped.grip === 'home-grip' && dropped.sec === '🛒 Comercial' && dropped.repo === 'site' && /site: agora em 🛒 Comercial\./.test((await t.text('[data-testid="home-undo"]')) ?? ''), [dropped, await secs()]);
+t.check('Espaço solta: o repositório vai para o grupo, o foco volta à alça dele no lugar novo, e dá para desfazer', /🛒 Comercial:site/.test(await secs()) && dropped.grip === 'home-grip' && dropped.sec === '🛒 Comercial' && dropped.repo === 'site' && /site: agora em 🛒 Comercial\./.test((await t.text('[data-testid="toast"]')) ?? ''), [dropped, await secs()]);
 const keepGroups = JSON.stringify(await t.ev('window.gitNexus.getRepoGroups()'));
 await focusGrip('api', 'Novo grupo');
 await t.key(' ');
@@ -314,8 +314,8 @@ t.check('arrastando o título: uma linha mostra onde o grupo cai, e o aviso diz 
 await t.shot('alca-ordem');
 await t.ev(`(async () => { const d = ${sec('Novo grupo 2')}; const r = d.getBoundingClientRect(); d.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: window.__dt, clientX: r.left + 40, clientY: r.bottom - 4 })); ${ggrip('Novo grupo')}.dispatchEvent(new DragEvent('dragend', { bubbles: true })); })()`);
 await sleep(500);
-t.check('soltar muda a ordem, e dá para desfazer', (await groups()).join('|') === 'Novo grupo 3|🛒 Comercial|Novo grupo 2|Novo grupo' && /Grupo “Novo grupo” na posição 4\./.test((await t.text('[data-testid="home-undo"]')) ?? ''), [await groups(), await t.text('[data-testid="home-undo"]')]);
-await t.ev(`document.querySelector('[data-testid="home-undo-btn"]').click()`);
+t.check('soltar muda a ordem, e dá para desfazer', (await groups()).join('|') === 'Novo grupo 3|🛒 Comercial|Novo grupo 2|Novo grupo' && /Grupo “Novo grupo” na posição 4\./.test((await t.text('[data-testid="toast"]')) ?? ''), [await groups(), await t.text('[data-testid="toast"]')]);
+await t.ev(`document.querySelector('[data-testid="toast-action"]').click()`);
 await sleep(500);
 t.check('Desfazer volta a ordem', (await groups()).join('|') === 'Novo grupo|Novo grupo 3|🛒 Comercial|Novo grupo 2', await groups());
 await dragGroup('Novo grupo 2', 'Novo grupo', false);

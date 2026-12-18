@@ -239,9 +239,9 @@ await sleep(200);
 t.check('a confirmação desligada fica guardada', (await ls('confirmOff')) === 'discard');
 await closeSettings();
 await discardA();
-await t.until(`document.querySelector('.rv__notice')`, 8000);
+await t.until(`document.querySelector('[data-testid="toast"]')`, 8000);
 t.check('desligada: descarta direto, sem perguntar', (await t.count('[role="alertdialog"]')) === 0 && await untilA('um\n'));
-await t.ev(`[...document.querySelectorAll('.rv__notice button')].find((b) => b.textContent.trim() === 'Desfazer').click()`);
+await t.ev(`[...document.querySelectorAll('[data-testid="toast"] button')].find((b) => b.textContent.trim() === 'Desfazer').click()`);
 for (let i = 0; i < 30 && readA() !== 'mexido\n'; i++) await sleep(200);
 t.check('e o Desfazer devolve o arquivo', readA() === 'mexido\n');
 

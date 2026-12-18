@@ -248,7 +248,7 @@ await focusList();
 await t.key('Home');
 for (let i = 0; i < 4; i++) await t.key('j'); // anda até a região do merge para que as duas linhas estejam na janela
 await ctrlClick(m1);
-t.check('o primeiro Ctrl+clique marca o commit e avisa', (await t.count(`${P}.row--mark`)) === 1 && /marcado/.test((await t.text(`${P}.gv__note`)) ?? ''));
+t.check('o primeiro Ctrl+clique marca o commit e avisa', (await t.count(`${P}.row--mark`)) === 1 && /marcado/.test((await t.text('[data-testid="toast"] .gn-toast__title')) ?? ''));
 await ctrlClick(f3);
 await t.until(`${q('[data-testid="cmp"]')}`, 6000);
 await t.until(`${q('[data-testid="cmp-summary"]')}`, 15000);

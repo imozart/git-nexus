@@ -3583,6 +3583,8 @@ const en: Partial<Record<MessageKey, string>> = {
   'err.hideDetails': 'Hide details',
   'err.staleNote': '{what}. What is on screen is from the previous read.',
   'err.closeNote': 'Dismiss',
+  // avisos que somem sozinhos (#421, parte 3)
+  'toast.region': 'Notifications',
   'ops.loadError': 'Couldn\'t read the operations',
   'stash.loadError': 'Couldn\'t read the stashes',
   'tags.loadError': 'Couldn\'t read the tags',

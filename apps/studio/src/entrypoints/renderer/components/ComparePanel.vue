@@ -19,6 +19,7 @@ import ConflictForecast from './ConflictForecast.vue';
 import CommitDetailPane from './CommitDetailPane.vue';
 import CommitFiles from './CommitFiles.vue';
 import DiffPre from './DiffPre.vue';
+import { useToastsStore } from '../stores/toasts';
 
 const props = defineProps<{ repo: RepositoryMeta; base: string; target: string }>();
 const emit = defineEmits<{
@@ -44,7 +45,7 @@ const tab = ref<'commits' | 'files' | 'diff'>('commits');
 const picked = ref<CommitInfo | null>(null);
 const file = ref('');
 const diffText = ref('');
-const note = ref('');
+const toasts = useToastsStore();
 let gen = 0;
 
 const options = ref<string[]>([]);
@@ -80,7 +81,6 @@ const tabs = computed(() => [
 async function run(): Promise<void> {
   const mine = ++gen;
   error.value = '';
-  note.value = '';
   busy.value = true;
   try {
     const r = await api.compareRevisions(props.repo.path, base.value, target.value, mode.value);
@@ -139,8 +139,7 @@ async function copyList(): Promise<void> {
   const r = result.value;
   if (!r) return;
   await api.copyText(commitsMarkdown(r.ahead));
-  note.value = t('cmp.copied');
-  setTimeout(() => (note.value = ''), 2500);
+  toasts.toast({ tone: 'success', text: t('cmp.copied'), ms: 2500 });
 }
 // --- cherry-pick dos escolhidos (#344) ------------------------------------------------------------------------------------------------------------------------------------
 const chosen = reactive(new Set<string>());
@@ -252,7 +251,6 @@ const same = computed(() => !!result.value && !result.value.aheadCount && !resul
         <GnBadge v-if="previewBadge" :tone="previewBadge.tone" :icon="previewBadge.tone === 'success' ? 'success' : previewBadge.tone === 'warn' ? 'alert' : 'info'" data-testid="cmp-forecast">{{ previewBadge.text }}<GnTooltip :text="t('cmp.fc.tip', { target: ran?.target ?? '', base: ran?.base ?? '' })" /></GnBadge>
         <span class="muted cmp__base">{{ result.mergeBase ? t('cmp.mergeBase', { hash: result.mergeBase.slice(0, 7) }) : t('cmp.noBase') }}</span>
         <GnButton size="sm" variant="ghost" data-testid="cmp-copy" @click="copyList"><GnIcon name="copy" />{{ t('cmp.copy') }}</GnButton>
-        <span v-if="note" class="ok">{{ note }}</span>
         <span v-if="pickNote" :class="pickNote.ok ? 'ok' : 'err'" data-testid="cmp-pick-note">{{ pickNote.text }}</span>
       </div>
       <p v-if="same" class="muted" data-testid="cmp-same">{{ t('cmp.same') }}</p>

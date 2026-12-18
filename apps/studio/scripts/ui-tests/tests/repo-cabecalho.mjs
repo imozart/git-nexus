@@ -44,9 +44,11 @@ await t.shot('cabecalho-1500');
 // copiar: o próprio nome copia o caminho
 await t.ev(`${q('[data-testid="repo-path"]')}.click()`);
 await sleep(250);
-t.check('clicar no nome copia o caminho e avisa "Caminho copiado" numa região viva', (await t.text(P + '[data-testid="path-copied"]')) === 'Caminho copiado' && (await t.ev(`${q('[data-testid="path-copied"]')}.getAttribute('role')`)) === 'status');
-await sleep(2300);
-t.check('o aviso some sozinho', (await t.text(P + '[data-testid="path-copied"]')) === '');
+const copied = () => t.ev(`[...document.querySelectorAll('[data-testid="toast"]')].map((e) => ({ title: e.querySelector('.gn-toast__title').textContent, detail: e.querySelector('.gn-toast__text')?.textContent ?? '', role: e.getAttribute('role') })).find((x) => x.title === 'Caminho copiado') ?? null`);
+const c1 = await copied();
+t.check('clicar no nome copia o caminho e avisa "Caminho copiado", com o caminho, na fila de avisos (status)', c1?.role === 'status' && c1.detail.endsWith('cabecalho-com-um-nome-bem-comprido-de-repositorio'), c1);
+await sleep(3300);
+t.check('o aviso some sozinho', (await copied()) === null);
 
 // ---- média (1000): só ícones ---------------------------------------------------------------------------------------------------------------------------------------
 await width(1000);
@@ -65,7 +67,7 @@ t.check('o menu tem as ações do cabeçalho e as do repositório', ['Pull', 'Pu
 await t.shot('cabecalho-760');
 await t.ev(`[...document.querySelectorAll('[role="menu"] [role="menuitem"], [role="menu"] button')].find((b) => b.textContent.trim() === 'Copiar caminho').click()`);
 await sleep(300);
-t.check('"Copiar caminho" do menu copia e avisa', (await t.text(P + '[data-testid="path-copied"]')) === 'Caminho copiado');
+t.check('"Copiar caminho" do menu copia e avisa', (await copied()) !== null);
 await t.ev(`${q('[data-testid="more-actions"]')}.click()`);
 await t.until(`document.querySelector('[role="menu"]')`, 4000);
 await t.ev(`[...document.querySelectorAll('[role="menu"] [role="menuitem"], [role="menu"] button')].find((b) => b.textContent.trim() === 'Abrir a pasta').click()`);

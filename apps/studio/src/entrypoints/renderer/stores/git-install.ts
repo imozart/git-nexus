@@ -57,7 +57,7 @@ export const useGitInstallStore = defineStore('git-install', () => {
   function done(a: GitAvailability): void {
     phase.value = 'idle';
     error.value = '';
-    useUpdateStore().say(t('git.done', { version: a.version ?? '' }));
+    useUpdateStore().say(t('git.done', { version: a.version ?? '' }), 9000, 'success');
   }
 
   async function install(): Promise<void> {
