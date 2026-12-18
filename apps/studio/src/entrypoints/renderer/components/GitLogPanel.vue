@@ -4,7 +4,7 @@
 // altera o repositório); as consultas que o app faz sozinho (status, buscas, índice) ficam em "Tudo" e "Só leitura".
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import type { GitCommandEvent } from '@git-nexus/git-core/pure';
-import { GnBadge, GnButton, GnIcon, GnIconButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnEmptyState, GnIcon, GnIconButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
 import { api } from '../api';
 import { dateLocale, t, type MessageKey } from '../i18n';
 import { LOG_FILTERS, exportText, filterEntries, isError, isMine, logLine, parseFilter, stamp, type LogFilter } from '../gitlog-core';
@@ -160,7 +160,9 @@ onBeforeUnmount(() => clearTimeout(noteTimer));
       </template>
     </header>
     <div v-if="open" ref="body" class="log__body" @scroll.passive="onScroll">
-      <p v-if="!shown.length" class="log__empty" data-testid="log-empty">{{ !all.length ? t('log.empty') : query ? t('log.emptyFiltered') : t(filter === 'mine' ? 'log.emptyMine' : filter === 'errors' ? 'log.emptyErrors' : 'log.emptyFiltered') }}</p>
+      <GnEmptyState v-if="!shown.length" compact icon="terminal" :heading="!all.length ? t('log.empty') : query ? t('log.emptyFiltered') : t(filter === 'mine' ? 'log.emptyMine' : filter === 'errors' ? 'log.emptyErrors' : 'log.emptyFiltered')" data-testid="log-empty">
+        <GnButton v-if="all.length" size="sm" data-testid="log-empty-all" @click="(query = ''), (filter = 'all')">{{ t('empty.showAll') }}</GnButton>
+      </GnEmptyState>
       <ul v-else class="log__list" :aria-label="t('log.title')">
         <li v-for="e in shown" :key="keyOf(e)" class="log__row" :class="{ 'log__row--read': e.readOnly, 'log__row--fail': isError(e), 'log__row--soft': e.code !== 0 && !isError(e), 'log__row--has': e.output, 'log__row--bg': e.origin === 'background' }" :data-origin="e.origin" @click="toggle(e)">
           <span class="log__time">{{ time(e.startedAt) }}</span>

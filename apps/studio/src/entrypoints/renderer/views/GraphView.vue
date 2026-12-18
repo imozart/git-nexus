@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, triggerRef, watch } from 'vue';
-import { GnBadge, GnButton, GnDialog, GnIcon, GnIconButton, GnSkeleton, GnTooltip, rowsThatFit } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnDialog, GnEmptyState, GnIcon, GnIconButton, GnSkeleton, GnTooltip, rowsThatFit } from '@git-nexus/ui-kit';
 import { createGraphBuilder, filterBreaksGraph, parseFixupSubject, wantsCommitGraph, type HistoryFilter, type CommitInfo, type FileAtRevision, type GraphRow, type HistoryHit, type HistoryQuery, type RepoSummary, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { asksBefore } from '../prefs';
@@ -647,8 +647,10 @@ async function createBranchHere(): Promise<void> {
       </HistorySearch>
     </div>
     <p v-if="error" class="err">{{ error }}</p>
-    <p v-else-if="hits && !hits.length && !searching" class="muted empty" data-testid="gv-nomatch">{{ t('gv.noMatch') }}</p>
-    <p v-else-if="!commits.length && !loading && !hits" class="muted empty">{{ t('gv.noCommits') }}</p>
+    <GnEmptyState v-else-if="hits && !hits.length && !searching" icon="search" :heading="t('gv.noMatch')" :text="t('gv.noMatchHint')" data-testid="gv-nomatch" />
+    <GnEmptyState v-else-if="!commits.length && !loading && !hits" icon="commit" :heading="t('gv.noCommitsTitle')" :text="t('gv.noCommits')" data-testid="gv-nocommits">
+      <GnButton size="sm" @click="ws.open('repo', repo)">{{ t('gv.goChanges') }}</GnButton>
+    </GnEmptyState>
 
     <ComparePanel
       v-if="compare"

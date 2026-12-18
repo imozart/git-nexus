@@ -3,7 +3,7 @@
 // o que avisar, silenciar e os grupos), que valem na hora e ficam guardadas. Clicar num aviso abre o repositório no selo de PR e marca como
 // visto o que era daquele repositório; "Marcar tudo como visto" limpa os pontos (na barra da esquerda e nas abas).
 import { computed, onBeforeUnmount, ref } from 'vue';
-import { GnButton, GnIcon, GnSwitch, GnTooltip } from '@git-nexus/ui-kit';
+import { GnButton, GnEmptyState, GnIcon, GnSwitch, GnTooltip } from '@git-nexus/ui-kit';
 import { ALERT_ICON, ALERT_KINDS, ALERT_SETTING, ALERT_TITLE, ALERT_TONE, alertDays, alertDetail, type AlertEntry, type QuietChoice } from '../ci-alerts-core';
 import { dateLocale, t, type MessageKey } from '../i18n';
 import { hhmm } from '../pr-badge-core';
@@ -78,7 +78,9 @@ function onListKey(e: KeyboardEvent): void {
           <GnButton size="sm" tone="accent" data-testid="alc-turn-on" @click="alerts.setEnabled(true)">{{ t('alc.turnOn') }}</GnButton>
         </p>
 
-        <p v-if="!days.length" class="alc__empty" data-testid="alc-empty">{{ off ? t('alc.emptyOff') : t('alc.empty') }}</p>
+        <GnEmptyState v-if="!days.length" icon="bell" :heading="t('alc.emptyTitle')" :text="off ? t('alc.emptyOff') : t('alc.empty')" data-testid="alc-empty">
+          <GnButton size="sm" @click="settings.open('alerts')"><GnIcon name="settings" /> {{ t('alc.moreSettings') }}</GnButton>
+        </GnEmptyState>
         <div v-else ref="listEl" class="alc__list" @keydown="onListKey">
           <section v-for="d in days" :key="d.day" class="alc__day" data-testid="alc-day">
             <h2 class="alc__dh">{{ dayLabel(d) }}</h2>

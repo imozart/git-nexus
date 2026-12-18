@@ -48,7 +48,7 @@ const groupMenu = (g, item) => menu(`document.querySelector('[data-group="${g}"]
 const s0 = await secs();
 t.check('sem favoritos nem grupos a lista é uma só, sem título', s0.length === 1 && s0[0].tag === 'DIV' && s0[0].repos.length === 4 && (await t.count('.sec__head')) === 0, s0);
 await view('Favoritos');
-t.check('visão Favoritos vazia: explica o que fazer', /Nenhum favorito ainda/.test((await t.text('[data-testid="home-no-favorites"]')) ?? ''));
+t.check('visão Favoritos vazia: explica o que fazer', /Nenhum favorito/.test((await t.text('[data-testid="home-no-favorites"]')) ?? ''));
 await view('Todos');
 
 // --- favoritos ---

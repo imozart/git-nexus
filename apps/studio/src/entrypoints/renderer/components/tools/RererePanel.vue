@@ -2,7 +2,7 @@
 // Ferramentas > Resoluções gravadas (issue #305): o que o `rerere` guardou neste repositório, com a prévia de cada resolução, e as ações de esquecer
 // (uma ou todas), reaplicar agora e podar as antigas. Esquecer todas e podar pedem confirmação com a contagem.
 import { computed, onMounted, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnEmptyState, GnTooltip } from '@git-nexus/ui-kit';
 import { formatBytes, type RepositoryMeta, type RerereEntry, type RerereOverview } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { dateLocale, locale, t } from '../../i18n';
@@ -112,7 +112,9 @@ watch(() => ws.versions[props.repo.id], load);
     <p v-if="error" class="rr__err" role="alert">{{ error }}</p>
     <p v-if="done" class="rr__ok" role="status" data-testid="rr-done">{{ done }}</p>
 
-    <p v-if="ov && !entries.length && !loading" class="rr__empty" data-testid="rr-empty">{{ ov.enabled ? t('rr.empty') : t('rr.emptyOff') }}</p>
+    <GnEmptyState v-if="ov && !entries.length && !loading" icon="git-merge" :heading="t('rr.emptyTitle')" :text="ov.enabled ? t('rr.empty') : t('rr.emptyOff')" data-testid="rr-empty">
+      <GnButton v-if="!ov.enabled" size="sm" variant="primary" :disabled="busy" data-testid="rr-empty-on" @click="setEnabled(true)">{{ t('rr.turnOn') }}</GnButton>
+    </GnEmptyState>
 
     <ul v-if="entries.length" class="rr__list" :aria-label="t('rr.listLabel', { n: entries.length })">
       <li v-for="e in entries" :key="e.id" class="rr__item" data-testid="rr-entry" :data-state="e.state">

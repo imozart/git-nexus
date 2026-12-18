@@ -95,6 +95,30 @@ Tema claro: [antes e depois](media/interface/inicio-claro.gif).
 
 Tema claro: [antes e depois](media/interface/historico-claro.gif).
 
+## Estados vazios (#421, parte 1)
+
+- **Componente:** `GnEmptyState` no ui-kit.
+  - Mostra o ícone de 20 px num quadrado, o título (`heading`; um `title` viraria a dica nativa), a frase (`text` ou o slot `text`), as ações (slot padrão) e, se houver, o atalho da ação principal (`shortcut`).
+  - `tone`: `neutral` para vazio, `danger` para erro (anunciado como `alert`) e `warn` para quando falta algo. Os outros tons são anunciados como `status`.
+  - `compact` serve para barras laterais e painéis estreitos.
+- **Onde entrou:** toda lista que ficava vazia com um texto solto.
+  - Tela inicial: Favoritos, Abertos recentemente e a busca sem resultado.
+  - Ferramentas: Stash, Tags, Operações, Submódulos, Worktrees, Resoluções gravadas, PRs e CI e Arquivo.
+  - Log do Git, Central de avisos, Caixa de PRs, Pesquisa, Grafo (sem commits e busca sem resultado), Conflitos, Configurações › Contas e o diff lado a lado sem diferença.
+- **A ação:**
+  - Cada estado diz o que fazer e tem o botão que faz: "Guardar alterações", "Criar tag", "Conectar conta", "Ligar", "Ir para as alterações", "Voltar às alterações" ou "Atualizar".
+  - Uma lista vazia por causa de filtro ou busca oferece "Limpar o filtro", "Limpar a busca" ou "Mostrar tudo".
+  - O Log do Git sem comando nenhum, a Pesquisa antes de digitar e a busca do Grafo sem resultado só explicam: não há ação útil ali.
+- **Ficaram como estão:** as linhas "Nenhum." dentro das seções da barra lateral do repositório, os grupos vazios da árvore de alterações e a nota do lado de dentro de um conflito. São subitens de uma lista que tem conteúdo, e um bloco inteiro ali empurraria o resto.
+- **Carregando:** a Caixa de PRs troca "Lendo os pull requests…" pelo `GnSkeleton` no formato das linhas, com o texto só para o leitor de tela (`gn-sr`).
+- **Testes:**
+  - `empty-state.test.ts` (ui-kit): o quadrado do ícone, o papel `alert`/`status` e nenhuma tela voltando ao `muted empty`.
+  - `estados-vazios.mjs`: Favoritos, busca, Stash, Tags e Contas, cada ação levando aonde promete, inglês e contraste no tema claro.
+
+![Estados vazios, antes e depois](media/interface/vazios-escuro.gif)
+
+Tema claro: [antes e depois](media/interface/vazios-claro.gif).
+
 ## Configurações em página (#420)
 
 - **Uma página, não mais um diálogo:** `views/SettingsView.vue` (antes `components/SettingsDialog.vue`) abre numa aba fixa (`SETTINGS_TAB`, como Pesquisa e Avisos), por `ws.openSettings()`. Quem abre continua sendo o store `settings`: `settings.open('git', 'git-sign')` leva à seção e ao campo; `settings.close()` volta à aba de onde a pessoa veio. `settings.isOpen` agora quer dizer "a página está na frente".

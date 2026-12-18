@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { GnBadge, GnIcon, GnIconButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnEmptyState, GnIcon, GnIconButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
 import type { BlameLine, CommitInfo, RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { useWorkspaceStore } from '../../stores/workspace';
@@ -153,9 +153,7 @@ onMounted(async () => {
     </header>
 
     <p v-if="error" class="err">{{ error }}</p>
-    <p v-else-if="!file.trim()" class="muted empty">
-      {{ t('fp.intro') }}
-    </p>
+    <GnEmptyState v-else-if="!file.trim()" icon="file" :heading="t('fp.introTitle')" :text="t('fp.intro')" data-testid="fp-intro" />
 
     <div v-if="file.trim() && !error" class="fp__body">
       <!-- os commits que mudaram o arquivo -->
@@ -213,7 +211,7 @@ onMounted(async () => {
         </div>
 
         <template v-else>
-          <p v-if="!diffHash" class="muted empty">{{ t('fp.noCommits') }}</p>
+          <GnEmptyState v-if="!diffHash" compact icon="commit" :heading="t('fp.noCommits')" />
           <pre v-else class="diff" data-testid="fp-diff"><template v-for="(l, i) in diffText.split('\n')" :key="i"><span :class="l.startsWith('+') && !l.startsWith('+++') ? 'a' : l.startsWith('-') && !l.startsWith('---') ? 'd' : l.startsWith('@@') ? 'h' : ''">{{ l }}
 </span></template></pre>
         </template>

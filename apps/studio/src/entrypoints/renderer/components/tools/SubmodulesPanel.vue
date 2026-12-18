@@ -2,7 +2,7 @@
 // Submódulos do repositório: estado de cada um (inicializado, desatualizado, com alterações locais, conflito) e as ações de inicializar e atualizar.
 // "Atualizar" leva o submódulo ao commit que o repositório registra e se recusa a mexer no que tem alterações locais ou commits próprios.
 import { computed, onMounted, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnIcon, GnIconButton, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnEmptyState, GnIcon, GnIconButton, GnTooltip } from '@git-nexus/ui-kit';
 import type { RepositoryMeta, SubmoduleInfo, SubmoduleState } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { t } from '../../i18n';
@@ -83,7 +83,9 @@ watch(() => props.repo.id, load);
 
     <p v-if="error" class="sm__err" role="alert" data-testid="sub-error">{{ error }}</p>
     <p v-if="done" class="sm__ok" role="status" data-testid="sub-done">{{ done }}</p>
-    <p v-if="!loading && !subs.length" class="sm__muted" data-testid="sub-empty">{{ t('sub.none') }}</p>
+    <GnEmptyState v-if="!loading && !subs.length" icon="package" :heading="t('sub.emptyTitle')" :text="t('sub.emptyHint')" data-testid="sub-empty">
+      <GnButton size="sm" @click="load"><GnIcon name="refresh" /> {{ t('rv.refresh') }}</GnButton>
+    </GnEmptyState>
 
     <div v-if="subs.length" class="sm__table">
       <div class="sm__cols" aria-hidden="true">

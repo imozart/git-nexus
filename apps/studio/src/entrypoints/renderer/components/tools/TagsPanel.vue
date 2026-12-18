@@ -2,7 +2,7 @@
 // Tags do repositório: criar (leve ou anotada), ver, ir para a tag, enviar ao remoto e apagar (local e remota). Nada é forçado: se o remoto já
 // tem uma tag com o mesmo nome em outro commit, o envio é recusado.
 import { computed, onMounted, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnIcon, GnIconButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnEmptyState, GnIcon, GnIconButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
 import type { RemoteTags, RepositoryMeta, TagInfo } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { useWorkspaceStore } from '../../stores/workspace';
@@ -186,8 +186,12 @@ watch(() => ws.versions[props.repo.id], load);
       <small v-if="remote && !remote.ok" class="muted">{{ t('tags.remoteUnknown') }}<GnTooltip :text="remote.message ?? ''" /></small>
     </div>
 
-    <p v-if="!tags.length && !loading && !error" class="muted empty">{{ t('tags.empty') }}</p>
-    <p v-else-if="tags.length && !shown.length" class="muted empty">{{ t('tags.noMatch') }}</p>
+    <GnEmptyState v-if="!tags.length && !loading && !error" icon="tag" :heading="t('tags.emptyTitle')" :text="t('tags.emptyHint')" data-testid="tags-empty">
+      <GnButton size="sm" data-testid="tags-empty-create" @click="formOpen = true"><GnIcon name="plus" /> {{ t('tags.createOpen') }}</GnButton>
+    </GnEmptyState>
+    <GnEmptyState v-else-if="tags.length && !shown.length" icon="search" :heading="t('tags.noMatch')" data-testid="tags-nomatch">
+      <GnButton size="sm" @click="filter = ''">{{ t('empty.clearFilter') }}</GnButton>
+    </GnEmptyState>
 
     <div ref="root" class="tg__split" :class="{ 'tg__split--two': split && selected }" data-testid="tags-split">
       <div v-if="shown.length" class="tg__table">

@@ -65,6 +65,19 @@ A tela inicial, os arquivos do Staging, o Grafo e a pesquisa mostram o formato d
 
 Tema claro: [animação](media/interface/carregando-claro.gif), [início](media/interface/carregando-inicio-claro.png), [Staging](media/interface/carregando-staging-claro.png), [Grafo](media/interface/carregando-grafo-claro.png) e [pesquisa](media/interface/carregando-pesquisa-claro.png).
 
+### Quando não há nada
+
+Uma lista vazia diz o que aconteceu e o que fazer, sempre do mesmo jeito: um ícone, uma frase curta e o botão da próxima ação. Por exemplo:
+- "Nenhum stash" oferece **Guardar alterações**;
+- "Nenhuma tag" oferece **Criar tag**;
+- "Nenhuma conta conectada" oferece **Conectar conta**.
+
+Quando a lista está vazia por causa de um filtro ou de uma busca, o botão é **Limpar o filtro**, **Limpar a busca** ou **Mostrar tudo**.
+
+![Favoritos, Stash e Tags vazios](media/interface/vazios-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/vazios-claro.gif).
+
 ### Janela estreita
 
 Com pouco espaço, os botões viram ícones e os painéis do Staging encolhem, para sobrar lugar para o diff. O nome de cada botão aparece na dica. Para ganhar mais espaço, feche o painel de commit com **Ctrl+Shift+B**.

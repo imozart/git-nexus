@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnIcon, GnIconButton, GnSegmented, GnTooltip, type GnIconName } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnEmptyState, GnIcon, GnIconButton, GnSegmented, GnTooltip, type GnIconName } from '@git-nexus/ui-kit';
 import type { ChangeRequest, ChangeRequestReview, ChangeRequestState, CiState, CiStatus, HostingInfo, ProviderKind, RepositoryMeta, ReviewState } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { useSettingsStore } from '../../stores/settings';
@@ -327,7 +327,10 @@ onMounted(loadInfo);
             <span class="spacer" />
             <GnSegmented v-if="info.login" v-model="who" :options="whoOptions" :aria-label="t('hp.whoAria')" data-testid="hp-who" />
           </div>
-          <p v-if="!shown.length && !loading" class="muted hp__empty" data-testid="hp-empty">{{ items.length ? t('hp.noneHere') : t(STATE_ONE[state], { cr: crName }) }}</p>
+          <GnEmptyState v-if="!shown.length && !loading" icon="pull-request" :heading="items.length ? t('hp.noneHere') : t(STATE_ONE[state], { cr: crName })" data-testid="hp-empty">
+            <GnButton v-if="items.length" size="sm" @click="who = 'all'">{{ t('empty.showAll') }}</GnButton>
+            <GnButton v-else size="sm" @click="loadList"><GnIcon name="refresh" /> {{ t('rv.refresh') }}</GnButton>
+          </GnEmptyState>
           <div v-else ref="listEl" class="hp__rows" role="listbox" :aria-label="t('hp.listAria', { cr: crName })" @keydown="onListKey">
             <div
               v-for="it in shown"

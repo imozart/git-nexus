@@ -71,7 +71,7 @@ const reload = async (untilExpr) => {
 
 // 1. repositório sem submódulos
 await openSubmodules('semsub');
-t.check('sem submódulos: mensagem de vazio', /não tem submódulos/.test((await t.text('[data-testid="sub-empty"]')) ?? ''));
+t.check('sem submódulos: mensagem de vazio', /Nenhum submódulo/.test((await t.text('[data-testid="sub-empty"]')) ?? ''));
 t.check('e os botões de ação ficam desligados', (await t.ev(`document.querySelector('[data-testid="sub-init-all"]').disabled && document.querySelector('[data-testid="sub-update-all"]').disabled`)) === true);
 
 // 2. o repositório com submódulo: não inicializado

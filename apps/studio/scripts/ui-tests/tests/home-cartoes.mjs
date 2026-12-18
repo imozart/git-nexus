@@ -177,7 +177,7 @@ await filter('pending');
 await t.ev(`document.querySelector('.conn__search').focus()`);
 await t.ev(`(() => { const i = document.querySelector('.conn__search'); i.value = 'zzz-nada'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
 await sleep(250);
-t.check('busca sem resultado: mensagem própria, não o guia do catálogo vazio', /Nenhum repositório corresponde/.test(await t.text('.empty')) && (await t.count('[data-testid="home-start"]')) === 0);
+t.check('busca sem resultado: mensagem própria, não o guia do catálogo vazio', /Nenhum repositório corresponde/.test(await t.text('[data-testid="home-no-match"]')) && (await t.count('[data-testid="home-start"]')) === 0);
 await t.ev(`(() => { const i = document.querySelector('.conn__search'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
 await sleep(250);
 

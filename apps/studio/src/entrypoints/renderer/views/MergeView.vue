@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnIcon, GnIconButton, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnEmptyState, GnIcon, GnIconButton, GnTooltip } from '@git-nexus/ui-kit';
 import { buildMerge, detectLockfile, type InProgressKind, type MergeConflictBlock, type RepositoryMeta, type RerereState } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { useWorkspaceStore } from '../stores/workspace';
@@ -298,9 +298,9 @@ watch(() => ws.versions[props.repo.id], load);
       </label>
       <p v-if="newConflictResolver && rerere.enabled && !rerere.local" class="mv__rerere-note" data-testid="mv-rerere-outside">{{ t('mv.rerereOutside') }}</p>
       <input v-if="conflicts.length + resolvedFiles.length > 3" v-model="filter" class="mv__filter" type="text" :placeholder="t('mv.filter')" :aria-label="t('mv.filter')" data-testid="mv-filter" />
-      <p v-if="!conflicts.length && !resolvedFiles.length && !loading" class="muted empty">
-        {{ t('mv.none') }}<br />{{ t('mv.noneHint') }}
-      </p>
+      <GnEmptyState v-if="!conflicts.length && !resolvedFiles.length && !loading" icon="check" :heading="t('mv.none')" :text="t('mv.noneHint')" data-testid="mv-empty">
+        <GnButton size="sm" @click="ws.open('repo', repo)">{{ t('mv.backToChanges') }}</GnButton>
+      </GnEmptyState>
       <div
         v-for="c in shown"
         :key="c.filePath"
@@ -327,7 +327,9 @@ watch(() => ws.versions[props.repo.id], load);
           <GnButton size="sm" variant="ghost" data-testid="mv-reopen" @click.stop="reopen(f)">{{ t('mv.reopen') }}<GnTooltip :text="t('mv.reopenTip')" /></GnButton>
         </div>
       </template>
-      <p v-if="filter && !shown.length && !shownResolved.length" class="muted empty">{{ t('mv.noMatch') }}</p>
+      <GnEmptyState v-if="filter && !shown.length && !shownResolved.length" compact icon="search" :heading="t('mv.noMatch')" data-testid="mv-nomatch">
+        <GnButton size="sm" @click="filter = ''">{{ t('empty.clearFilter') }}</GnButton>
+      </GnEmptyState>
       <p v-if="!conflicts.length && info" class="ok">{{ info }}</p>
       <div v-if="!conflicts.length && info && !inProgress && !rebasing" class="next">
         <GnButton variant="primary" size="sm" @click="ws.open('repo', repo)">{{ t('mv.goCommit') }}</GnButton>
