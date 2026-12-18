@@ -97,7 +97,7 @@ const runCommand = async (query, titlePart) => {
 };
 const t1 = await runCommand('notificacoes', 'Ligar as notificações do sistema');
 t.check('com a opção desligada a paleta oferece "Ligar"', t1.some((x) => x.includes('Ligar as notificações do sistema')), t1);
-t.check('ligar grava a preferência e avisa', (await t.ev(`localStorage.getItem('gitnexus.notifications')`)) === '1' && /ligadas/.test((await t.text('.upd')) ?? ''), await t.text('.upd'));
+t.check('ligar grava a preferência e avisa', (await t.ev(`localStorage.getItem('gitnexus.notifications')`)) === '1' && /ligadas/.test((await t.text('[data-testid="toast"]')) ?? ''), await t.text('[data-testid="toast"]'));
 const t2 = await runCommand('notificacoes', 'Desligar as notificações do sistema');
 t.check('agora a paleta oferece "Desligar"', t2.some((x) => x.includes('Desligar as notificações do sistema')), t2);
 await t.ev(`localStorage.setItem('gitnexus.notifications', '0')`);
@@ -107,7 +107,7 @@ await sleep(800);
 await t.ev(`(() => { window.__notif = []; const o = window.gitNexus.notify; window.gitNexus.notify = (n) => { window.__notif.push(n); return o(n); }; return true; })()`);
 await runCommand('notificacao teste', 'Enviar uma notificação de teste');
 t.check('o teste é enviado mesmo com a opção desligada e com a janela em foco', (await notifs()).length === 1 && /Teste/.test((await notifs())[0]?.body ?? ''), await notifs());
-t.check('e a tela confirma', /Notificação de teste enviada/.test((await t.text('.upd')) ?? ''), await t.text('.upd'));
+t.check('e a tela confirma', /Notificação de teste enviada/.test((await t.text('[data-testid="toast"]')) ?? ''), await t.text('[data-testid="toast"]'));
 
 const appErrors = t.errors().filter((e) => !/favicon|Failed to fetch|ERR_CONNECTION|Failed to load resource|chrome-extension|Could not establish connection/.test(String(e)));
 t.check('nenhum erro da interface no console', appErrors.length === 0, appErrors);
