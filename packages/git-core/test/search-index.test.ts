@@ -466,6 +466,7 @@ describe('estado, controle e robustez', () => {
   it('arquivo de segmento truncado ou apagado também é reconstruído', async () => {
     // numa CÓPIA, aberta por outro gerenciador (o dicionário do que já está aberto fica na memória, então só um gerenciador novo enxerga o arquivo cortado)
     const data3 = join(root, 'data3b');
+    await idle(); // copia o índice parado: no meio de uma atualização, o meta.json e os segmentos podem não conferir (#468)
     cpSync(join(data, indexKey(dir)), join(data3, indexKey(dir)), { recursive: true });
     const base = join(data3, indexKey(dir));
     const meta = JSON.parse(readFileSync(join(base, 'meta.json'), 'utf8')) as { segs: number[] };
@@ -486,6 +487,7 @@ describe('estado, controle e robustez', () => {
   it('manifesto ilegível: o índice é descartado e reconstruído', async () => {
     // uma CÓPIA do índice, lida por outro gerenciador (dois gerenciadores na mesma pasta se atrapalhariam)
     const data2 = join(root, 'data2');
+    await idle(); // copia o índice parado (#468)
     cpSync(join(data, indexKey(dir)), join(data2, indexKey(dir)), { recursive: true });
     const base = join(data2, indexKey(dir));
     const idx2 = new SearchIndexes(data2);
@@ -547,7 +549,9 @@ describe('estado, controle e robustez', () => {
       await g('add', '-A');
       await g('commit', '-qm', `junta ${i}`);
       await fast({ pattern: `MERGEUNICO${i}` }); // a busca vê o Git mudado e dispara a atualização
-      await ready();
+      // o estado ainda é "pronto" (o de antes) até a atualização começar: espera a busca voltar a usar o índice, já com o commit novo (#468)
+      expect(await waitFor(async () => !!(await fast({ pattern: `MERGEUNICO${i}` })).done.accelerated)).toBe(true);
+      await idle();
       expect(await same({ pattern: `MERGEUNICO${i}` })).toBe(true);
     }
     expect(meta().segs.length).toBeLessThanOrEqual(8);
