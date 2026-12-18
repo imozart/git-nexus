@@ -158,7 +158,7 @@ const markIcon = (i: number): GnIconName | null => (stepMark(i, fr.step) === 'do
             <span class="fr__ok" aria-hidden="true"><GnIcon name="success" :size="18" /></span>
             <div>
               <strong>{{ t('fr.git.found', { version: gitInfo.version ?? '' }) }}</strong>
-              <code>{{ gitInfo.path }}</code>
+              <code>{{ !gitInfo.path || gitInfo.path === 'git' ? t('fr.git.fromPath') : gitInfo.path }}</code>
             </div>
           </div>
           <GnAlert v-else tone="warn">{{ t('fr.git.missing') }}</GnAlert>

@@ -906,6 +906,7 @@ const ptBR = {
   'fr.git.title': 'O Git está pronto',
   'fr.git.text': 'O GitNexus usa o Git deste computador para tudo o que faz.',
   'fr.git.found': 'Git {version} encontrado',
+  'fr.git.fromPath': 'No PATH do sistema',
   'fr.git.missing': 'O Git ainda não foi encontrado. A tela de instalação do Git abre antes do primeiro uso.',
   'fr.git.change': 'Para usar outro executável: Configurações > Git.',
   'fr.team.title': 'Como você vai usar o GitNexus?',

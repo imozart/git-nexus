@@ -907,6 +907,7 @@ const en: Partial<Record<MessageKey, string>> = {
   'fr.git.title': 'Git is ready',
   'fr.git.text': 'GitNexus uses the Git on this computer for everything it does.',
   'fr.git.found': 'Git {version} found',
+  'fr.git.fromPath': 'On the system PATH',
   'fr.git.missing': 'Git has not been found yet. The Git setup screen opens before the first run.',
   'fr.git.change': 'To use another executable: Settings > Git.',
   'fr.team.title': 'How will you use GitNexus?',
