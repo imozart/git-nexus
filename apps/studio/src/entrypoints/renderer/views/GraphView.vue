@@ -851,7 +851,7 @@ async function createBranchHere(): Promise<void> {
           <GnButton size="sm" data-testid="gv-file-at-close" @click="fileAt = null">{{ t('hs.close') }}</GnButton>
         </header>
         <p v-if="fileAt.error" class="err" role="alert">{{ fileAt.error }}</p>
-        <p v-else-if="fileAtMessage" class="muted empty" role="status">{{ fileAtMessage }}</p>
+        <GnEmptyState v-else-if="fileAtMessage" icon="file" :heading="fileAtMessage" data-testid="gv-file-at-empty" />
         <div v-else-if="fileAt.data" class="gv__fa-body">
           <CodeEditor :model-value="fileAt.data.text" read-only :filename="fileAt.file" :marks="fileAtMarks" />
         </div>
@@ -911,7 +911,6 @@ async function createBranchHere(): Promise<void> {
 .spacer { flex: 1; }
 .muted { color: var(--gn-muted); }
 .err { color: var(--gn-danger); padding: 8px 14px; margin: 0; }
-.empty { padding: 30px; text-align: center; }
 // uma linha = uma grade com as mesmas colunas do cabeçalho
 .row {
   display: grid; align-items: center; column-gap: 8px; padding-right: 12px; cursor: pointer; box-sizing: border-box;
