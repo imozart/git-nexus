@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnEmptyState, GnIcon, GnIconButton, GnSegmented, GnTooltip, type GnIconName } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnEmptyState, GnIcon, GnIconButton, GnSegmented, GnTooltip, type GnIconName } from '@git-nexus/ui-kit';
+import LoadError from '../LoadError.vue';
 import type { ChangeRequest, ChangeRequestReview, ChangeRequestState, CiState, CiStatus, HostingInfo, ProviderKind, RepositoryMeta, ReviewState } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { useSettingsStore } from '../../stores/settings';
@@ -16,6 +17,7 @@ const ws = useWorkspaceStore();
 
 const info = ref<HostingInfo | null>(null);
 const error = ref('');
+const loadError = ref('');
 const done = ref('');
 const loading = ref(false);
 const mode = ref<'list' | 'create'>('list');
@@ -31,12 +33,12 @@ const crShort = computed(() => (info.value?.kind === 'gitlab' ? 'MR' : 'PR'));
 
 async function loadInfo(): Promise<void> {
   loading.value = true;
-  error.value = '';
+  error.value = loadError.value = '';
   try {
     info.value = await api.hostingInfo(props.repo.path);
     if (info.value.supported && info.value.hasToken) await loadList();
   } catch (e) {
-    error.value = errMsg(e);
+    loadError.value = errMsg(e);
   } finally {
     loading.value = false;
   }
@@ -159,7 +161,7 @@ async function copyLink(url: string): Promise<void> {
 }
 
 async function loadList(): Promise<void> {
-  error.value = '';
+  error.value = loadError.value = '';
   try {
     items.value = await api.listChangeRequests(props.repo.path, state.value);
     void loadReviews(items.value);
@@ -178,7 +180,7 @@ async function loadList(): Promise<void> {
       }),
     );
   } catch (e) {
-    error.value = errMsg(e);
+    loadError.value = errMsg(e);
   }
 }
 /** PR pedido de fora (a caixa de pull requests, #417): abre a lista de abertos com ele escolhido. */
@@ -295,7 +297,8 @@ onMounted(loadInfo);
       </GnButton>
     </header>
 
-    <p v-if="error" class="err" role="alert">{{ error }}</p>
+    <GnAlert v-if="error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
+    <LoadError v-if="loadError" icon="cloud" :heading="t('hp.loadError', { cr: crName })" :text="t('err.stillWorksNet')" :error="loadError" :busy="loading" :stale="items.length > 0" @retry="loadInfo" />
     <p v-if="done" class="ok" role="status"><GnIcon name="check" /> {{ done }}</p>
 
     <p v-if="info && !info.supported && !info.needsKind" class="muted box">{{ info.reason }}</p>
@@ -330,7 +333,7 @@ onMounted(loadInfo);
             <span class="spacer" />
             <GnSegmented v-if="info.login" v-model="who" :options="whoOptions" :aria-label="t('hp.whoAria')" data-testid="hp-who" />
           </div>
-          <GnEmptyState v-if="!shown.length && !loading" icon="pull-request" :heading="items.length ? t('hp.noneHere') : t(STATE_ONE[state], { cr: crName })" data-testid="hp-empty">
+          <GnEmptyState v-if="!shown.length && !loading && !loadError" icon="pull-request" :heading="items.length ? t('hp.noneHere') : t(STATE_ONE[state], { cr: crName })" data-testid="hp-empty">
             <GnButton v-if="items.length" size="sm" @click="who = 'all'">{{ t('empty.showAll') }}</GnButton>
             <GnButton v-else size="sm" @click="loadList"><GnIcon name="refresh" /> {{ t('rv.refresh') }}</GnButton>
           </GnEmptyState>

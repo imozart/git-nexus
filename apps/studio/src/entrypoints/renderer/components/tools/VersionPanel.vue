@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnIcon, GnIconButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnIcon, GnIconButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
+import LoadError from '../LoadError.vue';
 import type { BumpChoice, ReleaseInfo, RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { useWorkspaceStore } from '../../stores/workspace';
@@ -14,6 +15,7 @@ const bump = ref<BumpChoice>('auto');
 const info = ref<ReleaseInfo | null>(null);
 const loading = ref(false);
 const error = ref('');
+const loadError = ref('');
 const done = ref('');
 const confirm = ref<{ title: string; lines: string[]; label: string; run: () => Promise<void> } | null>(null);
 
@@ -56,11 +58,11 @@ const BUMP_LABEL: Record<ReleaseInfo['bump'], MessageKey> = { initial: 'ver.init
 
 async function load(): Promise<void> {
   loading.value = true;
-  error.value = '';
+  error.value = loadError.value = '';
   try {
     info.value = await api.getReleaseInfo(props.repo.path, bump.value);
   } catch (e) {
-    error.value = errMsg(e);
+    loadError.value = errMsg(e);
   } finally {
     loading.value = false;
   }
@@ -128,7 +130,8 @@ onMounted(load);
       <GnIconButton icon="refresh" :label="t('rv.refresh')" :disabled="loading" data-testid="ver-refresh" @click="load" />
     </header>
 
-    <p v-if="error" class="err" role="alert">{{ error }}</p>
+    <GnAlert v-if="error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
+    <LoadError v-if="loadError" :heading="t('ver.loadError')" :error="loadError" :busy="loading" :stale="!!info" @retry="load" />
     <p v-if="done" class="ok" role="status" data-testid="ver-done"><GnIcon name="check" /> {{ done }}</p>
 
     <div v-if="info" class="vp__grid">

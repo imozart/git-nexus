@@ -5,7 +5,7 @@
 // Sem conta conectada, a tela diz o que ligar. As consultas e o intervalo (3 a 15 min) ficam no store.
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue';
 import type { ProviderKind } from '@git-nexus/git-core/pure';
-import { GnBadge, GnButton, GnEmptyState, GnIcon, GnIconButton, GnSkeleton, GnTooltip, type GnIconName } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnEmptyState, GnIcon, GnIconButton, GnSkeleton, GnTooltip, type GnIconName } from '@git-nexus/ui-kit';
 import { api, errMsg } from '../api';
 import { avatarOf } from '../graph-core';
 import { t, type MessageKey } from '../i18n';
@@ -189,10 +189,15 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onOutside, true)
         </div>
       </header>
 
-      <p v-if="error" class="px__err" role="alert">{{ error }}</p>
-      <ul v-if="inbox.setup.errors.length" class="px__notes" data-testid="prx-errors">
-        <li v-for="e in inbox.setup.errors" :key="e.host + e.message" class="px__note px__note--err"><GnIcon name="alert" />{{ t('prx.error', { host: e.host || e.repoName, message: e.message }) }}</li>
-      </ul>
+      <GnAlert v-if="error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
+      <div v-if="inbox.setup.errors.length" class="px__notes" data-testid="prx-errors">
+        <GnAlert v-for="e in inbox.setup.errors" :key="e.host + e.message" class="px__alert" data-testid="prx-error">
+          {{ t('prx.error', { host: e.host || e.repoName, message: e.message }) }}
+          <template #actions>
+            <GnButton size="sm" :disabled="inbox.loading" data-testid="prx-error-retry" @click="inbox.refresh()"><GnIcon name="refresh" /> {{ t('err.retry') }}</GnButton>
+          </template>
+        </GnAlert>
+      </div>
 
       <!-- primeira leitura -->
       <div v-if="!inbox.loaded" class="px__loading" aria-busy="true" data-testid="prx-loading">
@@ -301,10 +306,9 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onOutside, true)
   }
   &__chk { display: flex; align-items: flex-start; gap: 6px; font-size: 12.5px; line-height: 1.4; }
 
-  &__err { margin: 0; color: var(--gn-t-red); }
   &__notes { display: grid; gap: 6px; margin: 0; padding: 0; list-style: none; }
   &__note { display: flex; align-items: center; gap: var(--gn-space-2); padding: 6px 10px; border-radius: var(--gn-radius); background: var(--gn-surface-2); color: var(--gn-text-2); font-size: var(--gn-fs-detail); }
-  &__note--err { color: var(--gn-t-amber); background: color-mix(in srgb, var(--gn-warn) 10%, transparent); }
+  &__alert { margin: 0; }
   &__empty { margin: var(--gn-space-4) 0; color: var(--gn-muted); }
 
   &__setup { max-width: 640px; margin-top: var(--gn-space-4); padding: var(--gn-space-4); border: 1px solid var(--gn-border); border-radius: var(--gn-radius-lg); background: var(--gn-surface); }

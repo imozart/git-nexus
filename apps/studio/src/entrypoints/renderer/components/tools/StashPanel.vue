@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, reactive, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnDialog, GnEmptyState, GnIcon, GnIconButton, GnTooltip } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnDialog, GnEmptyState, GnIcon, GnIconButton, GnTooltip } from '@git-nexus/ui-kit';
+import LoadError from '../LoadError.vue';
 import type { FileEntry, RepositoryMeta, StashApplyPreview, StashEntry, StashFile } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { useWorkspaceStore } from '../../stores/workspace';
@@ -19,6 +20,7 @@ const pick = ref(new Set<string>());
 const diffFile = ref('');
 const diffText = ref('');
 const error = ref('');
+const loadError = ref('');
 const info = ref('');
 const loading = ref(false);
 
@@ -63,6 +65,7 @@ const STATUS: Record<string, MessageKey> = { A: 'gv.st.A', M: 'gv.st.M', D: 'gv.
 
 async function load(): Promise<void> {
   loading.value = true;
+  loadError.value = '';
   try {
     const [list, st] = await Promise.all([api.listStashes(props.repo.path), api.getGitStatus(props.repo.path)]);
     stashes.value = list;
@@ -77,7 +80,7 @@ async function load(): Promise<void> {
     }
     if (selected.value) await loadFiles(selected.value);
   } catch (e) {
-    error.value = errMsg(e);
+    loadError.value = errMsg(e);
   } finally {
     loading.value = false;
   }
@@ -313,14 +316,15 @@ watch(() => ws.versions[props.repo.id], load);
       </form>
     </section>
 
-    <p v-if="error" class="err">{{ error }}</p>
+    <GnAlert v-if="error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
+    <LoadError v-if="loadError" :heading="t('stash.loadError')" :error="loadError" :busy="loading" :stale="stashes.length > 0" @retry="load" />
     <p v-if="info" class="ok"><GnIcon name="check" /> {{ info }}</p>
 
-    <div class="st__body">
+    <div v-if="!loadError || stashes.length" class="st__body">
       <aside class="st__left">
         <h3 class="list-title">{{ t('stash.saved', { n: stashes.length }) }}</h3>
         <input v-if="stashes.length > 3" v-model="filter" type="text" :placeholder="t('stash.filterPh')" :aria-label="t('stash.filterPh')" spellcheck="false" data-testid="stash-filter" />
-        <GnEmptyState v-if="!stashes.length && !loading" compact icon="stash" :heading="t('stash.emptyTitle')" :text="t('stash.emptyHint')" data-testid="stash-empty">
+        <GnEmptyState v-if="!stashes.length && !loading && !loadError" compact icon="stash" :heading="t('stash.emptyTitle')" :text="t('stash.emptyHint')" data-testid="stash-empty">
           <GnButton size="sm" data-testid="stash-empty-save" @click="saving = true"><GnIcon name="stash" /> {{ t('stash.saveChanges') }}</GnButton>
         </GnEmptyState>
         <GnEmptyState v-else-if="!shown.length" compact icon="search" :heading="t('stash.noMatch')" data-testid="stash-nomatch">

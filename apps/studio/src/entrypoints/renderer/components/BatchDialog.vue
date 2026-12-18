@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Ações em lote (#308): escolher a ação, ver a prévia (nada muda), executar, parar e ler o relatório. A tabela é a mesma do começo ao fim: só o estado muda.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { GnBadge, GnButton, GnDialog, GnIconButton } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnDialog, GnIconButton } from '@git-nexus/ui-kit';
 import { BATCH_ACTIONS, BATCH_QUERIES, MAX_QUERY_COUNT, batchCsv, batchMarkdown, batchStateText, type BatchAction, type BatchQuery, type BatchRow, type BatchState, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { t, type MessageKey } from '../i18n';
@@ -240,7 +240,7 @@ function close(): void {
 
       <p v-if="isHealth" class="bt__muted" data-testid="batch-about">{{ t(type === 'optimize' ? 'batch.about.optimize' : 'batch.about.analyze') }}</p>
       <p v-if="busy" class="bt__muted" role="status">{{ t('batch.planning') }}</p>
-      <p v-if="error" class="bt__err" role="alert" data-testid="batch-error">{{ error }}</p>
+      <GnAlert v-if="error" data-testid="batch-error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
       <p v-if="rows.length" class="bt__sum" role="status" aria-live="polite" data-testid="batch-status">{{ status }}</p>
       <div v-if="rows.length" class="bt__scroll">
         <table>
@@ -300,7 +300,6 @@ function close(): void {
   &__branch--text { font-family: var(--gn-font-ui); }
   &__chk { display: flex; align-items: center; gap: 6px; font-size: 12.5px; cursor: pointer; }
   &__num { width: 64px; }
-  &__err { color: var(--gn-danger); overflow-wrap: anywhere; }
   &__sum { font-weight: 600; }
   &__scroll { max-height: min(420px, 50vh); overflow: auto; border: 1px solid var(--gn-border); border-radius: var(--gn-radius); margin-bottom: 12px; }
   table { width: 100%; border-collapse: collapse; font-size: 12.5px; }

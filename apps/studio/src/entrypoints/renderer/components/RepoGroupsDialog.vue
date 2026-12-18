@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // Grupos do catálogo (#307). Dois usos: "Grupos de <repositório>", ou de vários (marcar em quais grupos ficam, e criar um) e "Novo grupo" / "Renomear grupo" (só o nome).
 import { computed, ref } from 'vue';
-import { GnButton, GnDialog } from '@git-nexus/ui-kit';
+import { GnAlert, GnButton, GnDialog } from '@git-nexus/ui-kit';
 import { type RepoGroup, type RepoGroupAction, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { errMsg } from '../api';
 import { t } from '../i18n';
@@ -66,7 +66,7 @@ async function submit(): Promise<void> {
           <input v-model="name" data-name data-testid="groups-name" spellcheck="false" autocomplete="off" />
         </label>
         <GnButton v-if="repos" type="submit" :disabled="busy || !name.trim()" data-testid="groups-create">{{ t('groups.create') }}</GnButton>
-        <p v-if="error" class="rg__err" role="alert" data-testid="groups-error">{{ error }}</p>
+        <GnAlert v-if="error" data-testid="groups-error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
         <div class="rg__btns">
           <GnButton type="button" data-testid="groups-close" @click="emit('close')">{{ repos ? t('home.close') : t('dlg.cancel') }}</GnButton>
           <GnButton v-if="!repos" type="submit" variant="primary" :disabled="busy || !name.trim()" data-testid="groups-create">{{ group ? t('groups.renameGo') : t('groups.create') }}</GnButton>
@@ -86,7 +86,6 @@ async function submit(): Promise<void> {
   &__form { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 8px; }
   &__field { display: grid; gap: 4px; > span { font-size: 12px; color: var(--gn-muted); } input { width: 100%; } }
   &__form:not(:has(> .gn-btn)) &__field { grid-column: 1 / -1; }
-  &__err { grid-column: 1 / -1; margin: 0; color: var(--gn-danger); overflow-wrap: anywhere; }
   &__btns { grid-column: 1 / -1; display: flex; justify-content: flex-end; gap: 8px; margin-top: 8px; }
 }
 </style>

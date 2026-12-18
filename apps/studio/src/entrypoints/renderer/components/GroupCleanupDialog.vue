@@ -2,7 +2,7 @@
 // Limpar branches de vários repositórios (#309): escolher, ver a prévia (uma seção por repositório, nada é apagado), confirmar digitando o total de
 // remotas, acompanhar e ler o resultado. Cada repositório usa a sua base e as suas protegidas. O relatório único sai antes da primeira exclusão.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { GnBadge, GnButton, GnDialog, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnDialog, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
 import type { CleanupBlock, CleanupCandidate, CleanupItemResult, CleanupState, GroupCleanupItem, GroupCleanupRecord, GroupCleanupRepo, GroupCleanupRun, RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { t, type MessageKey } from '../i18n';
@@ -246,7 +246,7 @@ function close(): void {
       </form>
 
       <p v-if="busy" class="gc__muted" role="status">{{ t('cleanup.looking') }}</p>
-      <p v-if="error" class="gc__err" role="alert" data-testid="gc-error">{{ error }}</p>
+      <GnAlert v-if="error" data-testid="gc-error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
 
       <template v-if="step !== 'choose'">
         <p class="gc__sum" data-testid="gc-summary">{{ summary }}</p>

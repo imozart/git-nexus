@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnEmptyState, GnIcon, GnTooltip, type GnIconName } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnEmptyState, GnIcon, GnTooltip, type GnIconName } from '@git-nexus/ui-kit';
+import LoadError from '../LoadError.vue';
 import type { CleanupRecord, GitOperation, OperationKind, RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { useWorkspaceStore } from '../../stores/workspace';
@@ -15,6 +16,7 @@ const ws = useWorkspaceStore();
 const ops = ref<GitOperation[]>([]);
 const loading = ref(false);
 const error = ref('');
+const loadError = ref('');
 const done = ref('');
 const confirm = ref<GitOperation | null>(null);
 const root = ref<HTMLElement | null>(null);
@@ -31,12 +33,12 @@ const TONE: Record<OperationKind, Tone> = {
 
 async function load(): Promise<void> {
   loading.value = true;
-  error.value = '';
+  error.value = loadError.value = '';
   try {
     ops.value = await api.getOperations(props.repo.path, 80);
     cleanups.value = await api.listBranchCleanups(props.repo.path).catch(() => []);
   } catch (e) {
-    error.value = errMsg(e);
+    loadError.value = errMsg(e);
   } finally {
     loading.value = false;
   }
@@ -163,9 +165,10 @@ watch(() => ws.versions[props.repo.id], load);
       <GnButton size="sm" :disabled="loading" @click="load">{{ t('rv.refresh') }}</GnButton>
     </header>
 
-    <p v-if="error" class="err">{{ error }}</p>
+    <GnAlert v-if="error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
+    <LoadError v-if="loadError" :heading="t('ops.loadError')" :error="loadError" :busy="loading" :stale="ops.length > 0" @retry="load" />
     <p v-if="done" class="ok"><GnIcon name="check" /> {{ done }}</p>
-    <GnEmptyState v-if="!ops.length && !loading && !error" icon="history" :heading="t('ops.emptyTitle')" :text="t('ops.emptyHint')" data-testid="ops-empty">
+    <GnEmptyState v-if="!ops.length && !loading && !loadError" icon="history" :heading="t('ops.emptyTitle')" :text="t('ops.emptyHint')" data-testid="ops-empty">
       <GnButton size="sm" @click="load"><GnIcon name="refresh" /> {{ t('rv.refresh') }}</GnButton>
     </GnEmptyState>
 

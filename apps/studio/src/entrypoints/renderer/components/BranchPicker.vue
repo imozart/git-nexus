@@ -3,7 +3,7 @@
 // (atualizar, nova branch, ir para tag ou commit) e as listas Recentes, Locais e Remotas. Clicar numa branch abre o menu dela (checkout,
 // nova branch a partir dela, merge, rebase, pull, excluir). Todas as operações passam por git-core/branches.ts; aqui só há interface.
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnIcon, GnIconButton, GnTooltip } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnIcon, GnIconButton, GnTooltip } from '@git-nexus/ui-kit';
 import type { BaseComparison, BranchActionResult, BranchInfo, BranchList, PullMode, RepositoryMeta, SyncInfo } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { autoFetchEnabled } from '../auto-fetch';
@@ -474,7 +474,7 @@ onBeforeUnmount(() => {
           <input ref="search" v-model="q" type="search" :placeholder="t('bp.search')" :aria-label="t('bp.search')" spellcheck="false" autocomplete="off" />
           <GnIconButton v-if="q" icon="x" variant="ghost" :label="t('bp.clear')" @click="q = ''" />
         </div>
-        <p v-if="error" class="bp__err" role="alert">{{ error }}</p>
+        <GnAlert v-if="error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
 
         <label class="bp__opt"><input v-model="onlyStale" type="checkbox" data-nav data-testid="stale-filter" /> {{ t('bp.onlyStale') }}<GnTooltip :text="t('bp.onlyStaleTip')" /></label>
         <div class="bp__scroll">
@@ -609,7 +609,6 @@ onBeforeUnmount(() => {
   &:focus-within { border-color: var(--gn-accent); box-shadow: var(--gn-ring); }
   input { flex: 1; min-width: 0; padding: 4px 0; background: none; border: none; color: var(--gn-text); &:focus { outline: none; } &:focus-visible { box-shadow: none; } }
 }
-.bp__err { margin: 0 10px 6px; padding: 6px 8px; font-size: 12px; color: var(--gn-danger); background: color-mix(in srgb, var(--gn-danger) 12%, transparent); border-radius: var(--gn-radius); word-break: break-word; }
 .bp__scroll { flex: 1; min-height: 0; overflow: auto; padding: 4px 6px 8px; hr { margin: 6px 0; border: none; border-top: 1px solid var(--gn-border); } }
 .bp__muted { margin: 8px; color: var(--gn-muted); font-size: 12px; }
 .bp__item, .bp__sec, .bp__row, .bp__fitem {

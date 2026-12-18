@@ -3578,6 +3578,28 @@ const ptBR = {
   'home.noRecentTitle': 'Nenhum aberto ainda',
   'mv.backToChanges': 'Voltar às alterações',
   'acc.emptyTitle': 'Nenhuma conta conectada',
+  // estados de erro (#421, parte 2)
+  'err.stillWorks': 'O resto do app continua funcionando.',
+  'err.stillWorksNet': 'O resto do app continua funcionando. Confira a rede e a conta em Configurações › Contas.',
+  'err.retry': 'Tentar de novo',
+  'err.details': 'Ver detalhes',
+  'err.hideDetails': 'Esconder detalhes',
+  'err.staleNote': '{what}. O que está na tela é da leitura anterior.',
+  'err.closeNote': 'Fechar o aviso',
+  'ops.loadError': 'Não consegui ler as operações',
+  'stash.loadError': 'Não consegui ler os stashes',
+  'tags.loadError': 'Não consegui ler as tags',
+  'sub.loadError': 'Não consegui ler os submódulos',
+  'wt.loadError': 'Não consegui ler os worktrees',
+  'rr.loadError': 'Não consegui ler as resoluções gravadas',
+  'lfs.loadError': 'Não consegui ler o estado do Git LFS',
+  'ver.loadError': 'Não consegui ler a versão e as mudanças',
+  'hp.loadError': 'Não consegui ler os {cr}s',
+  'health.loadError': 'Não consegui ler a saúde do repositório',
+  'gv.loadError': 'Não consegui ler o histórico',
+  'mv.loadError': 'Não consegui ler os conflitos',
+  'acc.loadError': 'Não consegui ler as contas conectadas',
+  'fp.loadError': 'Não consegui ler o histórico do arquivo',
 } as const;
 
 export default ptBR;

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnEmptyState, GnIcon, GnIconButton, GnTooltip } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnEmptyState, GnIcon, GnIconButton, GnTooltip } from '@git-nexus/ui-kit';
+import LoadError from '../components/LoadError.vue';
 import { buildMerge, detectLockfile, type InProgressKind, type MergeConflictBlock, type RepositoryMeta, type RerereState } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { useWorkspaceStore } from '../stores/workspace';
@@ -32,6 +33,7 @@ const rebasing = ref(false);
 const current = ref('');
 const filter = ref('');
 const error = ref('');
+const loadError = ref('');
 const info = ref('');
 const loading = ref(false);
 const saving = ref(false);
@@ -96,7 +98,7 @@ let loadSeq = 0;
 async function load(): Promise<void> {
   const seq = ++loadSeq;
   loading.value = true;
-  error.value = '';
+  error.value = loadError.value = '';
   try {
     const list = await api.getMergeConflicts(props.repo.path);
     const op = await api.getInProgress(props.repo.path).catch(() => null);
@@ -112,7 +114,7 @@ async function load(): Promise<void> {
     advanceTo = null;
     refreshSummaries();
   } catch (e) {
-    if (seq === loadSeq) error.value = errMsg(e);
+    if (seq === loadSeq) loadError.value = errMsg(e);
   } finally {
     if (seq === loadSeq) loading.value = false;
   }
@@ -298,7 +300,7 @@ watch(() => ws.versions[props.repo.id], load);
       </label>
       <p v-if="newConflictResolver && rerere.enabled && !rerere.local" class="mv__rerere-note" data-testid="mv-rerere-outside">{{ t('mv.rerereOutside') }}</p>
       <input v-if="conflicts.length + resolvedFiles.length > 3" v-model="filter" class="mv__filter" type="text" :placeholder="t('mv.filter')" :aria-label="t('mv.filter')" data-testid="mv-filter" />
-      <GnEmptyState v-if="!conflicts.length && !resolvedFiles.length && !loading" icon="check" :heading="t('mv.none')" :text="t('mv.noneHint')" data-testid="mv-empty">
+      <GnEmptyState v-if="!conflicts.length && !resolvedFiles.length && !loading && !loadError" icon="check" :heading="t('mv.none')" :text="t('mv.noneHint')" data-testid="mv-empty">
         <GnButton size="sm" @click="ws.open('repo', repo)">{{ t('mv.backToChanges') }}</GnButton>
       </GnEmptyState>
       <div
@@ -347,7 +349,8 @@ watch(() => ws.versions[props.repo.id], load);
     </aside>
 
     <main class="mv__main">
-      <p v-if="error" class="err">{{ error }}</p>
+      <GnAlert v-if="error" class="pad" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
+      <LoadError v-if="loadError" :heading="t('mv.loadError')" :error="loadError" :busy="loading" :stale="conflicts.length > 0" @retry="load" />
       <p v-if="info && conflicts.length" class="ok pad">{{ info }}</p>
       <template v-for="c in conflicts" :key="c.filePath">
         <template v-if="c.filePath === current">

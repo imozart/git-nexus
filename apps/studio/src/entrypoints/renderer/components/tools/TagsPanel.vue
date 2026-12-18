@@ -2,7 +2,8 @@
 // Tags do repositório: criar (leve ou anotada), ver, ir para a tag, enviar ao remoto e apagar (local e remota). Nada é forçado: se o remoto já
 // tem uma tag com o mesmo nome em outro commit, o envio é recusado.
 import { computed, onMounted, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnEmptyState, GnIcon, GnIconButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnEmptyState, GnIcon, GnIconButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
+import LoadError from '../LoadError.vue';
 import type { RemoteTags, RepositoryMeta, TagInfo } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { useWorkspaceStore } from '../../stores/workspace';
@@ -21,6 +22,7 @@ const tags = ref<TagInfo[]>([]);
 const remote = ref<RemoteTags | null>(null);
 const loading = ref(false);
 const error = ref('');
+const loadError = ref('');
 const done = ref('');
 const filter = ref('');
 
@@ -68,11 +70,12 @@ const summary = computed(() => {
 /** Recarrega a lista. NÃO limpa a mensagem da última ação (o erro de "nome inválido" some se a recarga o apagar). */
 async function load(): Promise<void> {
   loading.value = true;
+  loadError.value = '';
   try {
     tags.value = await api.listTags(props.repo.path);
     if (!tags.value.length) formOpen.value = true;
   } catch (e) {
-    error.value = errMsg(e);
+    loadError.value = errMsg(e);
   } finally {
     loading.value = false;
   }
@@ -176,7 +179,8 @@ watch(() => ws.versions[props.repo.id], load);
       </div>
     </form>
 
-    <p v-if="error" class="err" role="alert" data-testid="tag-error">{{ error }}</p>
+    <GnAlert v-if="error" data-testid="tag-error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
+    <LoadError v-if="loadError" :heading="t('tags.loadError')" :error="loadError" :busy="loading" :stale="tags.length > 0" @retry="load" />
     <p v-if="done" class="ok" role="status" data-testid="tag-done"><GnIcon name="check" /> {{ done }}</p>
 
     <div class="tg__bar">
@@ -186,7 +190,7 @@ watch(() => ws.versions[props.repo.id], load);
       <small v-if="remote && !remote.ok" class="muted">{{ t('tags.remoteUnknown') }}<GnTooltip :text="remote.message ?? ''" /></small>
     </div>
 
-    <GnEmptyState v-if="!tags.length && !loading && !error" icon="tag" :heading="t('tags.emptyTitle')" :text="t('tags.emptyHint')" data-testid="tags-empty">
+    <GnEmptyState v-if="!tags.length && !loading && !loadError" icon="tag" :heading="t('tags.emptyTitle')" :text="t('tags.emptyHint')" data-testid="tags-empty">
       <GnButton size="sm" data-testid="tags-empty-create" @click="formOpen = true"><GnIcon name="plus" /> {{ t('tags.createOpen') }}</GnButton>
     </GnEmptyState>
     <GnEmptyState v-else-if="tags.length && !shown.length" icon="search" :heading="t('tags.noMatch')" data-testid="tags-nomatch">

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { GnAlert } from '@git-nexus/ui-kit';
 // Configurações > Conflitos: o resolvedor (o novo é o padrão desde a #299; a tela antiga fica por duas versões estáveis), lembrar resoluções (`rerere`) e o estilo dos marcadores (`merge.conflictStyle`).
 // As duas últimas são do `git config` (global); o resolvedor é uma preferência do app.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
@@ -76,6 +77,6 @@ const styleOptions = computed(() => [
     </div>
 
     <p class="sd__status sd__status--ok" role="status">{{ saved ? t('settings.git.saved') : '' }}</p>
-    <p v-if="error" class="sd__status sd__status--err" role="alert">{{ error }}</p>
+    <GnAlert v-if="error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
   </div>
 </template>

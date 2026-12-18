@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { GnBadge, GnEmptyState, GnIcon, GnIconButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnEmptyState, GnIcon, GnIconButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
+import LoadError from '../LoadError.vue';
 import type { BlameLine, CommitInfo, RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { useWorkspaceStore } from '../../stores/workspace';
@@ -26,6 +27,7 @@ const blame = ref<BlameLine[]>([]);
 const selectedHash = ref('');
 const diffText = ref('');
 const error = ref('');
+const loadError = ref('');
 const loading = ref(false);
 
 const fmtDateTime = (s: number) => new Date(s * 1000).toLocaleString(dateLocale.value);
@@ -53,7 +55,7 @@ async function loadDiff(): Promise<void> {
 
 async function load(): Promise<void> {
   const f = file.value.trim();
-  error.value = '';
+  error.value = loadError.value = '';
   selectedHash.value = '';
   diffText.value = '';
   if (!f) {
@@ -66,7 +68,7 @@ async function load(): Promise<void> {
     history.value = await api.getFileHistory(props.repo.path, f, 300);
     await (mode.value === 'blame' ? loadBlame() : loadDiff());
   } catch (e) {
-    error.value = errMsg(e);
+    loadError.value = errMsg(e);
     blame.value = [];
   } finally {
     loading.value = false;
@@ -152,10 +154,11 @@ onMounted(async () => {
       <GnIconButton icon="refresh" :label="t('rv.refresh')" :disabled="loading || !file.trim()" data-testid="fp-refresh" @click="load" />
     </header>
 
-    <p v-if="error" class="err">{{ error }}</p>
+    <GnAlert v-if="error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
+    <LoadError v-if="loadError" :heading="t('fp.loadError')" :error="loadError" :busy="loading" @retry="load" />
     <GnEmptyState v-else-if="!file.trim()" icon="file" :heading="t('fp.introTitle')" :text="t('fp.intro')" data-testid="fp-intro" />
 
-    <div v-if="file.trim() && !error" class="fp__body">
+    <div v-if="file.trim() && !loadError" class="fp__body">
       <!-- os commits que mudaram o arquivo -->
       <section class="box fp__commits" data-testid="fp-commits">
         <h3 class="fp__cap">{{ t('fp.commitsTitle') }} <GnBadge tone="neutral" data-testid="fp-count">{{ history.length }}</GnBadge></h3>

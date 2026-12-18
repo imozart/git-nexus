@@ -2156,6 +2156,37 @@ scenes['vazios'] = async () => {
   await frame('vazios', 3);
 };
 
+// ---------- Estados de erro (#421, parte 2): o Stash sem conseguir ler, a atualização das Operações que falhou com a lista na tela e o erro de uma
+// ação (tag com nome inválido). A falha é simulada trocando o método do window.gitNexus; os seletores existem no código antigo e no novo ----------
+scenes['erros'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  await openDemo('vitrine', mk('vitrine', { 'README.md': '# vitrine\n' }));
+  await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+  const FAIL = 'fatal: não foi possível ler o repositório (arquivo de índice corrompido)';
+  await t.ev(`window.__o = { s: window.gitNexus.listStashes, o: window.gitNexus.getOperations }; window.gitNexus.listStashes = async () => { throw new Error(${lit(FAIL)}); }`);
+  await t.ev(`[...document.querySelectorAll('[data-testid="repo-view-tab"]')].find((b) => /Ferramentas|Tools/.test(b.textContent))?.click()`);
+  await t.until(`document.querySelector('[data-testid="tools-nav"]')`, 15000);
+  await t.ev(`document.querySelector('[data-testid="tools-nav"] [data-tool="stash"]').click()`);
+  await sleep(1200);
+  await t.ev(`document.querySelector('[data-testid="load-error-details"]')?.click()`);
+  await sleep(300);
+  await frame('erros', 1);
+  await t.ev(`window.gitNexus.listStashes = window.__o.s`);
+  await t.ev(`document.querySelector('[data-testid="tools-nav"] [data-tool="ops"]').click()`);
+  await sleep(1200);
+  await t.ev(`window.gitNexus.getOperations = async () => { throw new Error(${lit(FAIL)}); }`);
+  await t.ev(`document.querySelector('.ops__head button').click()`);
+  await sleep(1000);
+  await frame('erros', 2);
+  await t.ev(`window.gitNexus.getOperations = window.__o.o`);
+  await t.ev(`document.querySelector('[data-testid="tools-nav"] [data-tool="tags"]').click()`);
+  await sleep(1200);
+  await t.ev(`(() => { const i = document.querySelector('[data-testid="tag-name"]'); i.value = 'versão 1'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await t.ev(`document.querySelector('[data-testid="tag-create"]').click()`);
+  await sleep(1200);
+  await frame('erros', 3);
+};
+
 // ---------- Rede da empresa (#420, parte 3): proxy, certificados e limite de pedidos. No código antigo a seção não existe: o "antes" é o menu sem ela ----------
 scenes['rede'] = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);

@@ -2,7 +2,8 @@
 // Submódulos do repositório: estado de cada um (inicializado, desatualizado, com alterações locais, conflito) e as ações de inicializar e atualizar.
 // "Atualizar" leva o submódulo ao commit que o repositório registra e se recusa a mexer no que tem alterações locais ou commits próprios.
 import { computed, onMounted, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnEmptyState, GnIcon, GnIconButton, GnTooltip } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnEmptyState, GnIcon, GnIconButton, GnTooltip } from '@git-nexus/ui-kit';
+import LoadError from '../LoadError.vue';
 import type { RepositoryMeta, SubmoduleInfo, SubmoduleState } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { t } from '../../i18n';
@@ -15,6 +16,7 @@ const subs = ref<SubmoduleInfo[]>([]);
 const loading = ref(false);
 const busy = ref('');
 const error = ref('');
+const loadError = ref('');
 const done = ref('');
 
 const tone = (s: SubmoduleState) => (s === 'ok' ? 'success' : s === 'conflict' ? 'danger' : s === 'outdated' ? 'warn' : 'neutral');
@@ -37,10 +39,11 @@ const summary = computed(() => {
 
 async function load(): Promise<void> {
   loading.value = true;
+  loadError.value = '';
   try {
     subs.value = await api.getSubmodules(props.repo.path);
   } catch (e) {
-    error.value = errMsg(e);
+    loadError.value = errMsg(e);
   } finally {
     loading.value = false;
   }
@@ -81,9 +84,10 @@ watch(() => props.repo.id, load);
       </GnButton>
     </header>
 
-    <p v-if="error" class="sm__err" role="alert" data-testid="sub-error">{{ error }}</p>
+    <GnAlert v-if="error" data-testid="sub-error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
+    <LoadError v-if="loadError" :heading="t('sub.loadError')" :error="loadError" :busy="loading" :stale="subs.length > 0" @retry="load" />
     <p v-if="done" class="sm__ok" role="status" data-testid="sub-done">{{ done }}</p>
-    <GnEmptyState v-if="!loading && !subs.length" icon="package" :heading="t('sub.emptyTitle')" :text="t('sub.emptyHint')" data-testid="sub-empty">
+    <GnEmptyState v-if="!loading && !subs.length && !loadError" icon="package" :heading="t('sub.emptyTitle')" :text="t('sub.emptyHint')" data-testid="sub-empty">
       <GnButton size="sm" @click="load"><GnIcon name="refresh" /> {{ t('rv.refresh') }}</GnButton>
     </GnEmptyState>
 

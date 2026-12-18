@@ -7,7 +7,7 @@
 // O estado mora no Git: uma bissecção começada no terminal aparece aqui, e reabrir o app retoma. Começar com alterações é recusado (ou elas vão
 // para um stash que volta ao encerrar).
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
 import type { BisectState, BranchList, RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { useBisectActions } from '../../bisect-actions';
@@ -215,7 +215,7 @@ const stoppedText = computed(() => {
 <template>
   <section class="bs" data-testid="bisect-panel">
     <p class="bs__intro">{{ t('bs.intro') }}</p>
-    <p v-if="error" class="bs__err" role="alert" data-testid="bs-error">{{ error }}</p>
+    <GnAlert v-if="error" data-testid="bs-error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
     <p v-if="actions.error.value" class="bs__err" role="alert">{{ actions.error.value }}</p>
     <p class="bs__ok" role="status" data-testid="bs-note">{{ note }}</p>
 

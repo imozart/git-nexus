@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, triggerRef, watch } from 'vue';
-import { GnBadge, GnButton, GnDialog, GnEmptyState, GnIcon, GnIconButton, GnSkeleton, GnTooltip, rowsThatFit } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnDialog, GnEmptyState, GnIcon, GnIconButton, GnSkeleton, GnTooltip, rowsThatFit } from '@git-nexus/ui-kit';
+import LoadError from '../components/LoadError.vue';
 import { createGraphBuilder, filterBreaksGraph, parseFixupSubject, wantsCommitGraph, type HistoryFilter, type CommitInfo, type FileAtRevision, type GraphRow, type HistoryHit, type HistoryQuery, type RepoSummary, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { asksBefore } from '../prefs';
@@ -58,7 +59,8 @@ const fixupTargets = computed(() => {
 });
 const lanes = ref(1);
 const hasMore = ref(false);
-const error = ref('');
+const error = ref(''); // uma ação do detalhe falhou (nota com X)
+const loadError = ref(''); // ler o histórico falhou: o estado de erro, ou a nota se já havia commits na tela
 const loading = ref(true); // a carga começa ao montar: sem um quadro de "sem commits" antes dela
 const selectedHash = ref('');
 /** O filtro do Grafo (branches, autor, período, pasta, merges...), lembrado por repositório. Vale no Git, não aqui: a lista é recarregada com ele. */
@@ -81,7 +83,7 @@ const summary = ref<RepoSummary | null>(null);
 async function load(reset = false): Promise<void> {
   const mine = ++generation;
   loading.value = true;
-  error.value = '';
+  loadError.value = '';
   try {
     // recarregar depois de uma ação não joga a pessoa de volta ao topo: refaz o que já estava carregado (até um limite), a primeira vez só a primeira página
     const want = reset ? PAGE_FIRST : Math.min(Math.max(commits.value.length, PAGE_FIRST), RELOAD_MAX);
@@ -105,7 +107,7 @@ async function load(reset = false): Promise<void> {
     void api.listBranches(props.repo.path).then((b) => b.remoteNames.length && (remotes.value = b.remoteNames)).catch(() => undefined);
     void api.getRepoSummary(props.repo.path).then((s) => (summary.value = s)).catch(() => (summary.value = null));
   } catch (e) {
-    error.value = errMsg(e);
+    loadError.value = errMsg(e);
   } finally {
     if (mine === generation) loading.value = false;
   }
@@ -130,7 +132,7 @@ async function loadMore(): Promise<void> {
     triggerRef(commits);
     triggerRef(rows);
   } catch (e) {
-    error.value = errMsg(e);
+    loadError.value = errMsg(e);
   } finally {
     loadingMore = false;
   }
@@ -210,7 +212,7 @@ const offsetY = computed(() => range.value.start * rowH.value);
 /** Nada para mostrar ainda (primeira carga, ou busca na história sem resultado até agora): a lista mostra o formato do que vem. */
 const headEl = ref<HTMLElement>();
 const headBand = useBand(headEl, GRAPH_LIMITS);
-const waiting = computed(() => !shown.value.length && !error.value && (hits.value ? searching.value : loading.value));
+const waiting = computed(() => !shown.value.length && !loadError.value && (hits.value ? searching.value : loading.value));
 let ro: ResizeObserver | undefined;
 function onScroll(): void {
   // sem requestAnimationFrame: o evento de rolagem já vem no ritmo dos quadros, e a janela precisa acompanhar mesmo com a página em segundo plano
@@ -646,7 +648,8 @@ async function createBranchHere(): Promise<void> {
         </template>
       </HistorySearch>
     </div>
-    <p v-if="error" class="err">{{ error }}</p>
+    <GnAlert v-if="error" class="gv__alert" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
+    <LoadError v-if="loadError" :heading="t('gv.loadError')" :error="loadError" :busy="loading" :stale="commits.length > 0" @retry="load()" />
     <GnEmptyState v-else-if="hits && !hits.length && !searching" icon="search" :heading="t('gv.noMatch')" :text="t('gv.noMatchHint')" data-testid="gv-nomatch" />
     <GnEmptyState v-else-if="!commits.length && !loading && !hits" icon="commit" :heading="t('gv.noCommitsTitle')" :text="t('gv.noCommits')" data-testid="gv-nocommits">
       <GnButton size="sm" @click="ws.open('repo', repo)">{{ t('gv.goChanges') }}</GnButton>
@@ -911,6 +914,7 @@ async function createBranchHere(): Promise<void> {
 .spacer { flex: 1; }
 .muted { color: var(--gn-muted); }
 .err { color: var(--gn-danger); padding: 8px 14px; margin: 0; }
+.gv__alert { margin: 8px 14px; }
 // uma linha = uma grade com as mesmas colunas do cabeçalho
 .row {
   display: grid; align-items: center; column-gap: 8px; padding-right: 12px; cursor: pointer; box-sizing: border-box;

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnButtonGroup, GnIcon, GnIconButton, GnTooltip } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnButtonGroup, GnIcon, GnIconButton, GnTooltip } from '@git-nexus/ui-kit';
 import type { RebaseAction, RebasePlan, RebaseState, RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { useWorkspaceStore } from '../../stores/workspace';
@@ -219,7 +219,7 @@ onMounted(async () => {
       <p class="muted">{{ t('rb.intro') }}</p>
     </header>
 
-    <p v-if="error" class="err">{{ error }}</p>
+    <GnAlert v-if="error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
     <p v-if="info" :class="infoWarn ? 'warn' : 'ok'"><GnIcon :name="infoWarn ? 'alert' : 'check'" /> {{ info }}</p>
 
     <!-- rebase em andamento -->

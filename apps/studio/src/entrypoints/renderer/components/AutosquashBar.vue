@@ -3,7 +3,7 @@
 // mensagem nova), os fixups sem alvo, o aviso de história publicada e por que não dá para juntar agora. Quem junta é o próprio Git
 // (`rebase -i --autosquash`), com backup antes; se parar em conflito, o fluxo de rebase do app assume.
 import { computed, ref, useId, watch } from 'vue';
-import { GnBadge, GnButton, GnDialog } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnDialog } from '@git-nexus/ui-kit';
 import type { AutosquashPlan } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { t } from '../i18n';
@@ -84,7 +84,7 @@ async function run(): Promise<void> {
         <label><input v-model="confirm" type="checkbox" data-testid="autosquash-confirm" /> {{ t('fixup.publishedOk') }}</label>
       </div>
       <p class="asd__hint">{{ t('fixup.backupHint') }}</p>
-      <p v-if="error" class="asd__bad" role="alert">{{ error }}</p>
+      <GnAlert v-if="error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
       <div class="asd__btns">
         <GnButton data-cancel @click="open = false">{{ t('dlg.cancel') }}</GnButton>
         <GnButton variant="primary" :tone="plan.published ? 'warn' : 'accent'" :disabled="!canRun" data-testid="autosquash-run" @click="run">

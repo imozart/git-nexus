@@ -2,7 +2,7 @@
 // Configurações > Busca: o padrão geral do índice (modo, limite de disco e quando propor), o espaço que cada índice ocupa e apagar todos. Vale na hora para os
 // repositórios sem escolha própria (a escolha de cada um fica no diálogo "Índice…" da pesquisa).
 import { computed, onMounted, ref } from 'vue';
-import { GnButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
+import { GnAlert, GnButton, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
 import { INDEX_MODES, RULE_FILES, RULE_SLOW_MS, RULE_TEXT_GB, type SearchIndexDefaults, type SearchIndexMode } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { dateLocale, t, type MessageKey } from '../../i18n';
@@ -92,7 +92,7 @@ const nameOf = (p: string): string => p.split(/[\\/]/).filter(Boolean).pop() ?? 
     </div>
 
     <p class="sd__status sd__status--ok" role="status" data-testid="settings-search-status">{{ status }}</p>
-    <p v-if="error" class="sd__status sd__status--err" role="alert" data-testid="settings-search-error">{{ error }}</p>
+    <GnAlert v-if="error" data-testid="settings-search-error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
     <ConfirmDialog v-if="asking" :title="t('settings.search.deleteTitle')" :lines="[t('settings.search.deleteBody', { size: total }), t('settings.search.deleteBody2')]" :confirm-label="t('settings.search.delete')" danger @confirm="deleteAll" @cancel="asking = false" />
   </div>
 </template>

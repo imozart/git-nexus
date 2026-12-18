@@ -3,7 +3,7 @@
 // alteradas; só aparece quando um commit da branch responde pela maior parte delas. O formulário de commit faz o resto (segredos, hooks, mensagem do
 // amend!), por isso este componente só expõe o pedido montado.
 import { computed, ref, watch } from 'vue';
-import { GnBadge, GnIcon, GnTooltip } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnIcon, GnTooltip } from '@git-nexus/ui-kit';
 import type { FixupCandidates, FixupKind, FixupRequest } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { dateLocale, t } from '../i18n';
@@ -91,7 +91,7 @@ const KINDS: Array<{ id: FixupKind; label: 'fixup.kind.fixup' | 'fixup.kind.squa
       </label>
     </div>
 
-    <p v-if="error" class="fx__err" role="alert">{{ error }}</p>
+    <GnAlert v-if="error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
 
     <p v-if="data?.suggestion && chosen?.hash === data.suggestion.hash" class="fx__suggest" data-testid="fixup-suggestion">
       <GnIcon name="suggest" /> {{ t('fixup.suggested', { n: data.suggestion.files.length, pct: Math.round(data.suggestion.share * 100) }) }}
@@ -151,7 +151,6 @@ const KINDS: Array<{ id: FixupKind; label: 'fixup.kind.fixup' | 'fixup.kind.squa
   &__kind { display: flex; align-items: center; gap: 4px; font-size: 13px; cursor: pointer; &--off { opacity: 0.55; cursor: not-allowed; } }
   &__suggest { margin: 0; font-size: 12px; color: var(--gn-accent); }
   &__hint { margin: 0; font-size: 12px; color: var(--gn-muted); }
-  &__err { margin: 0; color: var(--gn-danger); font-size: 12px; }
   &__search { width: 100%; }
   &__list { list-style: none; margin: 0; padding: 0; border: 1px solid var(--gn-border); border-radius: var(--gn-radius); max-height: 180px; overflow: auto; }
   &__item {
