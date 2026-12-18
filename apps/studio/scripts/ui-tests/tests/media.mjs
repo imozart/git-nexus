@@ -157,7 +157,7 @@ scenes.desfazer = async () => {
   });
   await tool('histórico de operações');
   await frame('desfazer', 1);
-  await clickText('.op--first button', 'Desfazer');
+  await clickText('[data-testid="op-undo"]', 'Desfazer');
   await t.until(`document.querySelector('[role="alertdialog"]')`, 5000);
   await frame('desfazer', 2);
   await clickText('[role="alertdialog"] button', 'Desfazer');
@@ -1332,6 +1332,7 @@ scenes.previsao = async () => {
 scenes['resolvedor-padrao'] = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
   for (const k of ['newConflictResolver', 'oldResolverLog', 'oldResolverAsked', 'mergeView.sideBySide']) await t.ev(`localStorage.removeItem('gitnexus.${k}')`);
+  await t.ev(`localStorage.setItem('gitnexus.mergeView.sideBySide', '0')`); // a cena é da visão em cartões (a de três colunas é a cena "conflitos", #414)
   const rotas = (extra) => ['export const rotas = [', "  '/inicio',", ...extra, '];', ''].join('\n');
   await openDemo('loja-web', () => {
     const r = mkRepo(DEMO, 'loja-web', { files: { 'src/rotas.ts': rotas([]) } });
@@ -1367,7 +1368,7 @@ scenes['resolvedor-padrao'] = async () => {
   await t.ev(`document.querySelector('[data-testid="mv-use-new"]').click()`);
   await sleep(500);
   await t.ev(`document.querySelector('[data-testid="settings-open"]').click()`);
-  await t.until(`document.querySelector('[role="dialog"][aria-modal="true"]')`, 5000);
+  await t.until(`document.querySelector('.core__pane:not([style*="display: none"]) [data-testid="settings-page"]')`, 5000);
   await t.ev(`document.querySelector('.sd [data-section="conflicts"]').click()`);
   await sleep(600);
   await frame('resolvedor-padrao', 4);
@@ -1425,7 +1426,7 @@ scenes['avisos-pr'] = async () => {
   await t.ev(`document.querySelector('[data-testid="alerts-on"]').click()`);
   await sleep(400);
   await frame('avisos-pr', 1);
-  await t.ev(`document.querySelector('.sd__close').click()`);
+  await t.key('Escape');
   await sleep(400);
   // 2. a janela vai para o segundo plano e a CI falha: o ponto vermelho aparece na aba
   await t.ev(`window.dispatchEvent(new Event('blur'))`);
@@ -1791,7 +1792,7 @@ scenes['lockfile'] = async () => {
   merged.dependencies['@loja/frete'] = 'file:./pacotes/frete';
   writeFileSync(join(repo, 'package.json'), JSON.stringify(merged, null, 2) + '\n');
   git(repo, 'add', 'package.json');
-  await t.ev(`[...document.querySelectorAll('.mv__sidehead button')].find((b) => /Recarregar/.test(b.textContent))?.click()`);
+  await t.ev(`document.querySelector('[data-testid="mv-refresh"]')?.click()`);
   await t.until(`document.querySelectorAll('[data-testid="mv-file"]').length === 1`, 15000);
   await t.ev(`document.querySelector('[data-testid="mv-file"]').click()`);
   await t.until(`document.querySelector('[data-testid="lock-run"]') && !document.querySelector('[data-testid="lock-run"]').disabled`, 15000);
@@ -1934,7 +1935,7 @@ scenes['stash-recuperar'] = async () => {
   await t.until(`document.querySelectorAll('.st .item').length === 2`, 15000);
   await t.ev(`[...document.querySelectorAll('.st .item')].find((e) => /validação/.test(e.textContent)).click()`);
   await sleep(500);
-  await t.ev(`[...document.querySelectorAll('.st__actions button')].find((b) => /^Excluir/.test(b.textContent.trim())).click()`);
+  await t.ev(`document.querySelector('[data-testid="stash-drop"]').click()`);
   await t.until(`document.querySelector('.dlg__body')`, 5000);
   await frame('stash-recuperar', 1);
   await t.ev(`[...document.querySelectorAll('.dlg__btns button')].find((b) => b.textContent.trim() === 'Excluir').click()`);
@@ -1964,6 +1965,555 @@ scenes['stash-recuperar'] = async () => {
   await sleep(300);
   await frame('stash-recuperar', 4);
   await t.key('Escape');
+};
+
+// ---------- Stash e Arquivo no estilo novo (#415, parte 2): cartões com idade e aviso de antigo, o detalhe com "escolha o que trazer" e o blame com a idade ----------
+// Usa só seletores que o código antigo também tem, para a mesma cena gravar o antes e o depois.
+scenes['stash-arquivo'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  await openDemo('api-pedidos', () => {
+    process.env.GIT_COMMITTER_DATE = process.env.GIT_AUTHOR_DATE = new Date(Date.now() - 60 * 86400_000).toISOString();
+    const r = mkRepo(DEMO, 'api-pedidos', { files: { 'src/relatorios/vendas.ts': 'export function vendas(linhas) {\n  return linhas;\n}\n', 'src/api/pedidos.ts': 'export const pedidos = [];\n' } });
+    delete process.env.GIT_COMMITTER_DATE;
+    delete process.env.GIT_AUTHOR_DATE;
+    const st = (msg, files, date) => {
+      for (const [f, c] of Object.entries(files)) writeFileSync(join(r, f), c);
+      if (date) process.env.GIT_COMMITTER_DATE = process.env.GIT_AUTHOR_DATE = date;
+      git(r, 'stash', 'push', '-q', '-m', msg);
+      delete process.env.GIT_COMMITTER_DATE;
+      delete process.env.GIT_AUTHOR_DATE;
+    };
+    git(r, 'checkout', '-qb', 'feat/frete');
+    st('teste de layout', { 'src/api/pedidos.ts': 'export const pedidos = [{ id: 1 }];\n' }, new Date(Date.now() - 981 * 86400_000).toISOString());
+    git(r, 'checkout', '-q', 'main');
+    const dated = (days, fn) => {
+      process.env.GIT_COMMITTER_DATE = process.env.GIT_AUTHOR_DATE = new Date(Date.now() - days * 86400_000).toISOString();
+      fn();
+      delete process.env.GIT_COMMITTER_DATE;
+      delete process.env.GIT_AUTHOR_DATE;
+    };
+    dated(6, () => cm(r, 'src/relatorios/vendas.ts', 'export function vendas(linhas) {\n  return linhas.filter((l) => l.ok);\n}\n', 'feat: status em tempo real'));
+    dated(0.01, () => cm(r, 'src/relatorios/vendas.ts', 'export function vendas(linhas, regiao) {\n  return linhas.filter((l) => l.ok);\n}\n', 'feat: filtro por região'));
+    st('antes do rebase', { 'src/api/pedidos.ts': 'export const pedidos = [];\nexport const total = 0;\n' });
+    git(r, 'checkout', '-qb', 'feat/relatorio-vendas');
+    st('wip: filtro de região', { 'src/relatorios/vendas.ts': 'export function vendas(linhas, regiao) {\n  return linhas.filter((l) => l.ok && l.regiao === regiao);\n}\n', 'src/api/pedidos.ts': 'export const pedidos = [];\nexport const porRegiao = {};\n' });
+    return r;
+  });
+  await tool('ferramentas: stash');
+  await t.until(`document.querySelectorAll('.st .item').length === 3`, 15000);
+  await t.ev(`document.querySelector('.st .item').click()`);
+  await t.until(`/@@/.test(document.querySelector('.st .diff')?.textContent ?? '') || !document.querySelector('[data-testid="stash-detail"]')`, 10000);
+  if (!(await t.ev(`!!document.querySelector('[data-testid="stash-detail"]')`))) {
+    // o antigo não mostrava o diff sozinho: clica no primeiro arquivo
+    await t.ev(`document.querySelector('.st .files li')?.click()`);
+  }
+  await sleep(900);
+  await frame('stash-arquivo', 1);
+  await t.ev(`document.querySelector('.core__pane:not([style*="display: none"]) [role="tab"][data-tool="file"]').click()`);
+  await t.until(`document.querySelector('.fp input')`, 10000);
+  await t.ev(`(() => { const i = document.querySelector('.fp input'); i.focus(); i.value = 'src/relatorios/vendas.ts'; i.dispatchEvent(new Event('input', { bubbles: true })); return true; })()`);
+  await sleep(300);
+  await t.key('Enter');
+  await sleep(1200);
+  await clickText('.fp button', 'Blame');
+  await t.until(`document.querySelectorAll('.fp .brow').length === 3`, 10000);
+  await sleep(800);
+  await frame('stash-arquivo', 2);
+};
+
+// ---------- Pesquisa em vários repositórios (#419): a área "Pesquisa" da barra da esquerda, buscando um nome de função em três repositórios. Antes,
+// sem repositório aberto, a área abria a paleta; depois, a tela. Só seletores que o código antigo também tem ----------
+scenes['pesquisa'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  mkdirSync(DEMO, { recursive: true });
+  const files = {
+    'api-pedidos': { 'README.md': '# api-pedidos\n', 'src/api/vendas.ts': 'export async function porRegiao(regiao: Regiao) {\n  return cache.get(`porRegiao:${regiao}`);\n}\n', 'src/relatorios/VendasRegiao.vue': '<script setup lang="ts">\nconst linhas = computed(() => porRegiao(regiao.value));\n</script>\n' },
+    'loja-web': { 'README.md': '# loja-web\n', 'src/relatorios/util.ts': 'import { porRegiao } from "@pagamentos/api";\n' },
+    'gateway-pix': { 'README.md': '# gateway-pix\n', 'src/pix.ts': 'export const pix = 1;\n' },
+  };
+  for (const [n, f] of Object.entries(files)) {
+    rmSync(join(DEMO, n), { recursive: true, force: true });
+    await t.ev(`window.gitNexus.addRepositoryPath(${lit(mkRepo(DEMO, n, { files: f }))})`);
+  }
+  const known = await t.ev(`window.gitNexus.getKnownRepositories()`);
+  const id = (n) => known.find((r) => r.name === n)?.id;
+  for (const g of (await t.ev('window.gitNexus.getRepoGroups()')).groups) await t.ev(`window.gitNexus.changeRepoGroups({ type: 'delete', id: ${lit(g.id)} })`);
+  await t.ev(`window.gitNexus.changeRepoGroups(JSON.parse(${lit(JSON.stringify({ type: 'create', name: 'Checkout', repoIds: [id('api-pedidos'), id('loja-web')] }))}))`);
+  await t.ev(`window.gitNexus.changeRepoGroups(JSON.parse(${lit(JSON.stringify({ type: 'create', name: 'Plataforma', repoIds: [id('gateway-pix')] }))}))`);
+  await t.ev(`localStorage.removeItem('gitnexus.searchView')`);
+  await reload();
+  await t.until(`document.querySelectorAll('li.repo').length >= 3`, 20000);
+  await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+  await sleep(300);
+  await t.ev(`document.querySelector('[data-nav="search"]').click()`);
+  await sleep(800);
+  await t.send('Input.insertText', { text: 'porRegiao' });
+  await sleep(3500);
+  // um aviso de erro do app traz o caminho do log da máquina: nunca entra na captura
+  await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+  await frame('pesquisa', 1);
+  await t.key('Escape');
+  await t.ev(`localStorage.removeItem('gitnexus.searchView')`);
+  for (const g of (await t.ev('window.gitNexus.getRepoGroups()')).groups) await t.ev(`window.gitNexus.changeRepoGroups({ type: 'delete', id: ${lit(g.id)} })`);
+};
+
+// ---------- Contas e integrações (#420): um GitHub Enterprise vencendo e um GitLab próprio, simulados. O código antigo não tem a seção: o "antes"
+// mostra a página como era (sem Contas), e cada passo novo só roda se o seletor existir ----------
+scenes['contas'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  const day = 86_400_000;
+  const fake = (routes) =>
+    new Promise((resolve) => {
+      const s = createServer((req, res) => {
+        const auth = req.headers.authorization ?? req.headers['private-token'];
+        const send = (data, status = 200, headers = {}) => {
+          res.writeHead(status, { 'Content-Type': 'application/json', ...headers });
+          res.end(JSON.stringify(data));
+        };
+        if (auth !== 'Bearer ghe-demo' && auth !== 'gl-demo') return send({ message: 'Bad credentials' }, 401);
+        // as rotas num Map: o endereço do pedido só escolhe entre as respostas cadastradas
+        const r = routes.get(req.url ?? '');
+        return r ? send(...r) : send({ message: 'Not Found' }, 404);
+      });
+      s.listen(0, '127.0.0.1', () => resolve({ s, host: `127.0.0.1:${s.address().port}` }));
+    });
+  const utc = (ms) => new Date(ms).toISOString().replace('T', ' ').replace(/\.\d+Z$/, ' UTC');
+  const ghe = await fake(
+    new Map([
+      ['/api/v3/user', [{ login: 'ana-souza' }, 200, { 'github-authentication-token-expiration': utc(Date.now() + 5.5 * day) }]],
+      ['/api/v3/meta', [{ installed_version: '3.12.4' }]],
+    ]),
+  );
+  const gl = await fake(
+    new Map([
+      ['/api/v4/user', [{ username: 'asouza' }]],
+      ['/api/v4/personal_access_tokens/self', [{ expires_at: new Date(Date.now() + 120 * day).toISOString().slice(0, 10) }]],
+      ['/api/v4/version', [{ version: '17.2.1-ee' }]],
+    ]),
+  );
+  await reload();
+  await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+  await t.ev(`document.querySelector('[data-testid="settings-open"]').click()`);
+  await t.until(`document.querySelector('[data-section="general"]')`, 8000);
+  // a seção nova existe? (o harness é o mesmo nas duas gravações; quem muda é a tela)
+  const hasAccounts = await t.ev(`!!document.querySelector('[data-section="accounts"]')`);
+  if (hasAccounts) {
+    await t.ev(`window.gitNexus.hostingConnect({ server: ${lit(`http://${ghe.host}`)}, kind: 'github', token: 'ghe-demo' })`);
+    await t.ev(`window.gitNexus.hostingConnect({ server: ${lit(`http://${gl.host}`)}, kind: 'gitlab', token: 'gl-demo' })`);
+  }
+  await t.ev(`(() => { const b = document.querySelector('[data-section="accounts"]') ?? document.querySelector('[data-section="git"]'); b.focus(); b.click(); })()`);
+  await sleep(800);
+  await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+  await frame('contas', 1);
+  if (hasAccounts) {
+    await t.ev(`document.querySelector('[data-testid="acc-connect"]').click()`);
+    await t.until(`document.querySelector('[data-testid="acc-dialog"]')`, 5000);
+    await t.ev(`[...document.querySelectorAll('[data-testid="acc-kind"] .gn-seg__opt')].find((b) => b.textContent.trim() === 'GitLab').click()`);
+    await sleep(300);
+  }
+  await frame('contas', 2);
+  if (hasAccounts) {
+    await t.key('Escape');
+    await sleep(300);
+    const more = `[data-testid="acc-row"][data-host="${ghe.host}"] [data-testid="acc-more"]`;
+    await t.ev(`document.querySelector(${lit(more)}).click()`);
+    await sleep(400);
+  }
+  await frame('contas', 3);
+  await t.key('Escape');
+  if (hasAccounts) for (const h of [ghe.host, gl.host]) await t.ev(`window.gitNexus.hostingDisconnect(${lit(h)})`);
+  await t.key('Escape');
+  await sleep(300);
+  ghe.s.close();
+  gl.s.close();
+};
+
+// ---------- Rede da empresa (#420, parte 3): proxy, certificados e limite de pedidos. No código antigo a seção não existe: o "antes" é o menu sem ela ----------
+scenes['rede'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  const DEFAULT = { proxy: 'system', proxyUrl: '', bypass: '', systemCerts: false };
+  await reload();
+  await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+  await t.ev(`document.querySelector('[data-testid="settings-open"]').click()`);
+  await t.until(`document.querySelector('[data-section="general"]')`, 8000);
+  const hasNetwork = await t.ev(`!!document.querySelector('[data-section="network"]')`);
+  await t.ev(`(() => { const b = document.querySelector('[data-section="network"]') ?? document.querySelector('[data-section="accounts"]') ?? document.querySelector('[data-section="git"]'); b.focus(); b.click(); })()`);
+  await sleep(800);
+  await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+  await frame('rede', 1);
+  if (hasNetwork) {
+    // o proxy manual de exemplo (não existe): só vale durante a cena, e volta ao padrão no fim
+    await t.ev(`window.gitNexus.setNetworkSettings(JSON.parse(${lit(JSON.stringify({ proxy: 'manual', proxyUrl: 'proxy.empresa.com.br:8080', bypass: 'localhost, *.empresa.com.br', systemCerts: true }))}))`);
+    await t.ev(`document.querySelector('[data-section="general"]').click()`);
+    await sleep(300);
+    await t.ev(`document.querySelector('[data-section="network"]').click()`);
+    await sleep(800);
+  }
+  await frame('rede', 2);
+  if (hasNetwork) {
+    await t.ev(`(() => { const i = document.querySelector('[data-testid="settings-search"]'); i.value = 'certificado'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+    await sleep(500);
+  }
+  await frame('rede', 3);
+  if (hasNetwork) {
+    await t.ev(`window.gitNexus.setNetworkSettings(JSON.parse(${lit(JSON.stringify(DEFAULT))}))`);
+    await t.ev(`(() => { const i = document.querySelector('[data-testid="settings-search"]'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  }
+  await t.key('Escape');
+  await sleep(300);
+};
+
+// ---------- Configurações em página (#420): Geral, Aparência, Git e a busca "assinar". Só seletores que o código antigo (o diálogo) também tem ----------
+scenes['configuracoes'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  await openDemo('loja', mk('loja', { 'README.md': '# loja\n', 'a.txt': 'um\n' }));
+  await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+  const go = async (s) => {
+    await t.ev(`(() => { const b = document.querySelector('[data-section="${s}"]'); b.focus(); b.click(); })()`); // como um clique de verdade, o foco vai junto
+    await sleep(500);
+  };
+  await t.ev(`document.querySelector('[data-testid="settings-open"]').click()`);
+  await t.until(`document.querySelector('[data-section="general"]')`, 8000);
+  await sleep(500);
+  // um aviso de erro do app traz o caminho do log da máquina: nunca entra na captura
+  await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+  await frame('configuracoes', 1);
+  await go('appearance');
+  await frame('configuracoes', 2);
+  await go('git');
+  await frame('configuracoes', 3);
+  await t.ev(`document.querySelector('[data-testid="settings-search"]').focus()`);
+  await t.send('Input.insertText', { text: 'assinar' });
+  await sleep(500);
+  await frame('configuracoes', 4);
+  await t.key('Escape');
+  await t.key('Escape');
+  await sleep(300);
+};
+
+// ---------- Paleta de comandos (#419): Ctrl+K sem busca e com "api" (os repositórios de um grupo). Só seletores que o código antigo também tem ----------
+scenes['paleta'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  mkdirSync(DEMO, { recursive: true });
+  const names = ['api-pagamentos', 'api-pedidos', 'loja-web'];
+  for (const n of names) {
+    rmSync(join(DEMO, n), { recursive: true, force: true });
+    await t.ev(`window.gitNexus.addRepositoryPath(${lit(mkRepo(DEMO, n, { files: { 'README.md': `# ${n}\n` } }))})`);
+  }
+  const known = await t.ev(`window.gitNexus.getKnownRepositories()`);
+  const ids = names.map((n) => known.find((r) => r.name === n)?.id).filter(Boolean);
+  for (const g of (await t.ev('window.gitNexus.getRepoGroups()')).groups) await t.ev(`window.gitNexus.changeRepoGroups({ type: 'delete', id: ${lit(g.id)} })`);
+  await t.ev(`window.gitNexus.changeRepoGroups(JSON.parse(${lit(JSON.stringify({ type: 'create', name: 'Checkout', repoIds: ids.slice(0, 2) }))}))`);
+  await t.ev(`window.gitNexus.changeRepoGroups(JSON.parse(${lit(JSON.stringify({ type: 'create', name: 'Plataforma', repoIds: ids.slice(2) }))}))`);
+  await t.ev(`localStorage.removeItem('gitnexus.recentCommands')`);
+  await reload();
+  await t.until(`document.querySelectorAll('li.repo').length >= 3`, 20000);
+  // um aviso de erro do app traz o caminho do log da máquina: nunca entra na captura
+  await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+  await sleep(300);
+  await t.key('k', 2);
+  await t.until(`document.querySelector('.cp__input')`, 5000);
+  await frame('paleta', 1);
+  await t.send('Input.insertText', { text: 'api' });
+  await t.key('ArrowDown');
+  await frame('paleta', 2);
+  await t.key('Escape');
+  for (const g of (await t.ev('window.gitNexus.getRepoGroups()')).groups) await t.ev(`window.gitNexus.changeRepoGroups({ type: 'delete', id: ${lit(g.id)} })`);
+};
+
+// ---------- Central de avisos (#418), com uma central guardada (o formato que o app grava). A barra da esquerda abre "Avisos": antes, o menu
+// dos não vistos; depois, a central com as preferências ao lado. Só seletores que o código antigo também tem ----------
+scenes['central-avisos'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  mkdirSync(DEMO, { recursive: true });
+  const names = ['api-pagamentos-av', 'api-pedidos-av', 'loja-web-av'];
+  for (const n of names) {
+    rmSync(join(DEMO, n), { recursive: true, force: true });
+    await t.ev(`window.gitNexus.addRepositoryPath(${lit(mkRepo(DEMO, n, { files: { 'README.md': `# ${n}\n` } }))})`);
+  }
+  const known = await t.ev(`window.gitNexus.getKnownRepositories()`);
+  const id = (n) => known.find((r) => r.name === n)?.id;
+  const now = Date.now();
+  const yesterday = (h, m) => { const x = new Date(now - 86_400_000); x.setHours(h, m, 0, 0); return x.getTime(); };
+  const e = (kind, repo, key, at, seen, extra = {}) => ({ kind, repoId: id(repo), repoName: repo.replace(/-av$/, ''), branch: 'main', provider: 'github', key, at, seen, ...extra });
+  const log = [
+    e('ciFailed', 'api-pagamentos-av', 'm1', now - 12 * 60_000, false, { pr: 39 }),
+    e('approved', 'api-pedidos-av', 'm2', now - 25 * 60_000, false, { pr: 42, branch: 'feat/relatorio-vendas' }),
+    e('comment', 'api-pagamentos-av', 'm3', now - 62 * 60_000, true, { pr: 118, branch: 'feat/score-v2' }),
+    e('merged', 'api-pedidos-av', 'm4', yesterday(17, 40), true, { pr: 40, branch: 'feat/novo-extrato' }),
+    e('ciPassed', 'loja-web-av', 'm5', yesterday(11, 5), true, { afterFailure: true, branch: 'feat/frete' }),
+  ];
+  await t.ev(`localStorage.setItem('gitnexus.ciAlerts', JSON.stringify({ enabled: true, kinds: { comment: false } })); localStorage.setItem('gitnexus.ciAlertsLog', ${lit(JSON.stringify(log))})`);
+  await reload();
+  await t.until(`document.querySelector('[data-nav="alerts"]')`, 20000);
+  await t.ev(`document.querySelector('[data-nav="alerts"]').click()`);
+  await t.until(`document.querySelector('.ctx') || document.querySelector('[data-testid="alc-item"]')`, 10000);
+  await sleep(600);
+  // um aviso de erro do app traz o caminho do log da máquina: nunca entra na captura
+  await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+  await sleep(300);
+  await frame('central-avisos', 1);
+  await t.ev(`localStorage.removeItem('gitnexus.ciAlertsLog'); localStorage.removeItem('gitnexus.ciAlerts')`);
+};
+
+// ---------- Caixa de pull requests (#417), contra um GitHub e um GitLab simulados. A barra da esquerda abre "Pull requests": antes, os PRs do
+// repositório aberto; depois, a caixa com os de todos os repositórios. Só seletores que o código antigo também tem ----------
+scenes['caixa-prs'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  let gh = '';
+  let gl = '';
+  const ago = (min) => new Date(Date.now() - min * 60_000).toISOString();
+  const pull = (proj, number, title, author, c, min, over = {}) => ({
+    number, title, user: { login: author }, state: 'open', draft: false, head: { ref: `b${number}`, sha: c.repeat(40) }, base: { ref: 'main' },
+    html_url: `http://${gh}/pagamentos-org/${proj}/pull/${number}`, created_at: ago(min + 600), updated_at: ago(min), mergeable: true, mergeable_state: 'clean', requested_reviewers: [], ...over,
+  });
+  const pulls = {
+    'api-pagamentos': [
+      pull('api-pagamentos', 41, 'fix: timeout do gateway', 'bruno-lima', 'b', 30, { requested_reviewers: [{ login: 'ana-souza' }] }),
+      pull('api-pagamentos', 39, 'feat(checkout): Pix com QR', 'ana-souza', 'c', 1500),
+    ],
+    'api-pedidos': [pull('api-pedidos', 42, 'feat(relatorios): filtro por região', 'ana-souza', 'a', 5)],
+    'antifraude-regras': [pull('antifraude-regras', 118, 'feat: score v2 com novo peso', 'davi-rocha', 'd', 120, { requested_reviewers: [{ login: 'ana-souza' }] })],
+    'infra-terraform': [pull('infra-terraform', 12, 'chore: novo bucket de logs', 'davi-rocha', 'e', 4300, { draft: true })],
+  };
+  const reviews = { 39: [{ user: { login: 'bruno-lima' }, state: 'CHANGES_REQUESTED' }], 42: [{ user: { login: 'carla-dias' }, state: 'APPROVED' }] };
+  const ci = { a: 'success', b: null, c: 'failure', d: 'success', e: 'none' };
+  const send = (res, d, s = 200) => {
+    res.writeHead(s, { 'Content-Type': 'application/json' });
+    res.end(JSON.stringify(d));
+  };
+  const ghSrv = createServer((req, res) => {
+    const u = req.url;
+    if (req.headers.authorization !== 'Bearer tok-demo') return send(res, { message: 'Bad credentials' }, 401);
+    if (u === '/api/v3/user') return send(res, { login: 'ana-souza' });
+    const m = /^\/api\/v3\/repos\/pagamentos-org\/([\w-]+)\/(.*)$/.exec(u);
+    if (!m) return send(res, { message: 'Not Found' }, 404);
+    const list = pulls[m[1]] ?? [];
+    if (/^pulls\?/.test(m[2])) return send(res, /state=closed|head=/.test(m[2]) ? [] : list);
+    const pr = /^pulls\/(\d+)(\/reviews)?/.exec(m[2]);
+    if (pr) return pr[2] ? send(res, reviews[pr[1]] ?? []) : send(res, list.find((p) => String(p.number) === pr[1]) ?? {});
+    const cr = /^commits\/(\w)\w*\/check-runs/.exec(m[2]);
+    if (cr) return send(res, { check_runs: ci[cr[1]] === 'none' ? [] : [{ name: 'build', status: ci[cr[1]] ? 'completed' : 'in_progress', conclusion: ci[cr[1]], html_url: `http://${gh}/run` }] });
+    if (/\/status$/.test(m[2])) return send(res, { statuses: [] });
+    if (u === '/api/graphql') return send(res, { data: { repository: { pullRequest: { reviewThreads: { nodes: [] } } } } });
+    return send(res, { message: 'Not Found' }, 404);
+  });
+  const glSrv = createServer((req, res) => {
+    const u = req.url;
+    if (req.headers['private-token'] !== 'tok-demo') return send(res, { message: '401 Unauthorized' }, 401);
+    const p = '/api/v4/projects/loja%2Floja-web';
+    const mr = { iid: 77, title: 'feat: frete grátis acima de R$ 199', author: { username: 'carla-dias' }, state: 'opened', draft: false, source_branch: 'feat/frete', target_branch: 'main', sha: 'f'.repeat(40), reviewers: [{ username: 'bruno-lima' }, { username: 'davi-rocha' }], web_url: `http://${gl}/loja/loja-web/-/merge_requests/77`, created_at: ago(2000), updated_at: ago(1400) };
+    if (u === '/api/v4/user') return send(res, { username: 'ana-souza' });
+    if (u.startsWith(`${p}/merge_requests?`)) return send(res, /state=(merged|closed)/.test(u) ? [] : [mr]);
+    if (u === `${p}/merge_requests/77`) return send(res, { ...mr, has_conflicts: false, detailed_merge_status: 'mergeable', head_pipeline: { id: 5, status: 'success' } });
+    if (u === `${p}/merge_requests/77/approvals`) return send(res, { approved_by: [{ user: { username: 'bruno-lima' } }] });
+    if (u === `${p}/merge_requests/77/reviewers`) return send(res, [{ user: { username: 'bruno-lima' }, state: 'reviewed' }, { user: { username: 'davi-rocha' }, state: 'unreviewed' }]);
+    if (u.startsWith(`${p}/pipelines`)) return send(res, [{ id: 5, status: 'success' }]);
+    return send(res, { message: '404 Not Found' }, 404);
+  });
+  await new Promise((r) => ghSrv.listen(0, '127.0.0.1', r));
+  await new Promise((r) => glSrv.listen(0, '127.0.0.1', r));
+  gh = `127.0.0.1:${ghSrv.address().port}`;
+  gl = `127.0.0.1:${glSrv.address().port}`;
+  try {
+    const mkp = (name, remote) => {
+      const dir = join(DEMO, name);
+      rmSync(dir, { recursive: true, force: true });
+      const r = mkRepo(DEMO, name, { files: { 'README.md': `# ${name}\n` } });
+      git(r, 'remote', 'add', 'origin', remote);
+      git(r, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+      return r;
+    };
+    mkdirSync(DEMO, { recursive: true });
+    const others = [mkp('pagamentos-cx', `http://${gh}/pagamentos-org/api-pagamentos.git`), mkp('antifraude-cx', `http://${gh}/pagamentos-org/antifraude-regras.git`), mkp('infra-cx', `http://${gh}/pagamentos-org/infra-terraform.git`), mkp('loja-web-cx', `http://${gl}/loja/loja-web.git`)];
+    for (const r of others) await t.ev(`window.gitNexus.addRepositoryPath(${lit(r)})`);
+    const repo = await openDemo('api-pedidos-cx', () => mkp('api-pedidos-cx', `http://${gh}/pagamentos-org/api-pedidos.git`));
+    await t.ev(`window.gitNexus.hostingSaveToken(${lit(repo)}, 'tok-demo', 'github')`);
+    await t.ev(`window.gitNexus.hostingSaveToken(${lit(others[3])}, 'tok-demo', 'gitlab')`);
+    const pane = '.core__pane:not([style*="display: none"]) ';
+    await t.ev(`document.querySelector('[data-nav="prs"]').click()`);
+    await sleep(800);
+    // antes: a ferramenta de PRs do repositório aberto (pode ter aberto antes do token: Recarregar); depois: a caixa
+    await t.ev(`document.querySelector(${lit(pane + '[data-testid="hp-refresh"]')})?.click() ?? document.querySelector(${lit(pane + '[data-testid="prx-refresh"]')})?.click()`);
+    await t.until(`document.querySelectorAll(${lit(pane + '[data-testid="prx-row"]')}).length === 6 || document.querySelectorAll(${lit(pane + '[data-testid="hp-item"]')}).length === 1`, 30000);
+    await sleep(2500); // o CI e as revisões chegam em segundo plano
+    // um aviso de erro do app traz o caminho do log da máquina: nunca entra na captura
+    await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+    await sleep(300);
+    await frame('caixa-prs', 1);
+  } finally {
+    ghSrv.close();
+    glSrv.close();
+  }
+};
+
+// ---------- PRs e CI no estilo novo (#416, parte 2), contra um GitHub simulado. Só seletores que o código antigo também tem: grava o antes e o depois ----------
+scenes['prs-estilo'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  let host = '';
+  const pull = (number, title, author, ref, c, over = {}) => ({
+    number, title, user: { login: author }, state: 'open', draft: false, head: { ref, sha: c.repeat(40) }, base: { ref: 'main' },
+    html_url: `http://${host}/pagamentos-org/api-pedidos/pull/${number}`, created_at: '2026-12-10T10:00:00Z', updated_at: new Date(Date.now() - 3 * 3600e3).toISOString(),
+    mergeable: true, mergeable_state: 'clean', requested_reviewers: [], ...over,
+  });
+  const open = [
+    pull(42, 'feat(relatorios): filtro por região', 'ana-nunes', 'feat/relatorio-vendas', 'a'),
+    pull(41, 'fix: timeout do gateway', 'bruno-lima', 'fix/timeout', 'b', { requested_reviewers: [{ login: 'ana-nunes' }] }),
+    pull(39, 'feat(checkout): Pix com QR', 'ana-nunes', 'feat/checkout-pix', 'c'),
+    pull(36, 'docs: guia do time', 'eduarda-p', 'docs/guia', 'e', { draft: true }),
+  ];
+  const reviews = { 42: [{ user: { login: 'davi-rocha' }, state: 'APPROVED' }, { user: { login: 'carla-dias' }, state: 'APPROVED' }], 41: [{ user: { login: 'davi-rocha' }, state: 'APPROVED' }], 39: [{ user: { login: 'bruno-lima' }, state: 'CHANGES_REQUESTED' }] };
+  const run = (name, conclusion, secs) => ({ name, status: conclusion ? 'completed' : 'in_progress', conclusion, html_url: `http://${host}/x/${name}`, started_at: '2026-12-16T10:00:00Z', completed_at: secs ? new Date(Date.parse('2026-12-16T10:00:00Z') + secs * 1000).toISOString() : null });
+  const runs = { a: [run('build', 'success', 150), run('testes', 'success', 252), run('lint', 'success', 38)], b: [run('build', null, 0)], c: [run('build', 'success', 140), run('testes', 'failure', 95)] };
+  const srv = createServer((req, res) => {
+    const u = req.url;
+    const send = (d, s = 200) => {
+      res.writeHead(s, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify(d));
+    };
+    if (req.headers.authorization !== 'Bearer tok-demo') return send({ message: 'Bad credentials' }, 401);
+    const gh = '/api/v3/repos/pagamentos-org/api-pedidos';
+    if (u === '/api/v3/user') return send({ login: 'ana-nunes' });
+    if (u.startsWith(`${gh}/pulls?`)) return send(/state=closed|head=/.test(u) ? [] : open);
+    const pr = /\/pulls\/(\d+)(\/reviews)?/.exec(u);
+    if (pr) return pr[2] ? send(reviews[pr[1]] ?? []) : send(open.find((p) => String(p.number) === pr[1]) ?? {});
+    const cr = /\/commits\/(\w)\w*\/check-runs/.exec(u);
+    if (cr) return send({ check_runs: runs[cr[1]] ?? [] });
+    if (/\/status$/.test(u)) return send({ statuses: [] });
+    if (u === '/api/graphql') return send({ data: { repository: { pullRequest: { reviewThreads: { nodes: [] } } } } });
+    return send({ message: 'Not Found' }, 404);
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  host = `127.0.0.1:${srv.address().port}`;
+  try {
+    const repo = await openDemo('api-pedidos-prs', () => {
+      const r = mkRepo(DEMO, 'api-pedidos-prs', { files: { 'README.md': '# api-pedidos\n' } });
+      git(r, 'remote', 'add', 'origin', `http://${host}/pagamentos-org/api-pedidos.git`);
+      git(r, 'update-ref', 'refs/remotes/origin/main', 'HEAD');
+      return r;
+    });
+    await t.ev(`window.gitNexus.hostingSaveToken(${lit(repo)}, 'tok-demo', 'github')`);
+    const pane = '.core__pane:not([style*="display: none"]) ';
+    await t.ev(`[...document.querySelectorAll('[data-testid="repo-view-tab"]')].find((b) => /Ferramentas/.test(b.textContent))?.click()`);
+    await t.until(`document.querySelector(${lit(pane + '[role="tab"][data-tool="hosting"]')})`, 15000);
+    await t.ev(`document.querySelector(${lit(pane + '[role="tab"][data-tool="hosting"]')}).click()`);
+    await sleep(800);
+    // o painel pode ter aberto antes do token: recarregar mostra a lista
+    await t.ev(`document.querySelector(${lit(pane + '[data-testid="hp-refresh"]')})?.click() ?? [...document.querySelectorAll(${lit(pane + '.hp button')})].find((b) => b.textContent.trim() === 'Recarregar')?.click()`);
+    await t.until(`document.querySelectorAll(${lit(pane + '[data-testid="hp-item"], ' + pane + '.cr')}).length === 4`, 20000);
+    await sleep(3000); // o CI e as revisões chegam em segundo plano
+    // um aviso de erro do app traz o caminho do log da máquina: nunca entra na captura
+    await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+    await sleep(300);
+    await frame('prs-estilo', 1);
+  } finally {
+    srv.close();
+  }
+};
+
+// ---------- Rebase, Tags e Limpar branches no estilo novo (#415, parte 3). Só seletores que o código antigo também tem: grava o antes e o depois ----------
+scenes['reescrever-estilo'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  const server = join(DEMO, 'api-pedidos-servidor.git');
+  rmSync(server, { recursive: true, force: true });
+  await openDemo('api-pedidos', () => {
+    const r = mkRepo(DEMO, 'api-pedidos', { files: { 'README.md': '# api-pedidos\n' } });
+    git(DEMO, 'init', '-q', '--bare', '-b', 'main', server);
+    git(r, 'remote', 'add', 'origin', server);
+    for (const b of ['feat/frete', 'feat/novo-extrato', 'release/2.1']) {
+      git(r, 'checkout', '-qb', b);
+      cm(r, `src/${b.replace('/', '-')}.ts`, `export const x = 1;\n`, `feat: ${b}`);
+      git(r, 'checkout', '-q', 'main');
+      git(r, 'merge', '-q', '--no-ff', '-m', `merge ${b}`, b);
+    }
+    git(r, 'tag', '-a', 'v2.0.0', '-m', 'Versão 2.0');
+    cm(r, 'src/relatorios.ts', 'export const filtro = 1;\n', 'feat(relatorios): filtro por região');
+    git(r, 'tag', '-a', 'v2.1.0', '-m', 'Versão 2.1');
+    git(r, 'push', '-q', '-u', 'origin', 'main', 'v2.0.0', 'v2.1.0');
+    cm(r, 'test/filtro.test.ts', 'test(1);\n', 'test: casos do filtro vazio');
+    cm(r, 'src/relatorios.ts', 'export const filtro = 2;\n', 'wip ajustes');
+    cm(r, 'src/debug.ts', 'console.log(1);\n', 'chore: log de depuração');
+    cm(r, 'docs/filtro.md', '# filtro\n', 'docs: explica o filtro');
+    git(r, 'tag', 'v2.2.0-rc.1');
+    return r;
+  });
+  await tool('rebase interativo');
+  await t.ev(`(() => { const i = document.querySelector('.rb input[type=number]'); if (i) { i.value = '5'; i.dispatchEvent(new Event('input', { bubbles: true })); } })()`);
+  await clickText('.rb button', 'Carregar commits');
+  await t.until(`document.querySelectorAll('.rb .cbx').length >= 5`, 10000);
+  const act = async (row, option) => {
+    await t.ev(`document.querySelectorAll('.rb .cbx')[${row}].querySelector('.cbx__btn').click()`);
+    await t.until(`document.querySelector('.cbx__list')`, 3000);
+    await t.ev(`[...document.querySelectorAll('.cbx__list [role="option"]')].find((o) => o.textContent.trim().startsWith(${lit(option)}))?.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))`);
+    await sleep(300);
+  };
+  await act(1, 'Juntar (squash)');
+  await act(3, 'Descartar');
+  await t.ev(`document.activeElement?.blur()`);
+  await sleep(600);
+  await frame('reescrever-estilo', 1);
+  await t.ev(`document.querySelector('.core__pane:not([style*="display: none"]) [role="tab"][data-tool="tags"]').click()`);
+  await t.until(`document.querySelectorAll('[data-tag]').length === 3`, 15000);
+  await t.until(`/no remoto/.test(document.querySelector('[data-tag="v2.0.0"]')?.innerText ?? '')`, 15000);
+  await sleep(800);
+  await frame('reescrever-estilo', 2);
+  await t.ev(`document.querySelector('.core__pane:not([style*="display: none"]) [role="tab"][data-tool="cleanup"]').click()`);
+  await t.until(`document.querySelector('[data-testid="cleanup-preview"]')`, 10000);
+  await t.ev(`document.querySelector('[data-testid="cleanup-preview"]').click()`);
+  await t.until(`document.querySelector('[data-branch="feat/frete"]')`, 20000);
+  await t.ev(`document.querySelector('[data-testid="cleanup-safe"]').click()`);
+  await sleep(700);
+  await frame('reescrever-estilo', 3);
+};
+
+// ---------- Submódulos, Git LFS e Versão e changelog no estilo novo (#416, parte 1). Só seletores que o código antigo também tem: grava o antes e o depois ----------
+scenes['integracao-estilo'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  await openDemo('api-pagamentos', () => {
+    for (const n of ['contratos', 'ui-tokens', 'sdk-pix']) rmSync(join(DEMO, `lib-${n}`), { recursive: true, force: true }); // os da gravação anterior
+    const libs = ['contratos', 'ui-tokens', 'sdk-pix'].map((n) => mkRepo(DEMO, `lib-${n}`, { files: { 'README.md': `# ${n}\n` } }));
+    const r = mkRepo(DEMO, 'api-pagamentos', { files: { 'README.md': '# api-pagamentos\n' } });
+    git(r, 'config', 'protocol.file.allow', 'always');
+    git(r, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', libs[0], 'libs/contratos');
+    git(r, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', libs[1], 'libs/ui-tokens');
+    // o endereço que o time veria (o submódulo continua apontando para a pasta local, só o .gitmodules mostra o do servidor)
+    git(r, 'config', '-f', '.gitmodules', 'submodule.libs/contratos.url', 'git@github.com:pagamentos-org/contratos.git');
+    git(r, 'config', '-f', '.gitmodules', 'submodule.libs/ui-tokens.url', 'git@github.com:pagamentos-org/ui-tokens.git');
+    writeFileSync(join(r, '.gitattributes'), '*.psd filter=lfs diff=lfs merge=lfs -text\nassets/*.mp4 filter=lfs diff=lfs merge=lfs -text\n');
+    mkdirSync(join(r, 'assets'), { recursive: true });
+    const ptr = (n, size) => `version https://git-lfs.github.com/spec/v1\noid sha256:${String(n).repeat(64).slice(0, 64)}\nsize ${size}\n`;
+    writeFileSync(join(r, 'assets', 'banner.psd'), ptr(1, 48_300_000));
+    writeFileSync(join(r, 'assets', 'tutorial.mp4'), ptr(2, 215_000_000));
+    writeFileSync(join(r, 'assets', 'logo.psd'), ptr(3, 6_200_000));
+    git(r, 'add', '-A');
+    git(r, 'commit', '-qm', 'chore: submódulos e arquivos grandes');
+    // um terceiro submódulo, registrado mas não inicializado neste clone
+    git(r, '-c', 'protocol.file.allow=always', 'submodule', 'add', '-q', libs[2], 'vendor/sdk-pix');
+    git(r, 'config', '-f', '.gitmodules', 'submodule.vendor/sdk-pix.url', 'https://github.com/banco/sdk-pix.git');
+    git(r, 'commit', '-qam', 'chore: sdk do pix');
+    git(r, 'submodule', 'deinit', '-q', '-f', 'vendor/sdk-pix');
+    git(r, 'tag', '-a', 'v2.1.0', '-m', 'v2.1.0');
+    cm(r, 'src/relatorios.ts', 'export const filtro = 1;\n', 'feat(relatorios): filtro por região (#42)');
+    cm(r, 'src/extrato.ts', 'export const csv = 1;\n', 'feat(extrato): exporta CSV (#40)');
+    cm(r, 'src/checkout.ts', 'export const centavos = 1;\n', 'fix(checkout): arredonda centavos do Pix (#38)');
+    cm(r, 'src/gateway.ts', 'export const timeout = 30;\n', 'fix: timeout do gateway (#41)');
+    cm(r, 'package.json', '{ "devDependencies": { "vue": "^3.6.0" } }\n', 'chore: atualiza vue 3.6');
+    return r;
+  });
+  const pane = '.core__pane:not([style*="display: none"]) ';
+  const open = async (id, ready) => {
+    await t.until(`document.querySelector(${lit(pane + `[role="tab"][data-tool="${id}"]`)})`, 15000);
+    await t.ev(`document.querySelector(${lit(pane + `[role="tab"][data-tool="${id}"]`)}).click()`);
+    await t.until(ready, 20000);
+    await sleep(900);
+  };
+  await t.ev(`[...document.querySelectorAll('[data-testid="repo-view-tab"]')].find((b) => /Ferramentas/.test(b.textContent))?.click()`);
+  await open('submodules', `document.querySelectorAll(${lit(pane + '[data-testid="sub-row"]')}).length === 3`);
+  await frame('integracao-estilo', 1);
+  await open('lfs', `document.querySelectorAll(${lit(pane + '[data-testid="lfs-row"]')}).length === 3`);
+  await frame('integracao-estilo', 2);
+  await open('version', `/v2\\.2\\.0/.test(document.querySelector(${lit(pane + '[data-testid="version-panel"], ' + pane + '.vp')})?.textContent ?? '')`);
+  await frame('integracao-estilo', 3);
 };
 
 // ---------- Worktrees (#302): a lista com o estado de cada pasta, o novo worktree, a prévia da remoção e o seletor de branch ----------
@@ -2138,6 +2688,123 @@ scenes.alteracoes = async () => {
   await typeIn('[data-focus="commit-subject"]', 'filtro por região no relatório');
   await sleep(500);
   await frame('alteracoes', 3); // o formulário preenchido: tipo, escopo, título com o contador
+};
+
+// ---------- histórico no estilo novo (#413): grafo leve, detalhe do commit, a barra "Exibir" e a comparação com os commits marcados ----------
+scenes.historico = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  await t.ev(`Object.keys(localStorage).filter((k) => /^gitnexus\.(graph|repoView)/.test(k)).forEach((k) => localStorage.removeItem(k))`);
+  const remote = join(DEMO, 'api-pedidos-remoto.git');
+  await openDemo('api-pedidos', () => {
+    rmSync(remote, { recursive: true, force: true });
+    const r = mkRepo(DEMO, 'api-pedidos', { files: { 'README.md': '# api-pedidos\n' } });
+    git(DEMO, 'init', '-q', '--bare', '-b', 'main', remote);
+    git(r, 'remote', 'add', 'origin', remote);
+    let n = 0;
+    const POVO = { Ana: 'Ana Nunes', Bruno: 'Bruno Lima', Carla: 'Carla Dias', Davi: 'Davi Rocha', Elisa: 'Elisa Prado' };
+    const as = (who, hours, ...a) => {
+      const d = new Date(Date.now() - hours * 3_600_000).toISOString();
+      const nome = POVO[who];
+      const env = { ...process.env, GIT_AUTHOR_NAME: nome, GIT_AUTHOR_EMAIL: `${who.toLowerCase()}@exemplo.dev`, GIT_COMMITTER_NAME: nome, GIT_COMMITTER_EMAIL: `${who.toLowerCase()}@exemplo.dev`, GIT_AUTHOR_DATE: d, GIT_COMMITTER_DATE: d };
+      spawnSync('git', a, { cwd: r, env });
+    };
+    const commit = (who, hours, msg, file = `src/f${++n}.ts`) => {
+      mkdirSync(join(r, file, '..'), { recursive: true });
+      writeFileSync(join(r, file), `export const v${n} = ${n};\n`);
+      git(r, 'add', '-A');
+      as(who, hours, 'commit', '-qm', msg);
+    };
+    commit('Ana', 150, 'feat(pedidos): status em tempo real');
+    commit('Davi', 120, 'ci: cache do pnpm', '.github/ci.yml');
+    git(r, 'checkout', '-qb', 'feat/score-v2');
+    commit('Ana', 74, 'feat(antifraude): score v2', 'src/antifraude/score.ts');
+    git(r, 'checkout', '-q', 'main');
+    commit('Bruno', 98, 'fix: timeout do gateway', 'src/gateway.ts');
+    commit('Elisa', 72, 'docs: guia de contribuição do time', 'CONTRIBUTING.md');
+    commit('Davi', 50, 'chore(deps): atualiza vue 3.6', 'package.json');
+    git(r, 'tag', 'v2.1.0');
+    git(r, 'checkout', '-qb', 'feat/extrato');
+    commit('Carla', 49, 'refactor(extrato): separa o serviço', 'src/extrato/servico.ts');
+    commit('Carla', 30, 'feat(extrato): exporta CSV', 'src/extrato/exportar-csv.ts');
+    git(r, 'checkout', '-q', 'main');
+    as('Carla', 26, 'merge', '--no-ff', '-q', '-m', 'Merge da PR #40: novo extrato', 'feat/extrato');
+    git(r, 'branch', '-q', '-D', 'feat/extrato');
+    git(r, 'push', '-q', '-u', 'origin', 'main');
+    git(r, 'checkout', '-qb', 'fix/arredondamento');
+    commit('Bruno', 2, 'fix(checkout): arredonda centavos do Pix', 'src/checkout/pix.ts');
+    git(r, 'checkout', '-q', 'main');
+    git(r, 'checkout', '-qb', 'feat/relatorio-vendas');
+    commit('Ana', 0.7, 'test: casos do filtro vazio', 'test/relatorios/filtro.test.ts');
+    commit('Ana', 0.1, 'feat(relatorios): filtro por região', 'src/relatorios/filtro.ts');
+    return r;
+  });
+  const P = '.core__pane:not([style*="display: none"]) ';
+  await t.ev(`document.querySelector(${lit(P + '[data-view="graph"]')}).click()`);
+  await t.until(`document.querySelectorAll(${lit(P + '[data-testid="gv-row"]')}).length >= 10`, 15000);
+  await sleep(900);
+  await t.ev(`[...document.querySelectorAll(${lit(P + '[data-testid="gv-row"]')})].find((r) => r.querySelector('.row__subject')?.textContent.trim() === 'Merge da PR #40: novo extrato')?.click()`);
+  await t.until(`document.querySelector(${lit(P + '[data-testid="cf-list"]')})`, 8000).catch(() => undefined);
+  await sleep(900);
+  await frame('historico', 1); // a lista com o grafo e o detalhe do merge ao lado
+  if (await t.ev(`!!document.querySelector(${lit(P + '[data-testid="gv-display"]')})`)) {
+    await t.ev(`document.querySelector(${lit(P + '[data-testid="gv-display"]')}).click()`);
+    await sleep(400);
+    await frame('historico', 2); // "Exibir": detalhe, densidade e colunas
+    await t.key('Escape');
+    await sleep(200);
+  }
+  await t.ev(`document.querySelector(${lit(P + '[data-testid="gv-compare"]')}).click()`);
+  await t.until(`document.querySelector(${lit(P + '[data-testid="cmp-base"] input')})`, 8000);
+  for (const [id, v] of [['cmp-base', 'main'], ['cmp-target', 'feat/relatorio-vendas']]) await t.ev(`(() => { const i = document.querySelector(${lit(P + `[data-testid="${id}"] input`)}); i.focus(); i.value = ${lit(v)}; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await sleep(300);
+  await t.ev(`document.querySelector(${lit(P + '[data-testid="cmp-go"]')})?.click()`);
+  await t.until(`document.querySelector(${lit(P + '[data-testid="cmp-summary"]')})`, 15000);
+  await t.key('Escape'); // fecha a lista do campo, se ficou aberta
+  await sleep(1200); // o campo, ao perder o foco, refaz a comparação: escolher depois dela
+  await t.ev(`document.querySelector(${lit(P + '[data-testid="cmp-pick"]')})?.click()`);
+  await t.ev(`document.querySelector(${lit(P + '[data-testid="cmp-ahead-row"]')})?.click()`);
+  await sleep(1000);
+  await frame('historico', 3); // a comparação: resumo, commits marcados para o cherry-pick e o detalhe
+};
+
+// ---------- conflitos em três colunas (#414): a faixa "Merge em andamento: X → Y", a lista com os trechos, Nosso | Resultado | Deles com as ações embaixo e
+// o quadro de atalhos; resolve o primeiro trecho com Alt+1 e mostra o menu "Mais" do segundo ----------
+scenes.conflitos = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  for (const k of ['mergeView.sideBySide', 'mergeView.ignoreSpace', 'mergeView.invisibles']) await t.ev(`localStorage.removeItem('gitnexus.${k}')`);
+  await t.ev(`localStorage.setItem('gitnexus.newConflictResolver', '1')`);
+  const calc = (ret, prazo) => ['export function frete(cep: string, peso: number) {', '  const base = tabela[regiao(cep)];', ret, '}', '', '// prazo em dias úteis', 'export function prazo(cep: string) {', '  const r = regiao(cep);', prazo, '}', ''].join('\n');
+  const tabela = (sul) => `{\n  "sudeste": 9.9,\n  "sul": ${sul},\n  "norte": 19.9\n}\n`;
+  await openDemo('loja-web', () => {
+    const r = mkRepo(DEMO, 'loja-web', { files: { 'src/frete/calculo.ts': calc('  return base * peso;', '  return r === "norte" ? 9 : 5;'), 'src/frete/tabela.json': tabela('12.9'), 'README.md': '# loja-web\n' } });
+    git(r, 'checkout', '-qb', 'feat/frete-gratis');
+    cm(r, 'src/frete/calculo.ts', calc('  if (peso < 1) return 0;\n  return base * peso;', '  return r === "norte" ? 8 : 4;'), 'feat(frete): grátis abaixo de 1 kg');
+    cm(r, 'src/frete/tabela.json', tabela('11.9'), 'feat(frete): tabela do sul');
+    git(r, 'checkout', '-q', 'main');
+    cm(r, 'src/frete/calculo.ts', calc('  return base * peso * 1.08;', '  return r === "norte" ? 10 : 6;'), 'feat(frete): reajuste de 8%');
+    cm(r, 'src/frete/tabela.json', tabela('13.9'), 'feat(frete): reajuste do sul');
+    try {
+      git(r, 'merge', 'feat/frete-gratis');
+    } catch {
+      /* para no conflito: é a cena */
+    }
+    return r;
+  });
+  const P = '.core__pane:not([style*="display: none"]) ';
+  await t.until(`document.querySelector(${lit(P + '[data-testid="op-banner"]')})`, 20000);
+  await t.ev(`[...document.querySelectorAll(${lit(P + '[data-testid="repo-view-tab"]')})].find((b) => /Conflitos/.test(b.textContent))?.click()`);
+  await t.until(`document.querySelectorAll(${lit(P + '[data-testid="mr-card"]')}).length === 2`, 20000);
+  await sleep(1200);
+  await frame('conflitos', 1); // a faixa, a lista, as três colunas com nome e as ações embaixo
+  await t.ev(`document.activeElement?.blur?.()`);
+  await t.key('1', 1); // Alt+1: o nosso no trecho 1, e a tela segue para o trecho 2
+  await sleep(900);
+  await frame('conflitos', 2);
+  await t.ev(`document.querySelectorAll(${lit(P + '[data-testid="mr-sp-more"]')})[1]?.click()`);
+  await sleep(500);
+  await frame('conflitos', 3); // o menu "Mais" do trecho: os dois lados, trocar a ordem, nenhuma linha, editar à mão
+  await t.key('Escape');
+  await sleep(200);
 };
 
 for (const [name, run] of Object.entries(scenes)) {

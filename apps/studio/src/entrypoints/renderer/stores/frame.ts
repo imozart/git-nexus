@@ -1,11 +1,7 @@
 import { defineStore } from 'pinia';
 import { ref } from 'vue';
 import type { RepositoryMeta } from '@git-nexus/git-core/pure';
-import { t } from '../i18n';
 import type { NavArea } from '../app-frame-core';
-import { useCommandsStore } from './commands';
-import { useSearchStore } from './search';
-import { useUpdateStore } from './update';
 import { HOME_TAB, useWorkspaceStore } from './workspace';
 
 /**
@@ -14,12 +10,9 @@ import { HOME_TAB, useWorkspaceStore } from './workspace';
  */
 export const useFrameStore = defineStore('frame', () => {
   const ws = useWorkspaceStore();
-  const cmds = useCommandsStore();
-  const search = useSearchStore();
-  const upd = useUpdateStore();
 
   /** Menu aberto e onde (canto do elemento que o abriu). */
-  const menu = ref<{ kind: 'alerts' | 'teams' | 'help'; x: number; y: number } | null>(null);
+  const menu = ref<{ kind: 'teams' | 'help'; x: number; y: number } | null>(null);
 
   /** O repositório para as áreas que precisam de um: o da aba ativa ou, se a tela inicial estiver na frente, o da última aba aberta. */
   function currentRepo(): RepositoryMeta | null {
@@ -29,7 +22,7 @@ export const useFrameStore = defineStore('frame', () => {
   }
 
   /** Abre o menu ancorado no elemento (embaixo dele; na barra da esquerda, ao lado). */
-  function openMenu(kind: 'alerts' | 'teams' | 'help', anchor?: Element | null): void {
+  function openMenu(kind: 'teams' | 'help', anchor?: Element | null): void {
     if (menu.value?.kind === kind) return void (menu.value = null);
     const r = anchor?.getBoundingClientRect();
     const side = !!anchor?.closest('.nav');
@@ -41,23 +34,9 @@ export const useFrameStore = defineStore('frame', () => {
       ws.activeId = HOME_TAB;
       return;
     }
-    if (area === 'prs') {
-      const repo = currentRepo();
-      if (!repo) {
-        ws.activeId = HOME_TAB;
-        upd.say(t('nav.prsNoRepo'));
-        return;
-      }
-      ws.openTools(repo, 'hosting');
-      return;
-    }
-    if (area === 'search') {
-      const repo = currentRepo();
-      if (repo) search.open(repo);
-      else cmds.open(); // sem repositório aberto, a paleta é a pesquisa (repositórios, telas e comandos)
-      return;
-    }
-    if (area === 'alerts') return openMenu('alerts', anchor ?? document.querySelector('[data-nav="alerts"]'));
+    if (area === 'prs') return ws.openPrs(); // a caixa de pull requests de todos os repositórios do time (#417)
+    if (area === 'search') return ws.openSearch(); // a pesquisa em vários repositórios (#419); Ctrl+F continua abrindo a janela do repositório
+    if (area === 'alerts') return ws.openAlerts(); // a central de avisos (#418)
     ws.openTeams(); // a tela Times (#409); o seletor no alto abre o menu para trocar de time
   }
 

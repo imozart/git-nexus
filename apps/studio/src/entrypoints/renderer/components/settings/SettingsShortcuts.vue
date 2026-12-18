@@ -32,7 +32,7 @@ function start(c: Command): void {
   stop();
   warn.value = message.value = '';
   capturing.value = c.id;
-  window.addEventListener('keydown', onKey, true); // na captura: nem o Esc fecha o diálogo, nem a combinação dispara o comando que ela já tem
+  window.addEventListener('keydown', onKey, true); // na captura: nem o Esc sai da página, nem a combinação dispara o comando que ela já tem
 }
 function onKey(ev: KeyboardEvent): void {
   const id = capturing.value;

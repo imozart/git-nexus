@@ -1748,7 +1748,32 @@ export interface ChangeRequest {
   url: string;
   createdAt: string;
   updatedAt: string;
+  /** Quem foi chamado para revisar e ainda não revisou (a listagem do provedor já traz; sem ninguém, o campo não vem). */
+  requested?: string[];
 }
+
+/** As revisões de um PR/MR da lista e o conflito com a base, consultados um a um em segundo plano (#416). */
+export interface ChangeRequestReview {
+  reviewers: PrReviewer[];
+  review: 'approved' | 'changes' | 'none';
+  /** `null`: o provedor ainda está calculando. */
+  conflict: boolean | null;
+}
+
+/** Um PR/MR aberto na caixa de pull requests (#417): o da lista, com o CI, as revisões e o conflito já consultados. */
+export interface InboxItem extends ChangeRequest {
+  ci: CiState;
+  reviewers: PrReviewer[];
+  review: 'approved' | 'changes' | 'none';
+  /** `null`: o provedor ainda está calculando (ou não disse). */
+  conflict: boolean | null;
+}
+
+/** Os PRs/MRs abertos de um repositório para a caixa (#417). `off`: sem integração (nenhum pedido saiu); `error`: o provedor falhou. */
+export type InboxRepoResult =
+  | { state: 'off'; reason: 'noRemote' | 'unknownHost' | 'noToken'; host?: string }
+  | { state: 'error'; code: string; message: string; host: string; retryAt?: number }
+  | { state: 'ok'; kind: ProviderKind; host: string; projectPath: string; webUrl: string; login?: string; items: InboxItem[] };
 
 export type CiState = 'success' | 'failure' | 'pending' | 'none';
 
@@ -1837,12 +1862,76 @@ export interface HostingInfo {
   needsKind: boolean;
   /** Há token guardado para este host (o token nunca volta para a interface). */
   hasToken: boolean;
+  /** A conta do token (para "Meus" e "Para eu revisar"). Sem resposta do provedor, não vem. */
+  login?: string;
   /** O token fica criptografado pelo sistema (DPAPI/Keychain/libsecret). `false` = só na memória, até fechar o app. */
   secureStorage: boolean;
   remote?: string;
   currentBranch: string;
   defaultBranch: string;
   branches: string[];
+}
+
+// ---- Contas de GitHub e GitLab (Configurações › Contas e integrações, #420). O token nunca aparece aqui.
+/** O que se guarda de uma conta, fora o token (que fica cifrado à parte). */
+export interface AccountMeta {
+  kind?: ProviderKind;
+  /** `http` só quando a pessoa digitou `http://` (servidor interno sem HTTPS). */
+  scheme?: 'http' | 'https';
+  login?: string;
+  /** Quando o token vence (ISO), se o provedor disser. `null` = o provedor disse que não vence. */
+  expiresAt?: string | null;
+  /** Os escopos do token, quando o provedor os mostra. */
+  scopes?: string[];
+  /** A versão do servidor de uma instância própria (GitLab 17.2, GitHub Enterprise 3.12). */
+  version?: string;
+  /** Último teste (ms desde 1970) e o resultado: sem `error` = deu certo. */
+  checkedAt?: number;
+  error?: AccountErrorCode;
+}
+
+export type AccountErrorCode = 'auth' | 'forbidden' | 'offline' | 'rateLimited' | 'other';
+
+/** Uma linha da lista de contas, como vai para a tela. */
+export interface HostingAccount extends AccountMeta {
+  host: string;
+  /** O token está cifrado pelo sistema (`false` = só na memória, até fechar o app). */
+  secure: boolean;
+}
+
+/** O resultado de "Testar": a conta como ficou e, se falhou, a mensagem pronta. */
+export interface AccountCheck {
+  account: HostingAccount;
+  ok: boolean;
+  message?: string;
+}
+
+/** Rede da empresa (#420): proxy e certificados, aplicados ao Git e às chamadas aos provedores. */
+export type ProxyMode = 'system' | 'manual' | 'none';
+
+export interface NetworkSettings {
+  /** `system`: o que o sistema diz (inclusive PAC); `manual`: o endereço abaixo; `none`: sempre direto, ignorando o sistema. */
+  proxy: ProxyMode;
+  /** O proxy manual, já normalizado (`http://proxy.empresa.com.br:8080`). */
+  proxyUrl: string;
+  /** Endereços que não passam pelo proxy manual, separados por vírgula (`localhost, *.empresa.com.br`). */
+  bypass: string;
+  /** Confiar nos certificados instalados no sistema (as autoridades internas da empresa) nas conexões HTTPS. */
+  systemCerts: boolean;
+}
+
+/** O que a tela mostra junto da escolha: a escolha e o proxy que o sistema indica agora (`null` = direto). */
+export interface NetworkState {
+  settings: NetworkSettings;
+  systemProxy: string | null;
+  platform: string;
+}
+
+export interface ConnectAccountInput {
+  /** O que a pessoa digitou: `github.com`, `gitlab.empresa.com.br`, `https://ghe.empresa.com.br/` ou `http://10.0.0.5:8080`. */
+  server: string;
+  kind: ProviderKind;
+  token: string;
 }
 
 export interface ChangeRequestSuggestion {
@@ -2157,8 +2246,23 @@ export interface GitNexusApi extends GitNexusIPC {
   hostingRemoveToken(repoPath: string): Promise<void>;
   /** Os servidores com conta conectada no app (só os nomes, nunca o token). */
   hostingHosts(): Promise<string[]>;
+  /** As contas conectadas, com o que se sabe de cada uma (conta, validade, último teste), nunca o token (#420). */
+  hostingAccounts(): Promise<HostingAccount[]>;
+  /** "Conectar conta" das Configurações: valida o token no servidor e só então o guarda. Não precisa de repositório. */
+  hostingConnect(input: ConnectAccountInput): Promise<HostingAccount>;
+  /** "Testar": confere o token guardado no servidor. A falha volta como resultado, com a mensagem. */
+  hostingTestAccount(host: string): Promise<AccountCheck>;
+  /** Apaga o token e o que se sabia da conta. */
+  hostingDisconnect(host: string): Promise<void>;
+  /** A rede da empresa como está e o proxy que o sistema indica agora (#420). */
+  networkSettings(): Promise<NetworkState>;
+  /** Grava e aplica: as próximas chamadas aos provedores e os próximos comandos do Git já usam a rede nova. */
+  setNetworkSettings(settings: NetworkSettings): Promise<NetworkState>;
   listChangeRequests(repoPath: string, state: ChangeRequestState): Promise<ChangeRequest[]>;
   getCiStatus(repoPath: string, sha: string): Promise<CiStatus>;
+  getChangeRequestReview(repoPath: string, number: number): Promise<ChangeRequestReview>;
+  /** Os PRs/MRs abertos do repositório, com CI, revisões e conflito, para a caixa de pull requests (#417). */
+  prInbox(repoPath: string): Promise<InboxRepoResult>;
   /** PR/MR e CI de um branch (padrão: o atual). Sem integração não faz pedido nenhum; os erros voltam como resultado, não como exceção. */
   branchStatus(repoPath: string, branch?: string): Promise<BranchStatusResult>;
   /** `head`: a branch de origem (padrão: a atual), por exemplo o alvo de uma comparação. */

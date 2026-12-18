@@ -10,6 +10,8 @@ export const ICON_MAP = {
   'arrow-up': 'arrow-up',
   'arrows-swap': 'arrows-left-right',
   bell: 'bell',
+  'brand-github': 'brand-github',
+  'brand-gitlab': 'brand-gitlab',
   check: 'check',
   'cherry-pick': 'git-cherry-pick',
   'chevron-down': 'chevron-down',
@@ -45,6 +47,9 @@ export const ICON_MAP = {
   stash: 'archive',
   filter: 'filter',
   'diff-split': 'layout-columns',
+  compare: 'git-compare',
+  adjustments: 'adjustments-horizontal',
+  eye: 'eye',
   'diff-unified': 'layout-rows',
   'sidebar-collapse': 'layout-sidebar-left-collapse',
   'sidebar-expand': 'layout-sidebar-left-expand',
@@ -73,6 +78,7 @@ export const ICON_MAP = {
   update: 'arrow-down-left',
   upgrade: 'circle-arrow-up',
   users: 'users',
+  world: 'world',
   x: 'x',
 };
 

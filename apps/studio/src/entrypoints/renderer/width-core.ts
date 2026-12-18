@@ -12,7 +12,7 @@ export const bandOf = (width: number, l: Limits): Band => (width <= 0 ? 'wide' :
 
 export const HEAD_LIMITS: Limits = { compact: 1100, narrow: 800 };
 export const DIFF_LIMITS: Limits = { compact: 760, narrow: 520 };
-export const GRAPH_LIMITS: Limits = { compact: 1260, narrow: 900 }; // 1260: o contador com "· todas as branches" só aparece quando a barra cabe numa linha (a barra lateral do repositório, #411, tira ~230 px)
+export const GRAPH_LIMITS: Limits = { compact: 1000, narrow: 760 }; // barra única do histórico (#413): com 1000 px ou mais, Comparar e Exibir com o nome; abaixo de 760 o contador sai
 /** Ferramentas: com menos que isto, o detalhe abre dentro da lista em vez de ao lado. */
 export const DETAIL_LIMITS: Limits = { compact: 860, narrow: 0 }; // 860: a 1500 px, com a barra lateral do repositório (#411) aberta, Tags e Operações ainda ficam lado a lado
 export const BODY_LIMITS: Limits = { compact: 1200, narrow: 860 };

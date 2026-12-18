@@ -150,13 +150,13 @@ async function main() {
   if (!tests.length) throw new Error(`A parte ${shard.index}/${shard.total} ficou sem testes: há só ${all.length} arquivo(s).`);
 
   const work = createWorkDir('gn-ui-'); // o TEMP desta execução fica dentro dela e some no fim (ver proc.mjs)
-  if (process.env.GN_MEDIA === '1') {
-    // gravando imagens para a documentação: a configuração global do Git de quem grava (nome, e-mail, chave) não pode aparecer nelas
-    const gitConfig = join(work, 'gitconfig-exemplo');
-    writeFileSync(gitConfig, ['[user]', 'name = Ana Souza', 'email = ana@example.com', ''].join('\n'));
-    process.env.GIT_CONFIG_GLOBAL = gitConfig;
-    process.env.GIT_CONFIG_NOSYSTEM = '1';
-  }
+  // A configuração global do Git de quem roda os testes nunca é lida nem escrita: um teste que grave no escopo global (a seção Git das configurações, por
+  // exemplo) escreve numa cópia de exemplo, que some no fim. Nas imagens da documentação, o nome e o e-mail de quem grava também não aparecem.
+  const gitConfig = join(work, 'gitconfig-exemplo');
+  writeFileSync(gitConfig, ['[user]', 'name = Ana Souza', 'email = ana@example.com', ''].join('\n'));
+  process.env.GIT_CONFIG_GLOBAL = gitConfig;
+  // o do sistema (o filtro do LFS, o autocrlf) continua valendo; só a gravação da documentação o deixa de fora
+  if (process.env.GN_MEDIA === '1') process.env.GIT_CONFIG_NOSYSTEM = '1';
   const harness = join(work, 'harness.mjs');
   await build({
     entryPoints: [join(studio, 'scripts', 'ui-harness', 'server.ts')],

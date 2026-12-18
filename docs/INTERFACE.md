@@ -80,6 +80,200 @@ Tema claro: [antes e depois](media/interface/times-claro.gif).
 
 Tema claro: [antes e depois](media/interface/inicio-claro.gif).
 
+## Histórico com grafo leve, barra "Exibir" e detalhe com ações discretas (#413)
+
+- **Uma barra só:** a busca na história (`HistorySearch`) abre a barra e recebe o resto pelo slot `after`: o contador, os **Filtros** do grafo (`GraphFilters`, com os filtros ativos como chips antes do botão), **Comparar** e **Exibir ▾**. No estado normal são cinco controles: o campo (com ✕ Aa ab .* dentro), **Opções da busca** (`hs-filters`, ícone com a contagem: o modo, o escopo, o autor, o período e o arquivo da busca moram nesse popover), Filtros, Comparar e Exibir. **Buscar** só aparece quando há o que buscar (Enter também busca); Parar, Limpar e o contador da busca aparecem enquanto há uma busca. *Voltar ao staging* saiu (as abas do cabeçalho fazem isso). `GRAPH_LIMITS` passou a 1000/760: abaixo de 1000 px Comparar e Exibir ficam só com o ícone (com o nome no `aria-label`); abaixo de 760, o contador sai.
+- **Exibir ▾** (`GraphDisplay.vue`): popover não modal (`role="dialog"`, Esc fecha e devolve o foco, Tab preso, clique fora fecha) com o detalhe do commit (*Mostrar o detalhe*, *Ao lado | Embaixo*), a densidade, as colunas (caixas de marcar; o ⋯ do cabeçalho das colunas continua) e *Atualizar*.
+- **Grafo:** `LANE_COLORS` tem 8 cores suaves e fixas por tema (saturação HSL até 0,7 e 3:1 sobre os fundos, conferidos em `graph-core.test.ts`); `GRAPH_STROKE` dá traço de 1,5 px (2 no escolhido) e nós de raio 3,5 (anel 4 no merge). O nó comum não tem mais o contorno.
+- **Seleção:** a linha escolhida só tem o fundo tingido (14% do azul). A lista não ganha mais o anel azul em volta: com o foco nela, a linha escolhida mostra a barra azul à esquerda; sem linha escolhida, o anel volta (o foco nunca fica invisível).
+- **Selos de referência:** `GnBadge` (tingido, sem borda): HEAD e branch local em azul com o ícone de branch (o HEAD com a palavra "HEAD" antes do nome), remota em verde-azulado com a nuvem, tag em âmbar com a etiqueta. A exceção `.chip` do `ui-conventions.test.ts` saiu.
+- **Detalhe do commit:** selos no topo (merge e as referências do commit), assunto, autor com "há 2 h" (a data inteira no tooltip), e uma lista com **Hash** (com reticências e o botão de copiar), **Pais**, **Assinatura** e **CI**. As ações são botões discretos (`variant="ghost"`) com ícone numa `role="toolbar"`: Cherry-pick, Criar tag, **Nova branch** (abre o mesmo diálogo de *Criar branch aqui…*) e Reverter; o **···** (`cd-more`) tem o rebase interativo, *Onde está este commit?* e copiar o hash. Na comparação o detalhe vem `limited` (só Cherry-pick e Reverter: criar tag, branch e rebase são do grafo).
+- **Comparar:** o cabeçalho numa linha (base → alvo, inverter, Comparar e, à direita, *Cherry-pick dos escolhidos (N)*, **Criar PR** como botão principal e fechar). O resumo são selos: *N commits a mais*, *N commits a menos*, *N arquivos* e o **conflito previsto** ao trazer o alvo para a base (`predictConflicts` com `op: 'merge'`, o mesmo `git merge-tree` da #298; nada muda no repositório). Os commits ficam em cartões por grupo, com a caixa do título marcando todos (com o estado indeterminado quando só alguns estão marcados), avatar e "há 2 h"; o hash vai para o tooltip.
+- **Testes:** `graph-core.test.ts` (as 8 cores suaves, o traço), `grafo-lista.mjs` (no máximo 5 controles na barra, Exibir, traço e cores no DOM, seleção sem anel, selos sem borda, barra de ações do detalhe), `detalhe-comparar.mjs` e `comparar-acoes.mjs` (o resumo em selos e a previsão), `search-historia.mjs`. Cena de mídia `historico`.
+
+![Histórico, antes e depois da #413](media/interface/historico-escuro.gif)
+
+Tema claro: [antes e depois](media/interface/historico-claro.gif).
+
+## Configurações em página (#420)
+
+- **Uma página, não mais um diálogo:** `views/SettingsView.vue` (antes `components/SettingsDialog.vue`) abre numa aba fixa (`SETTINGS_TAB`, como Pesquisa e Avisos), por `ws.openSettings()`. Quem abre continua sendo o store `settings`: `settings.open('git', 'git-sign')` leva à seção e ao campo; `settings.close()` volta à aba de onde a pessoa veio. `settings.isOpen` agora quer dizer "a página está na frente".
+- **Repositório de onde veio:** com a página na frente não há repositório ativo, por isso o store guarda a aba anterior e expõe `settings.fromRepo`. A seção Git usa esse repositório no escopo "Só este repositório", e o `App.vue` continua registrando os comandos dele (a seção Atalhos lista e remapeia todos).
+- **Esc:** um ouvinte na `window`, só com a página na frente, volta à tela anterior. Quem usa o Esc antes fica com ele: a paleta e os diálogos por cima (`preventDefault` ou `aria-modal`), um combobox aberto (`aria-expanded="true"`), o campo de atalho gravando e a busca com texto (`data-dialog-esc="own"`).
+- **Barra da esquerda:** a engrenagem leva `aria-current="page"` com a página na frente, e nenhum outro item fica marcado.
+- **Layout:**
+  - À esquerda, a busca (com lupa) e o menu das seções, um `tablist` vertical com um ícone por seção (`SECTION_ICON`).
+  - À direita, um `h2` com o nome da seção, a frase "As mudanças valem na hora…" e um cartão. O `h1` "Configurações" fica só para o leitor de tela.
+  - As seções (`components/settings/*`) não mudaram de marcação. O CSS da página faz de cada `.sd__field` uma linha em grade (título e explicação à esquerda, controle à direita) e de cada `.sd__chk` uma linha com a caixa à direita, desenhada como chave (continua `checkbox` para o leitor de tela).
+  - Os títulos `.sd__h` viram separadores do cartão, em maiúsculas pequenas.
+- **Testes:** `settings.mjs` (a página: título, foco, engrenagem marcada, Esc, a paleta por cima, a seção lembrada, 960×600) e `configuracoes.mjs` (a busca, a abertura direta e as seções). Os testes que usavam o diálogo procuram a página visível (`.core__pane` sem `display: none`).
+- **Contas e integrações (parte 2):**
+  - **A regra pura** fica em `shared/hosting-accounts.ts` (teste em `hosting-accounts.test.ts`):
+    - `parseServer` entende o servidor digitado.
+    - `accountStatus` dá a situação, na ordem de quem precisa de ação: token inválido no último teste, venceu, vence em até 7 dias (`EXPIRING_DAYS`), sem resposta, conectado.
+    - `primaryAction` escolhe entre Testar e Renovar; `accountDetail` monta a linha de baixo; `sortAccounts` ordena a lista.
+    - `githubExpiry`, `githubScopes` e `gitlabExpiry` leem o que o provedor manda.
+  - **O serviço** (`HostingService`): `accounts`, `connectAccount` (sem repositório), `testAccount` (a falha volta como resultado e fica anotada) e `disconnectAccount`. O `probe` pergunta `/user` e, de quebra, a validade e os escopos: no GitHub pelos cabeçalhos `github-authentication-token-expiration` e `x-oauth-scopes`, no GitLab por `/personal_access_tokens/self`. Também pergunta a versão de uma instância própria (`/meta`, `/version`). Só o `/user` precisa dar certo.
+  - **O que se guarda:** o `TokenStore` ganhou `hosts`, `getMeta` e `setMeta`. O `hosting.json` guarda, ao lado do token cifrado, um `meta` sem nada secreto: a conta, o esquema (`http` só se a pessoa digitou), a validade, os escopos, a versão e o último teste. O token nunca volta para a tela.
+  - **IPC:** `hostingAccounts`, `hostingConnect`, `hostingTestAccount` e `hostingDisconnect` (`ipc.ts`). Os tipos (`HostingAccount`, `AccountMeta`, `AccountCheck`) também estão lá.
+  - **Tela:** `components/settings/SettingsAccounts.vue` (a lista, com `GnBadge` da situação, Testar ou Renovar e o menu "…" no `ContextMenu`) e `AccountConnectDialog.vue` (provedor, servidor e token num campo de senha; ao renovar, o provedor e o servidor ficam fixos). Desconectar pede confirmação (`ConfirmDialog`). O painel de Ferramentas › PRs e CI ganhou o botão "Todas as contas, nas Configurações" (`hp-accounts`).
+  - **Teste de interface:** `contas.mjs`, contra um GitHub Enterprise e um GitLab simulados.
+- **Rede da empresa (parte 3):**
+  - **A regra pura** fica em `shared/network.ts` (teste em `network.test.ts`): `parseProxyUrl` (recusa usuário e senha no endereço), `parseBypass`, `normalizeNetwork`, `chromiumProxy`, `pacToProxyUrl`, `gitConfigPairs` e `networkEnv`.
+  - **Onde fica:** `network.json` na pasta de dados, lido e aplicado pelo `NetworkManager` (`entrypoints/network.ts`), no processo principal. O padrão (proxy do sistema, sem os certificados do sistema) não muda nada do que o app fazia.
+  - **Chamadas aos provedores:** o `HostingService` passa a usar o `net.fetch` do Electron, na sessão padrão. O proxy vai por `session.setProxy` (`system`, `fixed_servers` com as exceções, ou `direct`). Sem os certificados do sistema, o `setCertificateVerifyProc` só aceita certificado de autoridade pública (`isIssuedByKnownRoot`).
+  - **Git:** as escolhas viram `GIT_CONFIG_COUNT`/`KEY`/`VALUE` (e `NO_PROXY` no manual) no ambiente do worker, depois das que já existiam. Manual: `http.proxy`. Sem proxy: `http.proxy` vazio, sem as variáveis `*_PROXY`. Do sistema: o PAC é perguntado (`session.resolveProxy`) para o GitHub e para cada servidor com conta; quem difere ganha `http.<url>.proxy`. Certificados no Windows: `http.sslBackend=schannel`. O `.gitconfig` da pessoa nunca é tocado.
+  - **Worker:** quando as variáveis mudam, ele é reiniciado assim que não houver chamada em andamento (`restartWorkerWhenIdle`). O primeiro só abre com a rede aplicada.
+  - **IPC:** `networkSettings` e `setNetworkSettings` (`ipc.ts`, tipos `NetworkSettings` e `NetworkState`). Endereço inválido volta como erro, com a mensagem por chave (`net.*` no núcleo).
+  - **Tela:** `components/settings/SettingsNetwork.vue`. O proxy é um `GnSegmented` (Do sistema, Manual, Sem proxy); o manual mostra o endereço, as exceções e Aplicar (Enter também). Os certificados são uma chave, com o texto do sistema em uso. O limite de pedidos é um selo "automático", só informativo. Ícone novo `world` no menu.
+  - **Teste de interface:** `rede.mjs`. Um proxy simulado confirma que o `git fetch` do app passa por ele no modo manual, e que as exceções e o "Sem proxy" vão direto.
+
+  ![Rede da empresa, antes e depois](media/interface/rede-escuro.gif)
+
+  Tema claro: [antes e depois](media/interface/rede-claro.gif).
+- **Config global do Git nos testes:** o runner (`scripts/ui-tests/run.mjs`) sempre aponta `GIT_CONFIG_GLOBAL` para uma cópia de exemplo. Um teste que grave no escopo global nunca toca a configuração de quem roda os testes.
+
+## Pesquisa em vários repositórios (#419)
+
+- **Tela nova:** `SearchView.vue`, numa aba fixa (`SEARCH_TAB`, como Times, PRs e Avisos). A barra da esquerda, Ctrl+3 e a paleta abrem (`ws.openSearch()`). Antes, a área abria a janela de pesquisa do repositório aberto, ou a paleta quando não havia repositório. A janela continua no Ctrl+F.
+- **Busca:**
+  - **Código:** `startMultiSearch` nos repositórios do escopo, até 300 linhas por repositório. Os lotes chegam por `onSearchBatch` com o `repoId`.
+  - **Histórico:** `startHistorySearch` (pickaxe), um repositório de cada vez, até 20 repositórios e 30 commits por repositório, com 15 s de limite.
+  - **Arquivos:** `listTrackedFiles`, guardado durante a sessão.
+  - A busca roda 400 ms depois da última mudança, e a anterior é cancelada.
+- **Regras puras** em `search-view-core.ts` (teste em `search-view-core.test.ts`):
+  - `readViewPrefs`, guardado em `gitnexus.searchView`.
+  - `reposInScope` (os grupos marcados, ou todos) e `groupCounts`.
+  - `maskOf`: Arquivos e Ignorar viram uma máscara só, e as de Ignorar ganham `!`.
+  - `codeQuery` e `historyQuery`.
+  - `groupByFile` e `codeTotals`.
+  - `textMatcher` e `matchFiles`, com o mesmo Aa / ab / .\* do campo.
+  - `mergeHistory` e `indexSummary`.
+- **Abrir na janela:** o `SearchPreset` ganhou `revision`, as opções do campo, `repoIds` (com mais de um, a janela procura em todos) e `line`. Com a linha, a janela abre naquela ocorrência pelo mesmo caminho que reabre a última (`lastOpen`).
+- **Visual:**
+  - Cabeçalho e `GnSearchField` com `GnButton` "Substituir…".
+  - As abas são um `GnSegmented`, com o resumo à direita.
+  - Cartões por arquivo: cabeçalho com ícone, caminho, `GnBadge` do repositório e contagem. As linhas são `GnButton` ghost, com o número da linha e `mark` tingido por `--gn-warn`.
+  - Painel lateral de 320 px, que vai para baixo dos resultados abaixo de 860 px (container query).
+- **Testes:**
+  - `pesquisa-tela.mjs` (27 verificações): abrir pela barra e pelo Ctrl+3, agrupamento, destaque, contagens, abas, índice, teclado, grupos, filtros guardados, Aa, abrir na linha, Substituir, tela estreita e tema claro.
+  - `moldura.mjs`: o Ctrl+3 agora espera a tela.
+
+![A tela de pesquisa](media/interface/pesquisa-escuro.gif)
+
+Tema claro: [GIF](media/interface/pesquisa-claro.gif).
+
+## Paleta de comandos (#419)
+
+- **Componente:** `CommandPalette.vue`, com as classes de antes (`.cp__list`, `.cp__item`, `.cp__title`, `.cp__item--on`) para os testes que já a usam. Topo com lupa, campo (`role="combobox"`, `aria-activedescendant` apontando a linha ativa) e `Esc`. Cada seção é um `role="group"` com rótulo. O rodapé tem as teclas e um `GnButton` "atalhos" que abre a folha (o atalho mostrado é o que vale, mesmo remapeado).
+- **Regras puras** em `palette-core.ts` (teste em `palette-core.test.ts`):
+  - `commandIcon`: o `icon` do comando, senão uma regra pelo id, senão uma seta. O teste confere que todo ícone existe no ui-kit.
+  - `paletteSections` e `paletteOrder`: Ações e Repositórios. Numa busca, vem primeiro a seção do melhor resultado. As setas andam na ordem da tela.
+  - `repoHint`: os grupos do repositório, no máximo 2 e "+N".
+- **`Command` ganhou** `icon`, `kind: 'repo'`, `label` (o nome curto na linha; a busca, a folha e as Configurações usam o `title`) e `hint` (texto à direita quando não há atalho).
+- **Visual:** linhas com raio, título em peso 600, ícone apagado que ganha a cor de destaque na linha ativa, e atalho em `kbd`. A linha ativa continua com o destaque azul a 22%, a caixa com 640 px, `--gn-shadow-lg` e `--gn-radius-lg`.
+- **Testes:** `palette.mjs` (20 verificações: os tokens de antes, seções, ícones, grupos, combobox, setas entre as seções, Enter, rodapé, folha de atalhos, vazio e tema claro). `atalhos-folha.mjs` passou a comparar pelo `data-title` de cada linha.
+
+![A paleta de comandos](media/interface/paleta-escuro.gif)
+
+Tema claro: [GIF](media/interface/paleta-claro.gif).
+
+## Central de avisos (#418)
+
+- **Tela nova:** `AlertsView.vue`, numa aba fixa (`ALERTS_TAB`, como a de Times e a de PRs). A barra da esquerda, Ctrl+4 e a paleta abrem (`ws.openAlerts()`). O menu de Avisos da moldura (#408) saiu: o que ele listava está na central.
+- **Histórico:** o store `ci-alerts.ts` guarda a central em `gitnexus.ciAlertsLog` (`AlertEntry`: o aviso, a hora e se foi visto). `unseen` (o ponto da aba e o número no ícone) agora sai dela (`unseenByRepo`), então os não vistos continuam depois de reabrir o app, e o número do ícone acende já na abertura. Os avisos de quando a pessoa via o repositório entram como vistos.
+- **Regras puras** em `ci-alerts-core.ts` (teste em `central-avisos.test.ts`): `parseAlertLog` (só o formato certo, 30 dias, 200 entradas, sem repetir), `logAlert`, `unseenByRepo`, `alertDays` (Hoje, Ontem, datas), `alertDetail` (só branch e PR, nunca texto do provedor) e `ALERT_ICON`.
+- **Visual:** lista por dia em cartões; o aviso é um `GnButton` com um ícone em quadrado tingido pelo tom (`ALERT_TONE`), título, detalhe, hora (a data inteira no tooltip) e ponto azul quando não visto, com fundo levemente tingido. O nome acessível junta título, detalhe, hora e "não visto". Ao lado, um painel de 340 px com `GnSwitch` (ligar, cada tipo, "só quando tinha falhado antes", cada grupo), Silenciar em três botões e o estado do silêncio. Abaixo de 860 px (container query), o painel vai para baixo da lista.
+- **Testes:** `central-avisos.mjs` (30 verificações, central guardada), `notificacoes.mjs` (os avisos de verdade da #313 chegam à central, e o ponto no ícone de Avisos), `moldura.mjs` (Avisos abre a central; o foco nos menus passou a ser conferido na Ajuda).
+
+![A central de avisos](media/interface/central-avisos-escuro.gif)
+
+Tema claro: [GIF](media/interface/central-avisos-claro.gif).
+
+## Caixa de pull requests (#417)
+
+- **Tela nova:** `PrInboxView.vue`, numa aba fixa (`PRS_TAB`, como a de Times; fora da faixa de abas). A barra da esquerda, Ctrl+2 e o comando da paleta abrem (`ws.openPrs()`); antes, essa área abria a ferramenta de PRs do repositório aberto.
+- **Consulta:** `prInbox(repoPath)` no serviço de hospedagem devolve os abertos com CI, revisões e conflito (`InboxRepoResult`: `off` sem pedido nenhum, `error` com `retryAt`, ou `ok`). Tudo passa pelo `get` com ETag e pelo bloqueio por host do #312; até 30 PRs por repositório, 3 detalhados por vez. O store `pr-inbox.ts` chama os repositórios do time 3 por vez e usa o mesmo `BranchPoller` do selo (3 a 15 min, parado fora da tela, `retryAt` do provedor).
+- **Regras puras** em `pr-inbox-core.ts` (teste em `pr-inbox-core.test.ts`): `groupOf` (Para eu revisar, Meus, Do time), `mergeInbox` (sem repetir PR de dois clones do mesmo projeto), `applyFilter`, `inboxCounts`, `reviewBadge`, `inboxSetup` (o que falta ligar).
+- **Visual:** lateral de 244 px com filtros `GnButton` ghost e `aria-pressed`, números à direita; linhas em cartão (borda, raio grande), ícone de PR verde (cinza no rascunho), título como botão, linha de baixo com projeto, número, avatar, autor e "há 5 min"; selos `GnBadge` e o `GnIconButton` externo. "Exibir" é um popover não modal (Esc e clique fora fecham, o foco volta ao botão). Abaixo de 760 px de largura (container query), os filtros vão para cima.
+- **Ícones novos:** `brand-github` e `brand-gitlab` (Tabler), nos filtros por provedor.
+- **A ferramenta de PRs** aceita `openTools(repo, 'hosting', undefined, 'pr:42')` e abre com o PR 42 escolhido.
+- **Testes:** `caixa-prs.mjs` (31 verificações, GitHub e GitLab simulados), `hosting.test.ts` (`prInbox` nos dois provedores, sem conta e sem remoto) e `moldura.mjs` (Ctrl+2 abre a caixa).
+
+![A caixa de pull requests](media/interface/caixa-prs-escuro.gif)
+
+Tema claro: [GIF](media/interface/caixa-prs-claro.gif).
+
+## Submódulos, Git LFS e Versão no estilo novo (#416, parte 1)
+
+- **Submódulos** (`SubmodulesPanel.vue`): título e resumo (`sub-summary`: quantos, em outro commit, não inicializados, com alterações locais), recarregar em ícone (`sub-reload`), **Inicializar todos** e **Atualizar todos** (o primário). A lista virou uma tabela em grade (`sm__cols` + `sm__row`) com Submódulo (ícone de pacote e a marca de alterações locais), Endereço, Commit (7 caracteres; a dica traz o `describe` e a branch) e Situação, e a ação da linha no fim. A tabela é um *container*: abaixo de 640 px a coluna do endereço sai (`c-url`) e o endereço fica na dica.
+- **Git LFS** (`LfsPanel.vue`): título com o selo **instalado** (a dica traz a versão), o resumo de sempre (`lfs-summary`), recarregar em ícone e **Baixar os N** (o primário). Um cartão (`lfs-card`) com os números em destaque (arquivos, baixados, ainda como ponteiro, em amarelo quando há, e o tamanho total) e as regras do `.gitattributes`; a lista dos arquivos virou uma tabela com o filtro no topo.
+- **Versão e changelog** (`VersionPanel.vue`): duas colunas (`vp__grid`; uma só abaixo de 680 px, por *container query*). À esquerda, **Próxima versão** (`ver-next`): a tag grande (`ver-tag`), o selo do incremento, o motivo (`ver-reason`, contado das seções: feat, fix, outros e quebras), o seletor com a versão de cada incremento (`bumped()`, a partir da última tag), o campo da tag e os botões **Criar tag** (primário) e **Salvar no CHANGELOG.md**. À direita, o **CHANGELOG.md** (`ver-changelog-box`) com **Prévia | Markdown** (`ver-view`); o Markdown (`ver-md`) é o mesmo bloco que `writeChangelog` grava (seções um nível abaixo do título da versão). Copiar as notas virou um ícone no topo do cartão.
+- **Fica para depois, de propósito:** o protótipo da Versão mostra "Assinar a tag", "Criar a release no GitHub" e "pré-lançamento", e o de Submódulos tem "Adicionar submódulo"; esses fluxos ainda não existem no app e não entram num PR de visual. LFS e Submódulos continuam como duas ferramentas, porque cada uma só aparece de cara no repositório que a usa.
+- **Testes:** `ferramentas-integracao-publicar.mjs` (16 verificações): a versão, o motivo, as versões no seletor, a prévia e o Markdown, Major, salvar o changelog, criar a tag e o estado sem nada novo; a tabela dos submódulos, o resumo, as colunas alinhadas e a coluna que sai quando estreita; o tema claro. `submodules.mjs` recarrega pelo `sub-reload`.
+
+![Submódulos, Git LFS e Versão, antes e depois](media/interface/integracao-estilo-escuro.gif)
+
+Tema claro: [antes e depois](media/interface/integracao-estilo-claro.gif).
+
+## Rebase, Tags e Limpar branches no estilo novo (#415, parte 3)
+
+- **Rebase** (`RebasePanel.vue`): o plano em duas colunas (`rb__plan`; uma só abaixo de 1150 px). À esquerda, "Arraste para reordenar · o de cima é o mais antigo" e a legenda (`rb-legend`: um `GnBadge` por ação, com a dica); a linha perdeu a borda de cartão e ganhou separadores, o seletor de ação (`row__act`) tem a cor da ação (`TONE`: manter azul, editar verde, squash e fixup amarelo, descartar vermelho), o hash foi para o fim e "publicado" virou um selo com seta (a dica explica). À direita, o **Resultado** (`rb-result`, `resultList`: descartado sai, squash e fixup somam no de cima como "+N junto(s)", reword mostra a mensagem nova), o aviso de `--force-with-lease` (`rb-published-warn`), **Executar rebase…** (amarelo quando há commits enviados) e "Dá para desfazer depois pelo histórico de operações".
+- **Tags** (`TagsPanel.vue`): o topo com o resumo (`tags-summary`), recarregar em ícone, **Enviar as que faltam (N)** e **Criar tag** (`tag-create-open`), que mostra o formulário (aberto sozinho sem tags). A lista virou uma tabela em grade (`tg__cols` + `li.tag`) com Tag, Commit, Tipo, Autor (avatar), Quando e Remoto (selo com ícone de nuvem) e as ações em `GnIconButton` (ir para, comparar, enviar, apagar, apagar no remoto). A tabela é um *container*: abaixo de 860 px esconde Commit e Autor, abaixo de 600 px também Quando; o detalhe (`ToolDetail`, agora com `meta`) mostra commit · quem criou · data. A coluna de ações tem largura fixa (`--tg-acts`) para o cabeçalho e as linhas não se desalinharem. Filtro **Todas / Só locais / No remoto** (`tag-where`), só depois de consultar o servidor.
+- **Limpar branches** (`BranchCleanupPanel.vue`): título no painel; a tabela com cabeçalho em versalete; ícone de branch (local) ou nuvem (remota); o motivo num `GnBadge` (`cleanup-why`, `whyTone`: mergeada verde, equivalente azul, remota apagada amarela, bloqueada neutra com escudo); nas protegidas e na atual, um escudo (`cleanup-lock`) no lugar da caixa, que continua lá, desligada, para o leitor de tela (`gn-sr`); o rodapé do plano (`bc__btns--foot`) com "Marcadas: …", o aviso do relatório e **Apagar N…**.
+- **Testes:** `ferramentas-rebase-tags-limpar.mjs` (22 verificações): a legenda, o resultado sem e com mudança, o aviso de `--force-with-lease`, a cor do seletor por ação, o botão amarelo; as Tags com o formulário fechado, o resumo, as colunas, a tabela compacta com o detalhe, nenhum botão cortado, as colunas alinhadas, os tipos e o remoto, o filtro Só locais; o título, os selos e o cadeado do Limpar e o rodapé; o tema claro.
+
+![Rebase, Tags e Limpar branches, antes e depois](media/interface/reescrever-estilo-escuro.gif)
+
+Tema claro: [antes e depois](media/interface/reescrever-estilo-claro.gif).
+
+## PRs e CI no estilo novo (#416, parte 2)
+
+- **Topo** (`HostingPanel.vue`): "Pull requests e CI" (ou "Merge requests e CI"), o endereço do projeto e "conectado como <login>" (`hp-where`), **Desconectar** (fantasma, vermelho), recarregar em ícone e **Criar PR** (o primário; no formulário vira **Voltar à lista**, `hp-create`). A troca Lista/Criar por segmentado saiu.
+- **Lista e detalhe** (`hp__split`, duas colunas; uma só abaixo de 720 px por *container query*). A lista (`hp__list`, também *container*) tem **Abertos N / Mergeados / Fechados** (`hp-state`) e **Todos / Meus / Para eu revisar** (`hp-who`, só com o login da conta); cada linha (`hp-item`, `role="option"`, foco itinerante com setas, Home e End) mostra o ícone pela situação, o título, `#n · branch ·` avatar do autor, e os selos: CI (`hp-ci`, os textos do selo do cabeçalho), revisão (`hp-review`, `reviewBadge`) e os avatares de quem revisa (`hp-avatars`). Abaixo de 600 px de lista, os selos descem para baixo do título.
+- **Detalhe** (`hp-detail`): "PR #n", **Abrir no GitHub** e copiar o link (ícone), o título, branches · autor · atualizado · conflito com a base; **Revisões** (`hp-reviewers`, cada um com o selo de `REVIEW_KEY`) e **Checks · todos passaram / N falharam / rodando** (`hp-checks`, com a duração de `shortDuration` e **Log**).
+- **Dados novos** (worker): `ChangeRequest.requested` (quem foi chamado, da própria listagem), `HostingInfo.login` (`GET /user`, com ETag) e `getChangeRequestReview(repo, n)`: revisores (`githubReviewers`/`gitlabReviewers`), o resumo e o conflito, para cada aberto, em segundo plano (3 por vez, como o CI).
+- **Testes:** `ferramentas-prs-ci.mjs` (22 verificações, contra um GitHub simulado): os selos de CI e de revisão e os avatares, o detalhe com revisões, conflito e checks com duração, o teclado, Meus e Para eu revisar, Mergeados, copiar o link, criar e voltar, a coluna única quando estreito e o tema claro. `hosting.test.ts`: `requested`, `login` e as revisões no GitHub e no GitLab.
+
+![PRs e CI, antes e depois](media/interface/prs-estilo-escuro.gif)
+
+Tema claro: [antes e depois](media/interface/prs-estilo-claro.gif).
+
+## Stash e Arquivo no estilo novo (#415, parte 2)
+
+- **Stash** (`StashPanel.vue`): o topo tem o título, a explicação, *Recuperar apagado…* e **Guardar alterações**, que abre o formulário de guardar (aberto sozinho quando não há stash e há alterações). Embaixo, os cartões (`stash-item`: ícone, nome, `stash@{n}` · branch · idade, e o aviso `stash-old` de mais de 30 dias numa faixa amarela) e o detalhe numa caixa (`stash-detail`). No detalhe, o nome e as ações: **Aplicar** (a única sólida; some do azul enquanto o formulário de guardar está aberto), **Aplicar e remover**, **Nova branch** (campo no próprio detalhe; antes só existia na prévia) e os ícones **Renomear** e **Excluir**. A frase "Criado em *branch* *há…*" e "N arquivo(s) · escolha o que trazer" com todos marcados: com parte marcada, Aplicar restaura só esses (`restoreStashFiles`) e *Aplicar e remover* desliga. O diff do primeiro arquivo já vem aberto; cada pedido de diff tem um número e só o último escreve, para duas recargas seguidas não deixarem o diff vazio.
+- **Arquivo** (`FilePanel.vue`): o título é o caminho do arquivo (ou "Arquivo"), com a explicação e o seletor à direita. A lista dos commits que mudaram o arquivo (`fp-commits`, com "Versão atual" no topo, avatar, assunto e idade; setas, Home e End) e, ao lado, **Blame | Diff**. O blame é o da versão escolhida (`getBlame` com `rev`, "Como estava em *hash*"); cada trecho começa com avatar, hash e idade, separado por uma linha, e a barra de idade (`fp-age`) vai de forte (o mais novo) a fraca (o mais velho), com a legenda. O código nunca é cortado: a linha cresce e o blame rola para o lado. *Histórico do arquivo* abre direto no Diff do commit mais recente; *Anotar (blame)*, no Blame.
+- **Testes:** `ferramentas-stash-arquivo.mjs` (21 verificações): o topo e o formulário fechado; o cartão com ref, branch e idade, e o aviso de antigo; guardar pela tela; o detalhe com a frase, os arquivos marcados e o diff; uma só ação sólida; aplicar só um arquivo; Nova branch; a lista de commits do Arquivo, os trechos do blame e a barra de idade em ordem; o blame numa versão antiga; as setas; o diff pelo hash do trecho; o tema claro.
+
+![Stash e Arquivo, antes e depois](media/interface/stash-arquivo-escuro.gif)
+
+Tema claro: [antes e depois](media/interface/stash-arquivo-claro.gif).
+
+## Ferramentas no estilo novo (#415, parte 1: menu e Operações, com a correção da #402)
+
+- **Menu** (`ToolsView.vue`): cada ferramenta ganhou `icon` em `TOOLS` (histórico, stash, arquivo, saúde, busca, rebase, resoluções, tag, tesoura, pasta, PR, pacote, LFS, versão), com o da escolhida em azul. Os grupos não mudaram.
+- **Operações** (`OperationsPanel.vue`): o tipo virou um `GnBadge` com ícone e largura fixa; *mais recente* é um selo (`op-latest`) no lugar da borda azul de `.op--first`, que parecia seleção. A escolha marca o **cartão inteiro** (`.op--on`: borda azul e fundo tingido; `data-selected`), e clicar em qualquer parte do cartão escolhe (os botões continuam com a ação deles). O meta de cada cartão é `data · antes → depois` (`metaOf`), e o mesmo texto vai para o detalhe (`ToolDetail` ganhou `meta` e o slot `badge`).
+- **#402, o detalhe no lugar certo:** no lado a lado o detalhe saiu do `position: sticky` (que o prendia no alto, ao lado dos primeiros itens) e começa na altura do item escolhido: `placeDetail` mede o `offsetTop` do cartão (`data-op`) e põe no `margin-top` do detalhe, a cada troca de item, de largura ou de lista. A grade passou a 1,3 fr : 1 fr, e o detalhe tem coluna própria, então nunca cobre um cartão. Estreito, o detalhe continua abrindo dentro do cartão. O `title` nativo do *Desfazer* ficou (o botão desligado não recebe o mouse, e a razão precisa aparecer).
+- **Testes:** `ferramentas-operacoes.mjs` (15 verificações): ícones e grupos do menu; o 8º item escolhido com o detalhe dele (mesma data e hashes) na mesma altura e em coluna própria; todo botão dentro do cartão e recebendo o clique (`elementFromPoint`); cartões da mesma largura; *mais recente* com a borda dos outros; ↓ troca o item e o detalhe desce junto; estreito com o detalhe dentro do cartão; tema claro.
+
+![Operações, antes e depois](media/interface/operacoes-escuro.gif)
+
+Tema claro: [antes e depois](media/interface/operacoes-claro.gif).
+
+## Conflitos em três colunas com o resultado no meio (#414)
+
+- **Faixa da operação** (`OperationBanner.vue`, a mesma em todas as visões): "Merge em andamento:" com **origem → destino** em destaque (`op-refs`; o "→" tem o texto "para" para o leitor de tela), a contagem de arquivos (`op-count`, "1 de 3 arquivo(s) resolvido(s)") e os botões por tipo: **Abortar o merge** (`variant="danger"`, com o ícone ×) e **Concluir o merge** (principal, com ✓; desligado enquanto houver conflito, com o motivo na dica). No rebase: *Continuar o rebase*, *Pular* e *Abortar o rebase*. A `RepoView` publica em `ws.ops` o `from` (o rótulo "theirs" dos marcadores do primeiro conflito, por `sideLabels`; guarda o último nome conhecido quando os marcadores somem), o `into` (o branch atual) e `resolved` (`getResolvedConflictFiles`, pedido só durante uma operação).
+- **Lista de arquivos** (`MergeView.vue`): título curto "Com conflito" com a contagem num `GnBadge`, **Próximo arquivo** e **Recarregar** viraram `GnIconButton` (`mv-next-file`, `mv-refresh`), cada arquivo com o ícone (aviso ou ✓; o estado "pendente" fica para o leitor de tela) e o resumo numa linha. Embaixo, o quadro **Atalhos** (`mv-shortcuts`, um `dl`): Alt+↑ / Alt+↓, Alt+1, Alt+2, Alt+3, Alt+E e Alt+Enter. O `shortcutLabel` passou a mostrar as setas como símbolo.
+- **Três colunas por padrão:** `mergeSideBySide` agora nasce ligado (só `'0'` guardado o desliga); `MIN_SIDE_BY_SIDE` caiu de 980 para 900 px (cabe numa janela de 1320 px com a lista aberta). Em cima, `mr-cols` (grupo nomeado "Colunas: nosso, resultado e deles") com o nome de cada coluna (**Nosso**, **Resultado**, **Deles**), um ponto na cor dela e de onde vem; a grade segue a do `.sp` (três colunas com 26 px entre elas). As cores são `--mr-mine` (azul, `--gn-accent`), `--mr-result` (verde, `--gn-success`) e `--mr-theirs` (roxo, `--gn-merge`); o trecho em conflito leva uma faixa de 3 px na lateral de cada coluna (`box-shadow: inset`), e o resultado de um trecho decidido fica tingido de verde. Dentro do trecho, o rótulo das colunas laterais repete só o nome.
+- **Ações embaixo das colunas** (`mr-col-foot`, `role="toolbar"`): **Usar este lado** e **Usar os dois** em Nosso (`mr-foot-mine`, `mr-foot-both-mine`) e em Deles (`mr-foot-theirs`, `mr-foot-both-theirs`, os dois com o deles primeiro), e no resultado a contagem dos trechos e **Editar à mão** (`mr-foot-edit`). Agem sobre o trecho atual e seguem para o próximo pendente, como os atalhos (`chooseCurrent`, `editCurrent`). O cabeçalho de cada trecho ficou com o estado, a sugestão, as linhas em branco e o **Mais** (`mr-sp-more`, `ContextMenu` com `focus-first`) com o resto das escolhas e o atalho de cada uma. A visão em cartões não mudou.
+- **Barra do arquivo** em duas linhas: o caminho (`mr-file`), "Conflito k de n", as setas, *Lado a lado / Ignorar espaços / Mostrar invisíveis* e **Abrir no mesclador externo** (o `MergeToolBar` entra pelo slot `tools`, com `inline`); depois *Próximo pendente*, desfazer, refazer, *Em massa*, *Reiniciar arquivo* e **Marcar como resolvido**. Na visão de três colunas a linha "Minha · HEAD / Que chega · …" sai (as colunas já dizem).
+- **Atalhos novos:** **Alt+↑** (pendente anterior), **Alt+E** (editar à mão o trecho atual) e **Alt+Enter** (marcar o arquivo como resolvido; só com nada pendente). Os outros (F7, Shift+F7, Alt+↓, Alt+0 a Alt+3, Ctrl+Z/Y) não mudaram.
+- **Testes:** `conflitos-tres-colunas.mjs` (45 verificações, git de verdade): merge, rebase e cherry-pick parados por conflito; a faixa (nomes, contagem, Concluir desligado), os nomes e as cores das colunas, a faixa lateral, o rodapé, o quadro de atalhos, e cada conflito resolvido **só pelo teclado** até Concluir (o arquivo gravado e o commit conferidos). Os testes da visão em cartões (`merge-*.mjs`) guardam `sideBySide = '0'`; o `merge-compare.mjs` decide pelo rodapé na visão de três colunas. Cena de mídia `conflitos`.
+
+![Conflitos em três colunas](media/interface/conflitos-escuro.gif)
+
+Tema claro: [GIF](media/interface/conflitos-claro.gif).
+
 ## Alterações e painel de commit no estilo novo (#412)
 
 - **Grupos:** `groupEntries` (em `changes.ts`, com teste em `changes-groups.test.ts`) devolve `staged`, `unstaged` e `untracked`, na ordem de `CHANGE_GROUPS`: **No commit** (algo no stage, inclusive o parcial, que leva a marca), **Fora do commit** (acompanhado pelo Git, nada no stage) e **Novos**. A navegação do diff (`ordered` no `RepoView`) segue a mesma ordem. Arrastar para *No commit* inclui; para os outros dois, tira do commit (o Git decide em qual cai). O título do grupo é um botão que recolhe (`aria-expanded`); o botão do meio ou o direito abrem o menu do grupo, que tem *Incluir todos* e *Tirar do commit*, no lugar da caixa que o cabeçalho tinha. Cada linha tem a caixa (com nome para o leitor de tela: "Incluir src/a.ts no commit") e a letra tingida (`GnStatusLetter`); o nome fica na cor do texto.
@@ -223,8 +417,8 @@ A fonte do app é a **JetBrains Mono** (v2.304, licença OFL 1.1), embutida: fun
 | `--gn-ligatures` | `none` (padrão) ou `normal`: as ligaduras (`!==`, `=>`) vêm **desligadas**, para o diff mostrar exatamente o que foi digitado |
 
 - **Pesos disponíveis: 400, 500, 600 e 700, sem itálico.** `font-synthesis: none` impede o navegador de inventar negrito ou itálico: não use `font-weight` fora desses quatro nem `font-style: italic` esperando uma face.
-- **Preferências:** a pessoa escolhe a fonte da interface, a do código e as ligaduras no diálogo de configurações (Ctrl+, ) ou pela paleta. A escolha vira os atributos `data-font-ui`, `data-font-code` (`jetbrains` ou `system`) e `data-ligatures` (`off` ou `on`) no `<html>`, que os tokens usam, e fica guardada em `gitnexus.fontUi`, `gitnexus.fontCode` e `gitnexus.ligatures` (o padrão não guarda chave). O código está em `renderer/font.ts` (reativo) e `renderer/font-core.ts` (puro).
-- **Central de Configurações (nova preferência):** o diálogo (`components/SettingsDialog.vue`) é um menu lateral (`tablist` vertical) com uma seção por arquivo em `components/settings/`. Para acrescentar uma opção: (1) ponha o campo na seção certa dentro de um elemento com `data-setting="id"` (a busca e a abertura direta levam o foco até ele); (2) registre-a em `SETTINGS_INDEX` (`settings-core.ts`) com o texto e os **sinônimos em pt-BR e en**; (3) se for do Git, use `getGitConfig`/`setGitConfig` (lista fechada de chaves em `git-config-pure.ts`, validada na interface e no processo que grava) e nunca um arquivo paralelo; se for do app, uma chave nova em `PREF_KEYS` para entrar na exportação; (4) textos em `pt-BR.ts` **e** `en.ts`. Outras telas apontam para cá com `settings.open('git', 'git-sign')`. Os atalhos de comando são remapeáveis (`commands.shortcutOf`): um comando novo ganha a linha na seção Atalhos sozinho.
+- **Preferências:** a pessoa escolhe a fonte da interface, a do código e as ligaduras na página de configurações (Ctrl+, ) ou pela paleta. A escolha vira os atributos `data-font-ui`, `data-font-code` (`jetbrains` ou `system`) e `data-ligatures` (`off` ou `on`) no `<html>`, que os tokens usam, e fica guardada em `gitnexus.fontUi`, `gitnexus.fontCode` e `gitnexus.ligatures` (o padrão não guarda chave). O código está em `renderer/font.ts` (reativo) e `renderer/font-core.ts` (puro).
+- **Central de Configurações (nova preferência):** a página (`views/SettingsView.vue`, ver #420 acima) tem um menu lateral (`tablist` vertical) com uma seção por arquivo em `components/settings/`. Para acrescentar uma opção: (1) ponha o campo na seção certa dentro de um elemento com `data-setting="id"` (a busca e a abertura direta levam o foco até ele); (2) registre-a em `SETTINGS_INDEX` (`settings-core.ts`) com o texto e os **sinônimos em pt-BR e en**; (3) se for do Git, use `getGitConfig`/`setGitConfig` (lista fechada de chaves em `git-config-pure.ts`, validada na interface e no processo que grava) e nunca um arquivo paralelo; se for do app, uma chave nova em `PREF_KEYS` para entrar na exportação; (4) textos em `pt-BR.ts` **e** `en.ts`. Outras telas apontam para cá com `settings.open('git', 'git-sign')`. Os atalhos de comando são remapeáveis (`commands.shortcutOf`): um comando novo ganha a linha na seção Atalhos sozinho.
 - **Texto de código num componente:** `font-family: var(--gn-mono);` (ou `var(--gn-font-code)`). Texto comum herda do corpo: não declare nada. No editor (CodeMirror), `fontFamily: 'var(--gn-mono)'`; ele re-mede os caracteres quando a fonte muda (`fontRevision`).
 - **O que não fazer:** família literal (`'Segoe UI'`, `Consolas`, `monospace`), fonte de CDN (Google Fonts etc.: o app funciona offline), `@font-face` fora de `apps/ui-kit/src/styles/fonts.scss`, `font-weight` que não exista, ligaduras ou `font-feature-settings` literais (só pelo `--gn-ligatures`).
 - **Regra do marco da fonte:** a fonte **não muda cor nem estrutura**; a revisão de layout com a fonte larga está no detector `ui-tests/tests/layout-font.mjs`.
@@ -438,7 +632,7 @@ Peças do renderer (não do kit: falam com a store e o `api`) que montam o `GnSe
 | `SearchWindow.vue` | Janela **Pesquisar no repositório** (`Ctrl+F`, `Ctrl+Shift+F`; `Ctrl+Shift+H` com "Substituir por") | um `GnDialog` com o campo, filtros, a lista de resultados e o arquivo editável embaixo; guarda as preferências em `gitnexus.searchWindow` |
 | `SearchFilters.vue` | Painel de filtros da janela (onde, pasta, novos, ignorados, contexto, agrupar) | só o formulário: quem refaz a busca é a janela |
 | `SearchRepos.vue` | Painel **Repositórios** da janela: onde pesquisar (os do catálogo do app), atalhos Todos / Abertos nas abas / Só este, os favoritos e os grupos da tela inicial | `v-model` dos ids; os grupos vêm da store `repositories`; `aria-pressed` no atalho que bate com a seleção; contador `role="status"` ("3 de 7 escolhidos") |
-| `HistorySearch.vue` | Barra compacta **Buscar na história** do Grafo (#292, uma linha): o `GnSearchField` (Aa, ab, .*), os três modos (quando entrou ou saiu, linhas alteradas, mensagem) e **Buscar**; escopo, autor, período, arquivo ou máscara e seguir renomeações ficam no popover **Filtros** (com a contagem e chips removíveis); **Ctrl+F** e **/** focam o campo no Grafo; resumo dispensável; última busca lembrada por repositório; o chip do trecho (`-L`) | só o formulário (`v-model:hits`, `v-model:active`, `v-model:running`); região `role="search"`; contador `role="status"` educado; erro `role="alert"`; o resumo "primeira vez que entrou / última que saiu" são botões; **o selo (entrou +2, saiu −3, mudou −1 +2) é sempre texto**, a cor só reforça |
+| `HistorySearch.vue` | Barra compacta **Buscar na história** do Grafo (#292, uma linha; na #413 ela abre a barra única do histórico e recebe o resto pelo slot `after`): o `GnSearchField` (Aa, ab, .*) e **Buscar** (só quando há o que buscar); os três modos (quando entrou ou saiu, linhas alteradas, mensagem), escopo, autor, período, arquivo ou máscara e seguir renomeações ficam no popover **Opções da busca** (botão de ícone com a contagem; chips removíveis); **Ctrl+F** e **/** focam o campo no Grafo; resumo dispensável; última busca lembrada por repositório; o chip do trecho (`-L`) | só o formulário (`v-model:hits`, `v-model:active`, `v-model:running`); região `role="search"`; contador `role="status"` educado; erro `role="alert"`; o resumo "primeira vez que entrou / última que saiu" são botões; **o selo (entrou +2, saiu −3, mudou −1 +2) é sempre texto**, a cor só reforça |
 | `SearchIndexBar.vue` | A linha do **índice de busca** da janela de pesquisa (situação, andamento, proposta "Acelerar as buscas neste repositório?", selo "Busca acelerada") e o diálogo (modo Automático, Sempre ou Nunca, limite de disco, criar, pausar, continuar, reconstruir, apagar) | `role="group"` nomeado; só a **mudança de situação** vai a um `role="status"` (o andamento muda a todo instante e não é anunciado); barra de progresso `role="progressbar"` com `aria-valuenow`; o selo é texto ("Busca acelerada · 2 arquivos conferidos"), não só cor; diálogo modal com o foco em "Fechar" e `Esc` fecha só ele |
 | `RepoViewSwitch.vue` | O **seletor de visão** de um repositório (uma aba por repositório): Staging, Grafo / Histórico, Ferramentas e Conflitos | `role="tablist"` nomeado, `role="tab"` com `aria-selected`/`aria-controls`, setas, Home e End; só a visão ativa entra na ordem do Tab; a contagem de conflitos é texto ("Conflitos (2)"); cada visão é um `role="tabpanel"` (`aria-labelledby`) montado na primeira visita e mantido com `v-show` |
 
@@ -590,7 +784,7 @@ O mesmo arquivo trava a **tipografia** (bloco `tipografia`): `font-family` e `fo
 - **Economia:** as respostas ficam guardadas com o `ETag`, e a próxima consulta manda `If-None-Match`. No GitHub, uma resposta 304 não conta no limite. As conversas não resolvidas (GraphQL no GitHub, `discussions` no GitLab) só são consultadas de novo quando o PR muda. Depois de um 429, ou de um 403 com `x-ratelimit-remaining: 0`, nenhum pedido sai para aquele host antes da hora.
 - **Detalhes:** um `GnDialog` (prende o foco e o devolve ao selo). Ele é aberto pelo clique ou pelo Enter no selo.
 - **Região viva:** `aria-live="polite"` fora do botão. Ela anuncia o estado só quando ele muda, não na primeira leitura.
-- **Sem a tela de Integrações:** a issue pedia uma explicação em Configurações › Integrações quando não há conta. Essa tela ainda não existe; por enquanto, a conta é conectada em Ferramentas › PRs / MRs e CI.
+- **Contas:** desde a #420, as contas de todos os servidores ficam em Configurações › Contas e integrações. A conta de um repositório também pode ser conectada em Ferramentas › PRs / MRs e CI.
 - **Testes:** `hosting-branch-status.test.ts` (o serviço contra um GitHub e um GitLab simulados, contando os pedidos, e o agendador com relógio falso), `hosting-selo.test.ts` (o texto de cada estado) e `hosting-selo.mjs` (a tela, com um GitHub simulado dentro do teste).
 
 ## Previsão de conflito (#298)

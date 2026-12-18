@@ -87,7 +87,7 @@ const tagRow = got.find((r) => r.chips.some((c) => c.kind === 'tag' && /v0\.1/.t
 const remoteRow = got.find((r) => r.chips.some((c) => c.kind === 'remote' && /origin\/main/.test(c.text)));
 const localRow = got.find((r) => r.chips.some((c) => c.kind === 'local' && /feat\/lateral/.test(c.text)));
 t.check('tag, branch local (inclusive "feat/lateral", que tem barra) e branch remota têm chips de tipos diferentes', !!tagRow && !!remoteRow && !!localRow, [!!tagRow, !!remoteRow, !!localRow]);
-t.check('a hierarquia não depende só da cor: HEAD é cheio, remoto é tracejado, local tem o ícone de branch e a tag tem o ícone de etiqueta', await t.ev(`(() => { const s = (k) => { const e = document.querySelector('[data-chip="' + k + '"]'); return e ? getComputedStyle(e) : null; }; const h = s('head'), r = s('remote'), l = document.querySelector('[data-chip="local"]'), tg = document.querySelector('[data-chip="tag"]'); return !!h && h.backgroundColor !== 'rgba(0, 0, 0, 0)' && r.borderTopStyle === 'dashed' && r.backgroundColor === 'rgba(0, 0, 0, 0)' && !!l.querySelector('svg[data-icon="git-branch"]') && !!tg.querySelector('svg'); })()`));
+t.check('selos tingidos e sem borda (#413); o tipo não depende só da cor: HEAD em texto, local com o ícone de branch, remoto com a nuvem, tag com a etiqueta', await t.ev(`(() => { const el = (k) => document.querySelector('[data-chip="' + k + '"]'); const all = ['head', 'local', 'remote', 'tag'].map(el); if (all.some((e) => !e)) return false; const flat = all.every((e) => { const c = getComputedStyle(e); return c.borderTopStyle === 'none' || parseFloat(c.borderTopWidth) === 0; }) && all.every((e) => getComputedStyle(e).backgroundColor !== 'rgba(0, 0, 0, 0)'); return flat && /^HEAD/.test(el('head').textContent.trim()) && !!el('local').querySelector('svg[data-icon="git-branch"]') && !!el('remote').querySelector('svg[data-icon="cloud"]') && !!el('tag').querySelector('svg[data-icon="tag"]'); })()`));
 t.check('o chip tem o nome completo no tooltip (e o do tag, "tag v0.2")', (await t.ev(`[...document.querySelectorAll('[data-chip="tag"]')].map((c) => c.dataset.tooltip ?? '').join('|')`)).includes('tag v0.2'));
 await t.shot('grafo-lista-1500');
 
@@ -156,6 +156,29 @@ t.check('"Confortável" dá linhas de 32 px e fica lembrada', (await rowH()) ===
 await t.ev(`[...document.querySelectorAll(${lit(P + '[data-testid="gv-density"] [role="radio"]')})].find((b) => /Compacta/.test(b.textContent)).click()`);
 await sleep(300);
 
+// --- barra única, "Exibir", traço do grafo e selos (#413) ----------------------------------------------------------------------------------------------------------------------------
+const barControls = () => t.ev(`(() => { const bar = ${q('.hs__bar')}; const vis = (e) => e.getClientRects().length > 0 && getComputedStyle(e).visibility !== 'hidden'; return [...bar.children].filter((e) => vis(e) && (e.matches('button, input') || !!e.querySelector('button, input'))).map((e) => e.dataset.testid ?? e.className.split(' ')[0]); })()`);
+const ctl = await barControls();
+t.check('a barra do histórico tem no máximo 5 controles visíveis (busca, opções da busca, Filtros, Comparar, Exibir)', ctl.length <= 5 && ctl.length >= 4, ctl);
+t.check('Comparar e Exibir estão na barra, e "Exibir" anuncia o popover', (await t.count(`${P}.hs__bar [data-testid="gv-compare"]`)) === 1 && (await t.ev(`${q('[data-testid="gv-display"]')}.getAttribute('aria-haspopup')`)) === 'dialog');
+await t.ev(`${q('[data-testid="gv-display"]')}.click()`);
+await sleep(300);
+t.check('"Exibir" abre o popover com o detalhe (mostrar e posição), a densidade e as colunas, e o foco entra nele', (await t.ev(`(() => { const p = ${q('[data-testid="gv-display-pop"]')}; return p.getClientRects().length > 0 && p.getAttribute('role') === 'dialog' && !!p.querySelector('[data-testid="gv-detail-toggle"]') && !!p.querySelector('[data-testid="gv-split"]') && !!p.querySelector('[data-testid="gv-density"]') && p.querySelectorAll('[data-testid^="gv-col-"]').length >= 3 && p.contains(document.activeElement); })()`)) === true);
+await t.ev(`${q('[data-testid="gv-col-hash"]')}.click()`);
+await sleep(300);
+t.check('desmarcar "Hash" no Exibir tira a coluna', (await colW('hash')) === null && (await t.count(`${P}[data-testid="gv-hash"]`)) === 0);
+await t.ev(`${q('[data-testid="gv-col-hash"]')}.click()`);
+await sleep(300);
+await t.key('Escape');
+await sleep(200);
+t.check('Esc fecha o Exibir e o foco volta ao botão', (await t.ev(`${q('[data-testid="gv-display-pop"]')}.getClientRects().length`)) === 0 && (await t.ev(`document.activeElement?.dataset?.testid`)) === 'gv-display' && (await colW('hash')) !== null);
+// as 8 cores suaves de graph-core.ts (LANE_COLORS), por tema
+const SOFT = { dark: ['#78a0e6', '#5dbf8e', '#a690e6', '#d6a65e', '#e07d8e', '#55b6c2', '#d98f63', '#98b86c'], light: ['#3f6fc9', '#2f8058', '#7357c2', '#8f6420', '#b2496a', '#257985', '#a2552a', '#5a7530'] };
+const look = await t.ev(`(() => { const rows = [...document.querySelectorAll(${lit(P + '[data-testid="gv-row"]:not(.row--on)')})].slice(0, 8); const g = rows.map((r) => r.querySelector('svg.row__graph g')).filter(Boolean); return { widths: [...new Set(g.map((x) => x.getAttribute('stroke-width')))], colors: [...new Set(rows.flatMap((r) => [...r.querySelectorAll('svg.row__graph path, svg.row__graph circle')].map((e) => e.getAttribute('stroke') ?? e.getAttribute('fill'))))].filter((c) => c && c.startsWith('#')), radii: [...new Set(rows.flatMap((r) => [...r.querySelectorAll('svg.row__graph circle')].map((c) => c.getAttribute('r'))))] }; })()`);
+t.check('o grafo tem traço de 1,5 px, nós pequenos (raio até 4) e só as cores suaves do tema', look.widths.length === 1 && look.widths[0] === '1.5' && look.radii.every((r) => Number(r) <= 4) && look.colors.length > 0 && look.colors.every((c) => SOFT[theme].includes(c)), look);
+const on = await t.ev(`(() => { const r = ${q('[data-testid="gv-row"].row--on')}; const c = getComputedStyle(r); return { bg: c.backgroundColor, shadow: c.boxShadow }; })()`);
+t.check('a linha escolhida tem o fundo tingido, sem a barra nem a borda azul (sem foco na lista)', on.bg !== 'rgba(0, 0, 0, 0)' && on.shadow === 'none', on);
+
 // --- teclado: listbox ------------------------------------------------------------------------------------------------------------------------------------------------------------------
 const sel = () => t.ev(`${q('[data-testid="gv-row"][aria-selected="true"] .row__subject')}?.textContent.trim() ?? null`);
 t.check('a lista é um listbox com nome, as linhas são opções e a ativa é apontada por aria-activedescendant', (await t.ev(`(() => { const l = ${q('[data-testid="gv-list"]')}; return l.getAttribute('role') === 'listbox' && !!l.getAttribute('aria-label') && l.getAttribute('aria-activedescendant')?.startsWith('gv-opt-') && !!document.getElementById(l.getAttribute('aria-activedescendant')); })()`)) === true);
@@ -176,6 +199,8 @@ t.check('End vai ao último commit', (await sel()) === log.at(-1).subject, await
 await t.key('Home');
 await t.key('ArrowDown');
 await sleep(500);
+const focusLook = await t.ev(`(() => { const l = ${q('[data-testid="gv-list"]')}; const r = l.querySelector('.row--on'); return { list: getComputedStyle(l).boxShadow, row: getComputedStyle(r).boxShadow }; })()`);
+t.check('com o foco na lista não há anel azul em volta da tabela: a linha escolhida ganha a barra azul à esquerda', focusLook.list === 'none' && /inset/.test(focusLook.row), focusLook);
 t.check('o detalhe do commit selecionado acompanha (assunto no painel ao lado)', (await t.text(`${P}[data-testid="gv-detail"] h3`)) === log[1].subject, await t.text(`${P}[data-testid="gv-detail"] h3`));
 await t.key('Enter');
 await sleep(200);
@@ -210,5 +235,19 @@ await sleep(1500);
 t.check('a branch nasce no commit escolhido (conferido no git), sem trocar a branch atual', git(R, 'rev-parse', 'nova-aqui').trim() === alvo.hash && git(R, 'branch', '--show-current').trim() === 'main');
 t.check('o diálogo fecha e a lista ganha o chip da nova branch', (await t.count('[data-testid="gv-branch-dialog"]')) === 0 && (await t.until(`[...document.querySelectorAll(${lit(P + '[data-testid="gv-row"][data-hash="' + alvo.hash + '"] [data-chip="local"]')})].some((c) => /nova-aqui/.test(c.textContent))`, 8000)));
 await t.shot('grafo-lista-menu');
+// --- detalhe: ações discretas (#413) ---------------------------------------------------------------------------------------------------------------------------------------------------
+const ops = await t.ev(`(() => { const bar = ${q('[data-testid="gv-detail"] .cd__ops')}; return { role: bar.getAttribute('role'), label: bar.getAttribute('aria-label'), ids: [...bar.querySelectorAll('button')].map((b) => b.dataset.testid), solid: [...bar.querySelectorAll('button')].filter((b) => !b.classList.contains('gn-btn--ghost')).length }; })()`);
+t.check('o detalhe tem a barra de ações discretas: Cherry-pick, Criar tag, Nova branch, Reverter e "···", todas sem fundo de cor', ops.role === 'toolbar' && !!ops.label && JSON.stringify(ops.ids) === JSON.stringify(['cherry-pick', 'tag-here', 'cd-branch', 'revert', 'cd-more']) && ops.solid === 0, ops);
+await t.ev(`${q('[data-testid="cd-branch"]')}.click()`);
+await t.until(`document.querySelector('[data-testid="gv-branch-dialog"]')`, 4000);
+t.check('"Nova branch" no detalhe abre o diálogo de criar branch no commit escolhido', (await t.text('[data-testid="gv-branch-dialog"]')).includes(await t.text(`${P}[data-testid="cd-subject"]`)));
+await t.key('Escape');
+await sleep(300);
+await t.ev(`${q('[data-testid="cd-more"]')}.click()`);
+await t.until(`document.querySelector('.ctx')`, 4000);
+t.check('o "···" do detalhe tem o rebase, "Onde está este commit?" e copiar o hash', JSON.stringify(await t.ev(`[...document.querySelectorAll('.ctx__item')].map((b) => b.textContent.trim())`)) === JSON.stringify(['Rebase interativo a partir daqui', 'Onde está este commit?', 'Copiar hash']), await t.ev(`[...document.querySelectorAll('.ctx__item')].map((b) => b.textContent.trim())`));
+await t.key('Escape');
+await sleep(200);
+
 t.check('sem erro de página', t.errors().filter((e) => !/favicon|Failed to fetch/.test(e)).length === 0, t.errors());
 t.close();

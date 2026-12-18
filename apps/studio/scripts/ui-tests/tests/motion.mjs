@@ -55,7 +55,7 @@ t.check('valor guardado inválido cai em "Sistema" (sem atributo) e a chave inv�
 
 // 6. nas Configurações: Aparência > Movimento, vale na hora e fica guardado
 await t.key(',', 2);
-await t.until(`document.querySelector('[role="dialog"][aria-modal="true"]')`, 5000);
+await t.until(`document.querySelector('.core__pane:not([style*="display: none"]) [data-testid="settings-page"]')`, 5000);
 await sleep(300);
 await t.ev(`[...document.querySelectorAll('.sd [role="tab"]')].find((x) => x.textContent.trim() === 'Aparência').click()`);
 await sleep(300);

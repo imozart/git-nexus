@@ -13,6 +13,7 @@ await t.ev(`localStorage.setItem('gitnexus.locale', 'pt-BR')`);
 await t.ev(`localStorage.setItem('gitnexus.autoFetch', '0')`);
 await t.ev(`localStorage.setItem('gitnexus.newConflictResolver', '1')`);
 for (const k of ['sideBySide', 'ignoreSpace', 'invisibles']) await t.ev(`localStorage.removeItem('gitnexus.mergeView.${k}')`);
+await t.ev(`localStorage.setItem('gitnexus.mergeView.sideBySide', '0')`); // estes testes são da visão em cartões; a de três colunas (padrão desde a #414) tem o conflitos-tres-colunas.mjs
 
 const FILE = 'calc.js';
 const file = (a, b, c, eol = '\n') =>
@@ -135,7 +136,9 @@ await sleep(300);
 t.check('clicar na dobra mostra as linhas (na minha e na que chega; o resultado as repete) e a dobra some', (await q(`return document.querySelectorAll('[data-testid="mr-fold"]').length`)) === 0 && (await q(`return document.querySelectorAll('[data-testid="mr-sp-row"] .spl').length`)) >= 2 * 16);
 
 // decide na visão lado a lado e confere na padrão (e o inverso)
-await clickIn(0, 'mr-use-theirs');
+// na visão de três colunas as ações do trecho atual ficam embaixo das colunas (#414): o trecho 1 vira o atual e "Usar este lado" de Deles decide
+await t.ev(`document.querySelectorAll('[data-testid="mr-card"]')[0].querySelector('.sp__head').click()`);
+await t.ev(`document.querySelector('[data-testid="mr-foot-theirs"]').click()`);
 await sleep(300);
 await t.ev(`document.querySelectorAll('[data-testid="mr-card"]')[2].querySelector('[data-side="mine"][data-testid="mr-pick"] input').click()`);
 await sleep(300);

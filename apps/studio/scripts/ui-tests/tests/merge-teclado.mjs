@@ -12,6 +12,7 @@ await t.ev(`localStorage.setItem('gitnexus.locale', 'pt-BR')`);
 await t.ev(`localStorage.setItem('gitnexus.autoFetch', '0')`);
 await t.ev(`localStorage.setItem('gitnexus.newConflictResolver', '1')`);
 for (const k of ['sideBySide', 'ignoreSpace', 'invisibles']) await t.ev(`localStorage.removeItem('gitnexus.mergeView.${k}')`);
+await t.ev(`localStorage.setItem('gitnexus.mergeView.sideBySide', '0')`); // estes testes são da visão em cartões; a de três colunas (padrão desde a #414) tem o conflitos-tres-colunas.mjs
 
 const FILE = 'config.js';
 const file = (a, b, c) => ['// configuração', 'const nome = 1;', a, 'const um = 1;', 'const dois = 2;', 'const tres = 3;', 'const quatro = 4;', b, 'const cinco = 5;', 'const seis = 6;', 'const sete = 7;', 'const oito = 8;', c, 'export { nome };', ''].join('\n');

@@ -1,9 +1,9 @@
 <script setup lang="ts">
-// Filtros do Grafo (#294): o botão "Filtrar o grafo" com o selo da quantidade, os chips dos filtros ativos (cada um remove o seu), "Limpar tudo" e o popover (não modal) com
+// Filtros do Grafo (#294): o botão "Filtros" com o selo da quantidade, os chips dos filtros ativos (cada um remove o seu), "Limpar tudo" e o popover (não modal) com
 // branches, remotos, tags, autor (com autocompletar e "Só eu"), período, pasta ou arquivo, merges, não publicados e os favoritos. Cada mudança vale na hora: quem usa recarrega
 // a lista com o novo filtro. A tradução para o `git log` mora no núcleo; aqui só a interface.
 import { computed, nextTick, onBeforeUnmount, reactive, ref, watch } from 'vue';
-import { GnBadge, GnButton, GnChip, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnChip, GnIcon, GnSegmented, GnTooltip } from '@git-nexus/ui-kit';
 import type { HistoryFilter, RefScope } from '@git-nexus/git-core/pure';
 import { api } from '../api';
 import { t, type MessageKey } from '../i18n';
@@ -180,14 +180,14 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onOutside, true)
 
 <template>
   <div class="gf" data-testid="gf">
-    <GnButton ref="btn" size="sm" :tone="n ? 'accent' : undefined" aria-haspopup="dialog" :aria-expanded="open" aria-controls="gf-pop" data-testid="gf-btn" @click="open ? closePop() : openPop()">
-      {{ t('gf.title') }}<GnBadge v-if="n" tone="accent" class="gf__badge" :aria-label="t('gf.active', { n })" data-testid="gf-n">{{ n }}</GnBadge>
-      <GnTooltip :text="t('gf.tip')" />
-    </GnButton>
     <div v-if="chips.length" class="gf__chips" role="list" :aria-label="t('gf.chips')" data-testid="gf-chips">
       <GnChip v-for="c in chips" :key="c" class="gf__chip" role="listitem" :data-chip="c" :remove-label="t('gf.remove', { label: chipText(c) })" @remove="replace(removeChip(f, c))">{{ chipText(c) }}</GnChip>
       <GnButton size="sm" variant="ghost" data-testid="gf-clear" @click="replace({})">{{ t('gf.clearAll') }}</GnButton>
     </div>
+    <GnButton ref="btn" size="sm" :tone="n ? 'accent' : undefined" aria-haspopup="dialog" :aria-expanded="open" aria-controls="gf-pop" data-testid="gf-btn" @click="open ? closePop() : openPop()">
+      <GnIcon name="filter" />{{ t('gf.button') }}<GnBadge v-if="n" tone="accent" class="gf__badge" :aria-label="t('gf.active', { n })" data-testid="gf-n">{{ n }}</GnBadge>
+      <GnTooltip :text="t('gf.tip')" />
+    </GnButton>
 
     <div v-show="open" id="gf-pop" ref="pop" class="gf__pop" role="dialog" aria-modal="false" :aria-label="t('gf.title')" data-testid="gf-pop" @keydown="onKey">
       <div class="gf__sec">
@@ -236,11 +236,12 @@ onBeforeUnmount(() => document.removeEventListener('mousedown', onOutside, true)
 
 <style scoped lang="scss">
 .gf {
-  position: relative; display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px;
+  // os filtros ativos (chips) vêm antes do botão, como no protótipo da barra única (#413); o popover abre alinhado à direita do botão
+  position: relative; display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 6px; min-width: 0;
   &__badge { margin-left: 5px; }
-  &__chips { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
+  &__chips { display: inline-flex; flex-wrap: nowrap; align-items: center; gap: 4px 6px; min-width: 0; overflow: hidden; }
   &__pop {
-    position: absolute; left: 0; top: 100%; z-index: var(--gn-z-popover); width: min(620px, 90vw); margin-top: 4px; padding: 12px 14px; display: grid; gap: 10px;
+    position: absolute; right: 0; top: 100%; white-space: normal; z-index: var(--gn-z-popover); width: min(620px, 90vw); margin-top: 4px; padding: 12px 14px; display: grid; gap: 10px;
     background: var(--gn-surface); border: 1px solid var(--gn-border); border-radius: var(--gn-radius-lg); box-shadow: var(--gn-shadow-md);
   }
   &__sec { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; &--checks { gap: 14px; font-size: 12.5px; label { display: inline-flex; align-items: center; gap: 4px; } } label { font-size: 12.5px; display: inline-flex; align-items: center; gap: 4px; } }
