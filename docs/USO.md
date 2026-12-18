@@ -78,6 +78,19 @@ Quando a lista está vazia por causa de um filtro ou de uma busca, o botão é *
 
 Tema claro: [a mesma sequência](media/interface/vazios-claro.gif).
 
+### Confirmação antes de apagar
+
+Antes de apagar ou fazer algo sem volta, o app pergunta.
+- **O que mostra:** o ícone de perigo, o que vai acontecer e o botão vermelho.
+- **O foco começa em Cancelar:** Enter não apaga sem querer; Esc cancela.
+- **A opção extra, quando cabe:**
+  - **Apagar uma tag que também está no remoto:** marque **Apagar também no remoto** para tirar das duas de uma vez.
+  - **Descartar e cherry-pick/revert:** **Não perguntar de novo** para de perguntar. Para voltar a perguntar: **Configurações > Geral > Perguntar antes de**.
+
+![Confirmação antes de apagar uma tag](media/interface/confirmacao-escuro.gif)
+
+Tema claro: [a mesma confirmação](media/interface/confirmacao-claro.gif).
+
 ### Avisos
 
 O que acabou de acontecer aparece num aviso no canto de baixo à direita: "Terminal aberto", "Hash copiado", "Merge concluído", "Grupo criado".

@@ -231,6 +231,7 @@ watch(
       :lines="removeLines"
       :confirm-label="removing.changes.length ? t('wt.rm.confirmDirty') : t('wt.remove')"
       danger
+      icon="trash"
       @confirm="doRemove"
       @cancel="removing = null"
     >

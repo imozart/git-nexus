@@ -4,7 +4,7 @@ import { GnAlert, GnBadge, GnButton, GnDialog, GnEmptyState, GnIcon, GnIconButto
 import LoadError from '../components/LoadError.vue';
 import { createGraphBuilder, filterBreaksGraph, parseFixupSubject, wantsCommitGraph, type HistoryFilter, type CommitInfo, type FileAtRevision, type GraphRow, type HistoryHit, type HistoryQuery, type RepoSummary, type RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
-import { asksBefore } from '../prefs';
+import { asksBefore, setAsksBefore } from '../prefs';
 import { useWorkspaceStore } from '../stores/workspace';
 import { useBand } from '../use-element-width';
 import { GRAPH_LIMITS } from '../width-core';
@@ -512,6 +512,8 @@ const fileAtMessage = computed(() => {
 // --- cherry-pick e revert do commit selecionado ---------------------------------------------
 const ask = ref<{ kind: 'cherry-pick' | 'revert'; hash: string; subject: string } | null>(null);
 const opBusy = ref(false);
+/** "Não perguntar de novo": desliga a mesma opção de Configurações > Geral. */
+const dontAsk = ref(false);
 const opNotice = ref<{ ok: boolean; text: string } | null>(null);
 
 /** Pergunta antes, ou faz direto se a pessoa desligou esta confirmação. */
@@ -522,6 +524,11 @@ function askCommitOp(kind: 'cherry-pick' | 'revert', hash: string, subject: stri
 async function runCommitOp(): Promise<void> {
   const a = ask.value;
   ask.value = null;
+  if (a && dontAsk.value) {
+    setAsksBefore('commitOps', false);
+    toasts.toast({ tone: 'info', text: t('confirm.askOff'), detail: t('confirm.askOffWhere') });
+  }
+  dontAsk.value = false;
   if (!a) return;
   opBusy.value = true;
   opNotice.value = null;
@@ -838,8 +845,10 @@ async function createBranchHere(): Promise<void> {
       :title="t(ask.kind === 'cherry-pick' ? 'gv.cherryPickTitle' : 'gv.revertTitle')"
       :lines="[`${ask.hash.slice(0, 7)} — ${ask.subject}`, t(ask.kind === 'cherry-pick' ? 'gv.cherryPickBody' : 'gv.revertBody')]"
       :confirm-label="t(ask.kind === 'cherry-pick' ? 'gv.cherryPick' : 'gv.revert')"
+      :option-label="t('confirm.dontAsk')"
+      v-model:option="dontAsk"
       @confirm="runCommitOp"
-      @cancel="ask = null"
+      @cancel="(ask = null), (dontAsk = false)"
     >
       <ConflictForecast v-if="ask.kind === 'cherry-pick'" :repo-path="repo.path" :request="{ op: 'cherry-pick', commits: [ask.hash] }" />
     </ConfirmDialog>

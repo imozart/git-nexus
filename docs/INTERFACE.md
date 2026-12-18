@@ -119,6 +119,42 @@ Tema claro: [antes e depois](media/interface/historico-claro.gif).
 
 Tema claro: [antes e depois](media/interface/vazios-claro.gif).
 
+## Confirmação de ação que apaga (#421, parte 4)
+
+O `ConfirmDialog` é a única confirmação do app ("confirmar ou cancelar").
+
+- **Com `danger`** (o que apaga ou não tem volta):
+  - o ícone de perigo num quadrado tingido de vermelho, escondido do leitor de tela;
+  - a explicação do que acontece, ligada ao diálogo por `aria-describedby`;
+  - a opção extra, quando cabe;
+  - o botão vermelho sólido (`variant="primary" tone="danger"`).
+- **O ícone:**
+  - o padrão é o alerta;
+  - quem apaga passa `icon="trash"`, e a lixeira aparece também no botão;
+  - forçar o envio, abortar e reescrever ficam com o alerta.
+  - Levam a lixeira: apagar branch, tag, stash, worktree, grupo, índices de busca, resoluções gravadas, e descartar no Staging.
+- **Sem `danger`** (merge, cherry-pick): sem o quadrado, com o botão azul.
+- **A opção extra:** `option-label` com `v-model:option`, uma caixa de marcar que começa desmarcada a cada vez.
+  - **Tags:** a tag local que também está no remoto ganha "Apagar também no remoto". O app apaga primeiro no remoto: se falhar (sem acesso, tag protegida), a local continua e nada fica pela metade.
+  - **Descartar** (Staging) e **cherry-pick ou revert** (Grafo): "Não perguntar de novo". Desliga a mesma opção de **Configurações > Geral > Perguntar antes de**, e um aviso diz onde religar.
+- **O foco começa em Cancelar**, então Enter não apaga sem querer. Esc e clique no fundo cancelam.
+- **Ficam com diálogo próprio:**
+  - o `GitGate`, que bloqueia o app sem o Git;
+  - a `SearchWindow`: "salvar, descartar ou ficar" tem três respostas, e a substituição mostra a prévia.
+- **Testes:**
+  - `confirm-dialog.test.ts`: o desenho, quem leva a lixeira e onde aparece cada opção extra.
+  - `confirmacao.mjs`, com Git de verdade e um remoto local:
+    - o quadrado, a explicação ligada, o foco em Cancelar e Enter que não apaga;
+    - o botão vermelho, com contraste nos dois temas;
+    - "Apagar também no remoto" marcado e desmarcado;
+    - "Não perguntar de novo" e o descarte seguinte, que vai direto;
+    - o cherry-pick sem o quadrado;
+    - inglês.
+
+![Confirmação de apagar, antes e depois](media/interface/confirmacao-escuro.gif)
+
+Tema claro: [antes e depois](media/interface/confirmacao-claro.gif).
+
 ## Avisos que somem sozinhos (#421, parte 3)
 
 Uma fila só para o app inteiro, sempre no mesmo canto: embaixo à direita, acima da barra de status.

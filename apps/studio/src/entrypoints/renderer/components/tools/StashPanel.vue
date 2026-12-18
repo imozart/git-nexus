@@ -32,7 +32,7 @@ const only = ref(new Set<string>());
 const showOnly = ref(false);
 
 // diálogos
-const confirm = ref<{ title: string; lines: string[]; label: string; danger?: boolean; run: () => Promise<void> } | null>(null);
+const confirm = ref<{ title: string; lines: string[]; label: string; danger?: boolean; icon?: 'trash'; run: () => Promise<void> } | null>(null);
 const renaming = ref('');
 const recovering = ref(false);
 /** Prévia de aplicar (#301): o que muda, o que o Git vai recusar e o que vai conflitar, antes de mexer em qualquer arquivo. */
@@ -244,6 +244,7 @@ async function askDrop(): Promise<void> {
     lines,
     label: t('stash.drop'),
     danger: true,
+    icon: 'trash',
     run: () => act(async () => { await api.dropStash(props.repo.path, s.ref); return t('stash.dropped'); }),
   };
 }
@@ -399,6 +400,7 @@ watch(() => ws.versions[props.repo.id], load);
       :lines="confirm.lines"
       :confirm-label="confirm.label"
       :danger="confirm.danger"
+      :icon="confirm.icon"
       @confirm="runConfirm"
       @cancel="confirm = null"
     />

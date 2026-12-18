@@ -2156,6 +2156,44 @@ scenes['vazios'] = async () => {
   await frame('vazios', 3);
 };
 
+// ---------- Confirmação de ação que apaga (#421, parte 4): apagar uma tag que está no remoto e descartar um arquivo. Os seletores existem no
+// código antigo e no novo ----------
+scenes['confirmacao'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  await t.ev(`localStorage.setItem('gitnexus.toolsSection', 'tags'); localStorage.removeItem('gitnexus.confirmOff')`);
+  const repo = await openDemo('vitrine', () => {
+    const r = mkRepo(DEMO, 'vitrine', { files: { 'README.md': '# vitrine\n', 'src/app.ts': 'export const versao = 1;\n' } });
+    const remote = join(DEMO, 'vitrine-remoto.git');
+    rmSync(remote, { recursive: true, force: true });
+    git(DEMO, 'init', '-q', '--bare', '-b', 'main', remote);
+    git(r, 'remote', 'add', 'origin', remote);
+    git(r, 'push', '-q', '-u', 'origin', 'main');
+    git(r, 'tag', 'v1.0.0');
+    git(r, 'push', '-q', 'origin', 'v1.0.0');
+    return r;
+  });
+  await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+  await t.ev(`[...document.querySelectorAll('[data-testid="repo-view-tab"]')].find((b) => /Ferramentas|Tools/.test(b.textContent))?.click()`);
+  await t.until(`document.querySelector('[data-tag="v1.0.0"] [data-testid="tag-delete-remote"]')`, 15000);
+  await t.ev(`document.querySelector('[data-tag="v1.0.0"] [data-testid="tag-delete"]').click()`);
+  await t.until(`document.querySelector('[role="alertdialog"]')`, 5000);
+  await sleep(500);
+  await frame('confirmacao', 1);
+  await t.key('Escape');
+  await sleep(300);
+  await t.ev(`[...document.querySelectorAll('[data-testid="repo-view-tab"]')].find((b) => /Staging/.test(b.textContent))?.click()`);
+  writeFileSync(join(repo, 'src/app.ts'), 'export const versao = 2;\n');
+  await t.ev(`window.dispatchEvent(new Event('focus'))`);
+  await t.until(`document.querySelector('.file[data-path="src/app.ts"]')`, 15000);
+  await t.ev(`document.querySelector('.file[data-path="src/app.ts"]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, cancelable: true, clientX: 200, clientY: 250 }))`);
+  await sleep(400);
+  await t.ev(`[...document.querySelectorAll('[role="menuitem"]')].find((e) => /Descartar|Discard/.test(e.textContent)).click()`);
+  await t.until(`document.querySelector('[role="alertdialog"]')`, 5000);
+  await sleep(500);
+  await frame('confirmacao', 2);
+  await t.key('Escape');
+};
+
 // ---------- Avisos que somem sozinhos (#421, parte 3): dois avisos empilhados, o Desfazer de um descarte e "Caminho copiado". Os seletores existem
 // no código antigo e no novo (o aviso antigo ficava no alto da tela do repositório) ----------
 scenes['avisos'] = async () => {

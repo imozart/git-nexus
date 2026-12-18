@@ -1212,7 +1212,7 @@ const nameTip = (r: RepositoryMeta): string => [r.path, footText(r)].filter(Bool
     <RepoGroupsTransfer v-if="transfer" :mode="transfer" @close="transfer = null" />
     <ContextMenu v-if="emojiMenu" focus-first :grid="5" :x="emojiMenu.x" :y="emojiMenu.y" :items="emojiItems" @select="onEmoji" @close="onEmoji('')" />
     <RepoGroupsDialog v-if="dialog" :repos="dialog.repos" :group="dialog.group" @close="dialog = null" />
-    <ConfirmDialog v-if="removing" :title="t('groups.deleteTitle', { name: removing.name })" :lines="[t('groups.deleteText')]" :confirm-label="t('groups.delete')" danger @confirm="removeGroup" @cancel="removing = null" />
+    <ConfirmDialog v-if="removing" :title="t('groups.deleteTitle', { name: removing.name })" :lines="[t('groups.deleteText')]" :confirm-label="t('groups.delete')" danger icon="trash" @confirm="removeGroup" @cancel="removing = null" />
     <ContextMenu v-if="menu" focus-first :x="menu.x" :y="menu.y" :items="menuItems" @select="onMenu" @close="menu = null" />
     <RepoCreateDialog v-if="store.createDialog" :mode="store.createDialog" :initial-url="store.cloneUrl" @cancel="(store.createDialog = null), (store.cloneUrl = '')" @done="(created($event, store.createDialog!), (store.cloneUrl = ''))" />
   </div>
