@@ -8,11 +8,12 @@ import { api, errMsg } from '../../api';
 import { t } from '../../i18n';
 import { defaultServer, parseServer } from '../../../../shared/hosting-accounts';
 
-const props = defineProps<{ renew?: HostingAccount | null }>();
+/** `server` e `provider`: já preenchidos (o primeiro uso conecta a conta que o time espera, #422). */
+const props = defineProps<{ renew?: HostingAccount | null; server?: string; provider?: ProviderKind }>();
 const emit = defineEmits<{ (e: 'done', account: HostingAccount): void; (e: 'close'): void }>();
 
-const kind = ref<ProviderKind>(props.renew?.kind ?? 'github');
-const server = ref(props.renew ? `${props.renew.scheme === 'http' ? 'http://' : ''}${props.renew.host}` : defaultServer('github'));
+const kind = ref<ProviderKind>(props.renew?.kind ?? props.provider ?? 'github');
+const server = ref(props.renew ? `${props.renew.scheme === 'http' ? 'http://' : ''}${props.renew.host}` : props.server || defaultServer(kind.value));
 const token = ref('');
 const busy = ref(false);
 const error = ref('');

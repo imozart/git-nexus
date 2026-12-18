@@ -2166,12 +2166,17 @@ scenes['primeiro-uso'] = async () => {
   await sleep(600);
   await frame('primeiro-uso', 1);
   if (await t.ev(`!!document.querySelector('[data-testid="first-run"]')`)) {
-    for (const i of [2, 3]) {
+    // até a última etapa (3 antes da #422 parte 2, 5 depois), "Usar sozinho" na do time
+    for (let i = 2; i <= 5; i++) {
+      await t.ev(`document.querySelector('[data-testid="first-run-solo"]')?.click()`);
+      await sleep(200);
+      const before = await t.ev(`document.querySelector('[data-testid="first-run"]').dataset.step`);
       await t.ev(`document.querySelector('[data-testid="first-run-next"]').click()`);
       await sleep(600);
+      if (!(await t.ev(`!!document.querySelector('[data-testid="first-run"]')`)) || before === (await t.ev(`document.querySelector('[data-testid="first-run"]').dataset.step`))) break;
       await frame('primeiro-uso', i);
     }
-    await t.ev(`document.querySelector('[data-testid="first-run-close"]').click()`);
+    await t.ev(`document.querySelector('[data-testid="first-run-close"]')?.click()`);
   } else await t.ev(`document.querySelector('[data-testid="locale-welcome-continue"]')?.click()`);
   await t.ev(`localStorage.removeItem('gitnexus.testNoSeed'); localStorage.setItem('gitnexus.localeAsked', '1')`);
 };
