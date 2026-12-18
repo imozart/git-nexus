@@ -195,8 +195,11 @@ watch(
     if (n === null) return;
     mode.value = 'list';
     who.value = 'all'; // o PR pedido tem de estar na lista
-    if (state.value === 'open') picked.value = n;
-    else {
+    if (state.value === 'open') {
+      picked.value = n;
+      // a conta pode ter sido conectada em outro lugar (caixa de PRs, Configurações) com este painel já aberto: recarrega (ao montar, o onMounted carrega)
+      if (info.value) void loadInfo();
+    } else {
       wanted = n;
       state.value = 'open';
     }
