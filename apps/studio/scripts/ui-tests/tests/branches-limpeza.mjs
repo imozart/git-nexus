@@ -82,8 +82,8 @@ await t.until(`document.querySelector('.rv__btns')`, 20000);
 await t.until(`document.querySelector('.bp__btn')`, 10000);
 await t.ev(`document.querySelector('.bp__btn').click()`);
 // o botão fica desligado enquanto o seletor carrega as branches
-await t.until(`[...document.querySelectorAll('.bp__item')].some((b) => b.textContent.includes('Atualizar a branch atual') && !b.disabled)`, 15000);
-await t.ev(`[...document.querySelectorAll('.bp__item')].find((b) => b.textContent.includes('Atualizar a branch atual')).click()`);
+await t.until(`[...document.querySelectorAll('.bp__item')].some((b) => b.textContent.includes('Pull na branch atual') && !b.disabled)`, 15000);
+await t.ev(`[...document.querySelectorAll('.bp__item')].find((b) => b.textContent.includes('Pull na branch atual')).click()`);
 await t.until(`document.querySelector('[data-testid="tip"]')`, 20000);
 const tipText = await t.text('[data-testid="tip"]');
 t.check('depois de atualizar a branch, a dica diz quantas branches já estão mergeadas (as seguras) e oferece limpar', /Este repositório tem 2 branches já mergeadas\. Quer limpar\?/.test(tipText ?? '') && /Limpar branches/.test(tipText ?? ''), tipText);

@@ -2156,6 +2156,46 @@ scenes['vazios'] = async () => {
   await frame('vazios', 3);
 };
 
+// ---------- Os nomes na tela (#423): as áreas Alterações e Histórico, Fetch e Pull no botão de sincronizar ----------
+scenes['termos'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  await t.ev(`localStorage.setItem('gitnexus.autoFetch', '0')`);
+  await openDemo('vitrine', (dir) => {
+    const r = mkRepo(DEMO, 'vitrine', { files: { 'README.md': '# vitrine\n', 'src/app.ts': 'export const versao = 1;\n' } });
+    const remote = join(DEMO, 'vitrine-remoto.git');
+    rmSync(remote, { recursive: true, force: true });
+    git(DEMO, 'init', '-q', '--bare', '-b', 'main', remote);
+    git(r, 'remote', 'add', 'origin', remote);
+    git(r, 'push', '-q', '-u', 'origin', 'main');
+    // um commit novo no remoto, por outro clone: a branch fica atrás (↓1) depois do fetch
+    const other = join(DEMO, 'vitrine-outro');
+    rmSync(other, { recursive: true, force: true });
+    git(DEMO, 'clone', '-q', remote, other);
+    git(other, 'config', 'user.name', 'Ana Souza');
+    git(other, 'config', 'user.email', 'ana@exemplo.com');
+    writeFileSync(join(other, 'README.md'), '# vitrine\n\nNovidade.\n');
+    git(other, 'commit', '-qam', 'docs: novidade no README');
+    git(other, 'push', '-q');
+    git(r, 'fetch', '-q');
+    writeFileSync(join(r, 'src/app.ts'), 'export const versao = 2;\n');
+    return r;
+  });
+  await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+  await t.until(`/↓1/.test(document.querySelector('[data-testid="sync-main"]')?.textContent ?? '')`, 15000);
+  await sleep(500);
+  await frame('termos', 1);
+  await t.ev(`document.querySelector('[data-testid="sync-details"]').click()`);
+  await t.until(`document.querySelector('[data-testid="sync-panel"]')`, 8000);
+  await sleep(800);
+  await frame('termos', 2);
+  await t.key('Escape');
+  await sleep(300);
+  await t.ev(`document.querySelectorAll('[data-testid="repo-view-tab"]')[1]?.click()`);
+  await t.until(`document.querySelector('[data-testid="gv-row"]')`, 15000);
+  await sleep(800);
+  await frame('termos', 3);
+};
+
 // ---------- Primeiro uso em etapas (#422): a janela da primeira abertura. Antes era só a escolha de idioma (locale-welcome) ----------
 scenes['primeiro-uso'] = async () => {
   const light = process.env.GN_MEDIA_THEME === 'light';
@@ -2206,7 +2246,7 @@ scenes['confirmacao'] = async () => {
   await frame('confirmacao', 1);
   await t.key('Escape');
   await sleep(300);
-  await t.ev(`[...document.querySelectorAll('[data-testid="repo-view-tab"]')].find((b) => /Staging/.test(b.textContent))?.click()`);
+  await t.ev(`[...document.querySelectorAll('[data-testid="repo-view-tab"]')].find((b) => /Alterações/.test(b.textContent))?.click()`);
   writeFileSync(join(repo, 'src/app.ts'), 'export const versao = 2;\n');
   await t.ev(`window.dispatchEvent(new Event('focus'))`);
   await t.until(`document.querySelector('.file[data-path="src/app.ts"]')`, 15000);

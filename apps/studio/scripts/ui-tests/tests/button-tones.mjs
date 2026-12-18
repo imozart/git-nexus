@@ -63,10 +63,10 @@ await t.shot('botoes-repositorio');
 await t.ev(`document.querySelector('[data-nav="repos"]').click()`); // volta à lista
 await sleep(500);
 await t.until(`document.querySelector('.conn__bar')`, 10000);
-t.check('Atualizar status: neutro', await btnHas('Atualizar status', 'gn-btn--tone-neutral'));
+t.check('Recarregar status: neutro', await btnHas('Recarregar status', 'gn-btn--tone-neutral'));
 t.check('Adicionar: a única ação sólida (primary) do cabeçalho, no azul acessível', (await btnCss('Adicionar', 'backgroundColor')) === accentSolid, [await btnCss('Adicionar', 'backgroundColor'), accentSolid]);
 t.check('Abrir (linha): azul de contorno, não sólido (20 linhas não competem com o botão principal)', (await btnHas('Abrir', 'gn-btn--tone-accent')) && !(await btnHas('Abrir', 'gn-btn--solid')));
-t.check('Buscar (cartão, #410): só ícone, leve e sem tom de destaque', (await t.ev(`(() => { const b = document.querySelector('[data-testid="home-fetch"]'); return b.classList.contains('gn-btn--ghost') && !b.className.includes('gn-btn--tone-accent'); })()`)) === true);
+t.check('Fetch (cartão, #410): só ícone, leve e sem tom de destaque', (await t.ev(`(() => { const b = document.querySelector('[data-testid="home-fetch"]'); return b.classList.contains('gn-btn--ghost') && !b.className.includes('gn-btn--tone-accent'); })()`)) === true);
 t.check('Mais ações: só ícone, leve e neutro (GnIconButton ghost)', (await ibtnHas('Mais ações', 'gn-btn--ghost')) && !(await ibtnHas('Mais ações', 'gn-btn--tone-danger')));
 t.check('Mais ações: sem texto, com aria-label e tooltip', (await t.ev(`(() => { const b = ${ibtn('Mais ações')}; return !b.textContent.trim() && !!b.dataset.tooltip && !b.hasAttribute('title') && !!b.querySelector('svg'); })()`)) === true);
 await t.ev(`${ibtn('Mais ações')}.click()`);

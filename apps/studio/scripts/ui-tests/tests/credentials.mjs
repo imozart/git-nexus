@@ -59,7 +59,7 @@ const press = (testid) => t.ev(`document.querySelector('[data-testid="${testid}"
 const message = () => t.ev(`document.body.textContent`);
 
 // 1. clicar em "Buscar": diálogo do usuário, depois da senha (campo escondido), e a busca funciona
-await clickRowBtn('Buscar');
+await clickRowBtn('Fetch');
 await t.until(`document.querySelector('[data-testid="askpass"]')`, 20000);
 const d1 = await dlg();
 t.check('o diálogo do usuário aparece, com o servidor no título', d1 && /Usuário para 127\.0\.0\.1/.test(d1.title), d1);
@@ -81,7 +81,7 @@ t.check('com a resposta certa a busca termina sem erro de autenticação', !/rec
 t.check('a senha não ficou escrita em lugar nenhum da página', !((await message()) ?? '').includes(PASS) && (await t.ev(`JSON.stringify(localStorage)`)).indexOf(PASS) < 0);
 
 // 2. senha errada: a mensagem explica
-await clickRowBtn('Buscar');
+await clickRowBtn('Fetch');
 await t.until(`document.querySelector('[data-testid="askpass"]')`, 20000);
 await typeAnswer(USER);
 await press('askpass-ok');
@@ -95,7 +95,7 @@ t.check('senha errada: a tela diz que o servidor recusou o acesso', /recusou o a
 await t.ev(`location.reload()`);
 await t.until(`document.querySelectorAll('li.repo').length >= 1`, 20000);
 await sleep(800);
-await clickRowBtn('Buscar');
+await clickRowBtn('Fetch');
 await t.until(`document.querySelector('[data-testid="askpass"]')`, 20000);
 await press('askpass-cancel');
 await t.until(`!document.querySelector('[data-testid="askpass"]')`, 10000);
@@ -113,7 +113,7 @@ t.check('o lote não abre diálogo de credencial', (await t.count('[data-testid=
 t.check('e o relatório explica a falha de autenticação', /recusou o acesso/.test((await t.text('.report')) ?? ''), await t.text('.report'));
 
 // 5. Esc cancela
-await clickRowBtn('Buscar');
+await clickRowBtn('Fetch');
 await t.until(`document.querySelector('[data-testid="askpass"]')`, 20000);
 await t.key('Escape');
 await t.until(`!document.querySelector('[data-testid="askpass"]')`, 10000);

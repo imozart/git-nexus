@@ -71,24 +71,24 @@ await t.key('Escape');
 await sleep(200);
 
 // --- em dia: Buscar origin ------------------------------------------------------------------------------------------------------------------
-await waitLabel('Buscar origin');
-t.check('em dia: "Buscar origin", neutro', (await main()) === 'Buscar origin' && (await tone()) === 'gn-btn--tone-neutral', [await main(), await tone()]);
+await waitLabel('Fetch origin');
+t.check('em dia: "Fetch origin", neutro', (await main()) === 'Fetch origin' && (await tone()) === 'gn-btn--tone-neutral', [await main(), await tone()]);
 t.check('o botão tem o grupo acessível e a seta de detalhes', (await t.count('.gn-btn-group[aria-label="Sincronizar com o remoto"] button')) === 2);
 await click('sync-main');
-await t.until(`document.querySelector('[data-testid="toast"]')?.textContent.includes('Buscado de origin')`, 10000);
-t.check('buscar avisa o resultado', /Buscado de origin\./.test((await notice()) ?? ''), await notice());
+await t.until(`document.querySelector('[data-testid="toast"]')?.textContent.includes('Fetch de origin feito')`, 10000);
+t.check('o fetch avisa o resultado', /Fetch de origin feito\./.test((await notice()) ?? ''), await notice());
 t.check('terminou: o botão volta a ficar disponível e sem barra', !(await disabled()) && (await t.count('[data-testid="sync-progress"]')) === 0);
 
 // --- atrás: Atualizar origin ↓1, painel com o commit que chega ---------------------------------------------------------------------------
 await settled();
 pushOther('o1.txt', 'novidade 1');
 await reload();
-await waitLabel('Atualizar origin ↓1');
-t.check('atrás: "Atualizar origin ↓1" em tom accent', (await tone()) === 'gn-btn--tone-accent', await tone());
+await waitLabel('Pull origin ↓1');
+t.check('atrás: "Pull origin ↓1" em tom accent', (await tone()) === 'gn-btn--tone-accent', await tone());
 await openPanel();
 t.check('o painel lista o commit que chega', /novidade 1/.test((await t.text('[data-testid="sync-incoming"]')) ?? '') && /chegando \(1\)/i.test((await t.text('[data-testid="sync-incoming"] h4')) ?? ''), await t.text('[data-testid="sync-incoming"]'));
 t.check('sem commits saindo, não há lista "Saindo"', (await t.count('[data-testid="sync-outgoing"]')) === 0);
-t.check('o painel tem "Buscar agora" e "Atualizar (fast-forward)"', (await t.count('[data-testid="sync-fetch"]')) === 1 && (await t.count('[data-testid="sync-update-ff"]')) === 1);
+t.check('o painel tem "Fetch agora" e "Pull (fast-forward)"', (await t.count('[data-testid="sync-fetch"]')) === 1 && (await t.count('[data-testid="sync-update-ff"]')) === 1);
 await t.shot('sync-painel-atras');
 await t.key('Escape');
 await sleep(250);
@@ -103,12 +103,12 @@ await t.ev(`(() => {
 })()`);
 await click('sync-main');
 await t.until(`document.querySelector('[data-testid="sync-main"]').disabled`, 5000);
-t.check('durante a atualização o botão fica ocupado: desabilitado e "Atualizando…"', (await main()) === 'Atualizando…' && (await disabled()) === true, await main());
+t.check('durante a atualização o botão fica ocupado: desabilitado e "Fazendo pull…"', (await main()) === 'Fazendo pull…' && (await disabled()) === true, await main());
 t.check('há uma barra de andamento (indeterminada enquanto o git não informa número)', (await t.count('[data-testid="sync-progress"].ss__bar--indeterminate')) === 1);
 t.check('a barra é um progressbar acessível', (await t.ev(`document.querySelector('[data-testid="sync-progress"]').getAttribute('role')`)) === 'progressbar');
 await t.ev(`window.__progressCb({ repoPath: ${lit(repoPath)}, op: 'pull', phase: 'Receiving objects', percent: 45 })`);
 await t.until(`document.querySelector('[data-testid="sync-main"]').textContent.includes('45%')`, 5000);
-t.check('com a porcentagem: "Atualizando… 45%"', (await main()) === 'Atualizando… 45%', await main());
+t.check('com a porcentagem: "Fazendo pull… 45%"', (await main()) === 'Fazendo pull… 45%', await main());
 t.check('a barra passa a mostrar 45%', (await t.ev(`document.querySelector('[data-testid="sync-progress"]').getAttribute('aria-valuenow')`)) === '45' && (await t.count('[data-testid="sync-progress"].ss__bar--indeterminate')) === 0);
 t.check('a etapa do git aparece em português no tooltip da barra', /Recebendo objetos/.test(await t.ev(`document.querySelector('[data-testid="sync-progress"]').dataset.tooltip`)), await t.ev(`document.querySelector('[data-testid="sync-progress"]').dataset.tooltip`));
 await t.shot('sync-andamento');
@@ -117,14 +117,14 @@ t.check('um segundo clique é impossível (botão desabilitado)', (await disable
 await t.until(`!document.querySelector('[data-testid="sync-main"]').disabled`, 15000);
 t.check('terminou: avisa o fast-forward e a barra some', /fast-forward/.test((await notice()) ?? '') && (await t.count('[data-testid="sync-progress"]')) === 0, await notice());
 t.check('o git trouxe o commit', git(repo, 'log', '-1', '--format=%s').trim() === 'novidade 1');
-await waitLabel('Buscar origin');
+await waitLabel('Fetch origin');
 
 // --- atualizar com alterações locais: guarda, atualiza e devolve ----------------------------------------------------------------------------------
 await settled();
 pushOther('o2.txt', 'novidade 2');
 writeFileSync(join(repo, 'a.txt'), 'um\nminha alteração local\n');
 await reload();
-await waitLabel('Atualizar origin ↓1');
+await waitLabel('Pull origin ↓1');
 await openPanel();
 t.check('com alterações locais o painel avisa que serão guardadas e devolvidas', (await t.count('[data-testid="sync-stash-note"]')) === 1);
 await click('sync-update-ff');
@@ -148,7 +148,7 @@ await sleep(250);
 await click('sync-main');
 await t.until(`document.querySelector('[data-testid="toast"]')?.textContent.includes('Enviado para')`, 20000);
 t.check('o commit chegou ao remoto', git(remote, 'log', '-1', '--format=%s', 'main').trim() === 'meu commit');
-await waitLabel('Buscar origin');
+await waitLabel('Fetch origin');
 
 // --- sem upstream: Publicar branch --------------------------------------------------------------------------------------------------------------
 await settled();
@@ -164,7 +164,7 @@ await sleep(250);
 await click('sync-main');
 await t.until(`document.querySelector('[data-testid="toast"]')?.textContent.includes('publicada')`, 20000);
 t.check('a branch foi publicada e passou a ter upstream', git(repo, 'rev-parse', '--abbrev-ref', '@{u}').trim() === 'origin/feat/publicar');
-await waitLabel('Buscar origin');
+await waitLabel('Fetch origin');
 
 // --- divergida: o clique abre o painel; merge funciona, rebase pede confirmação ---------------------------------------------------------------------
 await settled();

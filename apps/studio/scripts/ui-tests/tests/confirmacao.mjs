@@ -114,7 +114,7 @@ await t.key('Escape');
 await sleep(300);
 
 // ---- 3. descartar: "Não perguntar de novo" -----------------------------------------------------------------------------------------------
-await tab(/Staging/);
+await tab(/Alterações/);
 const P = '.core__pane:not([style*="display: none"]) ';
 const rowA = `${P}.file[data-path="a.txt"]`;
 const discardA = async () => {
@@ -157,7 +157,7 @@ git(repo, 'add', '.');
 git(repo, 'commit', '-qm', 'feat: b');
 git(repo, 'switch', '-q', 'main');
 await openRepo();
-await tab(/Grafo|Graph/);
+await tab(/Histórico|History/);
 await t.until(`document.querySelector('.gv__detail, .row')`, 15000);
 await sleep(500);
 // o Grafo mostra a branch atual por padrão; o commit a aplicar está noutra: "Todos"

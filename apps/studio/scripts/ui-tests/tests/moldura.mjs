@@ -107,7 +107,7 @@ await sleep(500);
 const sb = await t.ev(`({ branch: document.querySelector('[data-testid="sb-branch"]')?.textContent.trim(), push: document.querySelector('[data-testid="sb-push"]')?.textContent.trim(), log: document.querySelector('[data-testid="sb-log"]')?.textContent.trim(), policy: document.querySelector('[data-testid="sb-policy"]')?.textContent.trim(), sync: document.querySelector('[data-testid="sb-sync"]')?.textContent.trim() })`);
 t.check('no repositório, a barra de status diz a branch, o que falta enviar, o Log do Git, a política do time e a sincronia', sb.branch === 'main' && sb.push === '1 para enviar' && /^Log do Git · \d+ aç/.test(sb.log ?? '') && sb.policy === 'Política do time' && sb.sync === 'Em dia com origin', sb);
 const strip = await t.ev(`[...document.querySelectorAll('.core__tabs [role="tab"]')].map((x) => x.textContent.replace(/\\s+/g, ' ').trim()).join('|')`);
-t.check('a aba do repositório está na faixa (só abas de repositório)', /^moldura\s*Staging\s*×?$/.test(strip), strip);
+t.check('a aba do repositório está na faixa (só abas de repositório)', /^moldura\s*Alterações\s*×?$/.test(strip), strip);
 await t.ev(`document.querySelector('[data-testid="sb-log"]').click()`);
 t.check('clicar no Log do Git da barra de status mostra o painel do log', !!(await t.until(`[...document.querySelectorAll('.log')].some((e) => e.getClientRects().length && e.querySelector('.log__list, [data-testid="log-empty"], li'))`, 5000)));
 await t.ev(`document.querySelector('[data-testid="sb-log"]').click()`);
@@ -143,7 +143,7 @@ const graph = await band();
 const graphH = await t.ev(`Math.round(document.querySelector('.core__pane:not([style*="display: none"]) .gv__head').getBoundingClientRect().height)`);
 // a barra do Grafo pode ficar compacta (só ícones nos dois últimos botões): a barra lateral do repositório (#411) ocupa ~230 px; o que não pode é quebrar a linha
 // só os cabeçalhos: o corpo do Staging tem as próprias faixas (com a barra lateral do repositório, #411, ele fica compacto a 1280 px)
-t.check('a 1280 px, o cabeçalho fica largo e Staging e Grafo numa linha só, sem transbordar', staging.head === 'wide' && [...staging.bands, ...graph.bands].filter((b) => /__head:/.test(b)).every((b) => b === 'gv__head:compact' || b.endsWith(':wide')) && graphH <= 50 && staging.sb <= 0 && graph.sb <= 0, { staging, graph, graphH });
+t.check('a 1280 px, o cabeçalho fica largo e Alterações e Histórico numa linha só, sem transbordar', staging.head === 'wide' && [...staging.bands, ...graph.bands].filter((b) => /__head:/.test(b)).every((b) => b === 'gv__head:compact' || b.endsWith(':wide')) && graphH <= 50 && staging.sb <= 0 && graph.sb <= 0, { staging, graph, graphH });
 t.check('a 1280 px, nem a faixa do alto nem a barra de status transbordam', staging.top <= 0 && staging.sb <= 0 && graph.top <= 0, { staging, graph });
 await t.shot('moldura-1280');
 

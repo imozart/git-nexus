@@ -83,10 +83,10 @@ const chips = await t.ev(`[...document.querySelectorAll('[data-filter]')].map((c
 t.check('filtros em chips, cada um com a contagem', chips.join() === 'pending:3,behind:2,no-upstream:2,conflict:0,optimize:0', chips);
 
 // --- faixa de dica: os que estão atrás, e atualizar os 2 ---
-t.check('faixa de dica: 2 repositórios atrás, com "Atualizar os 2"', /2 repositórios estão atrás do remoto/.test(await t.text('[data-testid="home-hint"]')) && /Atualizar os 2/.test(await t.text('[data-testid="home-hint-pull"]')));
+t.check('faixa de dica: 2 repositórios atrás, com "Pull nos 2"', /2 repositórios estão atrás do remoto/.test(await t.text('[data-testid="home-hint"]')) && /Pull nos 2/.test(await t.text('[data-testid="home-hint-pull"]')));
 await t.ev(`document.querySelector('[data-testid="home-hint-pull"]').click()`);
 await t.until(`!document.querySelector('[data-testid="home-hint"]') && !!document.querySelector('.report')`, 30000);
-t.check('"Atualizar os 2" puxa os dois e a faixa some', git(pag, 'rev-list', '--count', 'HEAD..origin/main').trim() === '0' && git(loja, 'rev-list', '--count', 'HEAD..origin/main').trim() === '0');
+t.check('"Pull nos 2" puxa os dois e a faixa some', git(pag, 'rev-list', '--count', 'HEAD..origin/main').trim() === '0' && git(loja, 'rev-list', '--count', 'HEAD..origin/main').trim() === '0');
 await t.clickBtn('Fechar', `document.querySelector('.report')`);
 
 // --- um grupo na lateral ---
@@ -146,10 +146,10 @@ for (const n of ['api-pagamentos', 'loja-web']) {
 await t.until(`document.querySelector('[data-testid="home-pick"]')`, 3000);
 t.check('Espaço marca pelo teclado e a barra flutuante aparece com os marcados', /2 selecionados/.test(await t.text('[data-testid="home-picked"]')) && /api-pagamentos, loja-web|loja-web, api-pagamentos/.test(await t.text('.conn__picknames')));
 const bar = await t.ev(`[...document.querySelectorAll('[data-testid="home-pick"] button')].map((b) => b.textContent.trim())`);
-t.check('a barra tem Buscar, Atualizar seguros, Ações em lote, Limpar branches e Grupos', ['Buscar', 'Atualizar seguros', 'Ações em lote…', 'Limpar branches', 'Grupos…'].every((x) => bar.includes(x)), bar);
+t.check('a barra tem Fetch, Pull nos seguros, Ações em lote, Limpar branches e Grupos', ['Fetch', 'Pull nos seguros', 'Ações em lote…', 'Limpar branches', 'Grupos…'].every((x) => bar.includes(x)), bar);
 await t.ev(`document.querySelector('[data-testid="home-pick-fetch"]').click()`);
 await t.until(`document.querySelector('.report')`, 30000);
-t.check('Buscar na barra roda nos 2 marcados', (await t.count('.report li')) === 2);
+t.check('Fetch na barra roda nos 2 marcados', (await t.count('.report li')) === 2);
 await t.clickBtn('Fechar', `document.querySelector('.report')`);
 await t.ev(`document.querySelector('[data-testid="home-pick-done"]').click()`);
 await sleep(200);

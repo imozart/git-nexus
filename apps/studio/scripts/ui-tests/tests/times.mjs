@@ -167,7 +167,7 @@ await t.ev(`document.querySelector('[data-nav="teams"]').click()`);
 await t.until(`document.querySelector('[data-testid="teams-refresh"]')`, 5000);
 await t.ev(`document.querySelector('[data-testid="teams-refresh"]').click()`);
 await sleep(1200);
-t.check('Atualizar lê o arquivo de novo e diz o que mudou', /mudou/.test(await msg()) && /Pagamentos e Pix/.test(await t.text('[data-testid="teams-item"][data-team="pagamentos"]')), await msg());
+t.check('Recarregar lê o arquivo de novo e diz o que mudou', /mudou/.test(await msg()) && /Pagamentos e Pix/.test(await t.text('[data-testid="teams-item"][data-team="pagamentos"]')), await msg());
 
 // --- exportar ------------------------------------------------------------------------------------------------------------------------
 const exp = join(root, 'export');

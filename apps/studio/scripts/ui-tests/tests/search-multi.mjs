@@ -168,7 +168,7 @@ await sleep(300);
 await waitCount('^3 ocorrências em 1 arquivo');
 t.check('"Só este" volta à busca de um repositório só (sem chip, sem cabeçalhos de repositório)', (await t.count(q('sw-repos-n'))) === 0 && (await t.count('[data-testid="sw-repo-row"]')) === 0, await count());
 await typeInto(q('sr-group-name'), 'BACK');
-t.check('com o nome de um grupo que existe o botão vira "Atualizar grupo"', (await t.text(q('sr-group-save')))?.trim() === 'Atualizar grupo', await t.text(q('sr-group-save')));
+t.check('com o nome de um grupo que existe o botão vira "Salvar no grupo"', (await t.text(q('sr-group-save')))?.trim() === 'Salvar no grupo', await t.text(q('sr-group-save')));
 await click('sr-group-save');
 await sleep(400);
 t.check('atualizar troca o conteúdo do grupo, sem criar outro', /Back 1/.test((await t.text(q('sr-groups'))) ?? '') && (await groupsNow()).groups.length === 1, await groupsNow());

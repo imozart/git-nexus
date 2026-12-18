@@ -50,11 +50,11 @@ t.check('abrir três repositórios dá três abas de repositório (a tela inicia
 await t.ev(`[...document.querySelectorAll('.gn-tab')].find((x) => /abas-a/.test(x.textContent))?.click()`);
 await sleep(500);
 t.check('o seletor de visão é um tablist nomeado com as três visões (sem operação, "Conflitos" não existe)', (await t.ev(`(() => { const l = document.querySelector('.core__pane:not([style*="display: none"]) [data-testid="repo-views"]'); return l?.getAttribute('role') === 'tablist' && !!l.getAttribute('aria-label') && l.querySelectorAll('[role="tab"]').length === 3; })()`)) === true);
-t.check('começa no Staging, com uma só aba selecionada e só ela na ordem do Tab', (await viewOf()) === 'repo' && (await t.ev(`document.querySelectorAll('.core__pane:not([style*="display: none"]) [data-testid="repo-view-tab"][tabindex="0"]').length`)) === 1);
+t.check('começa em Alterações, com uma só aba selecionada e só ela na ordem do Tab', (await viewOf()) === 'repo' && (await t.ev(`document.querySelectorAll('.core__pane:not([style*="display: none"]) [data-testid="repo-view-tab"][tabindex="0"]').length`)) === 1);
 
 await switchTo('graph');
 await t.until(`document.querySelector('[data-testid="gv-row"]')`, 20000);
-t.check('trocar para o Grafo não cria aba nova (o subtítulo da aba mostra a visão)', (await tabs()).length === 3 && /abas-a\s*Grafo/.test((await tabs()).find((x) => x.startsWith('abas-a')) ?? ''), await tabs());
+t.check('trocar para o Histórico não cria aba nova (o subtítulo da aba mostra a visão)', (await tabs()).length === 3 && /abas-a\s*Histórico/.test((await tabs()).find((x) => x.startsWith('abas-a')) ?? ''), await tabs());
 await switchTo('tools');
 await t.until(`document.querySelector('[role="tablist"][aria-label]')`, 10000);
 t.check('Ferramentas também troca dentro da aba', (await viewOf()) === 'tools' && (await tabs()).length === 3, [await viewOf(), await tabs()]);
@@ -63,7 +63,7 @@ t.check('Ferramentas idem, e o painel visível é o da visão escolhida', (await
 // B: estado das visões (o Grafo montado continua montado ao voltar)
 await t.ev(`window.__marca = document.querySelector('[data-testid="gv-row"]')`);
 await switchTo('graph');
-t.check('voltar ao Grafo mantém a visão montada (o estado não é descartado)', (await t.ev(`window.__marca === document.querySelector('[data-testid="gv-row"]')`)) === true);
+t.check('voltar ao Histórico mantém a visão montada (o estado não é descartado)', (await t.ev(`window.__marca === document.querySelector('[data-testid="gv-row"]')`)) === true);
 await t.shot('repo-abas'); // três repositórios abertos: três abas, a visão por dentro
 
 // C: teclado
@@ -73,10 +73,10 @@ await sleep(400);
 t.check('seta para a direita no seletor troca para a visão seguinte e leva o foco', (await viewOf()) === 'tools' && (await t.ev(`document.activeElement?.dataset?.view`)) === 'tools');
 await t.key('1', 3); // Ctrl+Alt+1
 await sleep(400);
-t.check('Ctrl+Alt+1 volta ao Staging, sem abrir aba', (await viewOf()) === 'repo');
+t.check('Ctrl+Alt+1 volta a Alterações, sem abrir aba', (await viewOf()) === 'repo');
 await t.key('2', 3);
 await sleep(400);
-t.check('Ctrl+Alt+2 vai ao Grafo', (await viewOf()) === 'graph' && (await tabs()).length === 3, [await viewOf(), await tabs()]);
+t.check('Ctrl+Alt+2 vai ao Histórico', (await viewOf()) === 'graph' && (await tabs()).length === 3, [await viewOf(), await tabs()]);
 
 // D: paleta
 await t.key('k', 2);

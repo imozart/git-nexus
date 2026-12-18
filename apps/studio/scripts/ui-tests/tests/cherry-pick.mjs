@@ -32,7 +32,7 @@ await t.ev(`document.querySelector('li.repo .repo__btns button').click()`);
 await t.until(`document.querySelector('.rv__btns')`, 20000);
 
 const openGraph = async () => {
-  await t.ev(`[...document.querySelectorAll('[data-testid="repo-view-tab"]')].find((b) => /Grafo/.test(b.textContent))?.click()`);
+  await t.ev(`[...document.querySelectorAll('[data-testid="repo-view-tab"]')].find((b) => /Histórico/.test(b.textContent))?.click()`);
   await t.until(`document.querySelector('.gv__detail, .row')`, 15000);
   await sleep(500);
   // o Grafo mostra o branch atual por padrão (#294); o commit a aplicar está noutro branch: "Todos"
@@ -82,7 +82,7 @@ await confirmDialog();
 await sleep(800);
 t.check('parou por conflitos: o git deixou o cherry-pick em andamento', git(repo, 'rev-parse', '-q', '--verify', 'CHERRY_PICK_HEAD').trim().length > 0);
 // volta para a tela de staging (o app abre a de conflitos sozinho)
-await t.ev(`[...document.querySelectorAll('.gn-tab')].find((e) => /Staging/.test(e.textContent))?.click()`);
+await t.ev(`[...document.querySelectorAll('.gn-tab')].find((e) => /Alterações/.test(e.textContent))?.click()`);
 await t.until(`document.querySelector('[data-testid="op-banner"]')`, 10000);
 t.check('a faixa "Cherry-pick em andamento" aparece', /Cherry-pick em andamento/.test((await t.text('[data-testid="op-banner"]')) ?? ''), await t.text('[data-testid="op-banner"]'));
 t.check('Continuar fica desligado enquanto há conflitos', (await t.ev(`document.querySelector('[data-testid="op-continue"]').disabled`)) === true);
