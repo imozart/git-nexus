@@ -10,6 +10,7 @@ import type { UpdateChannel } from '../../../../shared/update';
 import { LOCALES, locale, localePref, setLocalePref, t, type LocalePref, type MessageKey } from '../../i18n';
 import { useSettingsStore } from '../../stores/settings';
 import { useTourStore } from '../../stores/tour';
+import { useFirstRunStore } from '../../stores/first-run';
 import { useUpdateStore } from '../../stores/update';
 import { GnButton, GnSegmented } from '@git-nexus/ui-kit';
 import ComboBox from '../ComboBox.vue';
@@ -17,6 +18,12 @@ import ComboBox from '../ComboBox.vue';
 const upd = useUpdateStore();
 const settings = useSettingsStore();
 const tour = useTourStore();
+const firstRun = useFirstRunStore();
+/** Fecha as Configurações e abre o primeiro uso do começo (#422). */
+function replayFirstRun(): void {
+  settings.close();
+  firstRun.show();
+}
 /** Fecha as Configurações e roda o passeio do começo (o passeio destaca controles da tela, que a página cobriria). */
 function replayTour(): void {
   settings.close();
@@ -78,6 +85,11 @@ const CONFIRM_LABEL: Record<OptionalConfirm, MessageKey> = { discard: 'settings.
         {{ t(CONFIRM_LABEL[c]) }}
       </label>
       <small class="sd__hint sd__hint--field">{{ t('settings.confirmsHint') }}</small>
+    </div>
+    <div class="sd__field" data-setting="firstRun">
+      <span>{{ t('settings.firstRun') }}</span>
+      <div><GnButton size="sm" data-testid="settings-first-run" @click="replayFirstRun">{{ t('settings.firstRunBtn') }}</GnButton></div>
+      <small class="sd__hint sd__hint--field">{{ t('settings.firstRunHint') }}</small>
     </div>
     <div class="sd__field" data-setting="tour">
       <span>{{ t('settings.tour') }}</span>

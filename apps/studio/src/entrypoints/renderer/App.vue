@@ -7,11 +7,11 @@ import ConfettiRain from './components/ConfettiRain.vue';
 import GitGate from './components/GitGate.vue';
 import CoreInterface from './CoreInterface.vue';
 import CommandPalette from './components/CommandPalette.vue';
-import LocaleWelcome from './components/LocaleWelcome.vue';
+import FirstRunDialog from './components/FirstRunDialog.vue';
 import ShortcutsSheet from './components/ShortcutsSheet.vue';
 import TourOverlay from './components/TourOverlay.vue';
 import SearchWindow from './components/SearchWindow.vue';
-import { LOCALE_ASKED_KEY, shouldAskLocale } from './i18n/core';
+import { useFirstRunStore } from './stores/first-run';
 import { isDialogOpen } from '@git-nexus/ui-kit';
 import { api } from './api';
 import { LOCALES, locale, setLocale, t } from './i18n';
@@ -54,8 +54,13 @@ const settings = useSettingsStore();
 const search = useSearchStore();
 const gitInstall = useGitInstallStore();
 const tour = useTourStore();
-// primeira abertura: pergunta o idioma antes da primeira tela (só sem preferência guardada)
-const askLocale = ref(shouldAskLocale(localStorage.getItem('gitnexus.locale'), localStorage.getItem(LOCALE_ASKED_KEY)));
+// primeiro uso em etapas (#422): abre sozinho só para quem chega, e só com o Git certo (sem Git, a tela do GitGate vem antes)
+const firstRun = useFirstRunStore();
+watch(
+  () => gitInstall.info?.status,
+  (s) => firstRun.maybeShow(s === 'ok'),
+  { immediate: true },
+);
 
 const inRepo = () => !!ws.active?.repo;
 
@@ -73,6 +78,7 @@ function globalCommands(): Command[] {
     // o Ctrl+K em si é tratado em onKeydown (antes de qualquer comando), então o atalho abaixo nunca chega a disparar por aqui
     { id: 'app.palette', title: t('cmd.palette'), group: app, shortcut: 'Mod+K', alias: 'Mod+Shift+P', keywords: 'paleta comandos buscar command palette search', when: () => !cmds.isOpen, run: () => cmds.toggle() },
     { id: 'app.shortcuts', title: t('cmd.shortcuts'), group: app, shortcut: 'Mod+/', keywords: 'atalhos teclado teclas ajuda folha cheat sheet keyboard shortcuts help', run: () => (cmds.sheetOpen = true) },
+    { id: 'app.firstRun', title: t('cmd.firstRun'), group: app, keywords: 'primeiro uso boas-vindas configurar time contas repositórios first run welcome setup team accounts', run: () => firstRun.show() },
     { id: 'app.tour', title: t('cmd.tour'), group: app, keywords: 'passeio guia primeiro uso tutorial ajuda tour guide onboarding first run help', run: () => tour.start(true) },
     { id: 'go.home', title: t('cmd.home'), group: nav, shortcut: 'Mod+1', keywords: 'inicio home lista repositorios start', run: () => (ws.activeId = HOME_TAB) },
     // os itens da barra da esquerda (#408): Ctrl+1…5 na ordem da barra
@@ -419,7 +425,7 @@ let updTimers: ReturnType<typeof setTimeout>[] = [];
 /** Primeiro uso: só para quem chega (sem repositórios e que ainda não terminou nem pulou o passeio), depois da escolha do idioma e de o catálogo ser lido. */
 let tourTimer: ReturnType<typeof setTimeout> | undefined;
 watch(
-  () => [askLocale.value, repos.loaded, repos.repos.length] as const,
+  () => [firstRun.open || (firstRun.pending && gitInstall.info?.status !== 'ok'), repos.loaded, repos.repos.length] as const,
   ([asking, loaded, count]) => {
     clearTimeout(tourTimer);
     if (shouldAutoStart({ state: tour.saved, askingLocale: asking, catalogLoaded: loaded, repoCount: count }) && !tour.active) {
@@ -458,7 +464,7 @@ onBeforeUnmount(() => {
   <CoreInterface />
   <CommandPalette />
   <SearchWindow v-if="search.isOpen && search.repo" :repo="search.repo" :seed="search.seed" :preset="search.preset ?? undefined" :replace="search.replace" :open-n="search.n" @close="search.close()" />
-  <LocaleWelcome v-if="askLocale" @done="askLocale = false" />
+  <FirstRunDialog v-if="firstRun.open" />
   <ShortcutsSheet v-if="cmds.sheetOpen" @close="cmds.sheetOpen = false" />
   <TourOverlay />
   <AskpassDialog />

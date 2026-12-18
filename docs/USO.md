@@ -1202,9 +1202,31 @@ O que isso mudou no app:
 
 ## Primeiro uso, atalhos e dicas
 
+### A janela de primeiro uso
+
+Na primeira abertura, uma janela leva pelas etapas, listadas à esquerda:
+
+1. **Idioma e tema:** escolher troca a interface na hora e fica guardado.
+2. **Git encontrado:** a versão e o caminho do Git que o app vai usar. Sem Git, a tela de instalação do Git vem antes.
+3. **Seu time:**
+   - **Entrar num time da empresa:** informe o arquivo do time (`.gitnexus-time.json`), a pasta que o tem na raiz ou o endereço de um repositório que tenha esse arquivo. Com um endereço, o app pede a pasta onde clonar, clona e entra no time.
+   - **Usar sozinho:** começa com a lista vazia; dá para entrar num time depois, em **Times**.
+
+Tudo pode ser pulado:
+- **Pular** passa a etapa sem mudar nada.
+- **Esc** ou o **X** fecham a janela.
+- Uma etapa já feita, na coluna da esquerda, reabre com um clique.
+- Para ver a janela de novo: **Configurações > Geral > Primeiro uso**, ou **Abrir o primeiro uso** na paleta.
+
+Quem atualiza de uma versão anterior não vê a janela.
+
+![O primeiro uso, antes e depois](media/interface/primeiro-uso-escuro.gif)
+
+Tema claro: [a mesma sequência](media/interface/primeiro-uso-claro.gif).
+
 ### O passeio de boas-vindas
 
-Quem está chegando (nenhum repositório catalogado e o passeio ainda não terminado) vê, depois da escolha do idioma, um **passeio de cinco passos** sobre a tela de verdade, não um tutorial à parte: (1) onde começar (adicionar, clonar, varrer uma pasta raiz), (2) uma aba por repositório e as visões, (3) o commit com o linter, (4) a paleta (**Ctrl+K**) e (5) as Configurações. Cada passo **destaca o controle real** e leva um cartão com **Voltar, Próximo e Pular**; o fundo só escurece (não captura cliques, o controle destacado segue utilizável) e **Esc pula**. Passo cujo controle não está na tela naquele momento (as visões, sem repositório aberto) só explica e avisa.
+Quem está chegando (nenhum repositório catalogado e o passeio ainda não terminado) vê, depois da janela de primeiro uso, um **passeio de cinco passos** sobre a tela de verdade, não um tutorial à parte: (1) onde começar (adicionar, clonar, varrer uma pasta raiz), (2) uma aba por repositório e as visões, (3) o commit com o linter, (4) a paleta (**Ctrl+K**) e (5) as Configurações. Cada passo **destaca o controle real** e leva um cartão com **Voltar, Próximo e Pular**; o fundo só escurece (não captura cliques, o controle destacado segue utilizável) e **Esc pula**. Passo cujo controle não está na tela naquele momento (as visões, sem repositório aberto) só explica e avisa.
 
 ![Passo 1: os botões para começar, destacados](media/interface/uso-passeio-1-escuro.png)
 
@@ -1387,7 +1409,7 @@ Quando o servidor pede credenciais, o app mostra um **diálogo próprio** (no vi
 
 ## Idiomas
 
-**Português (Brasil)** e **English**, com troca **na hora** (seletor ao lado de *Comandos* ou pela paleta). Na **primeira abertura** o app pergunta o idioma antes da primeira tela (nomes nativos, com o do sistema já marcado): escolher troca a interface na hora e guarda a escolha; dá para **pular** ("Usar o idioma do sistema" ou Esc) e o idioma do sistema continua valendo. Quem atualiza de uma versão anterior, com o idioma já guardado, não vê a pergunta. Nas **Configurações** (Ctrl+,) o idioma tem também a opção **Sistema**, que acompanha o idioma do sistema a cada abertura (qualquer português vira pt-BR; o resto, inglês). **Todas as telas** estão traduzidas, e também as mensagens de erro e aviso do núcleo, do worker e da validação de commit. Só o texto gerado a partir dos commits (notas de release e CHANGELOG) fica em português, porque usa o mesmo núcleo do pipeline de release. Como contribuir com outro idioma: [`I18N.md`](I18N.md).
+**Português (Brasil)** e **English**, com troca **na hora** (seletor ao lado de *Comandos* ou pela paleta). Na **primeira abertura**, a primeira etapa da [janela de primeiro uso](#a-janela-de-primeiro-uso) é o idioma (nomes nativos, com o do sistema já marcado): escolher troca a interface na hora e guarda a escolha. Pular a etapa (ou fechar a janela) deixa valendo o idioma do sistema. Quem atualiza de uma versão anterior, com o idioma já guardado, não vê a janela. Nas **Configurações** (Ctrl+,) o idioma tem também a opção **Sistema**, que acompanha o idioma do sistema a cada abertura (qualquer português vira pt-BR; o resto, inglês). **Todas as telas** estão traduzidas, e também as mensagens de erro e aviso do núcleo, do worker e da validação de commit. Só o texto gerado a partir dos commits (notas de release e CHANGELOG) fica em português, porque usa o mesmo núcleo do pipeline de release. Como contribuir com outro idioma: [`I18N.md`](I18N.md).
 
 ## Git: instalação automática
 
