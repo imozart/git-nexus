@@ -430,6 +430,40 @@ const openedT = await readOut();
 t.check('o botão Terminal também', /^terminal\|.*[\\/]configrepo$/.test(openedT ?? ''), openedT);
 await t.ev(`localStorage.removeItem('gitnexus.toolEditor'); localStorage.removeItem('gitnexus.toolTerminal'); localStorage.removeItem('gitnexus.toolMerge')`);
 
+// ---- Avançado: ferramentas de desenvolvedor (#483) ---------------------------------------------------------------------------------------------------------------
+await openSettings();
+await goSection('advanced');
+const dtField = `document`;
+t.check('Inspecionar: a opção existe, desligada por padrão, sem o botão e com a dica de cuidado', await t.ev(`(() => { const c = document.querySelector('[data-setting="devtools"] [data-testid="settings-devtools"]'); return !!c && !c.checked && !document.querySelector('[data-testid="settings-devtools-open"]') && /quem estiver na máquina/.test(document.querySelector('[data-testid="settings-devtools-hint"]')?.textContent ?? ''); })()`));
+const paletteHas = async () => {
+  await t.key('K', 2);
+  await t.until(`document.querySelector('.cp__box input')`, 4000);
+  await t.ev(`(() => { const i = document.querySelector('.cp__box input'); i.value = 'inspecionar'; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
+  await sleep(300);
+  const has = await t.ev(`[...document.querySelectorAll('.cp__box [role="option"]')].some((o) => /Abrir o Inspecionar/.test(o.textContent))`);
+  await t.key('Escape');
+  await sleep(200);
+  return has;
+};
+t.check('Inspecionar: desligada, a paleta não oferece o comando', !(await paletteHas()));
+await t.ev(`${dtField}.querySelector('[data-testid="settings-devtools"]').click()`);
+await sleep(300);
+t.check('Inspecionar: ligar fica guardado e mostra o botão "Abrir o Inspecionar"', (await ls('devTools')) === '1' && !!(await t.ev(`${dtField}.querySelector('[data-testid="settings-devtools-open"]')`)));
+await t.ev(`document.querySelectorAll('[data-testid="toast"] button').forEach((b) => b.click())`);
+await sleep(400);
+await t.shot('configuracoes-avancado-inspecionar');
+await t.ev(`(() => { const o = window.gitNexus.openDevTools; window.__dt = []; window.gitNexus.openDevTools = (...a) => o(...a).then((r) => (window.__dt.push(r), r)); })()`);
+await t.ev(`${dtField}.querySelector('[data-testid="settings-devtools-open"]').click()`);
+await sleep(300);
+t.check('Inspecionar: o botão pede à ponte, que abre (a opção chegou ao processo principal)', JSON.stringify(await t.ev('window.__dt')) === '[true]', await t.ev('window.__dt'));
+t.check('Inspecionar: ligada, a paleta oferece "Abrir o Inspecionar"', await paletteHas());
+await openSettings();
+await goSection('advanced');
+await t.ev(`${dtField}.querySelector('[data-testid="settings-devtools"]').click()`);
+await sleep(300);
+t.check('Inspecionar: desligar apaga a chave e a ponte volta a recusar', (await ls('devTools')) === null && (await t.ev('window.gitNexus.openDevTools()')) === false);
+await closeSettings();
+
 // ---- Avançado: exportar, importar, redefinir -----------------------------------------------------------------------------------------------------------------------
 await t.ev(`localStorage.setItem('gitnexus.mergeDraft', 'rascunho'); localStorage.setItem('gitnexus.theme', 'dark')`);
 await openSettings();

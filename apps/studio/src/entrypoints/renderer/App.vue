@@ -17,6 +17,7 @@ import { api } from './api';
 import { LOCALES, locale, setLocale, t } from './i18n';
 import { notificationsEnabled, notifyUser } from './notifications';
 import { initTaskbar, taskbarEnabled } from './taskbar';
+import { devToolsEnabled, initDevTools, openDevTools } from './devtools';
 import { FONT_PREFS, fontCode, fontUi, ligatures, setFontCode, setFontUi, setLigatures } from './font';
 import { THEME_PREFS, setThemePref, themePref } from './theme';
 import { startIn } from './prefs';
@@ -90,6 +91,7 @@ function globalCommands(): Command[] {
     { id: 'tab.next', title: t('cmd.nextTab'), group: nav, shortcut: 'Mod+PageDown', run: () => step(1) },
     { id: 'tab.prev', title: t('cmd.prevTab'), group: nav, shortcut: 'Mod+PageUp', run: () => step(-1) },
     { id: 'tab.close', title: t('cmd.closeTab'), group: nav, shortcut: 'Alt+W', when: () => ws.activeId !== HOME_TAB, run: () => ws.close(ws.activeId) },
+    { id: 'app.devtools', title: t('cmd.devtools'), group: app, keywords: 'inspecionar devtools console depurar ferramentas de desenvolvedor inspect developer tools debug', icon: 'code', when: () => devToolsEnabled.value, run: () => void openDevTools() },
     { id: 'app.zoomIn', title: t('cmd.zoomIn'), group: app, keywords: 'zoom aumentar ampliar maior lupa zoom in bigger', run: () => void setZoom('in') },
     { id: 'app.zoomOut', title: t('cmd.zoomOut'), group: app, keywords: 'zoom diminuir reduzir menor zoom out smaller', run: () => void setZoom('out') },
     { id: 'app.zoomReset', title: t('cmd.zoomReset'), group: app, keywords: 'zoom restaurar padrão 100 reset normal', run: () => void setZoom('reset') },
@@ -442,6 +444,7 @@ onMounted(() => {
   askpass.listen();
   stopZoom = watchZoom();
   initTaskbar();
+  initDevTools();
   void pushIndexDefaults().catch(() => undefined); // o worker guarda o último: se falhar agora, vale o de antes
   stopGit = gitInstall.start(); // Git ausente (ou antigo): aviso, bloqueio e instalação automática
   // atualização: 8 s depois de abrir (não atrasa a abertura) e a cada 12 h

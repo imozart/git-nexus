@@ -2351,6 +2351,10 @@ export interface GitNexusApi extends GitNexusIPC {
   setZoom(action: 'in' | 'out' | 'reset' | number): Promise<number>;
   /** O zoom de agora (1 = 100 %). */
   getZoom(): Promise<number>;
+  /** Liga ou desliga as ferramentas de desenvolvedor (#483): com elas desligadas, o atalho e `openDevTools` não fazem nada. */
+  setDevTools(on: boolean): Promise<boolean>;
+  /** Abre o Inspecionar (DevTools) da janela, numa janela à parte. Devolve false com a opção desligada. */
+  openDevTools(): Promise<boolean>;
   /** Cores da faixa de abas para o overlay dos botões da janela (Windows e Linux); a interface as informa a cada troca de tema. Devolve false onde não há overlay. */
   setTitleBar(colors: { color: string; symbolColor: string }): Promise<boolean>;
   /** Material da janela (Mica no Windows 11, vibrancy no macOS) na faixa de abas. Devolve se ficou ligado e, sem suporte, o motivo. */

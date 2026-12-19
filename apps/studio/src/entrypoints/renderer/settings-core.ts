@@ -71,6 +71,7 @@ export const SETTINGS_INDEX: readonly SettingMeta[] = [
   { id: 'shortcuts', section: 'shortcuts', label: 'settings.sec.shortcuts', keywords: 'atalhos teclado teclas remapear comandos shortcuts keyboard keys remap hotkeys keybindings' },
   { id: 'data-folder', section: 'advanced', label: 'settings.adv.data', keywords: 'pasta dados armazenamento data folder storage userdata' },
   { id: 'gitlog-max', section: 'advanced', label: 'settings.adv.logMax', keywords: 'log git comandos histórico limite guardados commands history limit console' },
+  { id: 'devtools', section: 'advanced', label: 'settings.adv.devtools', keywords: 'inspecionar ferramentas de desenvolvedor devtools console depurar inspect developer tools debug f12' },
   { id: 'logs', section: 'advanced', label: 'settings.adv.logs', keywords: 'logs registro registros diagnóstico log diagnostics' },
   { id: 'export', section: 'advanced', label: 'settings.adv.export', keywords: 'exportar backup salvar configurações export save settings json' },
   { id: 'import', section: 'advanced', label: 'settings.adv.import', keywords: 'importar restaurar configurações import restore settings json' },
@@ -140,7 +141,7 @@ const PREFIX = 'gitnexus.';
  * de propósito: não são configuração e não devem viajar para outra máquina.
  */
 export const PREF_KEYS: readonly string[] = [
-  'autoFetch', 'autoFetchMinutes', 'ciAlerts', 'collapseUnchanged', 'commitPolicy', 'confirmOff', 'density', 'diffMode', 'diffSource', 'diffWords', 'fontCode', 'fontUi', 'gitLogFilter', 'gitLogMask', 'gitLogMax', 'ligatures', 'locale', 'mergeView.ignoreSpace',
+  'autoFetch', 'autoFetchMinutes', 'ciAlerts', 'collapseUnchanged', 'commitPolicy', 'confirmOff', 'density', 'devTools', 'diffMode', 'diffSource', 'diffWords', 'fontCode', 'fontUi', 'gitLogFilter', 'gitLogMask', 'gitLogMax', 'ligatures', 'locale', 'mergeView.ignoreSpace',
   'mergeView.invisibles', 'mergeView.sideBySide', 'motion', 'newConflictResolver', 'notifications', 'searchIndexDefaults', 'shortcuts', 'showCommitPanel', 'showConflictList', 'showFilesPanel',
   'showGitLog', 'startIn', 'taskbarProgress', 'theme', 'toolEditor', 'toolMerge', 'toolTerminal', 'updateCheck', 'windowMaterial', 'worktreeBase', 'zoom',
 ].map((k) => PREFIX + k);
