@@ -3,11 +3,11 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writ
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { SearchIndexes, indexKey, runGit, searchRepository, type SearchHit } from '../src/index.js';
+import { SearchIndexes, indexKey, onGitCommand, runGit, searchRepository, type SearchHit } from '../src/index.js';
 
 // Medição do índice de busca (fase 10 da #233). Padrão: um repositório pequeno (rápido na CI). `GN_INDEX_FILES=100000` mede o tamanho que a issue pede.
 // `GN_INDEX_KEEP=1` guarda o repositório em <TEMP>/gitnexus-index-<N> (e o índice em <TEMP>/gitnexus-index-<N>-data) para repetir (apague depois).
-// Imprime linhas `INDEX <o que> <valor>`. O repositório é de texto de código: ~2 KB por arquivo, 60 palavras de um vocabulário de 8 mil, e poucas palavras raras.
+// Imprime linhas `INDEX <o que> <valor>` (para gente) e, no fim, uma `INDEXJSON {…}` com os mesmos números (para o resumo do workflow, #320). O repositório é de texto de código: ~2 KB por arquivo, 60 palavras de um vocabulário de 8 mil, e poucas palavras raras.
 const N = Number(process.env.GN_INDEX_FILES ?? 2000);
 const KEEP = process.env.GN_INDEX_KEEP === '1';
 const SMALL = N < 20_000;
@@ -79,6 +79,18 @@ const waitReady = async (max = 3_600_000) => {
     await new Promise((r) => setTimeout(r, 200));
   }
 };
+/** Os números desta execução, impressos juntos no fim (`INDEXJSON`). Tempos em ms, tamanhos em MB. */
+const M: Record<string, number> = {};
+/** O subcomando de `git -c a=b grep …` (as opções globais vêm antes). */
+function subcommand(command: string): string {
+  const t = command.split(' ').slice(1);
+  for (let i = 0; i < t.length; i++) {
+    if (t[i] === '-c' || t[i] === '-C') i++;
+    else if (!t[i]!.startsWith('-')) return t[i]!;
+  }
+  return '?';
+}
+const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 const pct = (xs: number[], p: number) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(xs.length * p))]!;
 const dirSize = (d: string): number => readdirSync(d).reduce((n, f) => n + statSync(join(d, f)).size, 0);
 
@@ -117,6 +129,7 @@ describe(`índice de busca em ${N} arquivos`, () => {
     const dir = join(data, indexKey(repo));
     const size = dirSize(dir);
     const ratio = textBytes > 0 ? size / textBytes : NaN;
+    Object.assign(M, { buildS: (Date.now() - t0) / 1000, indexMB: size / 1048576, ...(textBytes > 0 ? { ratio } : {}), peakMB: (peak - base) / 1048576 });
     console.log(`INDEX ${N} arquivos: construção ${((Date.now() - t0) / 1000).toFixed(1)} s; índice ${(size / 1048576).toFixed(1)} MB${textBytes > 0 ? ` (${ratio.toFixed(2)}× o texto de ${(textBytes / 1048576).toFixed(0)} MB)` : ''}; pico de memória do processo ${Math.round(peak / 1048576)} MB (${Math.round(base / 1048576)} MB antes de começar, +${Math.round((peak - base) / 1048576)} MB); ${info.files} arquivos`);
     expect(info.files).toBe(N);
     if (textBytes > 0) expect(ratio).toBeLessThan(1.5);
@@ -127,11 +140,21 @@ describe(`índice de busca em ${N} arquivos`, () => {
     for (let i = 0; i < N && queries.length < 20; i += 50) queries.push(rareOf(i)); // 1 arquivo cada
     for (let k = 0; k < 20; k++) queries.push(VOCAB[7000 - k * 40]!); // palavras pouco comuns
     const fast: number[] = [];
+    // onde vai o tempo de cada consulta com índice (#320, para a #321): quantos processos do Git, e quanto leva o `status` e o `grep`
+    const procs: number[] = [];
+    const statusMs: number[] = [];
+    const grepMs: number[] = [];
     let checked = 0;
     for (const [n, q] of queries.entries()) {
+      const cmds: { sub: string; ms: number }[] = [];
+      const off = onGitCommand((e) => cmds.push({ sub: subcommand(e.command), ms: e.durationMs }));
       const t0 = Date.now();
       const a = await searchRepository(repo, { pattern: q, caseSensitive: true, limit: 200 }, { accelerator: idx });
       fast.push(Date.now() - t0);
+      off();
+      procs.push(cmds.length);
+      statusMs.push(cmds.filter((c) => c.sub === 'status').reduce((x, c) => x + c.ms, 0));
+      grepMs.push(cmds.filter((c) => c.sub === 'grep').reduce((x, c) => x + c.ms, 0));
       expect(a.done.accelerated, q).toBeTruthy();
       if (n % 8 === 0) {
         const b = await searchRepository(repo, { pattern: q, caseSensitive: true, limit: 200 });
@@ -146,7 +169,10 @@ describe(`índice de busca em ${N} arquivos`, () => {
       await searchRepository(repo, { pattern: q, caseSensitive: true, limit: 200 });
       plain.push(Date.now() - t0);
     }
+    Object.assign(M, { queryP50: pct(fast, 0.5), queryP95: pct(fast, 0.95), plainP50: pct(plain, 0.5), gitProcs: mean(procs), statusMs: mean(statusMs), grepMs: mean(grepMs) });
     console.log(`INDEX ${N} arquivos: consulta de literal com índice p50 ${pct(fast, 0.5)} ms, p95 ${pct(fast, 0.95)} ms (${fast.length} consultas); sem índice p50 ${pct(plain, 0.5)} ms; ${checked} conferidas contra a busca sem índice`);
+    console.log(`INDEX ${N} arquivos: por consulta com índice, ${mean(procs).toFixed(1)} processos do Git; git status ${mean(statusMs).toFixed(0)} ms e git grep ${mean(grepMs).toFixed(0)} ms em média (o resto é o próprio índice e a leitura)`);
+    expect(Math.min(...procs)).toBeGreaterThan(0); // a medida pega os processos (o observador está ligado)
     if (SMALL) expect(pct(fast, 0.95)).toBeLessThan(2000);
   }, 600_000);
 
@@ -171,9 +197,16 @@ describe(`índice de busca em ${N} arquivos`, () => {
       if (Date.now() - t0 > 600_000) throw new Error('atualização não terminou');
       await new Promise((rr) => setTimeout(rr, 50));
     }
-    console.log(`INDEX ${N} arquivos: atualização de 100 arquivos ${Date.now() - t0} ms (inclui a busca que a disparou)`);
+    M.update100 = Date.now() - t0;
+    console.log(`INDEX ${N} arquivos: atualização de 100 arquivos ${M.update100} ms (inclui a busca que a disparou)`);
     const again = await searchRepository(repo, { pattern: 'UNICO7', caseSensitive: true }, { accelerator: idx });
     expect(again.done.accelerated).toBeTruthy();
     expect(again.hits.map((h) => h.file)).toEqual(r.hits.map((h) => h.file));
   }, 900_000);
+
+  it('imprime os números juntos, numa linha para o workflow', () => {
+    const git = String(process.env.GN_GIT_VERSION ?? '');
+    console.log(`INDEXJSON ${JSON.stringify({ files: N, os: process.platform, ...(git ? { git } : {}), ...M })}`);
+    for (const k of ['buildS', 'queryP50', 'queryP95', 'update100', 'gitProcs']) expect(M[k], k).toBeTypeOf('number');
+  });
 });
