@@ -27,6 +27,10 @@ Gerenciador Git desktop portátil (Electron + Vue 3 + TypeScript) com linter de 
     <td><b>Rebase interativo visual</b><br /><img src="docs/media/rebase.gif" alt="Juntando e descartando commits no rebase visual" /></td>
     <td><b>Paleta de comandos (Ctrl+K)</b><br /><img src="docs/media/paleta.gif" alt="Paleta de comandos encontrando rebase, stash e blame" /></td>
   </tr>
+  <tr>
+    <td><b>Tela inicial</b><br /><img src="docs/media/interface/inicio-confortavel-escuro.png" alt="A tela inicial com a lateral de visões e grupos e um cartão por repositório" /></td>
+    <td><b>Tema claro</b><br /><img src="docs/media/interface/grafo-lista-1500-claro.png" alt="O Histórico no tema claro, com a lista de commits e o detalhe ao lado" /></td>
+  </tr>
 </table>
 
 ## Instalar
@@ -48,7 +52,7 @@ flatpak install flathub dev.gitnexus.studio     # Linux (quando estiver no Flath
 
 | Quero… | Leia |
 |---|---|
-| usar o app (atalhos, staging, rebase, política do time, PRs/MRs) | [Guia de uso](docs/USO.md) |
+| usar o app (atalhos, Alterações, rebase, política do time, PRs/MRs) | [Guia de uso](docs/USO.md) |
 | rodar, testar e empacotar o código | [Guia de desenvolvimento](docs/DESENVOLVIMENTO.md) |
 | contribuir (branches, commits, PRs) | [CONTRIBUTING](CONTRIBUTING.md) |
 | reportar uma vulnerabilidade | [Política de segurança](SECURITY.md) |

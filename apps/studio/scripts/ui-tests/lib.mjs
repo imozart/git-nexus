@@ -154,6 +154,13 @@ export async function connect(OUT, results) {
   const SEED = "try { if (localStorage.getItem('gitnexus.testNoSeed') === null) localStorage.setItem('gitnexus.localeAsked', '1'); if (localStorage.getItem('gitnexus.testTour') === null) localStorage.setItem('gitnexus.tour', '{\"done\":true,\"step\":0}'); if (localStorage.getItem('gitnexus.testGroupsTip') === null) localStorage.setItem('gitnexus.groupsTip', '1'); } catch {}";
   await send('Page.addScriptToEvaluateOnNewDocument', { source: SEED });
   await send('Runtime.evaluate', { expression: SEED + "; document.querySelector('[data-testid=\"first-run-close\"]')?.click()" });
+  // GN_UI_THEME=light grava as capturas no tema claro em qualquer teste (só para regravar docs/media): a leitura de gitnexus.theme passa a dar
+  // 'light', mesmo depois de o teste apagar ou trocar a escolha. Sem a variável, nada muda.
+  if (process.env.GN_UI_THEME === 'light') {
+    const FORCE = "(() => { const g = Storage.prototype.getItem; Storage.prototype.getItem = function (k) { return k === 'gitnexus.theme' ? 'light' : g.call(this, k); }; })()";
+    await send('Page.addScriptToEvaluateOnNewDocument', { source: FORCE });
+    await send('Runtime.evaluate', { expression: 'location.reload()' });
+  }
   await send('Runtime.enable');
   await send('Log.enable');
   // no navegador headless a tela é fixa em 1500x900; na janela real do Electron vale o tamanho que o app abriu
