@@ -2230,6 +2230,31 @@ scenes['acessibilidade'] = async () => {
   await t.ev(`localStorage.setItem('gitnexus.showGitLog', '0')`);
 };
 
+// ---------- Janela estreita (USO.md "Janela estreita"): Alterações e Histórico em 1500, 1100 e 800 px ----------
+scenes['larguras'] = async () => {
+  if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
+  const repo = await openDemo('loja', (dir) => {
+    const r = mk('loja', { 'README.md': '# loja\n', 'src/carrinho.ts': 'export const total = 0;\n', 'src/frete.ts': 'export const frete = 10;\n' })(dir);
+    for (const m of ['feat: carrinho de compras', 'fix: total com desconto', 'docs: como instalar', 'feat: frete por região', 'test: cobre o carrinho']) git(r, 'commit', '-q', '--allow-empty', '-m', m);
+    writeFileSync(join(r, 'src/carrinho.ts'), 'export const total = 0;\nexport const desconto = 0.1;\n');
+    writeFileSync(join(r, 'src/frete.ts'), 'export const frete = 12;\n');
+    return r;
+  });
+  void repo;
+  await t.ev(`document.querySelector('[data-testid="app-error-close"]')?.click()`);
+  let n = 0;
+  for (const tab of [0, 1]) {
+    await t.ev(`document.querySelectorAll('[data-testid="repo-view-tab"]')[${tab}]?.click()`);
+    await sleep(900);
+    for (const width of [1500, 1100, 800]) {
+      await t.send('Emulation.setDeviceMetricsOverride', { width, height: 760, deviceScaleFactor: 1, mobile: false });
+      await sleep(900);
+      await frame('larguras', ++n);
+    }
+    await setWindow();
+  }
+};
+
 // ---------- Primeiro uso em etapas (#422): a janela da primeira abertura. Antes era só a escolha de idioma (locale-welcome) ----------
 scenes['primeiro-uso'] = async () => {
   const light = process.env.GN_MEDIA_THEME === 'light';

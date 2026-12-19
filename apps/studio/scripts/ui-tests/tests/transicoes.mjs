@@ -81,6 +81,13 @@ await watch(`${q('[data-view="graph"]')}.click()`);
 t.check('o Grafo volta com a mesma rolagem', before > 0 && (await t.ev(`${q('[data-testid="gv-list"]')}.scrollTop`)) === before, before);
 await watch(`${q('[data-view="repo"]')}.click(); ${q('[data-view="graph"]')}.click(); ${q('[data-view="repo"]')}.click()`);
 t.check('trocar várias vezes seguidas termina na última visão escolhida', (await t.ev(`[...document.querySelectorAll(${lit(P + '.core__view')})].filter((e) => getComputedStyle(e).display !== 'none').map((e) => e.id.split('-').pop()).join()`)) === 'repo');
+// a captura da troca no meio do caminho (docs/media/interface/transicoes-visao-*.png): clica e fotografa durante a transição, depois volta
+await t.ev(`${q('[data-view="graph"]')}.click()`);
+await sleep(60);
+await t.shot('transicoes-visao');
+await sleep(700);
+await t.ev(`${q('[data-view="repo"]')}.click()`);
+await sleep(700);
 
 // avisos: dois empilhados, o mais novo em cima; fechar um deixa o outro
 const n1 = await watch(`${q('[data-testid="open-terminal"]')}.click()`, 900);

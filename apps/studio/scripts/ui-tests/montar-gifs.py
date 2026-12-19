@@ -52,6 +52,7 @@ CENAS = {
     'progresso-icone': [2600, 2200, 2400, 2600],
     'rebase': [3000, 3000, 2600, 3000],
     'stage-por-linha': [3000, 2200, 3000, 3000],
+    'larguras': [2400, 2400, 2800, 2400, 2400, 2800],
 }
 PNG = ('commit-linter', 4)  # (cena, quadro) que vira commit-linter.png
 
@@ -67,6 +68,15 @@ def main() -> int:
         if cena not in so:
             continue
         quadros = [Image.open(src / f'{cena}-{i}.png').convert('RGB') for i in range(1, len(tempos) + 1)]
+        # quadros de larguras diferentes (cena `larguras`): cada um entra à esquerda de uma tela do tamanho do maior, com fundo cinza neutro
+        w, h = max(q.width for q in quadros), max(q.height for q in quadros)
+        if any(q.size != (w, h) for q in quadros):
+            telas = []
+            for q in quadros:
+                tela = Image.new('RGB', (w, h), (128, 128, 128))
+                tela.paste(q, (0, 0))
+                telas.append(tela)
+            quadros = telas
         # paleta adaptativa por quadro: o texto fica nítido e o arquivo, pequeno
         pal = [q.quantize(colors=128, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE) for q in quadros]
         pal[0].save(dst / f'{cena}.gif', save_all=True, append_images=pal[1:], duration=tempos, loop=0, optimize=True, disposal=1)
