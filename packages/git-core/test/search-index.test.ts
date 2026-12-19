@@ -552,7 +552,9 @@ describe('estado, controle e robustez', () => {
       // o estado ainda é "pronto" (o de antes) até a atualização começar: espera a busca voltar a usar o índice, já com o commit novo (#468)
       expect(await waitFor(async () => !!(await fast({ pattern: `MERGEUNICO${i}` })).done.accelerated)).toBe(true);
       await idle();
-      expect(await same({ pattern: `MERGEUNICO${i}` })).toBe(true);
+      // o resultado é sempre o do Git; o índice volta a ser usado (no macOS, uma busca logo depois da junta pode ir direto ao Git, o que é
+      // permitido: a recusa do índice é segura, #317), então espera ele voltar em vez de exigir na primeira busca
+      expect(await waitFor(() => same({ pattern: `MERGEUNICO${i}` }))).toBe(true);
     }
     expect(meta().segs.length).toBeLessThanOrEqual(8);
     for (const i of [0, 5, 11]) expect((await fast({ pattern: `MERGEUNICO${i}` })).hits.map((h) => h.file)).toEqual([`junta/m${i}.txt`]);
