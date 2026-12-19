@@ -474,6 +474,25 @@ Tema claro: [antes e depois](media/interface/stash-arquivo-claro.gif).
 
 Tema claro: [antes e depois](media/interface/operacoes-claro.gif).
 
+### O detalhe das Operações abre e fecha (#475)
+
+- **`useListDetail(..., { closable: true })`:** nada fica escolhido de início, nem no lado a lado, e a lista ocupa a largura toda. Um novo `toggle` no mesmo item e `close()` fecham também no lado a lado. Sem a opção (Tags), continua como antes: no lado a lado sempre há um detalhe.
+- **Jeitos de fechar:**
+  - o **X** do `ToolDetail` (`closable`, `tool-detail-close`, "Fechar o detalhe");
+  - o **Esc** no painel, que não age com um diálogo aberto;
+  - um novo clique no cartão (`pickCard` alterna);
+  - um clique fora do cartão e do detalhe, dentro do painel. Botão, link, campo, menu e diálogo ficam de fora e fazem a ação deles.
+
+  O X e o Esc devolvem o foco ao botão do cartão. O botão leva `aria-expanded` nas duas larguras.
+- **Visual:** o detalhe ao lado perdeu a borda azul e a sombra média, que davam cara de popup solto. Agora tem a borda comum e `--gn-shadow-sm`, e quem marca a qual item ele pertence é o cartão escolhido.
+- **Testes:**
+  - `ferramentas-operacoes.mjs` (24 verificações): nada aberto de início; o X com o foco de volta; o clique real do mouse no espaço vazio do cartão abre e o segundo fecha; Esc; clique fora; clique dentro do detalhe não fecha; o X no estreito e no tema claro.
+  - `use-list-detail.test.ts`: os dois modos nas duas larguras.
+
+![Operações: antes (o detalhe preso) e depois (abre e fecha)](media/interface/operacoes-fechar-escuro.gif)
+
+Tema claro: [antes e depois](media/interface/operacoes-fechar-claro.gif).
+
 ## Conflitos em três colunas com o resultado no meio (#414)
 
 - **Faixa da operação** (`OperationBanner.vue`, a mesma em todas as visões): "Merge em andamento:" com **origem → destino** em destaque (`op-refs`; o "→" tem o texto "para" para o leitor de tela), a contagem de arquivos (`op-count`, "1 de 3 arquivo(s) resolvido(s)") e os botões por tipo: **Abortar o merge** (`variant="danger"`, com o ícone ×) e **Concluir o merge** (principal, com ✓; desligado enquanto houver conflito, com o motivo na dica). No rebase: *Continuar o rebase*, *Pular* e *Abortar o rebase*. A `RepoView` publica em `ws.ops` o `from` (o rótulo "theirs" dos marcadores do primeiro conflito, por `sideLabels`; guarda o último nome conhecido quando os marcadores somem), o `into` (o branch atual) e `resolved` (`getResolvedConflictFiles`, pedido só durante uma operação).

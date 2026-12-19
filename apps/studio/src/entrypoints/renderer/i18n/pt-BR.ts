@@ -117,6 +117,7 @@ const ptBR = {
   'tools.d.files': '{n} arquivo mudou|{n} arquivos mudaram',
   'tools.d.more': 'e mais {n}',
   'tools.d.graph': 'Ver no Histórico',
+  'tools.d.close': 'Fechar o detalhe',
   'tools.d.loading': 'Carregando o detalhe…',
   'tools.d.noBefore': 'Não há estado anterior para comparar.',
   'tools.d.lost': 'O Git já apagou um dos estados desta operação.',
