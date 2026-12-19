@@ -55,4 +55,6 @@ const s3 = await state();
 t.check('com o detalhe escondido, escolher Embaixo mostra o detalhe, já embaixo', s3.detail && s3.dir === 'column' && s3.sep === 'horizontal', s3);
 t.check('e "Mostrar o detalhe" fica marcado', await t.ev(`${P}.querySelector('[data-testid="gv-detail-toggle"]').checked`));
 await t.shot('e2e-embaixo-escondido');
+t.check('o git real tem os commits que a lista mostrou', git(repo, 'rev-list', '--count', 'HEAD').trim() === '6');
+t.check('nenhum erro no console da janela', t.errors().length === 0, t.errors().slice(0, 3));
 t.close();
