@@ -4,6 +4,126 @@ Tudo o que mudou no GitNexus, por versão. As versões seguem o [SemVer](https:/
 
 Este arquivo é **gerado a partir dos commits (Conventional Commits)** a cada release estável, no mesmo commit `chore(release)` que grava a versão: não é preciso editá-lo à mão. Cada versão lista **todos** os commits entre a estável anterior e ela, agrupados por tipo (novidades, correções, testes, CI…); só o commit de registro da própria release fica de fora. Os pacotes para baixar estão em cada [release](https://github.com/imozart/git-nexus/releases).
 
+## [1.35.0] - 2026-12-19
+
+### ✨ Novidades
+
+- **studio:** opção para abrir o Inspecionar (DevTools), desligada por padrão ([`47d14d2`](https://github.com/imozart/git-nexus/commit/47d14d2646e7f0a79edd462a402abf4f86c6cbe4))
+- **studio:** a beta é outro app, instalado ao lado da estável, e avisa da próxima beta ([`93a1ab8`](https://github.com/imozart/git-nexus/commit/93a1ab8d475091f6a9324a14437831432ffd22e1))
+- **studio:** primeiro uso com as etapas Contas e Repositórios ([`61aba8f`](https://github.com/imozart/git-nexus/commit/61aba8f516dcb31b72ea3078bb04410044d9d95a))
+- **studio:** o primeiro uso diz quando o Git vem do PATH ([`0435044`](https://github.com/imozart/git-nexus/commit/0435044039251c8493eac459b5ad2ef8f065ce60))
+- **studio:** janela de primeiro uso em etapas, com entrada num time ([`c6b4d54`](https://github.com/imozart/git-nexus/commit/c6b4d5457026fd84aa87f4e3380a8542f71b97fd))
+- **studio:** confirmação de ação que apaga com ícone, opção extra e botão vermelho ([`f377e0d`](https://github.com/imozart/git-nexus/commit/f377e0dabad3f09463942f371b8aafd088a0a5c4))
+- **studio:** uma fila só para os avisos que somem sozinhos ([`d944f4a`](https://github.com/imozart/git-nexus/commit/d944f4aef3c6f271572fbd6f29b7d5b4a70b60c4))
+- **studio:** estados de erro que dizem o que fazer ([`410268c`](https://github.com/imozart/git-nexus/commit/410268c9422d10dff22efbf82a425d8a4e4c66d4))
+- **studio:** estados vazios padronizados, com o que fazer ([`6706683`](https://github.com/imozart/git-nexus/commit/670668334470a5582d3a692858a17af58addd5a3))
+- **studio:** rede da empresa nas configurações ([`0378d0c`](https://github.com/imozart/git-nexus/commit/0378d0c7b9276698c82cf87473a126a43660b057))
+- **studio:** contas e integrações nas configurações ([`f53cb03`](https://github.com/imozart/git-nexus/commit/f53cb03af3315069058ae56d6b581fe84c2a4ae0))
+- **studio:** configurações numa página, com menu de ícones e uma opção por linha ([`ebbba05`](https://github.com/imozart/git-nexus/commit/ebbba054c6a4700081054198da803840dced36f3))
+- **studio:** pesquisa em vários repositórios numa tela própria ([`2a1934b`](https://github.com/imozart/git-nexus/commit/2a1934b7b481fa842b5cfb2fc4711c781de77152))
+- **studio:** paleta de comandos no estilo novo ([`eb6c313`](https://github.com/imozart/git-nexus/commit/eb6c3134e1b24f1d404982e3b5eec3a90f9c1d7c))
+- **studio:** central de avisos com preferências e silêncio ([`8a89c11`](https://github.com/imozart/git-nexus/commit/8a89c1113c78f3ab5b546ca96b80b2028ab65d50))
+- **studio:** caixa de pull requests de todos os repositórios do time ([`16989e7`](https://github.com/imozart/git-nexus/commit/16989e7bdeb7d2e9a622d1ef8bca4409052d86af))
+- **studio:** PRs e CI no estilo novo, com revisões e filtros ([`cec27b9`](https://github.com/imozart/git-nexus/commit/cec27b9fb4e6a5f5bc0463c2d810a4c32364a03d))
+- **studio:** Submódulos, Git LFS e Versão no estilo novo ([`43602f6`](https://github.com/imozart/git-nexus/commit/43602f610c222ed11a8f2470d9f429cc6981d0ff))
+- **studio:** Rebase, Tags e Limpar branches no estilo novo ([`cd13c87`](https://github.com/imozart/git-nexus/commit/cd13c871050562331af5b94b56c5ee62341e4714))
+- **studio:** Stash e Arquivo no estilo novo ([`f91207a`](https://github.com/imozart/git-nexus/commit/f91207a538b27fbdf1af6b1a845d8e00b938e0b1))
+- **studio:** ferramentas com ícones e Operações com o detalhe no lugar certo ([`745d22e`](https://github.com/imozart/git-nexus/commit/745d22e8c29cc701f48c9ba676792309eb8519b0))
+- **studio:** conflitos em três colunas com o resultado no meio ([`8dcc0ef`](https://github.com/imozart/git-nexus/commit/8dcc0ef48d7f67aecf4a7f454c74b5545ef54d51))
+- **studio:** histórico com grafo leve, barra "Exibir" e detalhe com ações discretas ([`fe23ac8`](https://github.com/imozart/git-nexus/commit/fe23ac8cbea7847456ada78f102386a4544d5e32))
+- **studio:** tela de alterações e painel de commit no estilo novo ([`01b3f83`](https://github.com/imozart/git-nexus/commit/01b3f8330e04d95b7f1ad0011d48120b69e91616))
+- **studio:** barra lateral do repositório e cabeçalho refeito ([`861285a`](https://github.com/imozart/git-nexus/commit/861285a64223bd8cc850c57d5828d31434bd38f8))
+- **studio:** tela inicial com lateral, cartões limpos, chips com contagem e tabela ([`180522c`](https://github.com/imozart/git-nexus/commit/180522c148022fdc04cd2980acfd59a0b656a4e5))
+- **studio:** times e espaços de trabalho com grupos, política e contas por time ([`c50c397`](https://github.com/imozart/git-nexus/commit/c50c3979e9ae287aa6516b7feab39f44c81e0f12))
+- **studio:** moldura do app com navegação à esquerda, seletor de time e barra de status ([`471279e`](https://github.com/imozart/git-nexus/commit/471279e31bdc23ff1c7f23e88abdb7b94ebcb7ea))
+- **ui-kit:** ícones Tabler no lugar dos atuais e dos símbolos de texto ([`fcab7e1`](https://github.com/imozart/git-nexus/commit/fcab7e1ef1398506d4598313900ce2d86db47af0))
+- **ui-kit:** botões em quatro tipos e cinco estados, selos, campos, chips e abas ([`3264fcd`](https://github.com/imozart/git-nexus/commit/3264fcd99950a0c075b04f55bde34a6835288ab5))
+- **ui-kit:** cores em camadas, espaços e escala de texto nos dois temas ([`9709a5f`](https://github.com/imozart/git-nexus/commit/9709a5ff99ace9c9e841e5d556125994b7ac40d9))
+
+### 🐛 Correções
+
+- **studio:** escolher Ao lado ou Embaixo no Histórico mostra o detalhe escondido ([`a38e5a9`](https://github.com/imozart/git-nexus/commit/a38e5a98fdedac3747b4d7a1b750727c0ce8f06b))
+- **studio:** o detalhe das Operações abre e fecha, pelo cartão inteiro ([`daee8a7`](https://github.com/imozart/git-nexus/commit/daee8a768a2817fcb0a13b944bf6cf3c5c928fc6))
+- **studio:** o embrulho da api não usa a ponte congelada do Electron como alvo do Proxy ([`ab7bf33`](https://github.com/imozart/git-nexus/commit/ab7bf332280b5e42ca6349b3e21079f1473514dc))
+- **studio:** argumentos sem proxy do Vue antes do IPC, e Limpar branches volta a funcionar ([`15a719c`](https://github.com/imozart/git-nexus/commit/15a719c1a5c541665f3308ea59786d8516f55225))
+- **studio:** o primeiro uso só mostra o total com repositórios na lista ([`acd76bd`](https://github.com/imozart/git-nexus/commit/acd76bde893526f878f5916f1c814e8adc95f6ba))
+- **studio:** a nota de erro do Grafo com classe própria ([`5d2b5ab`](https://github.com/imozart/git-nexus/commit/5d2b5abe5419b214718f2a9cae151a8972d58d46))
+- **studio:** abrir um PR pela caixa recarrega o painel já aberto ([`18c8759`](https://github.com/imozart/git-nexus/commit/18c875972e7f4c41b93ffcdf9c5accb6eb05bca7))
+- **studio:** nome do parâmetro do watch da página de configurações ([`60a9a49`](https://github.com/imozart/git-nexus/commit/60a9a4952a6afb4f37bd2dbcdaf94d00c30bfdae))
+- **studio:** erro de número de PR inválido com chave de mensagem ([`0d2dc9f`](https://github.com/imozart/git-nexus/commit/0d2dc9faa004b68d4eca3dfa27b6a444996c54b9))
+- **studio:** indicador de destino do arrastar no Rebase como antes ([`5549ae9`](https://github.com/imozart/git-nexus/commit/5549ae97144ab65822a7054d82bcf0503020b8a1))
+- **studio:** limites de largura do Grafo e da lista com detalhe com a barra lateral ([`23a5549`](https://github.com/imozart/git-nexus/commit/23a5549d49e334a9fc1bb1ec9bf830716672d805))
+- **studio:** lateral fora dos conflitos e da janela estreita; testes sem o Recarregar da barra ([`3a71573`](https://github.com/imozart/git-nexus/commit/3a71573418ba748024000786fadd0827f3a8f3ff))
+- **git-core:** mensagens do renameBranch por chave ([`a953387`](https://github.com/imozart/git-nexus/commit/a953387e4300cd0f6a2f9a3b878e3bac79164c21))
+- **studio:** esqueleto da tela inicial sem pulo, plural de grupos e testes de interface da #410 ([`c0c3219`](https://github.com/imozart/git-nexus/commit/c0c321939c0f1404563d52af2cca7b810a587926))
+- **governance:** regex linear no id do time e tokens falsos dos testes fora do gitleaks ([`2d6fbd3`](https://github.com/imozart/git-nexus/commit/2d6fbd32196ac8eafc8318893d2c8d746d7dedbf))
+- **ui-kit:** selo com ícone alinhado ao meio, sem crescer a linha do texto ([`987e03e`](https://github.com/imozart/git-nexus/commit/987e03e6eaedaed4858b1a99e2263f686c47e9cc))
+- **ui-kit:** aba escolhida opaca com o material da janela; teste de fumaça acha o chip de tipo ([`857fd65`](https://github.com/imozart/git-nexus/commit/857fd65e3661c4071ba01ad54cc45ebaf19ca911))
+- **studio:** nome do repositório com reticências na barra do Grafo também na faixa larga ([`fc34046`](https://github.com/imozart/git-nexus/commit/fc3404669777c4026dd2d10125b0d17f7fd2a4bd))
+
+### ♻️ Refatorações
+
+- **studio:** termos e textos mais claros (Alterações, Histórico, Fetch) ([`4ac9598`](https://github.com/imozart/git-nexus/commit/4ac9598890f6ec2ec5f46be0d6dd28f6c0bbf429))
+
+### 📚 Documentação
+
+- **studio:** capturas da versão em uso, estável e beta ([`544cf46`](https://github.com/imozart/git-nexus/commit/544cf4608fd81c7d84b8e0bc8e1f52bec3f1ba73))
+- como refazer as capturas estáticas e a exceção do material-janela ([`4880539`](https://github.com/imozart/git-nexus/commit/48805399d2b7ed9155e14d0c393ccded5d506c9a))
+- **studio:** capturas estáticas novas e sem imagem antiga em docs/media ([`1fc3a88`](https://github.com/imozart/git-nexus/commit/1fc3a888bf40d8e41e31db94fd128554a64b7b3b))
+- **studio:** regrava os GIFs das cenas com o visual novo, nos dois temas ([`03cbe30`](https://github.com/imozart/git-nexus/commit/03cbe30a074c75cb04fd30efe4b72e5533463234))
+- **studio:** GIFs de contraste e foco, antes e depois ([`8d44c07`](https://github.com/imozart/git-nexus/commit/8d44c0760d62a75ad08083510aa9ddd08e27ac02))
+- **studio:** guia do kit e teste de contraste e teclado nas telas ([`e7e1004`](https://github.com/imozart/git-nexus/commit/e7e10044ea71653c710ed81f7f288a66ecbc6951))
+- **studio:** GIFs dos nomes novos na tela ([`32aa3f3`](https://github.com/imozart/git-nexus/commit/32aa3f3cb75f73829166179474c55a900a85958e))
+- **studio:** GIFs das etapas Contas e Repositórios ([`3ffee59`](https://github.com/imozart/git-nexus/commit/3ffee5977e0097432ffbf399819879aecbe1f9c4))
+- **studio:** GIFs do primeiro uso ([`5f90d62`](https://github.com/imozart/git-nexus/commit/5f90d6280a4d843e32a7ab53bc9f59f48ac93a7c))
+- **studio:** GIFs da confirmação de ação que apaga ([`2029928`](https://github.com/imozart/git-nexus/commit/20299289b162cacadfb6be3100a27f976604868f))
+- **studio:** GIFs dos avisos ([`8ff3db0`](https://github.com/imozart/git-nexus/commit/8ff3db03ac95a5af385939a30e80e7800d30cb00))
+- **studio:** GIFs dos estados de erro ([`11dd9b1`](https://github.com/imozart/git-nexus/commit/11dd9b10964822e30127076fafb19eefc552d52d))
+- **studio:** estados vazios no USO e na INTERFACE, com GIFs ([`5b8e40a`](https://github.com/imozart/git-nexus/commit/5b8e40a2a9a8b32b6532f8701702e0d8db4f3903))
+- **studio:** rede da empresa no USO e na INTERFACE, com GIFs ([`72bb711`](https://github.com/imozart/git-nexus/commit/72bb71182eec0d2d54c08dced2aacdabcb04f7b2))
+- **studio:** GIFs de antes e depois das contas e integrações ([`5b937df`](https://github.com/imozart/git-nexus/commit/5b937df5345c35bf5399c3ecac24bd383bf189b6))
+- **studio:** GIFs de antes e depois da página de configurações ([`aae5141`](https://github.com/imozart/git-nexus/commit/aae5141aa32e50b48911d2c60266cd62f70c912c))
+- **studio:** GIFs de antes e depois da tela de pesquisa ([`5dd0480`](https://github.com/imozart/git-nexus/commit/5dd048008ee8e34944cdd72991ce1bb8af0e1679))
+- **studio:** GIFs de antes e depois da paleta de comandos ([`6b5bcf0`](https://github.com/imozart/git-nexus/commit/6b5bcf01168167cc4c7d1c414ef101f3ab0e2090))
+- **studio:** GIFs de antes e depois da central de avisos ([`b54b98d`](https://github.com/imozart/git-nexus/commit/b54b98ddecfa5a74c8a697e866962efa32d873c4))
+- **studio:** GIFs de antes e depois da caixa de pull requests ([`695b5b4`](https://github.com/imozart/git-nexus/commit/695b5b4c85445589443772faa0db519a4e2493f7))
+- **studio:** GIFs de antes e depois de PRs e CI ([`35c7f02`](https://github.com/imozart/git-nexus/commit/35c7f02fa4921962131f1b12058767d2057404f6))
+- **studio:** GIFs de antes e depois dos Submódulos, do Git LFS e da Versão ([`9783c46`](https://github.com/imozart/git-nexus/commit/9783c460bf6b77669c9b092e468a5be315897251))
+- **studio:** GIFs de antes e depois do Rebase, das Tags e do Limpar branches ([`c749eef`](https://github.com/imozart/git-nexus/commit/c749eefc9d9d743a03d856ec7ad7649a14e22db5))
+- **studio:** GIFs de antes e depois do Stash e do Arquivo ([`56ebfc8`](https://github.com/imozart/git-nexus/commit/56ebfc86f8bf7c4ffded8ed22125e79e50adc14f))
+- **studio:** GIFs de antes e depois das Operações ([`2259980`](https://github.com/imozart/git-nexus/commit/22599800cc64830fe1798f5669b6202f75e6902e))
+- **studio:** GIFs de antes e depois dos conflitos em três colunas ([`e42a769`](https://github.com/imozart/git-nexus/commit/e42a769baa96035258be2bd52ac8dfc473420fd8))
+- ícones da Tabler (#407), com capturas de antes e depois ([`d64cfe3`](https://github.com/imozart/git-nexus/commit/d64cfe325bdd126197cd88eb02f68f2f771a2daa))
+- botões, selos, chips, campos e abas do kit (#406), com capturas de antes e depois ([`614a55c`](https://github.com/imozart/git-nexus/commit/614a55c25766d0f4364a0c097f9aae2ffe1ebba2))
+- cores, espaços e escala de texto (#405), com capturas de antes e depois ([`172af16`](https://github.com/imozart/git-nexus/commit/172af163d640f8abc157d9bfaae7f433e1db1df3))
+
+### 🧪 Testes
+
+- **studio:** o teste da janela real do Embaixo vigia o console e confere o git ([`305e521`](https://github.com/imozart/git-nexus/commit/305e521b30a423d35a113e2998815346c29b60cf))
+- **studio:** central de avisos com o relógio fixo em 12:00 ([`0c3f2a5`](https://github.com/imozart/git-nexus/commit/0c3f2a563d1e6b7f9416cbcbf46e58bd92a1e8bf))
+- limpeza e preparo dos testes resistem ao runner Windows ([`f5f0dac`](https://github.com/imozart/git-nexus/commit/f5f0dac9c050a00dce63a1ed90e75c4407eef958))
+- **studio:** silenciar por 2 h perto da meia-noite mostra a data ([`693bef8`](https://github.com/imozart/git-nexus/commit/693bef88e26a22503611031d5d90bdc909abccca))
+- **studio:** o clone do primeiro uso não depende da ordem da releitura ([`4a7eac2`](https://github.com/imozart/git-nexus/commit/4a7eac279ee60a61c3fba87150e876540b030176))
+- **git-core:** testes do índice de busca esperam o índice parado ([`5c8256b`](https://github.com/imozart/git-nexus/commit/5c8256be50decf3011d3020717927ca767331a8d))
+- **studio:** avisos.mjs espera o aviso do Desfazer sair antes de contar ([`75a15dc`](https://github.com/imozart/git-nexus/commit/75a15dce9d990ae3e5c509389d3316076cf4447c))
+- **studio:** avisos.mjs tolera o arquivo sumir enquanto o Desfazer o regrava ([`3147a38`](https://github.com/imozart/git-nexus/commit/3147a38f04706708799cc73bda45da5a41c7ca2d))
+- **studio:** os testes de grupos e notificações leem a fila de avisos ([`f96277f`](https://github.com/imozart/git-nexus/commit/f96277f1a7fb76cd175be3a43e059df20216dd25))
+- **studio:** idioma no contas.mjs, rotas da cena em Map e espera da seleção ([`e319e00`](https://github.com/imozart/git-nexus/commit/e319e001ad1885876f25ad78a3968017bbe818d2))
+- **studio:** commits com datas distintas no teste do Arquivo ([`dea0d81`](https://github.com/imozart/git-nexus/commit/dea0d8167c4d42f8f72e5112a3a1442ea7f0c8b9))
+- **studio:** teste de fumaça lê a contagem do grupo No commit ([`2263aad`](https://github.com/imozart/git-nexus/commit/2263aadbc0bded22a5d57f2defe4ddaf6f23432e))
+- **studio:** limite do lado a lado (860) no teste da lista com detalhe ([`2e7d702`](https://github.com/imozart/git-nexus/commit/2e7d702301db0dd9de22cb729582447b7a8ea847))
+- **studio:** testes que iam à tela inicial pela aba usam a barra da esquerda ([`dea80cf`](https://github.com/imozart/git-nexus/commit/dea80cf1ec8bdd09d65f04d75010501ae3b47390))
+- repositórios de teste sem fsmonitor, para não deixar daemons vivos ([`979997b`](https://github.com/imozart/git-nexus/commit/979997bfc9de88df6775dfb1d6f016612ea55e31))
+
+### 🧹 Manutenção
+
+- **deps-dev:** THIRD_PARTY_NOTICES.md com as versões novas do grupo codemirror ([`c20d0c6`](https://github.com/imozart/git-nexus/commit/c20d0c66a27a20f8752d7e91c3daa1b20a3c6d1e))
+- **deps-dev:** THIRD_PARTY_NOTICES.md com as versões novas do grupo vue ([`17e22d9`](https://github.com/imozart/git-nexus/commit/17e22d96d395321ca7ebf8f99f55e6ba634af5bb))
+- **deps-dev:** Bump the vue group across 1 directory with 3 updates ([`7a31ea2`](https://github.com/imozart/git-nexus/commit/7a31ea288b5983d4a131d50c24f7eda0690913ab))
+- **deps-dev:** Bump electron ([`f24f4e5`](https://github.com/imozart/git-nexus/commit/f24f4e56b7a213548d497aebbacdbf2100f2f506))
+- **deps-dev:** Bump vite from 8.4.0 to 8.4.1 in the ferramentas group ([`6e1bf53`](https://github.com/imozart/git-nexus/commit/6e1bf53f60f231c095b23b512dd9a56d03f618a4))
+- **deps-dev:** Bump the codemirror group across 1 directory with 4 updates ([`55b2d72`](https://github.com/imozart/git-nexus/commit/55b2d7277139121f86cea0e04e46b9bd126fdf86))
+
 ## [1.34.0] - 2026-12-10
 
 ### ✨ Novidades
@@ -757,6 +877,7 @@ Este arquivo é **gerado a partir dos commits (Conventional Commits)** a cada re
 
 - Initial commit ([`3836781`](https://github.com/imozart/git-nexus/commit/3836781649b234584ffc6d07731856ed0a7d186a))
 
+[1.35.0]: https://github.com/imozart/git-nexus/compare/v1.34.0...v1.35.0
 [1.34.0]: https://github.com/imozart/git-nexus/compare/v1.33.0...v1.34.0
 [1.33.0]: https://github.com/imozart/git-nexus/compare/v1.32.0...v1.33.0
 [1.32.0]: https://github.com/imozart/git-nexus/compare/v1.31.0...v1.32.0
