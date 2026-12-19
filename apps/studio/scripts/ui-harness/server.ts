@@ -253,7 +253,15 @@ const call = (m, args) => fetch('/rpc', { method: 'POST', body: JSON.stringify({
   return r.result;
 });
 const api = {};
-for (const m of ${JSON.stringify(METHODS)}) api[m] = (...args) => call(m, JSON.parse(JSON.stringify(args)));
+// Tão exigente quanto o IPC do Electron (#477): o structured clone recusa proxy reativo do Vue, função e afins, com a mesma mensagem.
+const cloned = (m, args) => {
+  try {
+    return structuredClone(args);
+  } catch {
+    throw new Error("Error invoking remote method 'gitnexus:" + m + "': An object could not be cloned.");
+  }
+};
+for (const m of ${JSON.stringify(METHODS)}) api[m] = (...args) => { try { return call(m, JSON.parse(JSON.stringify(cloned(m, args)))); } catch (e) { return Promise.reject(e); } };
 api.onUpdateProgress = () => () => {};
 // Moldura simulada pela URL (?titlebar=overlay|inset): sem janela de verdade, o teste confere margens, arrasto e as cores enviadas ao overlay.
 const tb = new URLSearchParams(location.search).get('titlebar');
