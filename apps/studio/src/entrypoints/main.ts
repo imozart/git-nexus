@@ -21,6 +21,7 @@ import { ToolApprovals } from './tool-approvals';
 import { parseChoice, type ToolKind } from '../shared/tool-command';
 import { fitWindowState, readWindowState, writeWindowState } from './window-state';
 import { ZOOM_STEPS, clampZoom, isZoomAction, stepZoom, zoomActionForKey } from './zoom';
+import { isDevToolsKey } from '../shared/devtools';
 import { TITLE_BAR_ARG, TITLE_BAR_COLORS, overlayHeight, parseTitleBarColors, titleBarMode, titleBarWindowOptions } from '../shared/title-bar';
 import { APP_LOG_NAME, UPDATE_LOG_NAME, createUpdateLog, describeError } from './update-log';
 import { HostingService } from '../worker/hosting-service';
@@ -665,6 +666,16 @@ ipcMain.handle(channel('setTaskbarProgress'), (_e, input: unknown) => {
 
 // Zoom pelos comandos da paleta: a interface só pede a ação; quem sabe o fator atual é este processo.
 ipcMain.handle(channel('getZoom'), () => currentZoom);
+
+// Inspecionar (#483): só com "Ferramentas de desenvolvedor" ligada em Configurações › Avançado (desligada por padrão).
+let devToolsAllowed = false;
+const openDevToolsOf = (wc: Electron.WebContents): boolean => {
+  if (!devToolsAllowed) return false;
+  if (!wc.isDevToolsOpened()) wc.openDevTools({ mode: 'detach' });
+  return true;
+};
+ipcMain.handle(channel('setDevTools'), (_e, on: unknown) => (devToolsAllowed = on === true));
+ipcMain.handle(channel('openDevTools'), (e) => openDevToolsOf(e.sender));
 ipcMain.handle(channel('setZoom'), (e, action: unknown) => {
   // um valor da lista (Configurações > Aparência)
   if (typeof action === 'number' && (ZOOM_STEPS as readonly number[]).includes(action)) return applyZoom(e.sender, action);
@@ -748,6 +759,11 @@ function createWindow(): void {
   win.webContents.on('dom-ready', () => win.webContents.setZoomFactor(currentZoom));
   win.webContents.on('before-input-event', (ev, input) => {
     if (input.type !== 'keyDown') return;
+    if (devToolsAllowed && isDevToolsKey(input, process.platform)) {
+      ev.preventDefault();
+      openDevToolsOf(win.webContents);
+      return;
+    }
     const action = zoomActionForKey(input.key, { control: input.control, meta: input.meta, alt: input.alt });
     if (!action) return;
     ev.preventDefault();

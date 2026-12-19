@@ -87,6 +87,7 @@ const wait = (ms: number) => {
   return new Promise((r) => setTimeout(r, safe));
 };
 
+let devToolsOn = false;
 const MAIN_STUBS: Record<string, (...a: any[]) => unknown> = {
   getGitAvailability: () => fakeAvail(),
   recheckGit: () => fakeAvail(),
@@ -215,6 +216,9 @@ const MAIN_STUBS: Record<string, (...a: any[]) => unknown> = {
   setTitleBar: async () => false,
   // Material: o harness não tem janela (a resposta vem da URL, veja api.setWindowMaterial abaixo).
   setWindowMaterial: async () => ({ active: false, kind: null, blocked: 'platform' }),
+  // Inspecionar (#483): sem janela; responde como o processo principal (abre só com a opção ligada).
+  setDevTools: async (on: boolean) => (devToolsOn = on === true),
+  openDevTools: async () => devToolsOn,
   getZoom: async () => {
     const { readFile } = await import('node:fs/promises');
     return Number(await readFile(join(dataDir, 'zoom.txt'), 'utf8').catch(() => '1')) || 1;

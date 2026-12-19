@@ -1408,6 +1408,11 @@ Tema claro: [a mesma sequência](media/interface/configuracoes-pagina-claro.gif)
 - **Conflitos:** **usar a tela antiga** de conflitos (até a 1.37), **lembrar resoluções** (`rerere`) e o **estilo dos marcadores** (`merge`, `diff3` ou `zdiff3`).
 - **Atalhos:** a lista de **todos os comandos** com o atalho de cada um, filtrável. **Alterar** captura a nova combinação (Esc cancela), avisa se outro comando já a usa (ou se é da paleta, `Ctrl+K`) e guarda; vale **na hora**. **Sem atalho** e **Restaurar** (por comando) e **Restaurar todos os atalhos** desfazem. Só valem combinações com Ctrl (Cmd no macOS), Alt ou uma tecla de função, para não atrapalhar a digitação.
 - **Avançado:** abrir a **pasta de dados** e a dos **logs**; **Exportar** e **Importar** as preferências do app (um JSON versionado: idioma, tema, fontes, atalhos…, sem repositórios, credenciais nem a configuração do Git; importar substitui as preferências e recarrega); **Redefinir tudo** (pede confirmação; não mexe em repositórios nem no `git config`).
+  - **Ferramentas de desenvolvedor (Inspecionar):** desligada por padrão. Ligada, o **Inspecionar** (o DevTools do Chromium, com o console e o que passa pela interface) abre pelo botão **Abrir o Inspecionar**, pela paleta (**Ctrl+K**, "Abrir o Inspecionar") e com **Ctrl+Shift+I** ou **F12** (no macOS, ⌥⌘I). Serve para diagnosticar um problema na hora, por exemplo na homologação de uma beta. Com ele aberto, quem estiver na máquina vê as respostas do Git e das integrações; os tokens ficam no processo principal e não passam por ali. Desligada, nenhum desses caminhos funciona.
+
+    | Escuro | Claro |
+    |---|---|
+    | ![Avançado: Ferramentas de desenvolvedor ligada, com o botão Abrir o Inspecionar](media/interface/inspecionar-escuro.png) | ![O mesmo no tema claro](media/interface/inspecionar-claro.png) |
 
 ![A seção Git: onde gravar, identidade e assinatura, uma opção por linha](media/interface/config-git.png)
 

@@ -3,6 +3,7 @@
 // Exportar não inclui repositórios, credenciais nem a configuração do Git (essa é do `git config`).
 import { computed, ref } from 'vue';
 import { GnAlert, GnButton } from '@git-nexus/ui-kit';
+import { devToolsEnabled, openDevTools } from '../../devtools';
 import { api, errMsg } from '../../api';
 import { dateLocale, t } from '../../i18n';
 import { PREF_KEYS, buildExport, collectPrefs, parseImport } from '../../settings-core';
@@ -89,6 +90,15 @@ function reset(): void {
       <span>{{ t('settings.adv.logMax') }}</span>
       <ComboBox class="sd__combo" :options="logMaxOptions" :model-value="logMax" :aria-label="t('settings.adv.logMax')" data-testid="settings-log-max" @update:model-value="setLogMax" />
       <small class="sd__hint sd__hint--field">{{ t('settings.adv.logMaxHint') }}</small>
+    </div>
+    <label class="sd__chk" data-setting="devtools">
+      <input type="checkbox" data-testid="settings-devtools" :checked="devToolsEnabled" @change="devToolsEnabled = ($event.target as HTMLInputElement).checked" />
+      {{ t('settings.adv.devtools') }}
+    </label>
+    <p class="sd__hint" data-testid="settings-devtools-hint">{{ t('settings.adv.devtoolsHint') }}</p>
+    <div v-if="devToolsEnabled" class="sd__field" data-setting="devtools-open">
+      <span>{{ t('settings.adv.devtoolsOpenLabel') }}</span>
+      <div><GnButton size="sm" data-testid="settings-devtools-open" @click="openDevTools()">{{ t('settings.adv.devtoolsOpen') }}</GnButton></div>
     </div>
     <div class="sd__field" data-setting="logs">
       <span>{{ t('settings.adv.logs') }}</span>
