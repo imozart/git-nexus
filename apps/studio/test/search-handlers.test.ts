@@ -22,7 +22,7 @@ beforeAll(async () => {
   }
   handlers = createHandlers(join(root, 'data'), (e) => events.push(e));
 }, 60_000);
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 
 const done = async (id: string): Promise<SearchDone> => {
   for (let i = 0; i < 400; i++) {

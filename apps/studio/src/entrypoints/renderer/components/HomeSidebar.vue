@@ -95,6 +95,7 @@ function pick(view: HomeView, group: string | null = null): void {
   &__item--on.gn-btn { background: color-mix(in srgb, var(--gn-accent) 14%, transparent); color: var(--gn-text); }
   &__text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
   &__n { color: var(--gn-muted); font-size: var(--gn-fs-detail); font-variant-numeric: tabular-nums; }
+  &__item--on &__n { color: var(--gn-text-2); } // no fundo azul tingido o --gn-muted fica abaixo de 4,5:1 no tema claro
   &__n--warn { color: var(--gn-t-amber); }
   &__head { display: flex; align-items: center; justify-content: space-between; margin: var(--gn-space-3) var(--gn-space-2) var(--gn-space-1); }
   &__label { margin: 0; font-size: var(--gn-fs-label); color: var(--gn-muted); text-transform: uppercase; letter-spacing: 0.05em; font-weight: var(--gn-fw-label); }

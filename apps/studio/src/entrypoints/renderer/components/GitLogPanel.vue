@@ -193,7 +193,7 @@ function exportLog(): void {
     &:hover { background: var(--gn-surface-2); }
   }
   &__chev { display: inline-block; font-size: 12px; color: var(--gn-muted); transition: transform var(--gn-motion-fast); &--open { transform: rotate(90deg); } }
-  &__bg { color: var(--gn-muted); font-size: 11px; opacity: 0.8; }
+  &__bg { color: var(--gn-muted); font-size: 11px; }
   &__dot { width: 8px; height: 8px; border-radius: 50%; background: var(--gn-danger); flex-shrink: 0; }
   &__last { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: var(--gn-mono); font-size: 11px; color: var(--gn-muted); &--fail { color: var(--gn-danger); } }
   &__q { width: 190px; font-size: 12px; padding: 3px 8px; }

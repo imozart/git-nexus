@@ -12,7 +12,7 @@ const out = async (cwd: string, ...a: string[]) => (await g(cwd, ...a)).stdout.t
 beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), 'gitnexus-commitops-'));
 });
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 
 async function repo(): Promise<string> {
   const dir = join(root, `r${++n}`);

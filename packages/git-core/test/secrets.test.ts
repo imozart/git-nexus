@@ -70,7 +70,7 @@ describe('scanStagedSecrets (repositório real)', () => {
     await git('add', '.');
     await git('commit', '-m', 'init');
   });
-  afterAll(() => rmSync(root, { recursive: true, force: true }));
+  afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 
   it('sem nada em stage não há achados', async () => {
     expect(await scanStagedSecrets(root, cfg)).toEqual([]);

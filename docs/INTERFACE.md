@@ -24,6 +24,87 @@ Tudo o que é botão, seletor, ícone, etiqueta e aba vem do **ui-kit** (`apps/u
 
 Os ícones vêm de um conjunto só, a [Tabler Icons](https://tabler.io/icons) (MIT), detalhado em "Ícones (#407)" abaixo.
 
+## Guia do kit: o que usar em cada caso (#424)
+
+Este guia responde **qual peça usar**. A aparência e as propriedades de cada uma estão nas seções abaixo. Antes de criar algo novo numa tela, procure a situação aqui. Se nenhuma servir, o caminho é "Como criar um componente do kit", não um estilo próprio na tela.
+
+![As peças do kit no app, tema escuro](media/interface/kit-escuro.gif)
+
+### Botões
+
+| Situação | Use | Exemplo |
+|---|---|---|
+| A ação que a pessoa veio fazer nesta área (só uma por área) | `GnButton variant="primary"` | Adicionar repositório…, Commit, Criar tag |
+| Outra ação da mesma área | `GnButton` sem `variant` | Cancelar, Fechar, Recarregar |
+| Ação repetida em cada linha de uma lista ou numa barra de apoio | `GnButton variant="ghost"`, com `tone` para um leve colorido | Abrir, Fetch, Pull de cada repositório |
+| Ação que apaga ou não tem volta | `tone="danger"` na tela; na confirmação, o `ConfirmDialog` com `danger` (botão vermelho sólido) | Excluir branch, Abortar rebase |
+| Ação que reescreve o histórico ou pede atenção | `tone="warn"` | Executar rebase…, Pular commit |
+| Só ícone, sem texto | `GnIconButton` com `label` (vira o nome e a dica) | fechar, reordenar, remover da lista |
+| Ação com variações | `GnSplitButton` (a ação e a seta ▾ coladas) | sincronizar (Pull, Pull com rebase…) |
+| Par anterior/próximo | `GnButtonGroup` com dois `GnIconButton` | arquivo anterior/próximo |
+
+Não fazer:
+
+- dois botões sólidos na mesma área;
+- botão sólido em linha de lista, porque 20 linhas dariam 20 botões azuis;
+- colorir uma ação de rotina: Recarregar, Abrir, Cancelar e Fechar são sempre neutros;
+- usar botão para escolher uma visão ou ligar um filtro. Para isso há o segmentado e o chip, descritos abaixo.
+
+### Escolher, filtrar e ligar
+
+| Situação | Use |
+|---|---|
+| Uma visão entre poucas (2 a 5), sempre uma escolhida | `GnSegmented` |
+| Filtro que liga e desliga, com contagem | `GnChip` (`v-model`, `count`) |
+| Filtro aplicado que a pessoa pode tirar | `GnChip` com `remove-label` (o ×) |
+| Preferência que fica valendo (Configurações, Avisos) | `GnSwitch` |
+| Marcar itens de uma lista para uma ação em lote | caixa de marcar nativa |
+| Uma opção entre muitas, ou uma lista que pode crescer | `ComboBox` (nunca o `<select>` nativo) |
+| Áreas da mesma tela | `GnTabs` |
+
+### Selos (`GnBadge`)
+
+O selo **informa** um estado e não é clicável. Se for clicável, é chip ou botão. O tom diz o que o estado significa, e o texto diz o resto: a cor nunca é a única pista.
+
+| Tom | Quando | Exemplos no app |
+|---|---|---|
+| `neutral` | fato ou contagem, sem julgamento | número de itens, WSL, "+2 junto(s)" no rebase |
+| `accent` | o escolhido ou em uso agora | Em uso (time) |
+| `success` | está certo ou terminou bem | conectada, nesta máquina, em dia, clonado, Limpo |
+| `warn` | pede atenção, mas nada quebrou | alterações, sem conta, Bloqueado, enviado (fixup) |
+| `danger` | erro ou risco de perder trabalho | "3 commits só existem aqui" (Limpar branches) |
+| `merge` | commit de merge e o lado que chega no resolvedor | merge, Que chega |
+
+Exceção: nas referências do Histórico, o tom diz **que tipo** de referência é, não um estado. Branch local é `accent`, remota é `teal` e tag é `warn`.
+
+A letra de estado de arquivo (M, A, D, R…) é o `GnStatusLetter`, não um selo.
+
+### Estados de uma área
+
+| Situação | Use | O que mostrar |
+|---|---|---|
+| Carregando uma lista | `GnSkeleton` no formato das linhas | o texto "Carregando…" só para o leitor de tela (`gn-sr`) |
+| A lista está vazia | `GnEmptyState` (`neutral`) | o que é a área e o botão que cria o primeiro item |
+| Vazia por causa de filtro ou busca | `GnEmptyState` (`neutral`) | "Limpar o filtro" ou "Limpar a busca" |
+| Falta algo para a área funcionar (conta, Git, opção desligada) | `GnEmptyState` com `warn` | o botão que resolve (Conectar conta, Ligar) |
+| Não deu para carregar | `LoadError` (`GnEmptyState` com `danger`) | o que continua funcionando, "Tentar de novo" e "Ver detalhes" |
+| Uma ação falhou, e o conteúdo continua na tela | `GnAlert` com `danger` perto de onde se pediu | a mensagem e o X para fechar |
+| Aviso fixo que vale para a área | `GnAlert` com `warn` ou `info` | uma frase, e a ação se houver |
+| Resultado de uma ação que passa | `GnToast` (pela fila `toast()`) | uma frase e, quando dá, Desfazer |
+| Resultado que faz parte da tela | texto no próprio painel | "Tag criada", até a próxima ação |
+| Confirmar algo que apaga | `ConfirmDialog` com `danger` | o que acontece, com o foco começando em Cancelar |
+| Controle que não vale agora | `disabled` | fica esmaecido; a regra de contraste não vale para ele |
+
+### O que todo caso respeita
+
+- **Contraste:** texto com pelo menos 4,5:1 sobre o fundo de verdade, nos dois temas (3:1 só para texto grande, de 24 px, ou de 18,66 px em negrito). O controle desligado fica de fora, como manda a WCAG.
+- **Teclado:** tudo o que se clica também se alcança com o Tab. Cada parada tem nome para o leitor de tela e mostra o foco: o anel azul (`--gn-ring`), o contorno, ou o realce da caixa de fora no campo de pesquisa.
+- **Teste:** `acessibilidade-telas.mjs` percorre Início, Alterações, Histórico, Ferramentas, PRs, Pesquisa, Avisos, Times e Configurações nos dois temas. Em cada tela ele mede o contraste de todo texto visível e anda 30 paradas de Tab, conferindo que o foco não prende, que cada parada está visível, tem nome e mostra o foco. No fim, ele planta um texto apagado e um botão sem foco visível e confere que os dois são pegos. Ele achou e corrigiu três casos no tema claro: a contagem do item escolhido na lateral do Início e na da Caixa de PRs, e o "em segundo plano" do Log do Git.
+
+![Contraste e foco, antes e depois, tema claro](media/interface/acessibilidade-claro.gif)
+
+Tema escuro: [antes e depois](media/interface/acessibilidade-escuro.gif).
+
 ## Ícones (#407)
 
 - **Origem:** `scripts/sync-icons.mjs` copia da versão **fixa** do pacote `@tabler/icons` (só de desenvolvimento, no `package.json` da raiz) os desenhos que o app usa para `apps/ui-kit/src/components/icons.ts`. O arquivo é gerado: não se edita à mão. O CI roda `pnpm check:icons` e reprova se ele não for o que o script gera. A licença está no `THIRD_PARTY_NOTICES.md`, que vai junto com o app.
@@ -487,11 +568,11 @@ A cor tem significado, não é enfeite. Sólido = a ação que a pessoa veio faz
 | Confirmar, concluir | `tone="success"` (sólido ou contorno) | Commit, Marcar como resolvido, Criar PR, Continuar (rebase) |
 | Atenção, em andamento, reescreve histórico | `tone="warn"` | Conflitos, Executar rebase…, Pular commit, Desfazer |
 | Destrutivo | `tone="danger"` | Excluir, Abortar rebase, Desconectar, Remover |
-| O resto | sem `variant` nem `tone` | **Atualizar**, Cancelar, Fechar, Ours/Theirs |
+| O resto | sem `variant` nem `tone` | **Recarregar**, Cancelar, Fechar, Ours/Theirs |
 
 - **Lista com N linhas:** nunca sólido (20 repositórios não podem ter 20 botões azuis chamando atenção). Use contorno, ou `variant="ghost"` com `tone` para o leve colorido (texto na cor do tom, sem fundo nem borda até o hover). O "Remover" de cada linha é `GnIconButton` leve vermelho.
-- **"Atualizar" é neutro** em todas as telas: a mesma ação tem a mesma aparência.
-- **"Buscar" é fetch** (Início); a pesquisa no Histórico se chama **Pesquisar**.
+- **"Recarregar" é neutro** em todas as telas: a mesma ação tem a mesma aparência.
+- **"Fetch" é o fetch** e **"Pesquisar"** é a pesquisa de texto. "Buscar" não quer mais dizer fetch (ver "Os nomes na tela").
 - **Contraste:** o azul sólido usa `--gn-accent-solid` (texto branco com 4,5:1) e **escurece** no hover. O azul de bordas, links e foco continua `--gn-accent`. O teste do ui-kit confere o contraste de todos os tons.
 
 ## Botões, selos, campos e abas (#406)

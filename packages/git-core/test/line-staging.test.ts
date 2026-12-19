@@ -58,7 +58,7 @@ describe('stage por linha no índice (repositório real)', () => {
     await git('add', '.');
     await git('commit', '-m', 'init');
   });
-  afterAll(() => rmSync(repo, { recursive: true, force: true }));
+  afterAll(() => rmSync(repo, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 
   it('inclui só uma linha no stage e deixa o disco intacto', async () => {
     const wt = 'um\nDOIS\ntres\nQUATRO\n';

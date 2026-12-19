@@ -26,7 +26,7 @@ const envBackup = { ...process.env };
 beforeAll(() => {
   root = mkdtempSync(join(tmpdir(), 'gitnexus-commiterr-'));
 });
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 afterEach(() => {
   process.env = { ...envBackup };
 });

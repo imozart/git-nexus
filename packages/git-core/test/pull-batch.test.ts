@@ -18,7 +18,7 @@ beforeAll(async () => {
   remote = join(root, 'remote.git');
   await runGit(root, ['init', '--bare', '-b', 'main', remote]);
 });
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 
 /** Clone `a` (o que o app atualiza) e clone `other` (outra pessoa) com um arquivo base; o remoto fica um commit à frente em `file`. */
 async function scenario(remoteFile: string): Promise<{ a: string; other: string }> {

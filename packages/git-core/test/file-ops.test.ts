@@ -37,7 +37,7 @@ beforeAll(async () => {
   await git('add', '.');
   await git('commit', '-m', 'init');
 });
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+afterAll(() => rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 
 describe('descarte por linha (getFileSides + applyDiscard + writeWorkingFile)', () => {
   it('descarta só uma linha alterada e mantém as demais', async () => {

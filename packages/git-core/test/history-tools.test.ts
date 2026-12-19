@@ -40,7 +40,7 @@ beforeAll(async () => {
   await git('add', '-A');
   await git('commit', '-m', 'refactor: move a');
 });
-afterAll(() => rmSync(repo, { recursive: true, force: true }));
+afterAll(() => rmSync(repo, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }));
 
 describe('busca no histórico', () => {
   it('por mensagem (sem diferenciar maiúsculas, texto literal)', async () => {
