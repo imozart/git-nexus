@@ -92,9 +92,12 @@ export function matches(ev: Pick<KeyboardEvent, 'ctrlKey' | 'metaKey' | 'altKey'
   return mod === sc.mod && ev.altKey === sc.alt && ev.shiftKey === sc.shift && ev.key.toLowerCase() === sc.key;
 }
 
-/** Texto do atalho para exibir (⌘ no macOS). */
 /** As setas aparecem como símbolo ("Alt+↓"), não pelo nome da tecla. */
 const ARROWS: Record<string, string> = { arrowup: '↑', arrowdown: '↓', arrowleft: '←', arrowright: '→' };
+/** No macOS os modificadores são os símbolos do sistema, juntos e sem "+" (⌘⇧A, ⌥↓), como nos menus do próprio macOS. */
+const MAC_MODS: Record<string, string> = { mod: '⌘', cmd: '⌘', shift: '⇧', alt: '⌥', option: '⌥', ctrl: '⌃' };
+
+/** Texto do atalho para exibir: "Ctrl+Shift+A" no Windows e no Linux, "⌘⇧A" no macOS. */
 
 export function shortcutLabel(s: string): string {
   const mac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform);
@@ -102,7 +105,8 @@ export function shortcutLabel(s: string): string {
     .split('+')
     .map((p) => {
       const l = p.trim().toLowerCase();
-      if (l === 'mod') return mac ? '⌘' : 'Ctrl';
+      if (mac && MAC_MODS[l]) return MAC_MODS[l];
+      if (l === 'mod') return 'Ctrl';
       if (l === 'pageup') return 'PgUp';
       if (l === 'pagedown') return 'PgDn';
       const arrow = ARROWS[l];
