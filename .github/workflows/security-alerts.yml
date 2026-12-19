@@ -1,0 +1,55 @@
+name: Alertas de segurança
+
+# Security mostra os alertas (code scanning, Dependabot e secret scanning), mas nada garante que alguém os veja. Todo dia (e à mão) este
+# workflow lê os alertas abertos das três fontes e abre, num marco "Correção dos alertas de segurança", uma issue por regra do CodeQL, por
+# dependência vulnerável ou por tipo de segredo (com a lista dos alertas) e uma issue de acompanhamento. O resumo da execução mostra a contagem
+# por fonte. Rodar de novo não duplica nada: a issue de cada grupo é achada pelo marcador no corpo e só a lista de alertas é atualizada;
+# quando os alertas de um grupo somem, a issue é comentada e fechada. Quem fecha o marco é o dono do projeto.
+# Uma fonte que não dá para ler vira aviso na execução, e as issues dela não são fechadas.
+# O secret scanning não aceita o GITHUB_TOKEN: ele só é lido com o secret SECURITY_ALERTS_TOKEN (token fine-grained com "Secret scanning
+# alerts: read" neste repositório). O vínculo oficial do alerta com a issue (Relationship > Add security alert) não tem API e continua manual.
+# Também dá para rodar à mão: Actions > Alertas de segurança > Run workflow (com "dry" só mostra o que faria).
+
+on:
+  schedule:
+    # todo dia, 10:00 UTC: um alerta do Dependabot aparece a qualquer hora, e esperar a segunda-feira deixava a vulnerabilidade dias sem issue
+    - cron: '0 10 * * *'
+  workflow_dispatch:
+    inputs:
+      dry:
+        description: Só mostrar o que seria criado, sem abrir nada
+        type: boolean
+        default: false
+
+concurrency:
+  group: security-alerts
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  issues:
+    name: Abrir issues dos alertas
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      security-events: read # ler os alertas do code scanning e do Dependabot
+      issues: write # marco, rótulo, issues, tipo e sub-issues
+    env:
+      GH_TOKEN: ${{ github.token }}
+      ALERTS_TOKEN: ${{ secrets.SECURITY_ALERTS_TOKEN }}
+      DRY: ${{ inputs.dry && '--dry' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .node-version
+      - name: Criar e atualizar as issues
+        # DRY vem de variável de ambiente (nunca interpolado no script) e fica sem aspas de propósito: vazio some, "--dry" vira argumento
+        run: |
+          # shellcheck disable=SC2086
+          node scripts/security-alerts.mjs --repo "$GITHUB_REPOSITORY" $DRY
