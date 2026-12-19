@@ -1,7 +1,7 @@
 <script setup lang="ts">
 // O detalhe do item escolhido em Operações (o que mudou entre antes e depois) e em Tags (o commit para onde a tag aponta): commits e arquivos, com as linhas contadas.
 import { computed, ref, watch } from 'vue';
-import { GnAlert, GnBadge, GnButton } from '@git-nexus/ui-kit';
+import { GnAlert, GnBadge, GnButton, GnIconButton } from '@git-nexus/ui-kit';
 import type { CommitFile, CommitInfo, RepositoryMeta } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../../api';
 import { useWorkspaceStore } from '../../stores/workspace';
@@ -16,7 +16,10 @@ const props = defineProps<{
   before?: string | null;
   /** De qual item é o detalhe (#402): "pull · 03/12 18:33 · a007877 → 2e44014". */
   meta?: string;
+  /** Mostra o X "Fechar o detalhe" (Operações, #475). */
+  closable?: boolean;
 }>();
+const emit = defineEmits<{ close: [] }>();
 const ws = useWorkspaceStore();
 const MAX_FILES = 200;
 const MAX_COMMITS = 20;
@@ -88,7 +91,10 @@ const spoken = computed(() => {
         <slot name="badge" />
         <h3>{{ name }}</h3>
       </div>
-      <GnButton v-if="before && before !== hash" size="sm" data-testid="tool-detail-graph" @click="ws.openCompare(repo, before, hash)">{{ t('tools.d.graph') }}</GnButton>
+      <span class="td__acts">
+        <GnButton v-if="before && before !== hash" size="sm" data-testid="tool-detail-graph" @click="ws.openCompare(repo, before, hash)">{{ t('tools.d.graph') }}</GnButton>
+        <GnIconButton v-if="closable" icon="x" size="sm" variant="ghost" :label="t('tools.d.close')" data-testid="tool-detail-close" @click="emit('close')" />
+      </span>
     </header>
     <p v-if="meta" class="td__meta" data-testid="tool-detail-meta">{{ meta }}</p>
     <GnAlert v-if="error" data-testid="tool-detail-error" :dismiss-label="t('err.closeNote')" @dismiss="error = ''">{{ error }}</GnAlert>
@@ -122,6 +128,7 @@ const spoken = computed(() => {
 .td {
   display: grid; gap: 10px; align-content: start; min-width: 0; padding: 12px;
   border: 1px solid var(--gn-border); border-radius: var(--gn-radius); background: var(--gn-surface);
+  &__acts { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; }
   &__head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px; h3 { margin: 0; min-width: 0; font-size: 13.5px; overflow-wrap: anywhere; } }
   &__title { display: flex; align-items: center; gap: 8px; min-width: 0; }
   &__meta { color: var(--gn-muted); font-family: var(--gn-mono); font-size: 11.5px; }

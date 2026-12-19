@@ -21,7 +21,8 @@ const done = ref('');
 const confirm = ref<GitOperation | null>(null);
 const root = ref<HTMLElement | null>(null);
 const keyOf = (o: GitOperation): string => o.id;
-const { split, selected, tabStop, toggle, onKey } = useListDetail(ops, keyOf, root);
+// o detalhe abre e fecha (#475): nada aberto de início, e fecha pelo X, pelo Esc, por outro clique no cartão ou por um clique fora
+const { split, selected, tabStop, toggle, close, onKey } = useListDetail(ops, keyOf, root, { closable: true });
 
 const ICON: Record<OperationKind, GnIconName> = {
   commit: 'commit', amend: 'pencil', checkout: 'switch', merge: 'git-merge', pull: 'pull', reset: 'reset', rebase: 'rebase', 'cherry-pick': 'cherry-pick', revert: 'revert', 'stash-drop': 'trash', other: 'point',
@@ -133,10 +134,27 @@ const when = (s: number) => new Date(s * 1000).toLocaleString(dateLocale.value);
 /** "03/12/2026 18:33 · a007877 → 2e44014": de onde para onde o HEAD foi. Aparece no cartão e no detalhe (#402: o detalhe diz de qual item é). */
 const metaOf = (o: GitOperation): string => `${when(o.date)} · ${o.prevHash ? `${o.prevHash.slice(0, 7)} → ` : ''}${o.shortHash}`;
 const isSel = (o: GitOperation): boolean => !!selected.value && keyOf(selected.value) === keyOf(o);
-/** Clicar em qualquer lugar do cartão escolhe o item (os botões do cartão fazem a ação deles). */
+/** Clicar em qualquer lugar do cartão abre ou fecha o detalhe (os botões do cartão fazem só a ação deles). */
 function pickCard(ev: MouseEvent, o: GitOperation): void {
   if ((ev.target as HTMLElement).closest('button')) return;
-  if (!isSel(o)) toggle(o);
+  toggle(o);
+}
+/** Fecha e devolve o foco ao cartão que estava aberto (pelo X ou pelo Esc). */
+function closeDetail(): void {
+  const was = selected.value;
+  close();
+  if (was) void nextTick(() => list.value?.querySelector<HTMLElement>(`[data-op="${CSS.escape(keyOf(was))}"] [data-pick]`)?.focus());
+}
+function onPanelKey(e: KeyboardEvent): void {
+  if (e.key !== 'Escape' || !selected.value || e.defaultPrevented || confirm.value || asking.value) return;
+  e.preventDefault();
+  closeDetail();
+}
+/** Clique fora do cartão e do detalhe, dentro do painel, fecha. Botão, campo, link e menu fazem a ação deles. */
+function onPanelClick(e: MouseEvent): void {
+  const el = e.target as HTMLElement;
+  if (!selected.value || el.closest('[data-testid="op-item"], [data-testid="tool-detail"], button, a, input, select, textarea, [role="menu"], [role="dialog"]')) return;
+  close();
 }
 
 // --- o detalhe acompanha o item escolhido (#402): no lado a lado, começa na altura do cartão dele, nunca ao lado dos primeiros itens ---
@@ -156,7 +174,7 @@ watch(() => ws.versions[props.repo.id], load);
 </script>
 
 <template>
-  <div class="ops">
+  <div class="ops" @keydown="onPanelKey" @click="onPanelClick">
     <header class="ops__head">
       <div>
         <h2>{{ t('ops.title') }}</h2>
@@ -208,7 +226,7 @@ watch(() => ws.versions[props.repo.id], load);
               variant="ghost"
               class="op__pick"
               :aria-current="isSel(o)"
-              :aria-expanded="split ? undefined : isSel(o)"
+              :aria-expanded="isSel(o)"
               :tabindex="tabStop(o) ? 0 : -1"
               data-pick
               @click="toggle(o)"
@@ -244,12 +262,12 @@ watch(() => ws.versions[props.repo.id], load);
         >
           {{ o.id === firstHead ? t('rv.undo') : t('ops.backBefore') }}
         </GnButton>
-        <ToolDetail v-if="!split && isSel(o)" class="op__detail" :repo="repo" :name="o.summary" :meta="metaOf(o)" :hash="o.hash" :before="o.prevHash ?? null" @click.stop>
+        <ToolDetail v-if="!split && isSel(o)" class="op__detail" closable :repo="repo" :name="o.summary" :meta="metaOf(o)" :hash="o.hash" :before="o.prevHash ?? null" @click.stop @close="closeDetail">
           <template #badge><GnBadge :tone="TONE[o.kind]"><GnIcon :name="ICON[o.kind]" />{{ o.kind }}</GnBadge></template>
         </ToolDetail>
       </li>
     </ol>
-    <ToolDetail v-if="split && selected" class="ops__detail" :style="{ marginTop: `${detailTop}px` }" :repo="repo" :name="selected.summary" :meta="metaOf(selected)" :hash="selected.hash" :before="selected.prevHash ?? null">
+    <ToolDetail v-if="split && selected" class="ops__detail" closable :style="{ marginTop: `${detailTop}px` }" :repo="repo" :name="selected.summary" :meta="metaOf(selected)" :hash="selected.hash" :before="selected.prevHash ?? null" @close="closeDetail">
       <template #badge><GnBadge :tone="TONE[selected.kind]"><GnIcon :name="ICON[selected.kind]" />{{ selected.kind }}</GnBadge></template>
     </ToolDetail>
     </div>
@@ -283,8 +301,9 @@ watch(() => ws.versions[props.repo.id], load);
   &__cleanups { margin-top: 14px; h3 { margin: 0 0 6px; font-size: 13px; } ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; } }
   &__split--two { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); gap: 14px; align-items: start; }
   &__list { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; min-width: 0; }
-  // o detalhe começa na altura do item escolhido (margin-top medido) e fica numa coluna só dele: nunca por cima dos cartões
-  &__detail { min-width: 0; border-color: var(--gn-accent); box-shadow: var(--gn-shadow-md); }
+  // o detalhe começa na altura do item escolhido (margin-top medido) e fica numa coluna só dele: nunca por cima dos cartões.
+  // Borda e sombra dos painéis, sem cara de popup solto (#475): quem diz qual item é o detalhe é o cartão escolhido.
+  &__detail { min-width: 0; box-shadow: var(--gn-shadow-sm); }
 }
 .op {
   display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 8px 12px;

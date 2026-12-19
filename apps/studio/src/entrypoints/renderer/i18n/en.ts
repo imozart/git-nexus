@@ -119,6 +119,7 @@ const en: Partial<Record<MessageKey, string>> = {
   'tools.d.files': '{n} file changed|{n} files changed',
   'tools.d.more': 'and {n} more',
   'tools.d.graph': 'See in History',
+  'tools.d.close': 'Close the detail',
   'tools.d.loading': 'Loading the detail…',
   'tools.d.noBefore': 'There is no previous state to compare with.',
   'tools.d.lost': 'Git has already deleted one of the states of this operation.',
