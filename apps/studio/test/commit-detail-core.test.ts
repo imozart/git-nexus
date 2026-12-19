@@ -17,6 +17,10 @@ describe('divisão da tela', () => {
   it('trocar a orientação leva o tamanho padrão dela; arrastar soma e limita', () => {
     const p = parseSplit(JSON.stringify({ orient: 'side', size: 600 }));
     expect(withOrient(p, 'bottom')).toEqual({ orient: 'bottom', size: SPLIT_LIMITS.bottom.def, open: true });
+    // #476: com o detalhe escondido, escolher a posição o mostra; escolher a mesma posição não perde o tamanho
+    const closed = parseSplit(JSON.stringify({ orient: 'side', size: 600, open: false }));
+    expect(withOrient(closed, 'bottom')).toEqual({ orient: 'bottom', size: SPLIT_LIMITS.bottom.def, open: true });
+    expect(withOrient(closed, 'side')).toEqual({ orient: 'side', size: 600, open: true });
     expect(resized(p, 50).size).toBe(650);
     expect(resized(p, 5000).size).toBe(SPLIT_LIMITS.side.max);
     expect(resized(p, -5000).size).toBe(SPLIT_LIMITS.side.min);
