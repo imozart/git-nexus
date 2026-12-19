@@ -16,6 +16,7 @@ import {
   type HistoryHit,
   type NormalizedHistory,
 } from '../src/pure.js';
+import { classifyGitFailure } from '../src/history-search.js';
 
 const norm = (q: Parameters<typeof normalizeHistoryQuery>[0]): NormalizedHistory => {
   const r = normalizeHistoryQuery(q);
@@ -301,5 +302,25 @@ describe('summarizeHistory', () => {
   it('só entrou: sem "saiu"', () => {
     const s = summarizeHistory([hit('a', 10, 1, 0)]);
     expect(s.lastRemoved).toBeUndefined();
+  });
+});
+
+describe('classifyGitFailure: regex inválida nos dois regcomp', () => {
+  const n = norm({ text: '(', regex: true });
+  // glibc (Linux e Git for Windows) e BSD (macOS, #317): o mesmo erro, com outras palavras.
+  it.each([
+    "fatal: command line, '(': Unmatched ( or \\(",
+    "fatal: command line, '(': parentheses not balanced",
+    "fatal: command line, '[a': brackets ([ ]) not balanced",
+    "fatal: command line, 'a{1': braces not balanced",
+    "fatal: command line, '()': empty (sub)expression",
+    "fatal: command line, 'a{9,1}': invalid repetition count(s)",
+  ])('%s', (stderr) => {
+    const f = classifyGitFailure(stderr, n);
+    expect(f.reason).toBe('badRegex');
+    expect(f.message).toContain(stderr.replace(/^fatal:\s*/, ''));
+  });
+  it('outro erro não vira regex inválida', () => {
+    expect(classifyGitFailure('fatal: not a git repository', n).reason).toBeUndefined();
   });
 });

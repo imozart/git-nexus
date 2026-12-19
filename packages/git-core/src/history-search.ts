@@ -64,7 +64,8 @@ export function classifyGitFailure(stderr: string, n: NormalizedHistory): { reas
     return { reason: 'noRevision', message: tm('search.noRevision', { rev }) };
   }
   if (/does not have any commits yet|bad default revision/i.test(stderr)) return { reason: 'noCommits', message: tm('history.noCommits') };
-  if (/invalid regexp|invalid regular expression|regcomp|unmatched|invalid preceding|trailing backslash|repetition-operator|invalid character class/i.test(stderr)) {
+  // As mensagens são do regcomp do sistema: a da glibc (Linux, Git for Windows) e a do BSD (macOS, #317: "parentheses not balanced" e afins).
+  if (/invalid regexp|invalid regular expression|regcomp|unmatched|invalid preceding|trailing backslash|repetition-operator|invalid character class|not balanced|empty \(sub\)expression|invalid repetition|invalid backreference|invalid collating/i.test(stderr)) {
     return { reason: 'badRegex', message: tm('search.badRegex', { detail: first }) };
   }
   if (n.mode === 'range' || n.follow) return { reason: 'badPath', message: first || tm('search.failed') };

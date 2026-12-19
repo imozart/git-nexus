@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { fuzzyScore, matches, norm, parseShortcut, shortcutLabel } from '../src/entrypoints/renderer/stores/commands';
 
 const ev = (o: Partial<KeyboardEvent> & { key: string }) => ({ ctrlKey: false, metaKey: false, altKey: false, shiftKey: false, ...o });
@@ -72,9 +72,20 @@ describe('atalhos', () => {
     expect(matches(ev({ key: 'F7', shiftKey: true }), parseShortcut('Shift+F7'))).toBe(true);
   });
 
-  it('rótulo legível', () => {
-    expect(shortcutLabel('Mod+Shift+A')).toMatch(/Ctrl\+Shift\+A|⌘Shift A?/);
-    expect(shortcutLabel('Mod+PageDown')).toContain('PgDn');
+  // O rótulo depende do sistema (navigator.platform): os dois lados são conferidos em qualquer máquina, e não só no sistema da CI.
+  afterEach(() => vi.unstubAllGlobals());
+  it('rótulo legível no Windows e no Linux: nomes com "+"', () => {
+    vi.stubGlobal('navigator', { platform: 'Win32' });
+    expect(shortcutLabel('Mod+Shift+A')).toBe('Ctrl+Shift+A');
+    expect(shortcutLabel('Alt+ArrowDown')).toBe('Alt+↓');
+    expect(shortcutLabel('Mod+PageDown')).toBe('Ctrl+PgDn');
+  });
+  it('rótulo legível no macOS: os símbolos do sistema, juntos (#317)', () => {
+    vi.stubGlobal('navigator', { platform: 'MacIntel' });
+    expect(shortcutLabel('Mod+Shift+A')).toBe('⌘⇧A');
+    expect(shortcutLabel('Alt+ArrowDown')).toBe('⌥↓');
+    expect(shortcutLabel('Ctrl+Alt+K')).toBe('⌃⌥K');
+    expect(shortcutLabel('Mod+PageDown')).toBe('⌘PgDn');
   });
 });
 
