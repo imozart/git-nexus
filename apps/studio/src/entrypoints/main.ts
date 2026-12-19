@@ -1,13 +1,13 @@
 import { spawn } from 'node:child_process';
-import { accessSync, constants, existsSync } from 'node:fs';
+import { accessSync, constants, cpSync, existsSync } from 'node:fs';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { release as osRelease } from 'node:os';
-import { basename, dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, relative, resolve } from 'node:path';
 import { BrowserWindow, Menu, Notification, app, clipboard, dialog, ipcMain, nativeImage, net, screen, nativeTheme, session, shell, utilityProcess, type UtilityProcess } from 'electron';
 import { setMessageLocale, tm } from '@git-nexus/git-core';
 import { WORKER_METHODS, channel, type UtilityEvent, type UtilityRequest, type UtilityResponse } from '../shared/channels';
-import { isAllowedUpdateUrl, parseUpdateChannel, type UpdateChannel } from '../shared/update';
+import { APP_NAMES, EDITION_ARG, editionOf, importedFromStable, isAllowedUpdateUrl, type UpdateChannel } from '../shared/update';
 import { GIT_UNAVAILABLE, type GitAvailability, type MergeToolFiles } from '@git-nexus/git-core/pure';
 import { BREW_PATHS, GIT_DOWNLOAD_URL, GIT_FREE_WORKER_METHODS, effectiveMinGitVersion, installMethod } from '../shared/git-install';
 import { detectGit, gitEnvFor, realDetectDeps, realExec } from './git-detect';
@@ -67,6 +67,20 @@ function resolveDataDir(): string | null {
 }
 const portableDir = resolveDataDir();
 const dataDir = portableDir ?? app.getPath('userData');
+/** Estável ou beta, pela versão (#479). A beta empacotada se chama "GitNexus Beta": outra pasta de instalação e outra de dados. */
+const edition: UpdateChannel = editionOf(app.getVersion());
+// Primeira abertura da beta instalada: começa com os dados da estável (repositórios, grupos, configurações), copiados uma vez.
+// Depois cada uma segue com os seus. Caches, travas, logs e downloads ficam de fora; uma falha só deixa a beta começar do zero.
+if (app.isPackaged && edition === 'beta' && portableDir === null && !existsSync(dataDir)) {
+  const stableDir = join(app.getPath('appData'), APP_NAMES.stable);
+  if (existsSync(stableDir) && resolve(stableDir) !== resolve(dataDir)) {
+    try {
+      cpSync(stableDir, dataDir, { recursive: true, filter: (src) => importedFromStable(relative(stableDir, src)) });
+    } catch {
+      /* começa do zero */
+    }
+  }
+}
 /** Rodando como app portátil (dados ao lado do executável): a atualização sugerida é o ZIP/AppImage, não o instalador. */
 const isPortable = app.isPackaged && portableDir !== null;
 app.setPath('userData', dataDir);
@@ -361,10 +375,9 @@ if (app.isPackaged && !cycleArgs()) {
   });
 }
 
-/** O canal escolhido na interface, para o download conferir a MESMA release que foi oferecida. */
-let updateChannel: UpdateChannel = 'stable';
-ipcMain.handle(channel('checkForUpdate'), (_e, wanted: unknown) => {
-  updateChannel = parseUpdateChannel(wanted);
+/** O canal é a edição em uso (#479): a beta procura só betas, e a estável, só estáveis. O download confere a mesma release que foi oferecida. */
+const updateChannel: UpdateChannel = edition;
+ipcMain.handle(channel('checkForUpdate'), () => {
   // Em desenvolvimento a versão do app não é a de uma release: não faz sentido comparar (a menos que se force por variável).
   if (!app.isPackaged && !process.env.GITNEXUS_UPDATE_REPO) {
     return { status: 'unavailable', current: app.getVersion(), message: tm('Verificação desativada em desenvolvimento.', 'Update check is disabled in development.') };
@@ -535,7 +548,7 @@ const approvals = new ToolApprovals(join(dataDir, 'external-tools.json'), async 
   const win = BrowserWindow.getFocusedWindow() ?? BrowserWindow.getAllWindows()[0];
   const options = {
     type: 'warning' as const,
-    title: 'GitNexus',
+    title: APP_NAMES[edition],
     message: kind === 'editor' ? tm('tools.askEditor') : kind === 'merge' ? tm('tools.askMerge') : tm('tools.askTerminal'),
     detail: `${command}\n\n${tm('tools.askDetail')}`,
     buttons: [tm('tools.cancel'), tm('tools.allow')],
@@ -708,13 +721,13 @@ function createWindow(): void {
     height: saved.height,
     minWidth: 960,
     minHeight: 600,
-    title: 'GitNexus',
+    title: APP_NAMES[edition],
     backgroundColor: '#16171b',
     icon: windowIcon(),
     autoHideMenuBar: true,
     ...titleBarWindowOptions(frameMode, saved.zoom ?? 1, overlayColors),
     webPreferences: {
-      additionalArguments: [`${TITLE_BAR_ARG}${frameMode}`],
+      additionalArguments: [`${TITLE_BAR_ARG}${frameMode}`, `${EDITION_ARG}${edition}`],
       preload: join(__dirname, 'preload.cjs'),
       contextIsolation: true,
       nodeIntegration: false,

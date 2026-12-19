@@ -3,6 +3,7 @@ import type { AskpassRequest, BatchDoneEvent, BatchItemEvent, BranchCleanupEvent
 import { validateCommitMessage } from '@git-nexus/governance-policy';
 import { MAIN_METHODS, WORKER_METHODS, channel } from '../shared/channels';
 import { titleBarModeFromArgv } from '../shared/title-bar';
+import { editionFromArgv } from '../shared/update';
 
 const remote = Object.fromEntries(
   [...WORKER_METHODS, ...MAIN_METHODS].map((m) => [m, (...args: unknown[]) => ipcRenderer.invoke(channel(m), ...args)]),
@@ -12,6 +13,8 @@ const api = {
   ...remote,
   // Moldura da janela (o processo principal a passa como argumento do renderer): a interface ajusta margens e áreas de arrasto.
   titleBar: titleBarModeFromArgv(process.argv),
+  // Edição (estável ou beta), também passada como argumento pelo processo principal (#479).
+  edition: editionFromArgv(process.argv),
   // Evento (não é chamada com resposta): progresso do download da atualização.
   onUpdateProgress: (cb: (p: UpdateProgress) => void) => {
     const handler = (_e: unknown, p: UpdateProgress) => cb(p);

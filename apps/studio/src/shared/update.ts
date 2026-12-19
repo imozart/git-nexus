@@ -19,8 +19,10 @@ export function compareVersions(a: string, b: string): number | null {
 export type UpdateChannel = 'stable' | 'beta';
 export const parseUpdateChannel = (raw: unknown): UpdateChannel => (raw === 'beta' ? 'beta' : 'stable');
 
-const RELEASE = /^v?(\d+)\.(\d+)\.(\d+)(?:-beta\.(\d+))?$/;
-/** Como `compareVersions`, mas aceita o beta: "1.2.0-beta.1" < "1.2.0-beta.2" < "1.2.0". `null` para outros formatos. */
+const RELEASE = /^v?(\d+)\.(\d+)\.(\d+)(-beta(?:\.(\d+))?)?$/;
+/** Posição do beta na versão: a estável vem depois de qualquer beta dela; "-beta" sem número vale como "-beta.0". */
+const betaRank = (m: RegExpExecArray): number => (m[4] === undefined ? Infinity : m[5] === undefined ? 0 : Number(m[5]));
+/** Como `compareVersions`, mas aceita o beta: "1.2.0-beta" < "1.2.0-beta.1" < "1.2.0-beta.2" < "1.2.0". `null` para outros formatos. */
 export function compareReleases(a: string, b: string): number | null {
   const ma = RELEASE.exec(a.trim());
   const mb = RELEASE.exec(b.trim());
@@ -29,7 +31,28 @@ export function compareReleases(a: string, b: string): number | null {
     const d = Number(ma[i]) - Number(mb[i]);
     if (d !== 0) return d;
   }
-  return (ma[4] === undefined ? Infinity : Number(ma[4])) === (mb[4] === undefined ? Infinity : Number(mb[4])) ? 0 : ma[4] === undefined ? 1 : mb[4] === undefined ? -1 : Number(ma[4]) - Number(mb[4]);
+  const ra = betaRank(ma);
+  const rb = betaRank(mb);
+  return ra === rb ? 0 : ra === Infinity ? 1 : rb === Infinity ? -1 : ra - rb;
+}
+
+// --- Edição: a beta é outro app, instalado ao lado da estável (#479) ------------------------------------------------------------
+// O empacotamento da beta (electron-builder.beta.yml) troca o appId e o nome: outra pasta de instalação, outros atalhos e outra pasta
+// de dados. A edição sai da própria versão, e o canal de atualização acompanha: a beta só procura betas; a estável, só estáveis.
+
+/** A edição pela versão em uso: "-beta" é a beta. */
+export const editionOf = (version: string): UpdateChannel => (/-beta(?:\.\d+)?$/.test(version.trim()) ? 'beta' : 'stable');
+/** Nome do app (e da pasta de dados) de cada edição. Igual ao `productName` do empacotamento. */
+export const APP_NAMES: Record<UpdateChannel, string> = { stable: 'GitNexus', beta: 'GitNexus Beta' };
+/** Como o processo principal avisa o preload da edição: um argumento do renderer, como o da moldura. */
+export const EDITION_ARG = '--gn-edition=';
+export const editionFromArgv = (argv: readonly string[]): UpdateChannel => parseUpdateChannel(argv.find((a) => a.startsWith(EDITION_ARG))?.slice(EDITION_ARG.length));
+
+/** Pastas e arquivos da estável que a beta NÃO copia na primeira abertura: caches do Chromium, travas, logs e downloads. */
+const NOT_IMPORTED = new Set(['logs', 'updates', 'merge-test', 'cache', 'code cache', 'gpucache', 'dawncache', 'dawngraphitecache', 'dawnwebgpucache', 'crashpad', 'blob_storage', 'shared dictionary', 'service worker', 'lock', 'lockfile', 'singletonlock', 'singletoncookie', 'singletonsocket']);
+/** `rel`: caminho relativo à pasta de dados da estável (com / ou \\). Vale para a cópia da primeira abertura da beta. */
+export function importedFromStable(rel: string): boolean {
+  return rel.split(/[\\/]/).every((part) => !NOT_IMPORTED.has(part.toLowerCase()));
 }
 
 export interface ReleaseAsset {

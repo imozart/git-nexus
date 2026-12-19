@@ -1348,7 +1348,12 @@ Tema claro: [a mesma sequência](media/interface/configuracoes-pagina-claro.gif)
 ![A busca nas configurações: "assinar" leva às opções de assinatura](media/interface/config-busca.png)
 
 - **Geral:** **Idioma** (lista com a bandeira), **Verificar atualizações automaticamente** e **Fetch automático** (a busca em segundo plano, sem alterar seus arquivos).
-  - **Canal de atualização:** *Estável* (padrão) ou *Beta*, que recebe versões de teste.
+  - **Versão em uso:** *Estável* ou *Beta*. A beta é **outro app, instalado ao lado da estável**: "GitNexus Beta", com pasta de instalação, atalhos e dados próprios, e as duas podem ficar abertas ao mesmo tempo. Cada uma procura atualização só no próprio canal: a beta é avisada da próxima beta (da `1.0.53-beta.3` para a `1.0.54-beta.1`, por exemplo) e se atualiza do mesmo jeito que a estável (aviso, download conferido pelo SHA-256, reiniciar). Na estável, **Ver as versões beta** abre a página das releases.
+  - **Primeira abertura da beta:** ela começa com os repositórios, grupos e configurações da estável, copiados uma vez. Depois cada uma segue com os seus dados. No macOS, os tokens guardados pelo cofre do sistema podem pedir um novo login na beta. No ZIP portátil, cada pasta extraída já tem o seu `GitNexusData`.
+
+    | Estável | Beta |
+    |---|---|
+    | ![Versão em uso: Estável, com o link para as betas](media/interface/versao-em-uso-estavel.png) | ![Versão em uso: Beta, instalada à parte](media/interface/versao-em-uso-beta.png) |
   - **Intervalo da busca automática:** 1, 5 (padrão), 15, 30 ou 60 minutos.
   - **Iniciar em:** na *Tela inicial* ou nos *Últimos repositórios*, que reabre as abas da última vez (até 8).
   - **Perguntar antes de:** desligue a pergunta ao descartar arquivos ou ao fazer cherry-pick e revert no Histórico. O que não tem volta sempre pergunta.

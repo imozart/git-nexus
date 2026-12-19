@@ -696,7 +696,7 @@ A volta a Alterações ficou mais pesada porque, por 140 ms, o navegador desenha
 - **Densidade:** o `data-density` do `<html>` muda o `--gn-density`. Numa linha nova, use `--gn-gap-row` (menus e listas) ou `--gn-gap-file` (arquivos) no espaço de cima e de baixo. A tela inicial e o Histórico têm a própria densidade.
 - **Confirmações:** só entra em `OPTIONAL_CONFIRMS` (`prefs-core.ts`) uma ação que tem volta. Apagar, forçar envio, abortar e reescrever a história perguntam sempre.
 - **Zoom:** quem manda é o processo principal. O `zoom.ts` guarda uma cópia, para mostrar e exportar.
-- **Canal beta:** o processo principal guarda o canal da última verificação, para baixar a mesma versão que ofereceu.
+- **Edição (estável ou beta, #479):** sai da versão (`editionOf`, em `shared/update.ts`) e vale para o canal de atualização: a beta procura só betas, e a estável, só estáveis. O renderer não escolhe canal. O processo principal passa a edição ao preload (`--gn-edition=`, exposto como `api.edition`). A beta é empacotada por `electron-builder.beta.yml`, com outro `appId` e outro nome. Isso separa a pasta de instalação e a de dados, e a primeira abertura copia os dados da estável (`importedFromStable` diz o que fica de fora).
 
 ## Ferramentas externas (editor, terminal e mesclador)
 

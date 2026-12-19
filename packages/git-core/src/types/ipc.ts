@@ -2290,7 +2290,8 @@ export interface GitNexusApi extends GitNexusIPC {
   onGitInstallProgress(cb: (p: GitInstallProgress) => void): () => void;
 
   // Atualização: consulta a última release e abre o download no navegador
-  checkForUpdate(channel?: 'stable' | 'beta'): Promise<UpdateInfo>;
+  /** Procura no canal da edição em uso (#479): a beta, só betas; a estável, só estáveis. */
+  checkForUpdate(): Promise<UpdateInfo>;
   /** Abre uma página/arquivo da release no navegador (só endereços do GitHub do projeto). */
   openExternal(url: string): Promise<void>;
   /** Baixa o pacote da última release e confere o SHA-256 contra o `SHA256SUMS.txt` da mesma release. Só vale se `install` != manual. */
@@ -2356,6 +2357,8 @@ export interface GitNexusApi extends GitNexusIPC {
   setWindowMaterial(input: { pref: 'auto' | 'off'; theme: 'dark' | 'light' | 'system' }): Promise<{ active: boolean; kind: 'mica' | 'vibrancy' | null; blocked: 'platform' | 'old' | 'frame' | 'transparency' | null }>;
   /** Moldura da janela: `overlay` (Windows/Linux, botões nativos sobre as abas), `inset` (macOS, semáforo à esquerda) ou `native` (moldura do sistema). */
   readonly titleBar: 'overlay' | 'inset' | 'native';
+  /** Edição em uso (#479): a beta é outro app, instalado ao lado da estável, com pasta e dados próprios. */
+  readonly edition: 'stable' | 'beta';
   /** Registra no log do app (`gitnexus-app.log`) um erro inesperado da interface. Devolve o caminho do arquivo. */
   logRendererError(message: string, stack?: string): Promise<{ logFile: string }>;
   showItemInFolder(repoPath: string, file: string): Promise<void>;

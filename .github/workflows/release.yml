@@ -204,10 +204,12 @@ jobs:
       - name: Compilar (esbuild + vite)
         run: pnpm --filter @git-nexus/studio build
 
+      # A beta é outro app, instalado ao lado da estável (#479): electron-builder.beta.yml troca o appId e o nome.
       - name: Empacotar (electron-builder)
         env:
           VERSION: ${{ needs.version.outputs.version }}
-        run: pnpm --filter @git-nexus/studio exec electron-builder ${{ matrix.args }} --publish never "-c.extraMetadata.version=$VERSION"
+          CONFIG: ${{ needs.version.outputs.prerelease == 'true' && 'electron-builder.beta.yml' || 'electron-builder.yml' }}
+        run: pnpm --filter @git-nexus/studio exec electron-builder ${{ matrix.args }} --config "$CONFIG" --publish never "-c.extraMetadata.version=$VERSION"
 
       - name: Verificar que o app é somente 64 bits
         run: node scripts/verify-arch.mjs apps/studio/release ${{ contains(matrix.id, 'arm64') && 'arm64' || 'x64' }}
