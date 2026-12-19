@@ -31,8 +31,11 @@ export function parseSplit(raw: string | null | undefined): SplitPrefs {
   const orient: SplitOrient = o.orient === 'bottom' ? 'bottom' : 'side';
   return { orient, size: clampSize(orient, typeof o.size === 'number' ? o.size : SPLIT_LIMITS[orient].def), open: o.open !== false };
 }
-/** Trocar a orientação leva o tamanho padrão dela (as medidas de cada uma não se parecem). */
-export const withOrient = (p: SplitPrefs, orient: SplitOrient): SplitPrefs => ({ ...p, orient, size: SPLIT_LIMITS[orient].def });
+/**
+ * Trocar a orientação leva o tamanho padrão dela (as medidas de cada uma não se parecem) e MOSTRA o detalhe (#476): com ele escondido
+ * (Esc, ou "Mostrar o detalhe" desmarcado), escolher "Embaixo" mudava a posição de um painel fechado, e na tela nada acontecia.
+ */
+export const withOrient = (p: SplitPrefs, orient: SplitOrient): SplitPrefs => ({ ...p, orient, size: p.orient === orient ? p.size : SPLIT_LIMITS[orient].def, open: true });
 /** Mover a divisória: `delta` px (positivo = detalhe maior). */
 export const resized = (p: SplitPrefs, delta: number): SplitPrefs => ({ ...p, size: clampSize(p.orient, p.size + delta) });
 
