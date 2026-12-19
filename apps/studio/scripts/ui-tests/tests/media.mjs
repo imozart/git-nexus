@@ -114,7 +114,7 @@ scenes['commit-linter'] = async () => {
   await frame('commit-linter', 1); // diff aberto, formulário vazio
   await stageFile('login.ts');
   await sleep(600);
-  await setField('ex.: auth', 'auth');
+  await setField('opcional', 'auth');
   await sleep(500);
   await frame('commit-linter', 2); // arquivo no stage e escopo preenchido: falta o título
   await setField('resumo imperativo e curto', 'Adiciona a validação de e-mail no login e registra a auditoria do acesso.');
@@ -1348,6 +1348,8 @@ scenes['resolvedor-padrao'] = async () => {
     }
     return r;
   });
+  // a aba Conflitos só aparece depois que o status é lido: espera ela existir antes de clicar
+  await t.until(`[...document.querySelectorAll('[data-testid="repo-view-tab"]')].some((b) => /Conflitos/.test(b.textContent))`, 15000);
   await t.ev(`[...document.querySelectorAll('[data-testid="repo-view-tab"]')].find((b) => /Conflitos/.test(b.textContent))?.click()`);
   await t.until(`document.querySelector('[data-testid="mr-card"]')`, 15000);
   await sleep(800);
@@ -1782,6 +1784,8 @@ scenes['lockfile'] = async () => {
     }
     return r;
   });
+  // a aba Conflitos só aparece depois que o status é lido: espera ela existir antes de clicar
+  await t.until(`[...document.querySelectorAll('[data-testid="repo-view-tab"]')].some((b) => /Conflitos/.test(b.textContent))`, 15000);
   await t.ev(`[...document.querySelectorAll('[data-testid="repo-view-tab"]')].find((b) => /Conflitos/.test(b.textContent))?.click()`);
   await t.until(`document.querySelectorAll('[data-testid="mv-file"]').length === 2`, 15000);
   await t.ev(`[...document.querySelectorAll('[data-testid="mv-file"]')].find((x) => /package-lock/.test(x.textContent)).click()`);
@@ -2412,8 +2416,8 @@ scenes['configuracoes'] = async () => {
   await sleep(300);
 };
 
-// ---------- Paleta de comandos (#419): Ctrl+K sem busca e com "api" (os repositórios de um grupo). Só seletores que o código antigo também tem ----------
-scenes['paleta'] = async () => {
+// ---------- Paleta de comandos (#419), cena `paleta-grupos` (a `paleta` é a do README): Ctrl+K sem busca e com "api" (os repositórios de um grupo). Só seletores que o código antigo também tem ----------
+scenes['paleta-grupos'] = async () => {
   if (process.env.GN_MEDIA_THEME === 'light') await t.ev(`localStorage.setItem('gitnexus.theme', 'light')`);
   mkdirSync(DEMO, { recursive: true });
   const names = ['api-pagamentos', 'api-pedidos', 'loja-web'];
@@ -2434,10 +2438,10 @@ scenes['paleta'] = async () => {
   await sleep(300);
   await t.key('k', 2);
   await t.until(`document.querySelector('.cp__input')`, 5000);
-  await frame('paleta', 1);
+  await frame('paleta-grupos', 1);
   await t.send('Input.insertText', { text: 'api' });
   await t.key('ArrowDown');
-  await frame('paleta', 2);
+  await frame('paleta-grupos', 2);
   await t.key('Escape');
   for (const g of (await t.ev('window.gitNexus.getRepoGroups()')).groups) await t.ev(`window.gitNexus.changeRepoGroups({ type: 'delete', id: ${lit(g.id)} })`);
 };
