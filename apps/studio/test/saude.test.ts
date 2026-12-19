@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { LOOSE_LIMIT, OPTIMIZE_ARGS, PACKS_LIMIT, healthReasons, onGitCommand, optimizeRepo, parseCountObjects } from '@git-nexus/git-core';
+import { LOOSE_LIMIT, OPTIMIZE_ARGS, PACKS_LIMIT, gcLocks, healthReasons, onGitCommand, optimizeRepo, parseCountObjects } from '@git-nexus/git-core';
 import { formatBytes, type HealthInfo, type HealthOptimized } from '@git-nexus/git-core/pure';
 import { createHandlers } from '../src/worker/handlers';
 import { createHealthStore } from '../src/worker/health-store';
@@ -121,6 +121,30 @@ describe('parar e limite de tempo', () => {
     expect(git(repo, 'fsck', '--strict')).toBe('');
     await optimizeRepo(repo, new AbortController().signal);
     expect(photo()).toBe(before);
+  }, 60_000);
+
+  it('parar só termina depois que o Git apaga os próprios .lock (#317: no macOS, levou mais que meio segundo)', async () => {
+    for (let i = 0; i < 12; i++) commit(`g${i}.txt`, `${Math.random()}\n`.repeat(3000));
+    const ctl = new AbortController();
+    const p = optimizeRepo(repo, ctl.signal);
+    setTimeout(() => ctl.abort('stopped'), 60);
+    await p.catch(() => undefined);
+    expect(await gcLocks(join(repo, '.git'))).toEqual([]); // sem a espera de 400 ms do teste de cima
+  }, 60_000);
+
+  it('um .lock do gc que some logo depois não derruba a otimização: espera e tenta de novo', async () => {
+    commit('h.txt', 'x\n');
+    // o do commit-graph: com ele o `git gc` sai com 128 e a mensagem que o macOS mostrou (os de outras etapas só dão aviso, e o gc sai com 0)
+    mkdirSync(join(repo, '.git', 'objects', 'info'), { recursive: true });
+    const lock = join(repo, '.git', 'objects', 'info', 'commit-graph.lock');
+    writeFileSync(lock, '');
+    setTimeout(() => rmSync(lock, { force: true }), 500);
+    const seen: string[] = [];
+    const off = onGitCommand((e) => e.command.includes(' gc ') && seen.push(e.command));
+    const r = await optimizeRepo(repo, new AbortController().signal).finally(off);
+    expect(r.after).toBeGreaterThan(0);
+    expect(existsSync(lock)).toBe(false);
+    expect(seen.length).toBe(2); // a primeira esbarrou no .lock; a segunda, depois da espera, passou
   }, 60_000);
 });
 
