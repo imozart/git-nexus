@@ -108,14 +108,55 @@ export async function analyzeHealth(repoPath: string, signal: AbortSignal): Prom
 const KEEP = ['gc.reflogExpire=never', 'gc.reflogExpireUnreachable=never', 'gc.worktreePruneExpire=never', 'gc.rerereResolved=never', 'gc.rerereUnresolved=never'];
 export const OPTIMIZE_ARGS = [...KEEP.flatMap((k) => ['-c', k]), 'gc', '--no-prune'];
 
+/** As pastas em que o `git gc` (e o que ele chama: pack-refs, repack, commit-graph, multi-pack-index) deixa um `.lock` enquanto trabalha. */
+const GC_LOCK_DIRS = ['', 'objects/info', 'objects/info/commit-graphs', 'objects/pack'];
+export const GC_LOCK_WAIT_MS = 5000;
+
+/** Os `.lock` que o `git gc` cria, ainda presentes. */
+export async function gcLocks(dir: string): Promise<string[]> {
+  const found: string[] = [];
+  for (const sub of GC_LOCK_DIRS) {
+    try {
+      for (const f of await readdir(join(dir, sub))) if (f.endsWith('.lock')) found.push(sub ? `${sub}/${f}` : f);
+    } catch {
+      /* a pasta não existe */
+    }
+  }
+  return found;
+}
+
+/**
+ * Espera os `.lock` do `git gc` sumirem (até `ms`). Parar mata o `git gc` e os filhos dele, que apagam os próprios `.lock` ao sair; até lá,
+ * outro comando do Git no repositório recusa ("Another git process seems to be running"). No macOS isso levou mais que meio segundo (#317).
+ */
+export async function waitGcLocks(dir: string, ms = GC_LOCK_WAIT_MS): Promise<boolean> {
+  const end = Date.now() + ms;
+  for (;;) {
+    if (!(await gcLocks(dir)).length) return true;
+    if (Date.now() >= end) return false;
+    await new Promise((r) => setTimeout(r, 100));
+  }
+}
+
+const LOCKED = /another git process seems to be running|unable to create '.*\.lock'|\.lock': file exists/i;
+
 /** Compacta com `git gc`, sem apagar nada. Devolve quanto o `.git` ocupava antes e quanto ocupa agora. */
 export async function optimizeRepo(repoPath: string, signal: AbortSignal): Promise<{ before: number; after: number }> {
   checkStopped(signal);
   if (await operationInProgress(repoPath)) throw new Error(tm('health.err.busy'));
   const dir = await gitDirOf(repoPath);
   const before = await folderBytes(dir, signal);
-  const r = await runGit(repoPath, OPTIMIZE_ARGS, { check: false, signal, killTree: true });
+  const gc = () => runGit(repoPath, OPTIMIZE_ARGS, { check: false, signal, killTree: true });
+  let r = await gc();
+  // parou: só devolve depois que o Git terminou de limpar, para a próxima ação no repositório não esbarrar num `.lock` dele
+  if (signal.aborted) await waitGcLocks(dir);
   checkStopped(signal);
+  // um `.lock` de uma otimização parada logo antes ainda está sendo limpo: espera sumir e tenta de novo, uma vez
+  if (r.code !== 0 && LOCKED.test(r.stderr) && (await waitGcLocks(dir))) {
+    checkStopped(signal);
+    r = await gc();
+    checkStopped(signal);
+  }
   if (r.code !== 0) throw new Error(/gc is already running/i.test(r.stderr) ? tm('health.err.running') : r.stderr.trim().split('\n').at(-1) || tm('health.err.failed'));
   return { before, after: await folderBytes(dir, new AbortController().signal) };
 }
