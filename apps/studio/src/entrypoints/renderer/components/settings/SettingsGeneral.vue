@@ -6,13 +6,14 @@ import { autoFetchEnabled, autoFetchMinutes } from '../../auto-fetch';
 import { taskbarEnabled } from '../../taskbar';
 import { asksBefore, setAsksBefore, startIn } from '../../prefs';
 import { FETCH_MINUTES, OPTIONAL_CONFIRMS, START_IN, type OptionalConfirm, type StartIn } from '../../prefs-core';
-import type { UpdateChannel } from '../../../../shared/update';
+import { UPDATE_REPO } from '../../../../shared/update';
+import { api } from '../../api';
 import { LOCALES, locale, localePref, setLocalePref, t, type LocalePref, type MessageKey } from '../../i18n';
 import { useSettingsStore } from '../../stores/settings';
 import { useTourStore } from '../../stores/tour';
 import { useFirstRunStore } from '../../stores/first-run';
 import { useUpdateStore } from '../../stores/update';
-import { GnButton, GnSegmented } from '@git-nexus/ui-kit';
+import { GnBadge, GnButton, GnSegmented } from '@git-nexus/ui-kit';
 import ComboBox from '../ComboBox.vue';
 
 const upd = useUpdateStore();
@@ -34,10 +35,8 @@ const localeOptions = computed(() => [
   { value: 'system', label: t('lang.system'), hint: LOCALES.find((l) => l.id === locale.value)?.label },
   ...LOCALES.map((l) => ({ value: l.id, label: l.label })),
 ]);
-const channelOptions = computed(() => [
-  { value: 'stable' as UpdateChannel, label: t('settings.channel.stable') },
-  { value: 'beta' as UpdateChannel, label: t('settings.channel.beta') },
-]);
+/** Na estável, o link para as betas (instalam ao lado, #479): a página de releases do projeto. */
+const BETAS_URL = `https://github.com/${UPDATE_REPO}/releases`;
 const minuteOptions = computed(() => FETCH_MINUTES.map((n) => ({ value: String(n), label: t('settings.fetchEvery', { n }) })));
 const START_LABEL: Record<StartIn, MessageKey> = { home: 'settings.start.home', last: 'settings.start.last' };
 const startOptions = computed(() => START_IN.map((v) => ({ value: v, label: t(START_LABEL[v]) })));
@@ -55,9 +54,12 @@ const CONFIRM_LABEL: Record<OptionalConfirm, MessageKey> = { discard: 'settings.
       {{ t('settings.autoUpdate') }}
     </label>
     <div class="sd__field" data-setting="update-channel">
-      <span>{{ t('settings.updateChannel') }}</span>
-      <GnSegmented class="sd__seg" :model-value="upd.channel" :options="channelOptions" :aria-label="t('settings.updateChannel')" data-testid="settings-channel" @update:model-value="upd.setChannel($event as UpdateChannel)" />
-      <small class="sd__hint sd__hint--field">{{ t('settings.channelHint') }}</small>
+      <span>{{ t('settings.edition') }}</span>
+      <span class="sd__edition">
+        <GnBadge :tone="upd.edition === 'beta' ? 'warn' : 'neutral'" data-testid="settings-edition">{{ upd.edition === 'beta' ? t('settings.edition.beta') : t('settings.edition.stable') }}</GnBadge>
+        <GnButton v-if="upd.edition === 'stable'" size="sm" variant="ghost" data-testid="settings-beta-link" @click="api.openExternal(BETAS_URL)">{{ t('settings.betaLink') }}</GnButton>
+      </span>
+      <small class="sd__hint sd__hint--field">{{ upd.edition === 'beta' ? t('settings.editionHint.beta') : t('settings.editionHint.stable') }}</small>
     </div>
     <label class="sd__chk sd__chk--gap" data-setting="auto-fetch">
       <input type="checkbox" data-testid="settings-auto-fetch" :checked="autoFetchEnabled" @change="autoFetchEnabled = ($event.target as HTMLInputElement).checked" />

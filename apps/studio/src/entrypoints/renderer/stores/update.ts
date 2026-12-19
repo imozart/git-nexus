@@ -4,13 +4,11 @@ import type { UpdateInfo, UpdateProgress } from '@git-nexus/git-core/pure';
 import { api, errMsg } from '../api';
 import { shouldCelebrate } from '../confetti-core';
 import { notifyUser } from '../notifications';
-import { parseUpdateChannel, type UpdateChannel } from '../../../shared/update';
 import { t } from '../i18n';
 import type { ToastTone } from '../toasts-core';
 import { useToastsStore } from './toasts';
 
 const ENABLED_KEY = 'gitnexus.updateCheck';
-const CHANNEL_KEY = 'gitnexus.updateChannel';
 const SKIP_KEY = 'gitnexus.skipVersion';
 const LAST_KEY = 'gitnexus.lastVersion';
 
@@ -22,8 +20,8 @@ export const useUpdateStore = defineStore('update', () => {
   /** Chuva de confete em andamento: liga na primeira abertura depois de uma atualização; o componente desliga ao terminar. */
   const celebrating = ref(false);
   const enabled = ref(localStorage.getItem(ENABLED_KEY) !== '0');
-  /** Canal: estável ou beta (Configurações > Geral). */
-  const channel = ref<UpdateChannel>(parseUpdateChannel(localStorage.getItem(CHANNEL_KEY)));
+  /** Edição em uso (#479): a beta é outro app, ao lado da estável, e cada uma procura só no próprio canal. */
+  const edition = api.edition ?? 'stable';
   const skipped = ref(localStorage.getItem(SKIP_KEY) ?? '');
   /** Instalação dentro do app: baixando → pronto (conferido pelo SHA-256) → instalando (o app vai reiniciar). */
   const phase = ref<'idle' | 'downloading' | 'ready' | 'installing'>('idle');
@@ -61,7 +59,7 @@ export const useUpdateStore = defineStore('update', () => {
     if (checking.value || (!manual && !enabled.value)) return;
     checking.value = true;
     try {
-      info.value = await api.checkForUpdate(channel.value);
+      info.value = await api.checkForUpdate();
       announceUpdated(info.value.current);
       if (manual) {
         dismissed.value = false;
@@ -81,16 +79,6 @@ export const useUpdateStore = defineStore('update', () => {
     if (!info.value?.latest) return;
     skipped.value = info.value.latest;
     localStorage.setItem(SKIP_KEY, skipped.value);
-  }
-  /** Vale na hora: procura de novo no canal escolhido (se a verificação automática estiver ligada). */
-  function setChannel(c: UpdateChannel): void {
-    if (c === channel.value || phase.value === 'downloading' || phase.value === 'installing') return;
-    channel.value = c;
-    if (c === 'stable') localStorage.removeItem(CHANNEL_KEY);
-    else localStorage.setItem(CHANNEL_KEY, c);
-    info.value = null; // o que foi oferecido era do outro canal
-    phase.value = 'idle';
-    void check();
   }
   function setEnabled(v: boolean): void {
     enabled.value = v;
@@ -142,5 +130,5 @@ export const useUpdateStore = defineStore('update', () => {
     if (info.value?.url) await api.openExternal(info.value.url).catch((e) => say(errMsg(e), 12_000, 'danger'));
   }
 
-  return { say, info, checking, celebrating, enabled, visible, phase, progress, percent, failed, preparing, canInstall, check, later, skip, channel, setChannel, setEnabled, download, downloadAndVerify, installAndRestart, openNotes };
+  return { say, info, checking, celebrating, enabled, visible, phase, progress, percent, failed, preparing, canInstall, check, later, skip, edition, setEnabled, download, downloadAndVerify, installAndRestart, openNotes };
 });

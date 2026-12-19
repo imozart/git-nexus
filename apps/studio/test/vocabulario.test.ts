@@ -43,7 +43,7 @@ describe('Buscar é só pesquisar', () => {
 describe('Atualizar é só instalar uma versão nova', () => {
   it('o verbo só aparece no app e no Git (o pull é Pull; reler é Recarregar)', () => {
     expect(where(PT, /\b[Aa]tualiz(ar|e)\b/, ['update.install', 'fc.updateGit', 'settings.adv.errNewer'])).toEqual([]);
-    expect(where(EN, /\bUpdate\b/, ['update.install', 'fc.updateGit', 'settings.adv.errNewer', 'settings.updateChannel', 'notif.updateReadyTitle'])).toEqual([]);
+    expect(where(EN, /\bUpdate\b/, ['update.install', 'fc.updateGit', 'settings.adv.errNewer', 'notif.updateReadyTitle'])).toEqual([]);
   });
   it('o pull e o recarregar, cada um com o seu verbo', () => {
     expect([ptBR['ss.updateFf'], ptBR['home.pullSafe'], ptBR['bp.update']]).toEqual(['Pull (fast-forward)', 'Pull nos seguros', 'Pull na branch atual']);

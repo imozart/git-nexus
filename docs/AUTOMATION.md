@@ -45,7 +45,9 @@ Outras automações que cabem aqui, se um dia fizerem falta (nenhuma está ligad
   A execução manual (*Run workflow*) **sempre** publica. Para pular um merge, use a label `sem-release` no PR ou `[skip release]` na mensagem do merge ([LABELS](LABELS.md#pular-a-release-de-um-pr)).
 - **Beta:** *Actions → Release → Run workflow → channel = beta*. Sai `vX.Y.Z-beta.N`, onde `X.Y.Z` é a estável que sairia agora e `N` conta os betas
   dessa base (`1.3.0-beta.1`, `1.3.0-beta.2`…). É publicada como **pré-lançamento**: não vira "última versão", não gera manifestos de
-  winget/Scoop/Homebrew/Flathub e **não aparece como atualização no app** (a verificação consulta só a última release estável).
+  winget/Scoop/Homebrew/Flathub e **não aparece como atualização para quem usa a estável**.
+  - **A beta é outro app** (#479): é empacotada com `apps/studio/electron-builder.beta.yml` (`appId` `dev.gitnexus.studio.beta`, nome "GitNexus Beta",
+    executável e pacote `gitnexus-beta` no Linux). Instala **ao lado** da estável, com pasta de dados própria, e quem está nela é avisado da próxima beta.
 - **Beta agendado:** toda **segunda-feira às 11:00 UTC** (08:00 em Brasília) o `release.yml` roda com `channel=beta` e `--if-new`: só publica se houver commit que
   **muda o app** (mesma regra do estável) **depois do beta mais recente dessa versão**. Sem novidade, o job registra "Sem release" e nada é publicado, então a agenda
   nunca gera dois betas iguais. Um beta novo da mesma base sobe o contador (`1.3.1-beta.1` → `1.3.1-beta.2`).

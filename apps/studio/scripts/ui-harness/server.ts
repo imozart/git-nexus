@@ -11,7 +11,7 @@ import type { GitCommandEvent, GitProgressEvent, MergeToolFiles } from '@git-nex
 import { validateCommitMessage } from '@git-nexus/governance-policy';
 import { createHandlers } from '../../src/worker/handlers';
 import { checkForUpdate } from '../../src/entrypoints/update';
-import { isAllowedUpdateUrl } from '../../src/shared/update';
+import { editionOf, isAllowedUpdateUrl } from '../../src/shared/update';
 import { GIT_FREE_WORKER_METHODS } from '../../src/shared/git-install';
 import { HostingService, type TokenStore } from '../../src/worker/hosting-service';
 import type { AccountMeta } from '../../src/shared/hosting-accounts';
@@ -152,9 +152,9 @@ const MAIN_STUBS: Record<string, (...a: any[]) => unknown> = {
   openPath: () => '',
   openAppFolder: () => '',
   // Atualização: usa o código real de verificação com uma "release" simulada pela variável GN_FAKE_RELEASE (JSON).
-  checkForUpdate: (wanted?: 'stable' | 'beta') =>
+  checkForUpdate: () =>
     checkForUpdate({
-      channel: wanted,
+      channel: editionOf(process.env.GN_CURRENT_VERSION ?? '1.2.0'),
       current: process.env.GN_CURRENT_VERSION ?? '1.2.0',
       platform: 'win32',
       arch: 'x64',
@@ -258,6 +258,8 @@ api.onUpdateProgress = () => () => {};
 // Moldura simulada pela URL (?titlebar=overlay|inset): sem janela de verdade, o teste confere margens, arrasto e as cores enviadas ao overlay.
 const tb = new URLSearchParams(location.search).get('titlebar');
 api.titleBar = tb === 'overlay' || tb === 'inset' ? tb : 'native';
+// Edição pela versão simulada (GN_CURRENT_VERSION), como o app faz pela versão de verdade.
+api.edition = ${JSON.stringify(editionOf(process.env.GN_CURRENT_VERSION ?? '1.2.0'))};
 window.__titleBarCalls = [];
 api.setTitleBar = async (colors) => { window.__titleBarCalls.push(colors); return api.titleBar === 'overlay'; };
 // Material simulado pela URL (?material=mica, ou o motivo: platform, old, frame, transparency).

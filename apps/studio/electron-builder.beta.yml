@@ -1,0 +1,19 @@
+# Edição beta (#479): outro app, instalado AO LADO da estável. O release.yml usa este arquivo quando a versão é vX.Y.Z-beta.N.
+# Troca só o que separa as duas: o appId (outra entrada em "Aplicativos instalados", outro bundle no macOS), o nome (outra pasta de
+# instalação, outros atalhos e outra pasta de dados, porque o Electron guarda os dados com o nome do app) e, no Linux, o executável,
+# o pacote e o atalho. O resto vem do electron-builder.yml.
+extends: ./electron-builder.yml
+appId: dev.gitnexus.studio.beta
+productName: GitNexus Beta
+extraMetadata:
+  productName: GitNexus Beta # o nome que o app vê em tempo de execução (app.getName → pasta de dados "GitNexus Beta")
+  desktopName: gitnexus-beta.desktop
+nsis:
+  shortcutName: GitNexus Beta
+  uninstallDisplayName: GitNexus Beta
+linux:
+  executableName: gitnexus-beta
+deb:
+  packageName: gitnexus-beta
+rpm:
+  packageName: gitnexus-beta

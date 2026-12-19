@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { checkForUpdate } from '../src/entrypoints/update';
-import { compareVersions, findSha256, installPlan, isAllowedUpdateUrl, isSafeAssetName, pickAsset, type ReleaseAsset } from '../src/shared/update';
+import { compareReleases, compareVersions, editionFromArgv, editionOf, findSha256, importedFromStable, installPlan, isAllowedUpdateUrl, isSafeAssetName, pickAsset, type ReleaseAsset } from '../src/shared/update';
 
 const A = (name: string): ReleaseAsset => ({ name, browser_download_url: `https://github.com/imozart/git-nexus/releases/download/v1.3.0/${name}` });
 const ASSETS = [
@@ -143,13 +143,38 @@ describe('checkForUpdate (fetch simulado)', () => {
     expect((await checkForUpdate({ ...ctx, current: '2.0.0', fetchImpl: reply(200, release()) })).status).toBe('up-to-date');
   });
 
-  it('canal beta: oferece a versão mais alta, sem rascunho nem nome estranho; a estável ganha do beta da mesma versão', async () => {
+  it('beta (#479): oferece a beta mais alta, sem rascunho nem nome estranho, e nunca a estável (que é outro app, instalado ao lado)', async () => {
     const list = (...tags: string[]) => tags.map((x) => release({ tag_name: x, prerelease: x.includes('beta'), draft: x.startsWith('v9') }));
     const beta = (current: string, ...tags: string[]) => checkForUpdate({ ...ctx, current, channel: 'beta', fetchImpl: reply(200, list(...tags)) });
-    expect((await beta('1.2.0', 'v1.2.0', 'v1.3.0-beta.2', 'v1.3.0-beta.10', 'v9.0.0', 'nightly')).latest).toBe('1.3.0-beta.10');
-    expect((await beta('1.3.0-beta.10', 'v1.3.0-beta.10', 'v1.3.0')).latest).toBe('1.3.0');
-    expect((await beta('1.3.0', 'v1.3.0', 'v1.3.0-beta.10')).status).toBe('up-to-date');
-    expect((await beta('1.3.0')).status).toBe('up-to-date');
+    expect((await beta('1.2.0-beta.1', 'v1.2.0', 'v1.3.0-beta.2', 'v1.3.0-beta.10', 'v9.0.0-beta.1', 'nightly')).latest).toBe('1.3.0-beta.10');
+    // o exemplo da issue: na 1.0.53-beta.3, sai a 1.0.54-beta (com ou sem número)
+    expect((await beta('1.0.53-beta.3', 'v1.0.53-beta.3', 'v1.0.54-beta.1')).latest).toBe('1.0.54-beta.1');
+    expect((await beta('1.0.53-beta.3', 'v1.0.53-beta.3', 'v1.0.54-beta')).latest).toBe('1.0.54-beta');
+    expect((await beta('1.0.53-beta.3', 'v1.0.53-beta.4')).latest).toBe('1.0.53-beta.4');
+    // a estável da mesma versão (ou mais nova) não é oferecida à beta
+    expect((await beta('1.3.0-beta.10', 'v1.3.0-beta.10', 'v1.3.0', 'v1.4.0')).status).toBe('up-to-date');
+    // uma "beta" marcada como estável no GitHub também não
+    expect((await checkForUpdate({ ...ctx, current: '1.3.0-beta.1', channel: 'beta', fetchImpl: reply(200, [release({ tag_name: 'v1.3.0-beta.2', prerelease: false })]) })).status).toBe('up-to-date');
+    expect((await beta('1.3.0-beta.1')).status).toBe('up-to-date');
+  });
+
+  it('edição pela versão e pelo argumento do renderer; tag beta sem número', () => {
+    expect(editionOf('1.35.0-beta.2')).toBe('beta');
+    expect(editionOf('1.0.54-beta')).toBe('beta');
+    expect(editionOf('1.35.0')).toBe('stable');
+    expect(editionOf('1.35.0-rc.1')).toBe('stable');
+    expect(editionFromArgv(['x', '--gn-edition=beta'])).toBe('beta');
+    expect(editionFromArgv(['--gn-edition=qualquer'])).toBe('stable');
+    expect(editionFromArgv([])).toBe('stable');
+    expect(compareReleases('1.0.54-beta', '1.0.54-beta.1')).toBeLessThan(0);
+    expect(compareReleases('1.0.54-beta', '1.0.53-beta.9')).toBeGreaterThan(0);
+    expect(compareReleases('1.0.54', '1.0.54-beta')).toBeGreaterThan(0);
+    expect(compareReleases('1.0.54-beta.0', '1.0.54-beta')).toBe(0);
+  });
+
+  it('primeira abertura da beta: copia os dados da estável, sem caches, travas, logs nem downloads', () => {
+    for (const ok of ['repos.json', 'hosting.json', 'Local Storage/leveldb/000003.log', 'Local Storage\\leveldb\\CURRENT', 'IndexedDB/x']) expect(importedFromStable(ok)).toBe(true);
+    for (const no of ['logs', 'logs/gitnexus-app.log', 'updates/GitNexus-setup.exe', 'Cache/data_0', 'Code Cache/js', 'GPUCache', 'Local Storage/leveldb/LOCK', 'SingletonLock', 'Crashpad/x', 'merge-test/a.txt']) expect(importedFromStable(no)).toBe(false);
   });
 
   it('canal estável: quem está num beta recebe a estável dele, e nunca um pré-lançamento', async () => {

@@ -22,7 +22,7 @@ export const SETTINGS_INDEX: readonly SettingMeta[] = [
   { id: 'tour', section: 'general', label: 'settings.tour', keywords: 'passeio guia primeiro uso tutorial boas-vindas ajuda tour guide welcome onboarding help' },
   { id: 'auto-update', section: 'general', label: 'settings.autoUpdate', keywords: 'atualização atualizar versão update upgrade release' },
   { id: 'auto-fetch', section: 'general', label: 'settings.autoFetch', keywords: 'buscar fetch automático remoto origin sincronizar sync' },
-  { id: 'update-channel', section: 'general', label: 'settings.updateChannel', keywords: 'canal atualização beta estável versão de teste update channel stable prerelease' },
+  { id: 'update-channel', section: 'general', label: 'settings.edition', keywords: 'canal atualização beta estável versão de teste edição instalar ao lado update channel stable prerelease edition side by side' },
   { id: 'fetch-interval', section: 'general', label: 'settings.fetchInterval', keywords: 'intervalo minutos buscar fetch automático tempo interval minutes every' },
   { id: 'taskbar-progress', section: 'general', label: 'settings.taskbar', keywords: 'progresso andamento barra de tarefas dock ícone janela minimizada taskbar progress icon' },
   { id: 'start-in', section: 'general', label: 'settings.startIn', keywords: 'iniciar abrir começar reabrir tela inicial últimos repositórios abas start open reopen home last tabs startup' },
@@ -142,7 +142,7 @@ const PREFIX = 'gitnexus.';
 export const PREF_KEYS: readonly string[] = [
   'autoFetch', 'autoFetchMinutes', 'ciAlerts', 'collapseUnchanged', 'commitPolicy', 'confirmOff', 'density', 'diffMode', 'diffSource', 'diffWords', 'fontCode', 'fontUi', 'gitLogFilter', 'gitLogMask', 'gitLogMax', 'ligatures', 'locale', 'mergeView.ignoreSpace',
   'mergeView.invisibles', 'mergeView.sideBySide', 'motion', 'newConflictResolver', 'notifications', 'searchIndexDefaults', 'shortcuts', 'showCommitPanel', 'showConflictList', 'showFilesPanel',
-  'showGitLog', 'startIn', 'taskbarProgress', 'theme', 'toolEditor', 'toolMerge', 'toolTerminal', 'updateChannel', 'updateCheck', 'windowMaterial', 'worktreeBase', 'zoom',
+  'showGitLog', 'startIn', 'taskbarProgress', 'theme', 'toolEditor', 'toolMerge', 'toolTerminal', 'updateCheck', 'windowMaterial', 'worktreeBase', 'zoom',
 ].map((k) => PREFIX + k);
 
 export interface SettingsExport {

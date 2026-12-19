@@ -244,6 +244,7 @@ const openResult = (m: SettingMeta): Promise<void> => go(m.section, m.id);
   &__combo { width: 260px; max-width: 100%; &--wide { width: 420px; } }
   &__seg { justify-self: end; }
   &__hint--field { margin: 2px 0 0; }
+  &__edition { display: flex; align-items: center; gap: 8px; }
   &__muted { color: var(--gn-muted); font-weight: normal; }
   &__status { min-height: 1.2em; margin: 8px 0 0; font-size: 12px; &--ok { color: var(--gn-success); } &--err { color: var(--gn-danger); } }
   &__results { list-style: none; margin: 0; padding: 4px 6px; }

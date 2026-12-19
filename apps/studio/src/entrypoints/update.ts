@@ -1,7 +1,7 @@
 // Verificação de atualização (processo principal). Uma única consulta GET à API pública do GitHub, sem enviar
 // nenhum dado do usuário nem identificador: só o User-Agent genérico exigido pela API.
 import type { UpdateInfo } from '@git-nexus/git-core/pure';
-import { SUMS_ASSET, UPDATE_REPO, compareReleases, installPlan, pickAsset, type ReleaseAsset, type UpdateChannel } from '../shared/update';
+import { SUMS_ASSET, UPDATE_REPO, compareReleases, editionOf, installPlan, pickAsset, type ReleaseAsset, type UpdateChannel } from '../shared/update';
 
 interface GithubRelease {
   tag_name: string;
@@ -22,7 +22,7 @@ export interface CheckContext {
   appImage?: boolean;
   /** A pasta do app é gravável (define se o ZIP portátil pode se atualizar sozinho). */
   writable?: boolean;
-  /** Canal: `stable` (padrão) só oferece versões estáveis; `beta` oferece a mais nova, estável ou pré-lançamento. */
+  /** Canal, que é a edição em uso (#479): `stable` (padrão) só oferece versões estáveis; `beta`, só betas. */
   channel?: UpdateChannel;
   /** Para testes. */
   fetchImpl?: typeof fetch;
@@ -45,9 +45,10 @@ export async function checkForUpdate(ctx: CheckContext): Promise<UpdateInfo> {
   if (!res.ok) return { status: 'unavailable', current: ctx.current, message: `O GitHub respondeu ${res.status}.` };
 
   const body = (await res.json()) as GithubRelease | GithubRelease[];
-  // no beta vem a lista: vale a versão mais alta que não é rascunho (a estável ganha do beta da mesma versão)
+  // Na beta vem a lista: vale a beta mais alta que não é rascunho. Só beta: a estável é outro app, instalado à parte (#479),
+  // e o pacote dela não atualiza a beta (instalaria a estável ao lado).
   const rel = Array.isArray(body)
-    ? body.filter((r) => !r.draft && compareReleases(r.tag_name, r.tag_name) === 0).reduce<GithubRelease | null>((best, r) => (best && (compareReleases(best.tag_name, r.tag_name) ?? 0) >= 0 ? best : r), null)
+    ? body.filter((r) => !r.draft && r.prerelease && editionOf(r.tag_name) === 'beta' && compareReleases(r.tag_name, r.tag_name) === 0).reduce<GithubRelease | null>((best, r) => (best && (compareReleases(best.tag_name, r.tag_name) ?? 0) >= 0 ? best : r), null)
     : body;
   if (!rel || rel.draft || (rel.prerelease && ctx.channel !== 'beta')) return { status: 'up-to-date', current: ctx.current };
   const cmp = compareReleases(rel.tag_name, ctx.current);

@@ -189,20 +189,20 @@ for (const [q, id] of [['beta', 'update-channel'], ['interval', 'fetch-interval'
 await t.ev(`(() => { const i = document.querySelector('[data-testid="settings-search"]'); i.value = ''; i.dispatchEvent(new Event('input', { bubbles: true })); })()`);
 await t.ev(`document.querySelector('[data-section="general"]').click()`);
 await sleep(300);
-await seg('update-channel', 'Beta');
+// edição em uso (#479): a versão simulada é estável; o seletor de canal saiu (a beta é outro app, instalado ao lado)
+t.check('Geral: mostra a edição em uso (Estável), o link para as betas e nenhum seletor de canal', await t.ev(`(() => { const f = document.querySelector('[data-setting="update-channel"]'); return f.querySelector('[data-testid="settings-edition"]')?.textContent.trim() === 'Estável' && !!f.querySelector('[data-testid="settings-beta-link"]') && !f.querySelector('.gn-seg, [role="radiogroup"]') && /instale-a ao lado/.test(f.textContent); })()`));
 t.check('com a busca automática desligada, o intervalo fica travado', await t.ev(`document.querySelector('[data-setting="fetch-interval"] .cbx__btn').disabled`));
 await t.ev(`document.querySelector('[data-testid="settings-auto-fetch"]').click()`);
 await sleep(250);
 await combo('fetch-interval', 'A cada 15 minutos');
 await seg('start-in', 'Últimos repositórios');
 await sleep(300);
-t.check('Geral: canal, intervalo e iniciar em ficam guardados na hora', (await ls('updateChannel')) === 'beta' && (await ls('autoFetchMinutes')) === '15' && (await ls('startIn')) === 'last', [await ls('updateChannel'), await ls('autoFetchMinutes'), await ls('startIn')]);
+t.check('Geral: intervalo e iniciar em ficam guardados na hora', (await ls('autoFetchMinutes')) === '15' && (await ls('startIn')) === 'last', [await ls('autoFetchMinutes'), await ls('startIn')]);
 await t.shot('configuracoes-geral');
-await seg('update-channel', 'Estável');
 await combo('fetch-interval', 'A cada 5 minutos');
 await t.ev(`document.querySelector('[data-testid="settings-auto-fetch"]').click()`);
 await sleep(200);
-t.check('voltar ao padrão não deixa chave guardada', (await ls('updateChannel')) === null && (await ls('autoFetchMinutes')) === null);
+t.check('voltar ao padrão não deixa chave guardada', (await ls('autoFetchMinutes')) === null);
 await closeSettings();
 
 // confirmações: com a opção ligada pergunta; desligada, descarta direto, com Desfazer
