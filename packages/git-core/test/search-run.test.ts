@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { runGit, searchRepository, supportsPcre, type SearchHit, type SearchQuery } from '../src/index.js';
+import { runGit, searchRepository, supportsPcre, type AccelCandidates, type SearchAccelerator, type SearchHit, type SearchQuery } from '../src/index.js';
 
 let root: string;
 let dir: string;
@@ -319,3 +319,45 @@ describe('medição (arquivos numerosos)', () => {
     expect(Date.now() - c0).toBeLessThan(1500);
   }, 600_000);
 });
+
+describe('candidatos em duas partes (#321): o git grep começa antes do git status terminar', () => {
+  const accel = (tracked: string[], later: AccelCandidates['later']): SearchAccelerator => ({
+    candidates: async () => ({ tracked, untracked: [], filesLooked: 99, builtAt: 1, updatedAt: 1, later }),
+  });
+  const files = (hits: SearchHit[]) => [...new Set(hits.map((h) => h.file))];
+
+  it('a segunda parte entra na ordem do Git, mesmo chegando depois', async () => {
+    let release!: () => void;
+    const slow = new Promise<void>((r) => (release = r));
+    const later = slow.then(() => ({ tracked: ['cafe.txt'], untracked: [], filesLooked: 42 }));
+    const p = searchRepository(dir, { pattern: 'timeout', limit: 100 }, { accelerator: accel(['src/app.ts'], later) });
+    setTimeout(release, 200); // o "git status" demora: o grep da primeira parte já terminou
+    const r = await p;
+    expect(files(r.hits)).toEqual(['cafe.txt', 'src/app.ts']); // cafe.txt vem antes, embora tenha chegado depois
+    expect(r.done.accelerated?.candidates).toBe(2);
+    expect(r.done.filesLooked).toBe(42);
+  });
+
+  it('a página e o "há mais" são os de uma lista só, em cada fronteira', async () => {
+    const all = await searchRepository(dir, { pattern: 'timeout', limit: 100 }, { accelerator: accel(['cafe.txt', 'src/app.ts'], undefined) });
+    const n = all.hits.length;
+    for (let limit = 1; limit <= n; limit++) {
+      for (let offset = 0; offset < n; offset += limit) {
+        const later = Promise.resolve({ tracked: ['cafe.txt'], untracked: [], filesLooked: 2 });
+        const r = await searchRepository(dir, { pattern: 'timeout', limit, offset }, { accelerator: accel(['src/app.ts'], later) });
+        const want = all.hits.slice(offset, offset + limit);
+        expect(r.hits.map((h) => `${h.file}:${h.line}`), `${limit}/${offset}`).toEqual(want.map((h) => `${h.file}:${h.line}`));
+        expect(r.done.nextOffset, `${limit}/${offset}`).toBe(offset + limit < n ? offset + limit : undefined);
+      }
+    }
+  });
+
+  it('a segunda parte diz que o índice não vale: o que achou é descartado e a busca é refeita sem ele', async () => {
+    const r = await searchRepository(dir, { pattern: 'timeout', limit: 100 }, { accelerator: accel(['cafe.txt'], Promise.resolve(null)) });
+    const plainR = await search({ pattern: 'timeout', limit: 100 });
+    expect(r.hits.map((h) => `${h.file}:${h.line}`)).toEqual(plainR.hits.map((h) => `${h.file}:${h.line}`));
+    expect(r.done.accelerated).toBeUndefined();
+    expect(r.done.filesLooked).toBe(plainR.done.filesLooked);
+  });
+});
+

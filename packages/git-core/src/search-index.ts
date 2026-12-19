@@ -15,7 +15,7 @@ import { runGit as runGitCmd, withGitOrigin, type GitRunOptions } from './runner
 /** O índice nunca é uma ação da pessoa, mesmo quando uma busca dela o põe para andar: seus comandos entram no log como segundo plano. */
 const runGit = (repoPath: string, args: string[], opts?: GitRunOptions) => withGitOrigin('background', () => runGitCmd(repoPath, args, opts));
 import type { NormalizedQuery } from './search-pure.js';
-import { untrackedOrder, type AccelCandidates, type SearchAccelerator } from './search-run.js';
+import { untrackedOrder, type AccelCandidates, type AccelExtra, type SearchAccelerator } from './search-run.js';
 import { INDEX_RULE, suggestIndex, type IndexRule } from './search-index-pure.js';
 import { Segment, clearDictCache, mergeSegments, writeSegment } from './trigram-index.js';
 import {
@@ -890,10 +890,7 @@ class RepoIndex {
           this.scheduleMeta();
         }
       }
-      const dirty = await dirtyP;
-      if (!dirty || dirty.unsafe || signal.aborted) return null;
-
-      // 2) o índice: arquivos de cada alternativa (E dos trigramas) e a união delas
+      // 2) o índice: arquivos de cada alternativa (E dos trigramas) e a união delas. Corre junto com o `git status` (o `dirtyP`, já disparado)
       let hit = new Set<string>();
       for (let attempt = 0; ; attempt++) {
         const g = this.gen;
@@ -905,29 +902,42 @@ class RepoIndex {
         if (attempt >= 2) return null;
       }
 
-      // 3) os candidatos, na ordem do Git: os rastreados primeiro, depois os novos
+      // 3) os candidatos que já se sabem sem o `git status`, na ordem do Git: o que o índice achou, o que ele ainda não cobre e os sempre conferidos.
+      // Saem já (#321): a busca roda o `git grep` neles enquanto o `status` termina, em vez de esperar um processo para começar o outro
       const cand = new Set<string>(hit);
       for (const p of stale) cand.add(p);
-      for (const p of dirty.tracked) cand.add(p);
       for (const [p, e] of manifest) if (e[3]) cand.add(p);
       const allow = q.masks.include.length || q.masks.exclude.length ? maskMatcher(q.masks) : null;
       const trackedList: string[] = [];
       for (const p of cand) if (tracked.has(p) && (!allow || allow(p))) trackedList.push(p);
-      const untrackedList: string[] = [];
-      if (q.includeUntracked) for (const p of dirty.untracked) if (!allow || allow(p)) untrackedList.push(p);
-
       const total = allow ? [...tracked].filter(allow).length : tracked.size;
-      if (trackedList.length + untrackedList.length > Math.max(MAX_CANDIDATES_FLOOR, total * MAX_CANDIDATES_FRACTION)) return null; // o índice não ajuda: busca como sempre
-
-      // idem, se foi apagado depois da leitura ou se o manifesto mudou no meio (uma atualização em andamento tirou ou trocou um arquivo depois de calculado o que estava atrasado)
+      const cap = Math.max(MAX_CANDIDATES_FLOOR, total * MAX_CANDIDATES_FRACTION);
+      if (trackedList.length > cap) return null; // o índice não ajuda: busca como sempre
       if (epoch !== this.epoch || this.rebuilding || mv !== this.mver) return null;
-      this.afterQuery(stale, dirty);
+      const first = new Set(trackedList);
+
+      // 4) o resto, com o `git status`: os sujos que o índice não apontou e os novos. `null` = o índice não vale para esta busca (a busca refaz sem ele)
+      const later = (async (): Promise<AccelExtra | null> => {
+        const dirty = await dirtyP;
+        if (!dirty || dirty.unsafe || signal.aborted) return null;
+        const extraTracked: string[] = [];
+        for (const p of dirty.tracked) if (!first.has(p) && tracked.has(p) && (!allow || allow(p))) extraTracked.push(p);
+        const untrackedList: string[] = [];
+        if (q.includeUntracked) for (const p of dirty.untracked) if (!allow || allow(p)) untrackedList.push(p);
+        if (trackedList.length + extraTracked.length + untrackedList.length > cap) return null;
+        // idem, se foi apagado depois da leitura ou se o manifesto mudou no meio (uma atualização em andamento tirou ou trocou um arquivo depois de calculado o que estava atrasado)
+        if (epoch !== this.epoch || this.rebuilding || mv !== this.mver) return null;
+        this.afterQuery(stale, dirty);
+        return { tracked: sortGitPaths(extraTracked), untracked: sortGitPaths(untrackedList), filesLooked: total + untrackedList.length };
+      })().catch(() => null);
+
       return {
         tracked: sortGitPaths(trackedList),
-        untracked: sortGitPaths(untrackedList),
-        filesLooked: total + untrackedList.length,
+        untracked: [],
+        filesLooked: total,
         builtAt: this.meta.builtAt ?? this.meta.updatedAt ?? 0,
         updatedAt: this.meta.updatedAt ?? 0,
+        later,
       };
     } catch (e) {
       if (signal.aborted) return null;
