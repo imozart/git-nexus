@@ -1,29 +1,72 @@
 name: Carga do índice de busca
 
-# Teste de carga do índice de busca (fase 10 da #233, issue #268). MANUAL: gera um repositório grande (padrão: 100 mil arquivos) e mede a construção, o tamanho do
-# índice, o pico de memória, a consulta de literal (p50 e p95) e a atualização de 100 arquivos, conferindo cada resposta contra a busca sem índice. Leva dezenas
-# de minutos, por isso não roda em pull request. As linhas `INDEX ...` ficam no resumo da execução.
+# Teste de carga do índice de busca (fase 10 da #233, #268; medidas nos três sistemas na #320). Gera um repositório grande e mede a construção,
+# o tamanho do índice, o pico de memória, a consulta de literal (p50 e p95, com e sem índice), os processos do Git por consulta (e o tempo do
+# `git status` e do `git grep` separados) e a atualização de 100 arquivos, conferindo cada resposta contra a busca sem índice.
+# Cada sistema, tamanho e rodada é um job; o job "Juntar as medidas" calcula a mediana e a faixa e põe a tabela no resumo da execução.
+# Leva dezenas de minutos, por isso não roda em pull request:
+#   - à mão (Actions > Carga do índice de busca > Run workflow), com os tamanhos e as rodadas que quiser;
+#   - todo mês, com 100 mil arquivos e 3 rodadas, comparando com a referência (scripts/perf/search-index-baseline.json): uma medida mais de
+#     25% pior abre uma issue com o rótulo `performance` (ou comenta na que já está aberta).
 
 on:
+  schedule:
+    - cron: '0 6 1 * *' # dia 1 de cada mês, 06:00 UTC
   workflow_dispatch:
     inputs:
       files:
-        description: 'Quantidade de arquivos do repositório de teste (só dígitos)'
+        description: 'Tamanhos do repositório de teste, em arquivos, separados por vírgula (ex.: 20000,100000,250000)'
         required: true
         default: '100000'
+      runs:
+        description: 'Rodadas por sistema e tamanho (de 1 a 5)'
+        required: true
+        default: '3'
+      threshold:
+        description: 'Quanto pior que a referência conta como regressão (0.25 = 25%)'
+        required: true
+        default: '0.25'
+      issue:
+        description: 'Abrir issue se houver regressão (a execução mensal sempre abre)'
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
+  plan:
+    name: Planejar as rodadas
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - name: Montar a matriz
+        id: plan
+        # as entradas chegam por variável de ambiente (nunca interpoladas no script) e são conferidas antes de virar matriz
+        env:
+          FILES: ${{ inputs.files || '100000' }}
+          RUNS: ${{ inputs.runs || '3' }}
+        run: |
+          node -e '
+            const files = process.env.FILES.split(",").map((s) => s.trim()).filter(Boolean);
+            if (!files.length || files.some((f) => !/^[0-9]{3,7}$/.test(f))) throw new Error("Tamanhos: números de 3 a 7 dígitos, separados por vírgula.");
+            const runs = Number(process.env.RUNS);
+            if (!Number.isInteger(runs) || runs < 1 || runs > 5) throw new Error("Rodadas: de 1 a 5.");
+            const include = [];
+            for (const os of ["ubuntu-latest", "windows-latest", "macos-latest"]) for (const f of files) for (let r = 1; r <= runs; r++) include.push({ os, files: f, run: r });
+            require("fs").appendFileSync(process.env.GITHUB_OUTPUT, "matrix=" + JSON.stringify({ include }) + "\n");
+          '
+
   load:
-    name: Carga do índice (${{ matrix.os }})
+    name: Carga do índice (${{ matrix.os }}, ${{ matrix.files }} arquivos, rodada ${{ matrix.run }})
+    needs: plan
     runs-on: ${{ matrix.os }}
     timeout-minutes: 180
     strategy:
       fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -32,17 +75,59 @@ jobs:
       - name: Medir o índice
         shell: bash
         env:
-          FILES: ${{ inputs.files }}
+          GN_INDEX_FILES: ${{ matrix.files }}
+          RUN: ${{ matrix.run }}
         run: |
-          if ! [[ "$FILES" =~ ^[0-9]+$ ]]; then
-            echo "A quantidade de arquivos precisa ter só dígitos." >&2
-            exit 1
-          fi
-          export GN_INDEX_FILES="$FILES"
+          GN_GIT_VERSION="$(git --version | sed 's/^git version //')"
+          export GN_GIT_VERSION
           pnpm exec vitest run packages/git-core/test/search-index-perf.test.ts --silent=false 2>&1 | tee load.log
+          grep '^INDEXJSON' load.log > index.jsonl || true
           {
-            echo "### Índice de busca em $FILES arquivos (${RUNNER_OS})"
+            echo "### Índice de busca em $GN_INDEX_FILES arquivos (${RUNNER_OS}, rodada $RUN)"
             echo '```'
-            grep '^INDEX' load.log || true
+            grep '^INDEX ' load.log || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+          test -s index.jsonl
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: index-${{ matrix.os }}-${{ matrix.files }}-${{ matrix.run }}
+          path: index.jsonl
+          retention-days: 90
+
+  summary:
+    name: Juntar as medidas
+    needs: load
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write # a issue de regressão
+    env:
+      GH_TOKEN: ${{ github.token }}
+      THRESHOLD: ${{ inputs.threshold || '0.25' }}
+      # a execução mensal sempre abre a issue; a manual, só com a opção marcada
+      ISSUE: ${{ (github.event_name == 'schedule' || inputs.issue) && '--issue' || '' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version-file: .node-version
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: index-*
+          path: medidas
+      - name: Tabela e comparação com a referência
+        # ISSUE fica sem aspas de propósito: vazio some, "--issue" vira argumento
+        run: |
+          # shellcheck disable=SC2086
+          node scripts/search-index-load.mjs --dir medidas --baseline scripts/perf/search-index-baseline.json --threshold "$THRESHOLD" \
+            --repo "$GITHUB_REPOSITORY" --write-baseline medidas-referencia.json $ISSUE
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: referencia
+          path: medidas-referencia.json
+          retention-days: 90
