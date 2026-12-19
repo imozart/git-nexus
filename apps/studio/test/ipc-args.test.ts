@@ -58,6 +58,14 @@ describe('argumentos do IPC sem proxy reativo', () => {
     await expect(api.go()).resolves.toBe(42);
   });
 
+  it('funciona com a ponte congelada do Electron (contextBridge), sem quebrar a regra do Proxy', async () => {
+    const frozen = Object.freeze({ titleBar: 'native', go: (x: unknown) => Promise.resolve(structuredClone(x)) });
+    const api = plainBridge(frozen);
+    expect(api.titleBar).toBe('native');
+    expect('go' in api).toBe(true);
+    await expect(api.go({ l: ref(['a']).value })).resolves.toEqual({ l: ['a'] });
+  });
+
   it('sem ponte (fora do app), devolve o que veio', () => {
     expect(plainBridge(undefined as unknown as object)).toBeUndefined();
   });

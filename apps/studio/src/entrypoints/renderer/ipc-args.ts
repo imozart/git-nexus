@@ -43,16 +43,25 @@ export function plainArg<T>(v: T): T {
 export function plainBridge<T extends object>(bridge: T): T {
   if (!bridge) return bridge;
   const wrapped = new WeakMap<object, unknown>();
-  return new Proxy(bridge, {
-    get(target, key) {
-      const v = Reflect.get(target, key) as unknown;
+  // O alvo do Proxy é um objeto vazio, não a ponte: a do Electron (contextBridge) é congelada, e um Proxy sobre propriedade
+  // não configurável é obrigado a devolver o valor original ("'get' on proxy: property … is a read-only and non-configurable").
+  const read = (key: PropertyKey): unknown => Reflect.get(bridge, key);
+  return new Proxy({} as T, {
+    get(_t, key) {
+      const v = read(key);
       if (typeof v !== 'function') return v;
       let w = wrapped.get(v);
       if (!w) {
-        w = (...args: unknown[]) => (v as (...a: unknown[]) => unknown).apply(target, args.map((a) => plainArg(a)));
+        w = (...args: unknown[]) => (v as (...a: unknown[]) => unknown).apply(bridge, args.map((a) => plainArg(a)));
         wrapped.set(v, w);
       }
       return w;
+    },
+    set(_t, key, value) {
+      return Reflect.set(bridge, key, value);
+    },
+    has(_t, key) {
+      return Reflect.has(bridge, key);
     },
   });
 }
