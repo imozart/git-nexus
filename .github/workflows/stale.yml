@@ -27,7 +27,7 @@ jobs:
           days-before-close: 14
           stale-issue-label: parado
           stale-pr-label: parado
-          exempt-issue-labels: pinned,security,bug,release-failure,main-health,code-scanning
+          exempt-issue-labels: pinned,security,bug,release-failure,main-health,alerta-de-segurança,code-scanning
           exempt-pr-labels: pinned,security
           exempt-draft-pr: true
           exempt-all-milestones: true
