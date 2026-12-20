@@ -491,7 +491,8 @@ export interface GitNexusIPC {
   /** Cancela uma busca. Com o id de uma busca em vários repositórios cancela todos; com `<id>#<repoId>` cancela só aquele repositório (os outros seguem). */
   cancelSearch(id: string): Promise<void>;
   /** O estado do índice de busca do repositório (fase 10). Se uma construção ficou pela metade quando o app fechou, retoma. */
-  getSearchIndex(repoPath: string): Promise<SearchIndexInfo>;
+  /** `warm`: a janela de pesquisa abriu; o índice se adianta para a primeira busca (#321). */
+  getSearchIndex(repoPath: string, opts?: { warm?: boolean }): Promise<SearchIndexInfo>;
   /** Muda o modo (`auto`, `always`, `never`) e/ou o limite de disco (MB) do índice do repositório. */
   configureSearchIndex(repoPath: string, patch: { mode?: SearchIndexMode | null; limitMB?: number | null }): Promise<SearchIndexInfo>;
   /** O padrão geral do índice (Configurações > Busca): vale nos repositórios sem escolha própria. */

@@ -28,7 +28,8 @@ import {
   sortGitPaths,
 } from './trigram-index-pure.js';
 import { parseWslPath } from './wsl.js';
-import { DirtyCache, systemWatch, type WatchFn } from './dirty-watch.js';
+import { setTimeout as wait } from 'node:timers/promises';
+import { DirtyCache, WATCH_SETTLE_MS, systemWatch, type WatchFn } from './dirty-watch.js';
 import { clampLimitMB, parseIndexDefaults } from './search-index-defaults.js';
 import type { SearchDone, SearchIndexAction, SearchIndexDefaults, SearchIndexInfo, SearchIndexMode, SearchIndexState } from './types/ipc.js';
 
@@ -228,6 +229,8 @@ class RepoIndex {
   /** O último `git status` da busca, guardado enquanto a pasta está sob observação e nada mudou nela (#321). */
   private dirtyCache: DirtyCache<Dirty> | null = null;
   private verifying = false;
+  /** O aquecimento ao abrir a janela de pesquisa (uma vez por abertura do repositório). */
+  private warming: Promise<void> | null = null;
 
   constructor(
     private readonly owner: SearchIndexes,
@@ -467,6 +470,43 @@ class RepoIndex {
     }
   }
 
+  /**
+   * Aquecimento (#321): a janela de pesquisa abriu, a primeira busca vem logo. Adianta o que ela pagaria a frio: liga a observação da pasta, lê os dicionários
+   * e as listas de arquivos dos segmentos, mede a ordem do Git e roda um `git status` em segundo plano (guardado para a busca, onde há observação). Nunca lança.
+   */
+  warm(): Promise<void> {
+    if (this.warming) return this.warming;
+    if (this.mode === 'never' || this.meta.state !== 'ready' || !this.manifest || !this.segs.length) return Promise.resolve();
+    const p = this.doWarm().catch(() => undefined);
+    this.warming = p;
+    this.track(p);
+    return p;
+  }
+
+  private async doWarm(): Promise<void> {
+    const t0 = Date.now();
+    const watchFn = this.owner.watchFn;
+    const cache = watchFn ? (this.dirtyCache ??= new DirtyCache<Dirty>(this.repoPath, watchFn, DIRTY_TTL_MS)) : null;
+    const watching = !!cache?.ensure();
+    const order = untrackedOrder();
+    const g = this.gen;
+    for (const seg of [...this.segs]) {
+      await seg.dict();
+      if (this.docs.has(seg.id)) continue;
+      const docs = await seg.docs();
+      if (g !== this.gen) break; // juntou segmentos no meio: a próxima busca lê os novos
+      this.docs.set(seg.id, docs);
+    }
+    await order;
+    const sig = await this.gitIndexSig();
+    // o `status` só é guardado depois que a observação entra em vigor
+    if (watching) {
+      const left = WATCH_SETTLE_MS - (Date.now() - t0);
+      if (left > 0) await wait(left);
+    }
+    await this.dirtyNow(sig, new AbortController().signal);
+  }
+
   /** O índice que estava no disco não prestava (apagado ao abrir): se o modo deixa, recomeça. */
   private resumeRebuild(): void {
     if (!this.rebuildPending) return;
@@ -633,6 +673,7 @@ class RepoIndex {
     // fechado ou removido: a observação para, e a desconfiança (se houve) não passa para a próxima vez que o repositório for aberto
     this.dirtyCache?.close();
     this.dirtyCache = null;
+    this.warming = null;
     await this.stopAndWait('dispose');
     await Promise.all([...this.bg]);
     await this.writeMeta();
@@ -648,6 +689,7 @@ class RepoIndex {
     // fechado ou removido: a observação para, e a desconfiança (se houve) não passa para a próxima vez que o repositório for aberto
     this.dirtyCache?.close();
     this.dirtyCache = null;
+    this.warming = null;
     await this.stopAndWait('cancel');
     await Promise.all([...this.bg]);
     if (this.metaTimer) clearTimeout(this.metaTimer);
@@ -1230,11 +1272,21 @@ export class SearchIndexes implements SearchAccelerator {
     return !(process.platform === 'win32' && parseWslPath(repoPath));
   }
 
-  async info(repoPath: string): Promise<SearchIndexInfo> {
+  /** O estado do índice. `warm`: a janela de pesquisa abriu e a primeira busca vem logo (#321): aquece em segundo plano. */
+  async info(repoPath: string, opts: { warm?: boolean } = {}): Promise<SearchIndexInfo> {
     const r = this.repo(repoPath);
     if (!this.usable(repoPath)) return { ...(await this.blank(r)), message: tm('searchIndex.wsl') };
     await r.wake();
+    if (opts.warm) void r.warm();
     return r.info();
+  }
+
+  /** O aquecimento deste repositório (o mesmo que `info(…, { warm: true })` dispara), para quem precisa esperar por ele. */
+  async warmUp(repoPath: string): Promise<void> {
+    if (!this.usable(repoPath)) return;
+    const r = this.repo(repoPath);
+    await r.wake();
+    await r.warm();
   }
 
   private async blank(r: RepoIndex): Promise<SearchIndexInfo> {
