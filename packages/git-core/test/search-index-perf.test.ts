@@ -81,7 +81,7 @@ const waitReady = async (max = 3_600_000) => {
   }
 };
 /** Os números desta execução, impressos juntos no fim (`INDEXJSON`). Tempos em ms, tamanhos em MB. */
-const M: Record<string, number> = {};
+const M: Record<string, number | Record<string, number>> = {};
 /** O subcomando de `git -c a=b grep …` (as opções globais vêm antes). */
 function subcommand(command: string): string {
   const t = command.split(' ').slice(1);
@@ -230,6 +230,10 @@ describe(`índice de busca em ${N} arquivos`, () => {
     }
     M.update100 = Date.now() - t0;
     console.log(`INDEX ${N} arquivos: atualização de 100 arquivos ${M.update100} ms (inclui a busca que a disparou)`);
+    // onde foi o tempo, por etapa (#322): a atualização guarda as medidas dela
+    const stages = (idx as unknown as { repo(p: string): { lastStages: Record<string, number> } }).repo(repo).lastStages;
+    console.log(`INDEX ${N} arquivos: etapas da atualização (ms) ${Object.entries(stages).map(([k, v]) => `${k}=${v}`).join(' ')}`);
+    M.updateStages = stages;
     const again = await searchRepository(repo, { pattern: 'UNICO7', caseSensitive: true }, { accelerator: idx });
     expect(again.done.accelerated).toBeTruthy();
     expect(again.hits.map((h) => h.file)).toEqual(r.hits.map((h) => h.file));
