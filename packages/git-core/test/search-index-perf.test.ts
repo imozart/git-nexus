@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SearchIndexes, indexKey, onGitCommand, runGit, searchRepository, type SearchHit } from '../src/index.js';
+import { clearDictCache } from '../src/trigram-index';
 
 // Medição do índice de busca (fase 10 da #233). Padrão: um repositório pequeno (rápido na CI). `GN_INDEX_FILES=100000` mede o tamanho que a issue pede.
 // `GN_INDEX_KEEP=1` guarda o repositório em <TEMP>/gitnexus-index-<N> (e o índice em <TEMP>/gitnexus-index-<N>-data) para repetir (apague depois).
@@ -174,6 +175,36 @@ describe(`índice de busca em ${N} arquivos`, () => {
     console.log(`INDEX ${N} arquivos: por consulta com índice, ${mean(procs).toFixed(1)} processos do Git; git status ${mean(statusMs).toFixed(0)} ms e git grep ${mean(grepMs).toFixed(0)} ms em média (o resto é o próprio índice e a leitura)`);
     expect(Math.min(...procs)).toBeGreaterThan(0); // a medida pega os processos (o observador está ligado)
     if (SMALL) expect(pct(fast, 0.95)).toBeLessThan(2000);
+  }, 600_000);
+
+  it('a primeira busca depois de abrir a janela de pesquisa, com e sem aquecimento (#321)', async () => {
+    // como o app ao abrir: outro gerenciador lê o índice do disco (sem nada na memória). Seis buscas de palavras raras que a medida acima não usou.
+    const words = Array.from({ length: 6 }, (_, k) => rareOf(50 * (20 + k)));
+    const run = async (warm: boolean, list: string[]): Promise<number[]> => {
+      clearDictCache(data);
+      const fresh = new SearchIndexes(data);
+      try {
+        await fresh.info(repo, { warm });
+        if (warm) await fresh.warmUp(repo);
+        const ms: number[] = [];
+        for (const q of list) {
+          const t0 = Date.now();
+          const r = await searchRepository(repo, { pattern: q, caseSensitive: true, limit: 200 }, { accelerator: fresh });
+          ms.push(Date.now() - t0);
+          expect(r.done.accelerated, q).toBeTruthy();
+        }
+        return ms;
+      } finally {
+        await fresh.disposeAll();
+      }
+    };
+    const cold = await run(false, words.slice(0, 3));
+    const warm = await run(true, words);
+    const rest = pct(warm.slice(1), 0.5);
+    Object.assign(M, { firstColdMs: cold[0], firstWarmMs: warm[0] });
+    console.log(`INDEX ${N} arquivos: primeira busca ao abrir ${cold[0]} ms sem aquecer, ${warm[0]} ms aquecida; as seguintes ${rest} ms (mediana)`);
+    // a meta da #321 (≤ 2× as seguintes) com folga para a variação de uma medida só
+    if (SMALL) expect(warm[0]).toBeLessThanOrEqual(2 * rest + 50);
   }, 600_000);
 
   it('atualiza 100 arquivos editados e commitados', async () => {

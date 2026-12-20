@@ -14,6 +14,8 @@ export const METRICS = [
   { key: 'gitProcs', label: 'Processos do Git por consulta', unit: '', digits: 1 },
   { key: 'statusMs', label: 'git status por consulta', unit: 'ms', digits: 0 },
   { key: 'grepMs', label: 'git grep por consulta', unit: 'ms', digits: 0 },
+  { key: 'firstWarmMs', label: 'Primeira busca ao abrir (aquecida)', unit: 'ms', digits: 0 },
+  { key: 'firstColdMs', label: 'Primeira busca ao abrir (sem aquecer)', unit: 'ms', digits: 0 },
   { key: 'update100', label: 'Atualização de 100 arquivos', unit: 'ms', digits: 0 },
 ];
 /** Só estas entram na comparação com a referência: as que o usuário sente. As outras ajudam a explicar. */

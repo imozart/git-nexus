@@ -691,4 +691,49 @@ describe('o git status guardado entre buscas, só com a pasta sob observação (
     await sleep(WATCH_SETTLE_MS + 50);
     expect(await both()).toContain('status');
   }, 30_000);
+
+  it('aquecer ao abrir a janela de pesquisa: a primeira busca já encontra o status guardado e não roda o seu', async () => {
+    const ix2 = new SearchIndexes(join(root, 'data-cache'), () => undefined, {}, 300, fake);
+    try {
+      const cmds: string[] = [];
+      const off = onGitCommand((e) => {
+        if (e.repoPath === rdir) cmds.push(e.command);
+      });
+      await ix2.info(rdir, { warm: true });
+      await ix2.warmUp(rdir);
+      off();
+      expect(cmds.some((c) => / status /.test(c))).toBe(true); // o aquecimento rodou o status, em segundo plano
+      const first: string[] = [];
+      const off2 = onGitCommand((e) => {
+        if (e.repoPath === rdir) first.push(e.command.split(' ').find((x, i) => i > 0 && !x.startsWith('-') && !x.includes('='))!);
+      });
+      const r = await searchRepository(rdir, q, { accelerator: ix2 });
+      off2();
+      expect(r.done.accelerated).toBeTruthy();
+      // nenhum status na busca: o do aquecimento foi guardado (os sujos e novos dos testes acima ainda pedem o segundo grep, pequeno)
+      expect(first).not.toContain('status');
+      expect(first[0]).toBe('grep');
+      expect(shape(r)).toEqual(shape(await searchRepository(rdir, q)));
+    } finally {
+      await ix2.disposeAll();
+    }
+  });
+
+  it('sem índice pronto, aquecer não roda nada', async () => {
+    const other = join(root, 'cache-vazio');
+    await runGit(root, ['init', '-q', '-b', 'main', other]);
+    const ix3 = new SearchIndexes(join(root, 'data-vazio'), () => undefined, {}, 300, fake);
+    try {
+      const cmds: string[] = [];
+      const off = onGitCommand((e) => {
+        if (e.repoPath === other && / status /.test(e.command)) cmds.push(e.command);
+      });
+      await ix3.info(other, { warm: true });
+      await ix3.warmUp(other);
+      off();
+      expect(cmds).toEqual([]);
+    } finally {
+      await ix3.disposeAll();
+    }
+  });
 });

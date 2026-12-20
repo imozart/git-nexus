@@ -24,7 +24,8 @@ let alive = true;
 
 async function load(): Promise<void> {
   try {
-    const i = await api.getSearchIndex(props.repo.path);
+    // a janela de pesquisa abriu: o índice se adianta para a primeira busca (#321)
+    const i = await api.getSearchIndex(props.repo.path, { warm: true });
     if (alive) info.value = i;
   } catch (e) {
     error.value = errMsg(e);

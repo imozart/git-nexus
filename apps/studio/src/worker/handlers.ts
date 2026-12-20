@@ -871,7 +871,7 @@ export function createHandlers(dataDir: string, emit: (e: HandlerEvent) => void 
       multi.start(repos, query, key, opts);
       return { repos: repos.map((r) => ({ repoId: r.id, id: subId(key, r.id) })), rejected: ids.filter((i) => !catalog.has(i)) };
     },
-    getSearchIndex: (repoPath: string) => indexes.info(String(repoPath)),
+    getSearchIndex: (repoPath: string, opts?: { warm?: boolean }) => indexes.info(String(repoPath), { warm: opts?.warm === true }),
     getSearchIndexDefaults: async () => indexes.defaults,
     setSearchIndexDefaults: (defaults: unknown) => indexes.setDefaults(defaults),
     listSearchIndexes: () => indexes.list(),
