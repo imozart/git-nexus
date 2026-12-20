@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CorruptIndexError } from '../src/trigram-index-pure';
-import { SearchIndexes, indexKey, runGit, searchRepository, type SearchDone, type SearchHit, type SearchIndexInfo, type SearchQuery } from '../src/index.js';
+import { SearchIndexes, gitBlobId, indexKey, runGit, searchRepository, type SearchDone, type SearchHit, type SearchIndexInfo, type SearchQuery } from '../src/index.js';
 import { WATCH_SETTLE_MS, type WatchFn } from '../src/dirty-watch';
 import { onGitCommand } from '../src/runner';
 
@@ -736,4 +736,158 @@ describe('o git status guardado entre buscas, só com a pasta sob observação (
       await ix3.disposeAll();
     }
   });
+});
+
+describe('atualização do índice (#322)', () => {
+  let udir: string;
+  let ux: SearchIndexes;
+  const wr = (f: string, c: string | Buffer) => {
+    mkdirSync(join(udir, f, '..'), { recursive: true });
+    writeFileSync(join(udir, f), c);
+  };
+  const ug = (...a: string[]) => runGit(udir, a);
+  const stages = () => (ux as unknown as { repo(p: string): { lastStages: Record<string, number> } }).repo(udir).lastStages;
+  /** Commita, dispara a atualização com uma busca e espera ela terminar. Devolve as etapas dela. */
+  const commitAndSync = async (msg: string, pattern: string): Promise<Record<string, number>> => {
+    await ug('add', '-A');
+    await ug('commit', '-qm', msg);
+    const before = (await ux.info(udir)).updatedAt ?? 0;
+    expect(
+      await waitFor(async () => {
+        await searchRepository(udir, { pattern }, { accelerator: ux });
+        const i = await ux.info(udir);
+        return i.state === 'ready' && !i.progress && (i.updatedAt ?? 0) > before && 'total' in stages();
+      }),
+    ).toBe(true);
+    return stages();
+  };
+  const sameU = async (pattern: string) => {
+    const a = await searchRepository(udir, { pattern });
+    const b = await searchRepository(udir, { pattern }, { accelerator: ux });
+    expect(shape(b), pattern).toEqual(shape(a));
+    return b;
+  };
+
+  beforeAll(async () => {
+    udir = join(root, 'upd');
+    await runGit(root, ['init', '-q', '-b', 'main', udir]);
+    for (const [k, v] of [['user.name', 'T'], ['user.email', 't@e.com'], ['commit.gpgsign', 'false'], ['core.autocrlf', 'false'], ['core.fsmonitor', 'false']] as const) await ug('config', k, v);
+    for (let i = 0; i < 30; i++) wr(`a/f${i}.txt`, `linha ${i}\n`);
+    await ug('add', '-A');
+    await ug('commit', '-qm', 'base');
+    ux = new SearchIndexes(join(root, 'data-upd'), () => undefined, {}, 0, null);
+    await ux.control(udir, 'build');
+    expect(await waitFor(async () => (await ux.info(udir)).state === 'ready' && !(await ux.info(udir)).progress)).toBe(true);
+  }, 60_000);
+
+  afterAll(async () => {
+    await ux?.disposeAll();
+  });
+
+  it('o nome de blob calculado é o do git hash-object (SHA-1 e SHA-256)', async () => {
+    const bytes = Buffer.from('conteúdo qualquer\r\ncom CRLF\n\0 e um zero');
+    wr('hash.bin', bytes);
+    const sha1 = (await ug('hash-object', 'hash.bin')).stdout.trim();
+    expect(gitBlobId(bytes, sha1)).toBe(sha1);
+    const sha256 = (await runGit(udir, ['hash-object', '--object-format=sha256', 'hash.bin'], { check: false })).stdout.trim();
+    if (sha256.length === 64) expect(gitBlobId(bytes, sha256)).toBe(sha256); // Git antigo não tem SHA-256
+    expect(gitBlobId(bytes, 'abc')).toBeNull();
+    unlinkSync(join(udir, 'hash.bin'));
+  });
+
+  it('o conteúdo lido é exatamente o do commit: a atualização não roda o segundo git status', async () => {
+    for (const i of [1, 7, 20]) wr(`a/f${i}.txt`, `linha ${i} ATUALIZADO${i}\n`);
+    const st = await commitAndSync('edita 3', 'ATUALIZADO');
+    expect(st).not.toHaveProperty('recheck');
+    expect((await sameU('ATUALIZADO7')).done.accelerated).toBeTruthy();
+    await sameU('ATUALIZADO');
+  });
+
+  it('com conversão de fim de linha (autocrlf), o disco difere do blob: a atualização confere com o git status, como antes', async () => {
+    await ug('config', 'core.autocrlf', 'true');
+    try {
+      wr('a/crlf.txt', 'primeira CONVERTIDO\r\nsegunda\r\n');
+      const st = await commitAndSync('crlf', 'CONVERTIDO');
+      expect(st).toHaveProperty('recheck');
+      await sameU('CONVERTIDO');
+    } finally {
+      await ug('config', 'core.autocrlf', 'false');
+    }
+  });
+
+  const udata = () => join(root, 'data-upd', indexKey(udir));
+  const umeta = () => JSON.parse(readFileSync(join(udata(), 'meta.json'), 'utf8')) as { rev: number; log?: number; logLines?: number; invalidations: number };
+  /** Outro gerenciador lê o índice do disco, como o app ao abrir: o resultado com ele é o da busca sem índice. */
+  const reopen = async (pattern: string): Promise<boolean> => {
+    const again = new SearchIndexes(join(root, 'data-upd'), () => undefined, {}, 0, null);
+    try {
+      await again.info(udir);
+      const a = await searchRepository(udir, { pattern });
+      const b = await searchRepository(udir, { pattern }, { accelerator: again });
+      expect(shape(b), pattern).toEqual(shape(a));
+      return !!b.done.accelerated;
+    } finally {
+      await again.disposeAll();
+    }
+  };
+
+  it('atualização pequena só acrescenta ao registro de mudanças, sem regravar o manifesto, e quem lê do disco aplica o registro', async () => {
+    const before = umeta();
+    wr('a/f3.txt', 'linha 3 REGISTRO3\n');
+    await ug('rm', '-q', 'a/f4.txt');
+    wr('a/novo-reg.txt', 'REGISTRO novo\n');
+    await commitAndSync('registro', 'REGISTRO');
+    const m = umeta();
+    expect(m.rev).toBe(before.rev); // o manifesto completo não foi regravado
+    expect(m.log).toBeGreaterThan(before.log ?? 0);
+    expect(m.logLines).toBeGreaterThanOrEqual((before.logLines ?? 0) + 3);
+    expect(existsSync(join(udata(), `manifest-${m.rev}.log`))).toBe(true);
+    await sameU('REGISTRO');
+    expect(await reopen('REGISTRO')).toBe(true);
+    expect(await reopen('linha 4')).toBe(true); // o arquivo apagado saiu
+  });
+
+  it('o resto de uma gravação interrompida no fim do registro é ignorado (e cortado na próxima)', async () => {
+    await ux.disposeAll();
+    const m = umeta();
+    const log = join(udata(), `manifest-${m.rev}.log`);
+    writeFileSync(log, Buffer.concat([readFileSync(log), Buffer.from('["a/f5.txt",9')])); // linha pela metade, além do que o meta.json diz
+    expect(await reopen('REGISTRO')).toBe(true);
+    expect(umeta().invalidations).toBe(m.invalidations);
+    wr('a/f6.txt', 'linha 6 DEPOIS6\n');
+    await commitAndSync('depois do corte', 'DEPOIS6');
+    expect(readFileSync(log, 'utf8')).not.toContain('["a/f5.txt",9\n');
+    expect(await reopen('DEPOIS6')).toBe(true);
+  });
+
+  it('registro menor do que o meta.json diz: o índice é descartado e reconstruído, e a busca segue certa', async () => {
+    await ux.disposeAll();
+    const m = umeta();
+    truncateSync(join(udata(), `manifest-${m.rev}.log`), Math.max(0, (m.log ?? 1) - 5));
+    const again = new SearchIndexes(join(root, 'data-upd'), () => undefined, {}, 0, null);
+    try {
+      await again.info(udir);
+      expect(umeta().invalidations).toBe(m.invalidations + 1);
+      expect(await waitFor(async () => (await again.info(udir)).state === 'ready' && !(await again.info(udir)).progress)).toBe(true);
+      const a = await searchRepository(udir, { pattern: 'DEPOIS6' });
+      const b = await searchRepository(udir, { pattern: 'DEPOIS6' }, { accelerator: again });
+      expect(shape(b)).toEqual(shape(a));
+    } finally {
+      await again.disposeAll();
+    }
+  });
+
+  it('muitas mudanças de uma vez regravam o manifesto inteiro e zeram o registro', async () => {
+    ux = new SearchIndexes(join(root, 'data-upd'), () => undefined, {}, 0, null);
+    await ux.info(udir);
+    expect(await waitFor(async () => (await ux.info(udir)).state === 'ready' && !(await ux.info(udir)).progress)).toBe(true);
+    const before = umeta();
+    for (let i = 0; i < 2100; i++) wr(`b/g${i}.txt`, `MUITOS ${i}\n`);
+    await commitAndSync('muitos', 'MUITOS');
+    const m = umeta();
+    expect(m.rev).toBeGreaterThan(before.rev);
+    expect(m.log ?? 0).toBe(0);
+    expect(existsSync(join(udata(), `manifest-${before.rev}.log`))).toBe(false);
+    expect(await reopen('MUITOS 2099')).toBe(true);
+  }, 120_000);
 });

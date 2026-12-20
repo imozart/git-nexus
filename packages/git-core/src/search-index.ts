@@ -57,6 +57,12 @@ const MEASURE_DELAY_MS = 3000;
 const SYNC_MIN_GAP_MS = 5000;
 /** Validade do `git status` guardado sob observação (#321): cobre uma sequência de buscas; a partir da metade, uma conferência em segundo plano o renova. */
 const DIRTY_TTL_MS = 10_000;
+/**
+ * Registro de mudanças do manifesto (#322): uma atualização pequena acrescenta as linhas que mudaram (`manifest-<rev>.log`) em vez de regravar o manifesto
+ * inteiro. Ele é regravado (e o registro zera) quando o registro passa disto ou de uma fração dos arquivos, e sempre que a junção de segmentos renumera tudo.
+ */
+const LOG_MIN_LINES = 2000;
+const LOG_FRACTION = 0.1;
 /** Linha de comando do Windows: ~32 mil caracteres no total; os arquivos de uma execução do `git grep` ficam abaixo disto. */
 
 
@@ -80,6 +86,9 @@ interface Meta {
   updatedAt?: number;
   /** Tamanho e data do arquivo `index` do Git quando o manifesto foi conferido com ele pela última vez. */
   sig?: IndexSig;
+  /** Bytes válidos do registro de mudanças `manifest-<rev>.log` (o que passa disto é de uma gravação interrompida) e quantas linhas são. Ausente = sem registro. */
+  log?: number;
+  logLines?: number;
   /** Arquivos que o manifesto não cobre (ou cobre com outro blob) naquele momento: o Git os confere direto. */
   stale: string[];
   files: number;
@@ -184,6 +193,15 @@ async function gitIndexFile(repoPath: string): Promise<string | null> {
 }
 
 const hashOf = (bytes: Uint8Array): string => createHash('sha1').update(bytes).digest('hex').slice(0, 16);
+/**
+ * O nome que o Git daria a este conteúdo (`git hash-object`): `blob <tamanho>\0` + bytes, em SHA-1 ou SHA-256 conforme o tamanho do nome que ele já tem.
+ * Igual ao blob do `ls-files` = o que se leu do disco é exatamente o conteúdo do commit (sem filtro nem conversão de fim de linha no meio).
+ */
+export function gitBlobId(bytes: Uint8Array, like: string): string | null {
+  const algo = like.length === 40 ? 'sha1' : like.length === 64 ? 'sha256' : null;
+  if (!algo) return null;
+  return createHash(algo).update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
+}
 /** Tamanho, data e número do arquivo `index` do Git: o Git o grava num arquivo novo e o renomeia, então o número muda a cada gravação mesmo quando o tamanho e a data (em sistemas de data grossa) não mudam. */
 interface IndexSig {
   size: number;
@@ -231,6 +249,13 @@ class RepoIndex {
   private verifying = false;
   /** O aquecimento ao abrir a janela de pesquisa (uma vez por abertura do repositório). */
   private warming: Promise<void> | null = null;
+  /** O que mudou no manifesto desde a última gravação (`null` = saiu), para o registro de mudanças; `full` = só regravando inteiro. */
+  private pending = new Map<string, Entry | null>();
+  private full = true;
+  /** Tamanho do manifesto completo gravado (para o tamanho do índice no disco). */
+  private baseBytes = 0;
+  /** Quanto cada etapa da última construção ou atualização levou, em ms (#322: o orçamento por etapa; o teste de carga lê). */
+  lastStages: Record<string, number> = {};
 
   constructor(
     private readonly owner: SearchIndexes,
@@ -297,7 +322,9 @@ class RepoIndex {
     for (const id of this.meta.segs) segs.push(await Segment.open(this.dir, id));
     let list: unknown;
     try {
-      list = JSON.parse(await readFile(join(this.dir, `manifest-${this.meta.rev}.json`), 'utf8'));
+      const raw = await readFile(join(this.dir, `manifest-${this.meta.rev}.json`));
+      this.baseBytes = raw.length;
+      list = JSON.parse(raw.toString('utf8'));
     } catch {
       throw new CorruptIndexError('manifesto');
     }
@@ -307,14 +334,38 @@ class RepoIndex {
       if (!Array.isArray(e) || e.length !== 6 || typeof e[0] !== 'string') throw new CorruptIndexError('manifesto');
       m.set(e[0], [e[1], e[2], e[3], e[4], e[5]]);
     }
+    // o registro de mudanças, até onde o meta.json diz valer
+    if (this.meta.log) {
+      let buf: Buffer;
+      try {
+        buf = await readFile(join(this.dir, `manifest-${this.meta.rev}.log`));
+      } catch {
+        throw new CorruptIndexError('registro do manifesto');
+      }
+      if (buf.length < this.meta.log) throw new CorruptIndexError('registro do manifesto');
+      for (const line of buf.subarray(0, this.meta.log).toString('utf8').split('\n')) {
+        if (!line) continue;
+        let e: unknown;
+        try {
+          e = JSON.parse(line);
+        } catch {
+          throw new CorruptIndexError('registro do manifesto');
+        }
+        if (!Array.isArray(e) || typeof e[0] !== 'string' || (e.length !== 1 && e.length !== 6)) throw new CorruptIndexError('registro do manifesto');
+        if (e.length === 1) m.delete(e[0]);
+        else m.set(e[0], [e[1], e[2], e[3], e[4], e[5]] as Entry);
+      }
+    }
     this.segs = segs;
     this.manifest = m;
+    this.pending.clear();
+    this.full = false;
     this.docs.clear();
   }
 
   /** Apaga o que sobrou de uma construção interrompida: arquivos temporários, segmentos e manifestos que o meta.json não usa. */
   private async sweep(): Promise<void> {
-    const keep = new Set(['meta.json', `manifest-${this.meta.rev}.json`]);
+    const keep = new Set(['meta.json', `manifest-${this.meta.rev}.json`, `manifest-${this.meta.rev}.log`]);
     for (const id of this.meta.segs) for (const ext of ['dict', 'post', 'docs']) keep.add(`seg-${id}.${ext}`);
     try {
       for (const name of await readdir(this.dir)) if (!keep.has(name)) await rm(join(this.dir, name), { force: true });
@@ -346,9 +397,28 @@ class RepoIndex {
     }
   }
 
-  /** Grava o manifesto e o meta.json (nesta ordem: o meta.json é quem torna o conjunto válido). */
+  /** Mudança no manifesto, anotada para o registro de mudanças. */
+  private mset(manifest: Map<string, Entry>, path: string, e: Entry): void {
+    this.mver++;
+    manifest.set(path, e);
+    this.pending.set(path, e);
+  }
+  private mdel(manifest: Map<string, Entry>, path: string): void {
+    this.mver++;
+    manifest.delete(path);
+    this.pending.set(path, null);
+  }
+
+  /** Grava o manifesto e o meta.json (nesta ordem: o meta.json é quem torna o conjunto válido). Mudança pequena: só acrescenta ao registro de mudanças. */
   private async checkpoint(): Promise<void> {
     const manifest = this.manifest ?? new Map();
+    const lines = (this.meta.logLines ?? 0) + this.pending.size;
+    if (!this.full && this.meta.rev > 0 && lines <= Math.max(LOG_MIN_LINES, manifest.size * LOG_FRACTION)) {
+      // sem mudança no manifesto, o meta.json ainda vai (o estado, o que está atrasado e a assinatura do `index` mudam a cada atualização)
+      if (this.pending.size) await this.appendLog();
+      else await this.finishCheckpoint(manifest, this.meta.log ?? 0);
+      return;
+    }
     const rev = this.meta.rev + 1;
     // em pedaços de 2 mil linhas: o manifesto de 100 mil arquivos não vira uma cópia inteira na memória
     const tmp = join(this.dir, `manifest-${rev}.json.tmp`);
@@ -378,14 +448,47 @@ class RepoIndex {
     await rename(tmp, join(this.dir, `manifest-${rev}.json`));
     const old = this.meta.rev;
     this.meta.rev = rev;
+    delete this.meta.log;
+    delete this.meta.logLines;
+    this.baseBytes = size;
+    this.pending.clear();
+    this.full = false;
+    await this.finishCheckpoint(manifest, 0);
+    if (old > 0) {
+      await rm(join(this.dir, `manifest-${old}.json`), { force: true });
+      await rm(join(this.dir, `manifest-${old}.log`), { force: true });
+    }
+  }
+
+  /** Acrescenta o que mudou ao registro de mudanças. Escreve a partir do fim válido (corta o resto de uma gravação interrompida) e só então o meta.json. */
+  private async appendLog(): Promise<void> {
+    const manifest = this.manifest!;
+    let text = '';
+    for (const [p, e] of this.pending) text += JSON.stringify(e ? [p, e[0], e[1], e[2], e[3], e[4]] : [p]) + '\n';
+    const buf = Buffer.from(text, 'utf8');
+    const at = this.meta.log ?? 0;
+    const file = join(this.dir, `manifest-${this.meta.rev}.log`);
+    const fh = await open(file, at > 0 ? 'r+' : 'w');
+    try {
+      await fh.write(buf, 0, buf.length, at);
+      await fh.truncate(at + buf.length);
+    } finally {
+      await fh.close();
+    }
+    this.meta.log = at + buf.length;
+    this.meta.logLines = (this.meta.logLines ?? 0) + this.pending.size;
+    this.pending.clear();
+    await this.finishCheckpoint(manifest, this.meta.log);
+  }
+
+  private async finishCheckpoint(manifest: Map<string, Entry>, logBytes: number): Promise<void> {
     this.meta.segs = this.segs.map((s) => s.id);
-    this.meta.bytes = this.segs.reduce((n, s) => n + s.bytes, 0) + size;
+    this.meta.bytes = this.segs.reduce((n, s) => n + s.bytes, 0) + this.baseBytes + logBytes;
     let always = 0;
     for (const e of manifest.values()) if (e[3]) always++;
     this.meta.files = manifest.size - always;
     this.meta.alwaysChecked = always;
     await this.writeMeta();
-    if (old > 0) await rm(join(this.dir, `manifest-${old}.json`), { force: true });
     this.lastCheckpoint = Date.now();
   }
 
@@ -406,6 +509,8 @@ class RepoIndex {
     for (const s of this.segs) await s.remove();
     this.segs = [];
     this.manifest = null;
+    this.pending.clear();
+    this.full = true;
     this.docs.clear();
     clearDictCache(this.dir);
     try {
@@ -701,12 +806,23 @@ class RepoIndex {
   // ------------------------------------------------------------ construir e atualizar
 
   private async runSync(signal: AbortSignal): Promise<void> {
+    const st: Record<string, number> = {};
+    this.lastStages = st;
+    const t0 = Date.now();
+    const timed = async <T>(k: string, p: Promise<T>, from = Date.now()): Promise<T> => {
+      try {
+        return await p;
+      } finally {
+        st[k] = (st[k] ?? 0) + Date.now() - from;
+      }
+    };
     await this.load();
     await mkdir(this.dir, { recursive: true });
     const sigNow = await this.gitIndexSig();
+    st.load = Date.now() - t0;
     // a lista do Git e o `status` correm juntos (cada um é um processo do git)
-    const dirtyP = dirtyPaths(this.repoPath, signal);
-    const listed = await listIndex(this.repoPath, signal);
+    const dirtyP = timed('status', dirtyPaths(this.repoPath, signal));
+    const listed = await timed('list', listIndex(this.repoPath, signal));
     if (!listed) {
       await dirtyP;
       if (signal.aborted) return this.finishAborted(signal);
@@ -720,7 +836,7 @@ class RepoIndex {
       return;
     }
     const manifest = (this.manifest ??= new Map());
-    for (const p of [...manifest.keys()]) if (!listed.files.has(p)) (this.mver++, manifest.delete(p));
+    for (const p of [...manifest.keys()]) if (!listed.files.has(p)) this.mdel(manifest, p);
     const dirty = await dirtyP;
     if (!dirty) {
       if (signal.aborted) return this.finishAborted(signal);
@@ -738,24 +854,25 @@ class RepoIndex {
     const collector = new TrigramCollector();
     const limit = this.limitMB * 1024 * 1024;
     let item = 0;
+    // lidos com conteúdo diferente do blob (filtro, fim de linha convertido, ou editados no meio): precisam do `status` depois da leitura
     const fresh: string[] = [];
     while (item < todo.length) {
       if (signal.aborted) return this.finishAborted(signal);
       const docs: string[] = [];
       const keySets: Uint32Array[] = [];
-      const adds: Array<{ path: string; entry: Entry; doc: number }> = [];
+      const adds: Array<{ path: string; entry: Entry; doc: number; exact: boolean }> = [];
       let bytes = 0;
       while (item < todo.length && docs.length < BATCH_FILES && bytes < BATCH_BYTES) {
         const slice = todo.slice(item, item + READ_CONCURRENCY);
         item += slice.length;
-        const read = await Promise.all(slice.map((p) => this.readForIndex(p, listed.files.get(p)!, collector)));
+        const read = await timed('read', Promise.all(slice.map((p) => this.readForIndex(p, listed.files.get(p)!, collector))));
         for (let i = 0; i < slice.length; i++) {
           const r = read[i];
           if (!r) continue; // sumiu ou mudou durante a leitura: fica de fora, o Git o confere direto
           const path = slice[i]!;
-          if (r.always) adds.push({ path, entry: [0, -1, listed.files.get(path)!.blob, 1, listed.files.get(path)!.flagged ? FLAG_HASH : ''], doc: -1 });
+          if (r.always) adds.push({ path, entry: [0, -1, listed.files.get(path)!.blob, 1, listed.files.get(path)!.flagged ? FLAG_HASH : ''], doc: -1, exact: true });
           else {
-            adds.push({ path, entry: [0, docs.length, listed.files.get(path)!.blob, 0, r.hash], doc: docs.length });
+            adds.push({ path, entry: [0, docs.length, listed.files.get(path)!.blob, 0, r.hash], doc: docs.length, exact: r.exact });
             docs.push(path);
             keySets.push(r.keys);
             bytes += r.size;
@@ -780,23 +897,24 @@ class RepoIndex {
           for (let i = 0; i < keys.length; i++) pairs[n++] = keys[i]! * 2 ** 24 + d;
         });
         const id = this.meta.nextSeg++;
-        const seg = await writeSegment(this.dir, id, docs, pairs);
+        const seg = await timed('segment', writeSegment(this.dir, id, docs, pairs));
         this.segs.push(seg);
         for (const a of adds) if (a.doc >= 0) a.entry[0] = id;
       }
       for (const a of adds) {
-        this.mver++;
-        manifest.set(a.path, a.entry);
-        fresh.push(a.path);
+        this.mset(manifest, a.path, a.entry);
+        if (!a.exact) fresh.push(a.path);
       }
-      await this.compact();
-      if (Date.now() - this.lastCheckpoint >= CHECKPOINT_MS) await this.checkpoint();
+      await timed('compact', this.compact());
+      if (Date.now() - this.lastCheckpoint >= CHECKPOINT_MS) await timed('checkpoint', this.checkpoint());
     }
 
-    // o que estava sujo logo depois de ler pode ter sido lido no meio de uma edição: sai do índice (volta quando estiver limpo)
+    // o que estava sujo logo depois de ler pode ter sido lido no meio de uma edição: sai do índice (volta quando estiver limpo). Quem foi lido com o
+    // conteúdo exato do blob não precisa (#322): o índice guarda o conteúdo do commit, que é o que o disco terá sempre que o Git o vir limpo. Sem
+    // nenhum desses, este segundo `git status` nem roda.
     if (fresh.length) {
-      const after = await dirtyPaths(this.repoPath, signal);
-      if (after) for (const p of fresh) if (after.tracked.has(p)) (this.mver++, manifest.delete(p));
+      const after = await timed('recheck', dirtyPaths(this.repoPath, signal));
+      if (after) for (const p of fresh) if (after.tracked.has(p)) this.mdel(manifest, p);
     }
     this.dropEmptySegments();
 
@@ -812,7 +930,8 @@ class RepoIndex {
     if (this.meta.builtAt === undefined && complete) this.meta.builtAt = Date.now();
     delete this.meta.message;
     this.progress = undefined;
-    await this.checkpoint();
+    await timed('checkpoint', this.checkpoint());
+    st.total = Date.now() - t0;
     this.emit(true);
   }
 
@@ -825,7 +944,7 @@ class RepoIndex {
   }
 
   /** Lê um arquivo para o índice: os trigramas e o resumo do conteúdo, ou `always` (o Git o confere sempre), ou `null` (sumiu ou mudou durante a leitura). */
-  private async readForIndex(path: string, f: ListedFile, collector: TrigramCollector): Promise<{ always: true } | { always: false; keys: Uint32Array; hash: string; size: number } | null> {
+  private async readForIndex(path: string, f: ListedFile, collector: TrigramCollector): Promise<{ always: true } | { always: false; keys: Uint32Array; hash: string; size: number; exact: boolean } | null> {
     if (f.mode === '120000' || f.flagged) return { always: true };
     let full: string;
     try {
@@ -839,7 +958,7 @@ class RepoIndex {
       const bytes = await readFile(full);
       const st2 = await lstat(full);
       if (st2.size !== st.size || st2.mtimeMs !== st.mtimeMs || bytes.length !== st.size) return null;
-      return { always: false, keys: collector.collect(bytes), hash: hashOf(bytes), size: bytes.length };
+      return { always: false, keys: collector.collect(bytes), hash: hashOf(bytes), size: bytes.length, exact: gitBlobId(bytes, f.blob) === f.blob };
     } catch {
       return null;
     }
@@ -870,6 +989,7 @@ class RepoIndex {
       this.segs.push(segment);
       this.docs.clear();
       this.gen++;
+      this.full = true; // renumerou o manifesto inteiro: a próxima gravação é completa
       this.retire(pick);
       await this.checkpoint();
     }
