@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { decodeText, detectEncoding } from './encoding.js';
 import { tm } from './messages.js';
 import { resolveInsideRepo } from './paths.js';
-import { runGit } from './runner.js';
+import { runGit, type GitResult } from './runner.js';
 import { sortGitPaths } from './trigram-index-pure.js';
 import { GrepParser, byteColToIndex, type RawHit } from './search-parse.js';
 import {
@@ -47,6 +47,29 @@ export interface AccelCandidates {
   filesLooked: number;
   builtAt: number;
   updatedAt: number;
+  /**
+   * O que só o `git status` diz (os sujos fora do índice e os novos), quando o índice entrega os candidatos antes dele (#321): a busca roda o
+   * `git grep` em `tracked` enquanto o `status` termina. `null` = o índice não vale para esta busca, e ela é refeita sem ele.
+   */
+  later?: Promise<AccelExtra | null>;
+}
+
+/** A segunda parte dos candidatos: rastreados que não estavam na primeira, os novos e o total de arquivos cobertos. */
+export interface AccelExtra {
+  tracked: string[];
+  untracked: string[];
+  filesLooked: number;
+}
+
+/** Os candidatos completos: a primeira parte junto com a segunda, na ordem do Git. */
+export function mergeAccel(accel: AccelCandidates, extra: AccelExtra): AccelCandidates {
+  return {
+    tracked: extra.tracked.length ? sortGitPaths([...accel.tracked, ...extra.tracked]) : accel.tracked,
+    untracked: sortGitPaths([...accel.untracked, ...extra.untracked]),
+    filesLooked: extra.filesLooked,
+    builtAt: accel.builtAt,
+    updatedAt: accel.updatedAt,
+  };
 }
 
 export interface SearchAccelerator {
@@ -267,13 +290,24 @@ export async function searchRepository(repoPath: string, query: SearchQuery, hoo
       }
     }
 
-    // arquivos olhados (estimativa): em paralelo com a busca
-    const looked = accel ? Promise.resolve(accel.filesLooked) : listScopeFiles(repoPath, q, ctl.signal).then((f) => f.length, () => undefined);
+    // a busca de várias linhas precisa da lista inteira antes de começar: espera a segunda parte dos candidatos
+    if (accel?.later && q.multiline) {
+      const extra = await accel.later;
+      accel = extra ? mergeAccel(accel, extra) : null;
+    }
+    // a de uma linha roda o `git grep` na primeira parte já; se a segunda disser que o índice não vale, ela refaz sem ele (e `accel` vira null)
+    const used = { accel };
+    // sem índice, a contagem do escopo corre junto com a busca
+    const lookedEarly = accel ? null : listScopeFiles(repoPath, q, ctl.signal).then((f) => f.length, () => undefined);
 
     let failure: string | undefined;
     if (q.multiline) failure = await multilineSearch(repoPath, q, pcre, ctl.signal, emit, skip, () => stop !== null, accel);
-    else failure = await grepSearch(repoPath, q, pcre, dialect as Dialect, ctl.signal, emit, skip, () => stop !== null, accel);
+    else failure = await grepSearch(repoPath, q, pcre, dialect as Dialect, ctl.signal, emit, skip, () => stop !== null, used);
     flush();
+    accel = used.accel;
+
+    // arquivos olhados (estimativa): o índice já sabe; sem ele, a lista do escopo
+    const looked = accel ? Promise.resolve(accel.filesLooked) : (lookedEarly ?? listScopeFiles(repoPath, q, ctl.signal).then((f) => f.length, () => undefined));
 
     if (failure && !stop) return finish({ ok: false, message: failure, dialect }, []);
     const filesLooked = await looked;
@@ -314,10 +348,23 @@ interface LineHit {
 type Emit = (h: SearchHit) => boolean;
 type Skip = (file: string, reason: SearchSkipped['reason']) => void;
 
-async function grepSearch(repoPath: string, q: NormalizedQuery, pcre: boolean, dialect: Dialect, signal: AbortSignal, emit: Emit, skip: Skip, stopped: () => boolean, accel: AccelCandidates | null = null): Promise<string | undefined> {
+async function grepSearch(
+  repoPath: string,
+  q: NormalizedQuery,
+  pcre: boolean,
+  dialect: Dialect,
+  signal: AbortSignal,
+  emit: Emit,
+  skip: Skip,
+  stopped: () => boolean,
+  used: { accel: AccelCandidates | null } = { accel: null },
+): Promise<string | undefined> {
+  let accel = used.accel;
   // o `changed` passa os arquivos ao git em pedaços; com o índice, os candidatos também (rastreados antes dos novos, como o Git lista); os demais escopos são uma execução só
   const runs: Array<string[] | undefined> = [undefined];
-  if (accel) {
+  if (accel?.later) {
+    // (sem `runs`: a busca em paralelo com o `git status` é feita mais abaixo, depois de definidos o oráculo e as colunas)
+  } else if (accel) {
     runs.length = 0;
     for (const group of accelGroups(accel, (await untrackedOrder())!)) for (const chunk of chunkByLength(group.map(literalPathspec))) runs.push(chunk);
   } else if (q.scope === 'changed') {
@@ -379,6 +426,94 @@ async function grepSearch(repoPath: string, q: NormalizedQuery, pcre: boolean, d
     }
     return r ?? [];
   };
+
+  /** Um `git grep` nos arquivos, entregando cada ocorrência crua a `onHit`. Devolve o resultado do processo e os binários. */
+  const grepRaw = async (files: string[] | undefined, sig: AbortSignal, onHit: (h: RawHit) => void): Promise<{ r: GitResult; binaries: string[] }> => {
+    const parser = new GrepParser(onHit, { before: q.contextBefore, after: q.contextAfter }, q.scope === 'revision' ? `${q.revision}:` : '');
+    const args = buildGrepArgs(q, { pcre, threads: Math.min(8, Math.max(1, cpus().length)), ...(files ? { files } : {}), ...(accel ? { skipMasks: true } : {}) });
+    const r = await runGit(repoPath, args, { check: false, env: GREP_ENV, signal: sig, discardStdout: true, onStdout: (chunk) => parser.push(chunk) });
+    parser.end();
+    return { r, binaries: parser.binaries };
+  };
+  const failureOf = (r: GitResult): string | undefined => {
+    if (r.aborted || r.code <= 1) return undefined;
+    const detail = r.stderr.trim().split('\n').find((l) => l.trim()) ?? '';
+    return q.regex ? tm('search.badRegex', { detail }) : detail || tm('search.failed');
+  };
+  /** Entrega uma ocorrência crua (com as colunas de cada trecho). `false` = a página encheu. */
+  const deliver = async (raw: RawHit): Promise<boolean> => {
+    const clip = clipAround(raw.text, await rangesFor(raw));
+    return emit({
+      file: raw.file,
+      line: raw.line,
+      text: clip.text,
+      ...(clip.clippedStart ? { clippedStart: true } : {}),
+      ...(clip.clippedEnd ? { clippedEnd: true } : {}),
+      ranges: clip.ranges,
+      before: raw.before,
+      after: raw.after,
+    });
+  };
+
+  if (accel?.later) {
+    // #321: o `git grep` na primeira parte dos candidatos corre JUNTO com o `git status` (que está dentro de `later`); quando o `status` responde,
+    // um segundo `git grep`, só nos arquivos que faltavam, e as ocorrências saem mescladas na ordem do Git. De cada lado bastam as primeiras
+    // `offset + limit + 1` (a página e a que diz que há mais): a ordem de cada lado é a mesma da mescla, então nada depois disso entra na página.
+    const need = q.offset + q.limit + 1;
+    const found = new Map<string, RawHit[]>();
+    const bins = new Set<string>();
+    const side = async (files: string[]): Promise<string | undefined> => {
+      const own = new AbortController();
+      const onAbort = () => own.abort();
+      signal.addEventListener('abort', onAbort, { once: true });
+      let n = 0;
+      try {
+        for (const chunk of chunkByLength(files.map(literalPathspec))) {
+          if (n >= need || signal.aborted) break;
+          const { r, binaries } = await grepRaw(chunk, own.signal, (h) => {
+            if (n >= need) return;
+            const list = found.get(h.file) ?? [];
+            list.push(h);
+            found.set(h.file, list);
+            if (++n >= need) own.abort(); // a página já está garantida deste lado: o resto do processo não importa
+          });
+          for (const b of binaries) bins.add(b);
+          const f = failureOf(r);
+          if (f) return f;
+        }
+        return undefined;
+      } finally {
+        signal.removeEventListener('abort', onAbort);
+      }
+    };
+    const first = side(accel.tracked);
+    const extra = await accel.later;
+    if (!extra) {
+      // o índice não vale para esta busca (o `status` não deu para confiar, ou o índice mudou no meio): descarta o que achou e busca sem ele
+      await first.catch(() => undefined);
+      used.accel = accel = null;
+      return grepSearch(repoPath, q, pcre, dialect, signal, emit, skip, stopped);
+    }
+    const all = mergeAccel(accel, extra);
+    used.accel = all;
+    const failFirst = await first;
+    if (failFirst) return failFirst;
+    const rest = [...extra.tracked, ...extra.untracked];
+    if (rest.length && !stopped()) {
+      const failRest = await side(rest);
+      if (failRest) return failRest;
+    }
+    // a mescla: os arquivos na ordem do Git (a mesma que uma execução só teria dado), as ocorrências de cada um na ordem do `git grep`
+    const order = accelGroups(all, (await untrackedOrder())!).flat();
+    emitting: for (const file of order) {
+      for (const raw of found.get(file) ?? []) {
+        if (stopped() || !(await deliver(raw))) break emitting;
+      }
+    }
+    // os binários que o `git grep` leu, como na busca sem índice: todos, mesmo os que ficaram depois da página
+    for (const file of order) if (bins.has(file)) skip(file, 'binary');
+    return undefined;
+  }
 
   let failure: string | undefined;
   for (const files of runs) {

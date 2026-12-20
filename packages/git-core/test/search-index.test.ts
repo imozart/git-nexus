@@ -567,3 +567,27 @@ describe('estado, controle e robustez', () => {
     await same({ pattern: 'Timeout do cliente' });
   });
 });
+
+describe('o git grep corre junto com o git status e a mescla segue a ordem do Git (#321)', () => {
+  it('sujo no meio da paginação, limite exatamente na fronteira, binário e novo: cada página é igual à da busca sem índice', async () => {
+    for (const f of ['pag/a.txt', 'pag/c.txt', 'pag/e.txt']) w(f, 'PAGINA um\nPAGINA dois\n');
+    w('pag/b.txt', 'nada aqui\n');
+    w('pag/bin.dat', Buffer.from('PAGINA\0binario\n'));
+    await g('add', '-A');
+    await g('commit', '-qm', 'paginas');
+    await idle();
+    // b.txt: rastreado e sujo, entre a.txt e c.txt; o índice (do commit) diz que ele não tem o texto, só o `git status` o traz
+    w('pag/b.txt', 'PAGINA suja\n');
+    // d.txt: novo, entre c.txt e e.txt (no Git novo, os novos se misturam aos rastreados; no antigo, vêm depois)
+    w('pag/d.txt', 'PAGINA nova\n');
+    const q = { pattern: 'PAGINA', include: 'pag/**' };
+    const total = (await plain({ ...q, limit: 100 })).hits.length;
+    expect(total).toBeGreaterThanOrEqual(8);
+    // todas as páginas de todos os tamanhos: a fronteira cai em cada posição, inclusive dentro do arquivo sujo e logo antes do novo
+    for (let limit = 1; limit <= total + 1; limit++) for (let offset = 0; offset <= total; offset += limit) await same({ ...q, limit, offset });
+    expect(await same({ ...q, limit: 3 })).toBe(true); // e o índice foi usado
+    await same({ ...q, includeUntracked: false });
+    await same({ ...q, contextBefore: 1, contextAfter: 1, limit: 4 });
+  }, 120_000);
+});
+
