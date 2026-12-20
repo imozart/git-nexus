@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { CorruptIndexError } from '../src/trigram-index-pure';
 import { SearchIndexes, indexKey, runGit, searchRepository, type SearchDone, type SearchHit, type SearchIndexInfo, type SearchQuery } from '../src/index.js';
+import { WATCH_SETTLE_MS, type WatchFn } from '../src/dirty-watch';
+import { onGitCommand } from '../src/runner';
 
 // Oráculo da fase 10 da #233: com o índice o resultado tem de ser IDÊNTICO ao da busca sem ele (e, por consequência, ao do `git grep`): mesmos acertos, mesma ordem,
 // mesmas colunas, mesma lista de ignorados. Aqui o Git é de verdade, e o repositório muda entre uma conferência e outra (edição, commit, renomeação, apagar,
@@ -591,3 +593,102 @@ describe('o git grep corre junto com o git status e a mescla segue a ordem do Gi
   }, 120_000);
 });
 
+describe('o git status guardado entre buscas, só com a pasta sob observação (#321)', () => {
+  let rdir: string;
+  let ix: SearchIndexes;
+  // observador falso: o teste decide quando um evento chega e quando a observação cai (o de verdade roda no oráculo acima, no Windows e no macOS)
+  const ctl = { event: (_f: string | null): void => undefined, lose: (): void => undefined };
+  const fake: WatchFn = (_dir, onEvent, onLost) => {
+    ctl.event = onEvent;
+    ctl.lose = onLost;
+    return () => undefined;
+  };
+  const wr = (f: string, c: string) => {
+    mkdirSync(join(rdir, f, '..'), { recursive: true });
+    writeFileSync(join(rdir, f), c);
+  };
+  const q: SearchQuery = { pattern: 'ALVO' };
+  const accel = () => searchRepository(rdir, q, { accelerator: ix });
+  /** Igual à busca sem índice, e com o índice usado. Devolve os subcomandos do Git que a busca com índice rodou. */
+  const both = async (): Promise<string[]> => {
+    const a = await searchRepository(rdir, q);
+    const cmds: string[] = [];
+    const off = onGitCommand((e) => {
+      if (e.repoPath === rdir) cmds.push(e.command.split(' ').find((x, i) => i > 0 && !x.startsWith('-') && !x.includes('='))!);
+    });
+    let b;
+    try {
+      b = await accel();
+    } finally {
+      off();
+    }
+    expect(shape(b), 'com índice x sem índice').toEqual(shape(a));
+    expect(b.done.accelerated).toBeTruthy();
+    return cmds;
+  };
+  /** Liga a observação, espera ela valer e guarda um status. */
+  const warm = async () => {
+    await both();
+    await sleep(WATCH_SETTLE_MS + 50);
+    await both();
+  };
+
+  beforeAll(async () => {
+    rdir = join(root, 'cache');
+    await runGit(root, ['init', '-q', '-b', 'main', rdir]);
+    for (const [k, v] of [['user.name', 'T'], ['user.email', 't@e.com'], ['commit.gpgsign', 'false'], ['core.autocrlf', 'false'], ['core.fsmonitor', 'false']] as const) await runGit(rdir, ['config', k, v]);
+    for (let i = 0; i < 40; i++) wr(`d${i % 4}/f${i}.txt`, `linha ${i}\n` + (i % 9 === 0 ? 'ALVO aqui\n' : ''));
+    await runGit(rdir, ['add', '-A']);
+    await runGit(rdir, ['commit', '-qm', 'base']);
+    ix = new SearchIndexes(join(root, 'data-cache'), () => undefined, {}, 300, fake);
+    await ix.control(rdir, 'build');
+    expect(await waitFor(async () => (await ix.info(rdir)).state === 'ready' && !(await ix.info(rdir)).progress)).toBe(true);
+  }, 60_000);
+
+  afterAll(async () => {
+    await ix?.disposeAll();
+  });
+
+  it('nada mudou: a busca seguinte reaproveita o status e roda um processo do Git só', async () => {
+    await warm();
+    const cmds = await both();
+    expect(cmds).toEqual(['grep']);
+  });
+
+  it('chega um evento: o guardado cai e a busca vê a edição e o arquivo novo', async () => {
+    await warm();
+    wr('d1/f1.txt', 'agora com ALVO\n'); // rastreado: o índice (do commit) diz que não tem o texto
+    wr('novo.txt', 'ALVO novo\n');
+    ctl.event('d1/f1.txt');
+    const cmds = await both();
+    expect(cmds).toContain('status');
+    const files = (await accel()).hits.map((h) => h.file);
+    expect(files).toContain('d1/f1.txt');
+    expect(files).toContain('novo.txt');
+  });
+
+  it('evento perdido com aviso (estouro sem nome ou observação que cai): o resultado continua idêntico', async () => {
+    await warm();
+    wr('outro.txt', 'ALVO outro\n');
+    ctl.event(null); // estouro do buffer: o sistema não diz o que mudou
+    expect(await both()).toContain('status');
+    await warm();
+    wr('mais.txt', 'ALVO mais\n');
+    ctl.lose(); // a observação caiu sem entregar o evento da escrita acima
+    expect(await both()).toContain('status');
+    expect((await accel()).hits.map((h) => h.file)).toContain('mais.txt');
+  });
+
+  it('evento perdido sem aviso: a conferência em segundo plano acha a diferença e desliga o cache deste repositório', async () => {
+    await warm();
+    wr('sumido.txt', 'ALVO sem evento\n'); // nenhum evento e nenhum aviso: o pior caso
+    // o guardado vale por 10 s; da metade em diante, cada busca o confere em segundo plano com um status novo
+    await sleep(5100);
+    await accel();
+    // a conferência acha a diferença sem nenhum evento no meio: o cache se desliga e toda busca volta a rodar o status
+    expect(await waitFor(async () => (await accel()).hits.some((h) => h.file === 'sumido.txt'))).toBe(true);
+    expect(await both()).toContain('status');
+    await sleep(WATCH_SETTLE_MS + 50);
+    expect(await both()).toContain('status');
+  }, 30_000);
+});

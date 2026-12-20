@@ -28,6 +28,7 @@ import {
   sortGitPaths,
 } from './trigram-index-pure.js';
 import { parseWslPath } from './wsl.js';
+import { DirtyCache, systemWatch, type WatchFn } from './dirty-watch.js';
 import { clampLimitMB, parseIndexDefaults } from './search-index-defaults.js';
 import type { SearchDone, SearchIndexAction, SearchIndexDefaults, SearchIndexInfo, SearchIndexMode, SearchIndexState } from './types/ipc.js';
 
@@ -53,6 +54,8 @@ const OBSOLETE_DELAY_MS = 60_000;
 const MEASURE_DELAY_MS = 3000;
 /** Intervalo mínimo (padrão) entre o começo de duas atualizações: uma busca atrás da outra não faz uma atualização para cada. */
 const SYNC_MIN_GAP_MS = 5000;
+/** Validade do `git status` guardado sob observação (#321): cobre uma sequência de buscas; a partir da metade, uma conferência em segundo plano o renova. */
+const DIRTY_TTL_MS = 10_000;
 /** Linha de comando do Windows: ~32 mil caracteres no total; os arquivos de uma execução do `git grep` ficam abaixo disto. */
 
 
@@ -168,6 +171,9 @@ async function dirtyPaths(repoPath: string, signal?: AbortSignal): Promise<Dirty
   return out;
 }
 
+const sameSet = (a: Set<string>, b: Set<string>): boolean => a.size === b.size && [...a].every((p) => b.has(p));
+const sameDirty = (a: Dirty, b: Dirty): boolean => a.unsafe === b.unsafe && sameSet(a.tracked, b.tracked) && sameSet(a.untracked, b.untracked);
+
 /** Onde está o arquivo `index` do Git (certo também em worktrees e submódulos). */
 async function gitIndexFile(repoPath: string): Promise<string | null> {
   const r = await runGit(repoPath, ['rev-parse', '--git-path', 'index'], { check: false });
@@ -219,6 +225,9 @@ class RepoIndex {
   private lastSuggest: string | undefined;
   /** Trabalhos soltos (amostragem, medição, reconstrução): `dispose` espera por eles antes de soltar a pasta do repositório. */
   private readonly bg = new Set<Promise<unknown>>();
+  /** O último `git status` da busca, guardado enquanto a pasta está sob observação e nada mudou nela (#321). */
+  private dirtyCache: DirtyCache<Dirty> | null = null;
+  private verifying = false;
 
   constructor(
     private readonly owner: SearchIndexes,
@@ -621,6 +630,9 @@ class RepoIndex {
     this.measureTimer = null;
     if (this.syncTimer) clearTimeout(this.syncTimer);
     this.syncTimer = null;
+    // fechado ou removido: a observação para, e a desconfiança (se houve) não passa para a próxima vez que o repositório for aberto
+    this.dirtyCache?.close();
+    this.dirtyCache = null;
     await this.stopAndWait('dispose');
     await Promise.all([...this.bg]);
     await this.writeMeta();
@@ -633,6 +645,9 @@ class RepoIndex {
     this.measureTimer = null;
     if (this.syncTimer) clearTimeout(this.syncTimer);
     this.syncTimer = null;
+    // fechado ou removido: a observação para, e a desconfiança (se houve) não passa para a próxima vez que o repositório for aberto
+    this.dirtyCache?.close();
+    this.dirtyCache = null;
     await this.stopAndWait('cancel');
     await Promise.all([...this.bg]);
     if (this.metaTimer) clearTimeout(this.metaTimer);
@@ -873,7 +888,7 @@ class RepoIndex {
       let tracked: Set<string>;
       let stale: Set<string>;
       const fast = !!sig && sameSig(this.meta.sig, sig) && this.meta.state === 'ready';
-      const dirtyP = dirtyPaths(this.repoPath, signal);
+      const dirtyP = this.dirtyNow(sig, signal);
       if (fast) {
         tracked = new Set(manifest.keys());
         for (const p of this.meta.stale) tracked.add(p);
@@ -946,6 +961,41 @@ class RepoIndex {
         this.track(this.rebuildAfterCorruption());
       }
       return null;
+    }
+  }
+
+  /**
+   * O `git status` da busca: o guardado, se a pasta está sob observação e nada mudou desde ele (um processo do Git a menos), ou um novo. Sem observação
+   * confiável, sempre um novo.
+   */
+  private dirtyNow(sig: IndexSig | null, signal: AbortSignal): Promise<Dirty | null> {
+    const watchFn = this.owner.watchFn;
+    if (!sig || !watchFn) return dirtyPaths(this.repoPath, signal);
+    const cache = (this.dirtyCache ??= new DirtyCache<Dirty>(this.repoPath, watchFn, DIRTY_TTL_MS));
+    if (!cache.ensure()) return dirtyPaths(this.repoPath, signal);
+    const key = `${sig.size}:${sig.mtimeMs}:${sig.ino}`;
+    const hit = cache.get(key);
+    if (hit) {
+      if (hit.age >= cache.ttlMs / 2) this.track(this.verifyDirty(cache, key));
+      return Promise.resolve(hit.value);
+    }
+    const t = cache.ticket(key);
+    return dirtyPaths(this.repoPath, signal).then((d) => {
+      if (d && !d.unsafe) cache.put(t, d);
+      return d;
+    });
+  }
+
+  /** Confere o guardado com um `status` novo, em segundo plano, e o renova; se diferirem sem nenhum evento no meio, desliga o cache deste repositório. */
+  private async verifyDirty(cache: DirtyCache<Dirty>, key: string): Promise<void> {
+    if (this.verifying) return;
+    this.verifying = true;
+    try {
+      const t = cache.ticket(key);
+      const fresh = await dirtyPaths(this.repoPath);
+      if (fresh && !fresh.unsafe) cache.check(t, fresh, sameDirty);
+    } finally {
+      this.verifying = false;
     }
   }
 
@@ -1089,6 +1139,8 @@ export class SearchIndexes implements SearchAccelerator {
     private readonly forcedRule: Partial<IndexRule> = {},
     /** Intervalo mínimo entre atualizações (os testes baixam para não esperar 5 s a cada commit). */
     readonly syncGapMs: number = SYNC_MIN_GAP_MS,
+    /** Como observar a pasta do repositório para guardar o `git status` entre buscas (`null` = sem cache; os testes passam um observador falso). */
+    readonly watchFn: WatchFn | null = systemWatch,
   ) {
     let saved: unknown = null;
     try {
