@@ -458,7 +458,8 @@ async function grepSearch(
   if (accel?.later) {
     // #321: o `git grep` na primeira parte dos candidatos corre JUNTO com o `git status` (que está dentro de `later`); quando o `status` responde,
     // um segundo `git grep`, só nos arquivos que faltavam, e as ocorrências saem mescladas na ordem do Git. De cada lado bastam as primeiras
-    // `offset + limit + 1` (a página e a que diz que há mais): a ordem de cada lado é a mesma da mescla, então nada depois disso entra na página.
+    // `offset + limit + 1` ocorrências (a página e a que diz que há mais): a ordem de cada lado é a mesma da mescla, então nada depois disso entra na página.
+    // Mas o processo vai até o fim: a busca sem índice lê a saída inteira e lista TODOS os binários que casam, inclusive os depois da página.
     const need = q.offset + q.limit + 1;
     const found = new Map<string, RawHit[]>();
     const bins = new Set<string>();
@@ -469,13 +470,13 @@ async function grepSearch(
       let n = 0;
       try {
         for (const chunk of chunkByLength(files.map(literalPathspec))) {
-          if (n >= need || signal.aborted) break;
+          if (signal.aborted) break;
           const { r, binaries } = await grepRaw(chunk, own.signal, (h) => {
-            if (n >= need) return;
+            if (n >= need) return; // a página já está garantida deste lado; o resto só importa pelos binários
             const list = found.get(h.file) ?? [];
             list.push(h);
             found.set(h.file, list);
-            if (++n >= need) own.abort(); // a página já está garantida deste lado: o resto do processo não importa
+            n++;
           });
           for (const b of binaries) bins.add(b);
           const f = failureOf(r);

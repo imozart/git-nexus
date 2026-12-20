@@ -352,6 +352,15 @@ describe('candidatos em duas partes (#321): o git grep começa antes do git stat
     }
   });
 
+  it('a página enche antes do binário: ele continua na lista de ignorados, como na busca sem índice', async () => {
+    // "u" casa duas linhas de big.txt (a página de 1 mais a que diz que há mais) e o binário bin.dat vem depois na ordem do Git
+    const later = Promise.resolve({ tracked: [], untracked: [], filesLooked: 2 });
+    const r = await searchRepository(dir, { pattern: 'u', limit: 1 }, { accelerator: accel(['big.txt', 'bin.dat'], later) });
+    expect(r.hits.map((h) => h.file)).toEqual(['big.txt']);
+    expect(r.done.nextOffset).toBe(1);
+    expect(r.done.skipped).toContainEqual({ file: 'bin.dat', reason: 'binary' });
+  });
+
   it('a segunda parte diz que o índice não vale: o que achou é descartado e a busca é refeita sem ele', async () => {
     const r = await searchRepository(dir, { pattern: 'timeout', limit: 100 }, { accelerator: accel(['cafe.txt'], Promise.resolve(null)) });
     const plainR = await search({ pattern: 'timeout', limit: 100 });
