@@ -56,26 +56,71 @@ Instalação pelo usuário: `brew install --cask imozart/gitnexus/gitnexus`.
 
 ## Flathub (Linux)
 
-O pipeline gera também o manifesto do **Flatpak** (`flatpak/dev.gitnexus.studio.yml`, `.desktop` e `.metainfo.xml`), junto com os de
+O pipeline gera também o manifesto do **Flatpak** (`flatpak/io.github.imozart.git-nexus.yml`, `.desktop` e `.metainfo.xml`), junto com os de
 winget, Scoop e Homebrew (artefato `packaging-manifests` da release).
 
-O app executa o `git` do sistema e dentro do sandbox do Flatpak ele não existe. Em vez de enfraquecer o sandbox com
+**ID do aplicativo:** `io.github.imozart.git-nexus`. Para IDs `io.github.*`, o Flathub confere o dono pelo GitHub: o último componente
+precisa ser o nome do repositório (`github.com/imozart/git-nexus`). Um ID com domínio próprio (`dev.gitnexus.studio`) exigiria provar o
+controle do domínio. Os instaladores de Windows e macOS continuam com o `appId` do `electron-builder.yml`.
+
+O app executa o `git` do sistema, e dentro do sandbox do Flatpak ele não existe. Em vez de enfraquecer o sandbox com
 `flatpak-spawn --host`, o manifesto **compila o próprio git como um módulo** (em `/app/bin`, que já está no `PATH`), a partir do tarball
 oficial do kernel.org com SHA-256 fixo (`FLATPAK.git` em `scripts/lib/flatpak.mjs`; atualize a versão e o hash quando sair um git novo).
-O app em si vem dos pacotes `tar.gz` da release (x64 e arm64), rodando com `zypak-wrapper` sobre o `org.electronjs.Electron2.BaseApp`.
+A compilação usa `NO_RUST=1`: a parte em Rust do git é opcional até o Git 3.0, e o SDK não tem o `cargo`.
+O app em si vem dos pacotes `tar.gz` da release (x64 e arm64), rodando com `zypak-wrapper` sobre o `org.electronjs.Electron2.BaseApp`
+(runtime `org.freedesktop.Platform` 26.08). O ícone é o `apps/studio/build/icon.svg`, baixado da tag da release com SHA-256: o Flatpak
+recusa PNG acima de 512 px, e o do pacote tem 1024.
 
-Permissões pedidas: rede, X11/Wayland, GPU, a **pasta pessoal** (os repositórios ficam lá) e o serviço de segredos (`org.freedesktop.secrets`)
-para guardar os tokens criptografados.
+### Permissões do Flatpak
 
-> **Estado: rascunho não testado.** Não há como rodar o `flatpak-builder` no Windows; o manifesto foi validado só como YAML/XML e
-> contra o conteúdo real do `tar.gz` da release (pasta raiz `GitNexus-<versão>-linux-<arq>/` com o executável `gitnexus`). Antes de enviar:
->
-> 1. Torne o repositório **público** (o Flathub exige) e publique uma release.
-> 2. Num Linux com `flatpak-builder`: `flatpak-builder --user --install --force-clean build flatpak/dev.gitnexus.studio.yml`
->    e `flatpak run dev.gitnexus.studio`. Confira que o app abre, que o `git` é encontrado (abra um repositório) e que o token do GitHub/GitLab é guardado.
-> 3. Valide: `flatpak run --command=flatpak-builder-lint org.flatpak.Builder manifest flatpak/dev.gitnexus.studio.yml` e
->    `... appstream flatpak/dev.gitnexus.studio.metainfo.xml`.
-> 4. Abra o pedido em <https://github.com/flathub/flathub> (branch `new-pull-request`) conforme o
->    [guia de submissão](https://docs.flathub.org/docs/for-app-authors/submission). O ID `dev.gitnexus.studio` exige que você
->    comprove o controle do domínio `gitnexus.dev` ou use o ID baseado no GitHub `io.github.imozart.GitNexus` (nesse caso troque
->    `appId` em `scripts/lib/flatpak.mjs` e o `appId` do `electron-builder.yml`).
+| Permissão | Por quê |
+|---|---|
+| `--share=network` | fetch, pull, push, clone e a API do GitHub/GitLab |
+| `--share=ipc`, `--device=dri` | a janela do Electron (memória compartilhada do X11 e aceleração gráfica) |
+| `--socket=wayland` e `--socket=fallback-x11` | Wayland onde houver; X11 só sem Wayland (`ELECTRON_OZONE_PLATFORM_HINT=auto`) |
+| `--filesystem=home` | os repositórios ficam na pasta do usuário. O git precisa do caminho real da pasta, com o `.git`, os hooks e os submódulos, e o portal de arquivos entrega uma cópia num caminho do portal, que não serve para um repositório |
+| `--talk-name=org.freedesktop.secrets` | os tokens do GitHub/GitLab ficam cifrados no cofre do sistema (safeStorage → libsecret) |
+
+Sem `--filesystem=host`, sem `flatpak-spawn --host` e sem acesso ao barramento do sistema.
+
+### Teste na CI (`flatpak.yml`)
+
+O `.github/workflows/flatpak.yml` roda em todo PR que mexe no Flatpak, a cada release estável (chamado pelo `release.yml`, sem bloquear a
+release) e manualmente:
+
+1. **Constrói** com o `flatpak-builder` do `org.flatpak.Builder` (o mesmo do Flathub), com as capturas espelhadas como na construção do Flathub.
+   No PR, o `tar.gz` é o da branch, empacotado ali (`scripts/flatpak-local.mjs`). Na release, o manifesto é exatamente o que vai para o
+   Flathub, com o link e o SHA-256 do `tar.gz` publicado.
+2. **Lint:** `flatpak-builder-lint manifest` e `repo`; o do repositório inclui a validação do metainfo pelo `appstream`. Só duas regras
+   ficam de fora, com o motivo em `scripts/lib/flatpak-lint-exceptions.json`: o espelhamento das capturas e do ícone para
+   `dl.flathub.org/media`, que só a construção do Flathub faz.
+3. **Abre o app no sandbox** num display virtual, com o cofre de segredos de verdade (gnome-keyring), e roda o teste de fumaça completo
+   (`GITNEXUS_SMOKE=1 GITNEXUS_SMOKE_DEEP=1`, `apps/studio/src/entrypoints/smoke-deep.ts`). Ele confere que a interface responde, que o
+   git do pacote faz um commit num repositório temporário e que um token guardado no cofre volta igual e cifrado (nunca no `basic_text`).
+4. Guarda o `.flatpak`, o manifesto e o log como artefato (`flatpak-<versão ou commit>`).
+
+Resultado local (Ubuntu 26.04 no WSL2, 2026-12-21): os dois lints passam, o `.desktop` é válido, e o teste de fumaça imprimiu
+`git version 2.56.1; cofre: gnome_libsecret` e `GITNEXUS_SMOKE_OK`.
+
+Para repetir num Linux com `flatpak`, use os comandos dos passos do workflow:
+
+```sh
+node scripts/flatpak-local.mjs --archive apps/studio/release/GitNexus-<versão>-linux-x64.tar.gz --out flatpak-build
+cd flatpak-build
+flatpak run --filesystem="$PWD" org.flatpak.Builder --user --force-clean --install --repo=repo \
+  --mirror-screenshots-url=https://dl.flathub.org/media/ build io.github.imozart.git-nexus.yml
+GITNEXUS_SMOKE=1 GITNEXUS_SMOKE_DEEP=1 flatpak run io.github.imozart.git-nexus
+```
+
+### Envio ao Flathub
+
+O envio é feito por uma pessoa mantenedora, com a conta do GitHub dela:
+
+1. Escolha uma release estável cujo `flatpak.yml` passou (a primeira com o ID novo e o ícone vetorial na tag).
+2. Abra o pedido em <https://github.com/flathub/flathub> (branch `new-pull-request`), conforme o
+   [guia de submissão](https://docs.flathub.org/docs/for-app-authors/submission), com o manifesto do artefato `packaging-manifests`
+   (ou `flatpak-<versão>`) e os arquivos `.desktop` e `.metainfo.xml`.
+3. Depois de aceito, o Flathub cria o repositório `flathub/io.github.imozart.git-nexus`. A cada release, troque nele o `url`/`sha256` do
+   `tar.gz` e do ícone pelos do manifesto novo. Isso pode ser automatizado com o `x-checker-data` do
+   [flatpak-external-data-checker](https://github.com/flathub-infra/flatpak-external-data-checker), que abre o PR de atualização sozinho.
+

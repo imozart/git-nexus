@@ -416,6 +416,18 @@ jobs:
     secrets:
       RELEASE_PUSH_TOKEN: ${{ secrets.RELEASE_PUSH_TOKEN }}
 
+  # 5b) O Flatpak da release (#319): o manifesto que vai para o Flathub, com o tar.gz publicado, construído, validado pelo lint e aberto no sandbox
+  # (flatpak.yml). Não bloqueia nada: fica fora do `needs` do notify-failure, e uma falha aqui não desfaz a release.
+  flatpak:
+    name: Flatpak da release
+    needs: [version, release]
+    if: ${{ needs.version.outputs.prerelease != 'true' }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/flatpak.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+
   # 6) Se qualquer etapa falhar, envia um e-mail com os detalhes (job, passo e trecho do log com o erro).
   # Requer: secrets MAIL_USERNAME e MAIL_PASSWORD (Gmail: senha de app) e a variável NOTIFY_EMAIL. Sem eles, só avisa no log.
   notify-failure:

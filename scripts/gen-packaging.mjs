@@ -6,6 +6,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { createHash } from 'node:crypto';
+import { ICON_SVG } from './lib/flatpak.mjs';
 import { buildPackaging } from './lib/packaging.mjs';
 
 function arg(name, fallback) {
@@ -22,7 +24,10 @@ function main() {
     console.error('Uso: gen-packaging.mjs --version X.Y.Z --repo dono/repo --sums SHA256SUMS.txt [--out pasta] [--date AAAA-MM-DD]');
     process.exit(2);
   }
-  const files = buildPackaging({ version, repo, sumsText: readFileSync(sums, 'utf8'), date: arg('date') });
+  // o ícone do Flatpak vem da tag da release (raw.githubusercontent.com): o hash é o do arquivo deste checkout, que é o da tag
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const iconSha256 = createHash('sha256').update(readFileSync(join(root, ICON_SVG))).digest('hex');
+  const files = buildPackaging({ version, repo, sumsText: readFileSync(sums, 'utf8'), date: arg('date'), iconSha256 });
   for (const [path, content] of Object.entries(files)) {
     const dest = join(out, path);
     mkdirSync(dirname(dest), { recursive: true });

@@ -190,7 +190,7 @@ Pendências conhecidas:
 
 - **Assinatura de código** no Windows e no macOS (sem certificado; veja [CODE_SIGNING](CODE_SIGNING.md)).
 - **WSL2:** testado com Git de verdade em Debian e Ubuntu (local e no `wsl.yml`, também no WSL1); falta o pedido de senha (askpass) lá dentro. Veja o [roteiro](ROTEIRO-WSL.md).
-- **Flatpak/Flathub** ainda é um rascunho a testar (veja [PACKAGING](PACKAGING.md)).
+- **Flatpak:** construído, validado pelo lint do Flathub e aberto no sandbox a cada PR que mexe nele e a cada release (`flatpak.yml`); falta o envio ao Flathub, que precisa de uma pessoa mantenedora (veja [PACKAGING](PACKAGING.md#envio-ao-flathub)).
 - O repositório é **público**: revisão de dependências, proveniência assinada, ruleset, CodeQL e o relato privado de vulnerabilidade (o [SECURITY](../SECURITY.md) manda reportar por ele) estão ligados. O que está configurado e por quê: [REPOSITORIO](REPOSITORIO.md).
 
 ## Mais documentação

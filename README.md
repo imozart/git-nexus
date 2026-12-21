@@ -45,7 +45,7 @@ scoop bucket add gitnexus https://github.com/imozart/scoop-gitnexus && scoop ins
 ```
 ```bash
 brew install --cask imozart/gitnexus/gitnexus   # macOS
-flatpak install flathub dev.gitnexus.studio     # Linux (quando estiver no Flathub)
+flatpak install flathub io.github.imozart.git-nexus   # Linux (quando estiver no Flathub; o .flatpak de cada release sai no flatpak.yml)
 ```
 
 ## Documentação

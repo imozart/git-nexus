@@ -16,7 +16,8 @@ export const PROBE = `(async () => {
   return Array.isArray(repos) ? 'ok' : 'getKnownRepositories não devolveu uma lista';
 })()`;
 
-export function attachSmoke(win: BrowserWindow, exit: (code: number) => void, timeoutMs = 45_000): void {
+/** `deep`: o teste completo (smoke-deep.ts), depois de a interface responder; devolve `''` se passou ou o motivo da falha. */
+export function attachSmoke(win: BrowserWindow, exit: (code: number) => void, timeoutMs = 45_000, deep?: () => Promise<string>): void {
   let done = false;
   const finish = (code: number, msg: string): void => {
     if (done) return;
@@ -38,7 +39,11 @@ export function attachSmoke(win: BrowserWindow, exit: (code: number) => void, ti
       if (done) return;
       try {
         const r = (await win.webContents.executeJavaScript(PROBE)) as string;
-        if (r === 'ok') return finish(0, '');
+        if (r === 'ok') {
+          if (!deep) return finish(0, '');
+          const why = await deep().catch((e: unknown) => (e instanceof Error ? e.message : String(e)) || 'erro');
+          return finish(why ? 1 : 0, why);
+        }
         if (!r.startsWith('interface ainda')) return finish(1, r); // erro definitivo: não adianta esperar
         setTimeout(() => void poll(), 300);
       } catch (err) {
