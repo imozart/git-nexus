@@ -596,7 +596,7 @@ describe('o git grep corre junto com o git status e a mescla segue a ordem do Gi
 describe('o git status guardado entre buscas, só com a pasta sob observação (#321)', () => {
   let rdir: string;
   let ix: SearchIndexes;
-  // observador falso: o teste decide quando um evento chega e quando a observação cai (o de verdade roda no oráculo acima, no Windows e no macOS)
+  // observador falso: o teste decide quando um evento chega e quando a observação cai (o de verdade roda no oráculo acima, no Windows)
   const ctl = { event: (_f: string | null): void => undefined, lose: (): void => undefined };
   const fake: WatchFn = (_dir, onEvent, onLost) => {
     ctl.event = onEvent;

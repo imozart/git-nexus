@@ -159,6 +159,21 @@ describe('leitura da saída com colunas', () => {
     expect(binaries).toEqual(['img.png']);
     expect(hits[0]!.file).toBe('src/a.ts');
   });
+
+  it('cada binário sabe quantas ocorrências vieram antes dele, mesmo com as do arquivo anterior ainda guardadas', () => {
+    const hits: RawHit[] = [];
+    const p = new GrepParser((h) => hits.push(h), { before: 1, after: 0 });
+    // o arquivo anterior (com contexto) só fecha quando chega o próximo: o binário o fecha
+    p.push(Buffer.from('Binary file a.bin matches\nb.txt\x001\x00antes\nb.txt\x002\x001\x00um\nb.txt\x003\x001\x00dois\nBinary file c.bin matches\nd.txt\x001\x001\x00tres\n'));
+    expect(p.binaryAt).toEqual([0, 2]); // as duas de b.txt saem quando o c.bin chega
+    expect(hits.length).toBe(2); // d.txt ainda pode receber mais linhas: fica guardado
+    p.push(Buffer.from('Binary file e.bin matches\n'));
+    p.end();
+    expect(p.binaries).toEqual(['a.bin', 'c.bin', 'e.bin']);
+    expect(p.binaryAt).toEqual([0, 2, 3]);
+    expect(hits.map((h) => [h.file, h.line])).toEqual([['b.txt', 2], ['b.txt', 3], ['d.txt', 1]]);
+    expect(hits[0]!.before).toEqual([{ line: 1, text: 'antes' }]);
+  });
 });
 
 describe('destaque', () => {

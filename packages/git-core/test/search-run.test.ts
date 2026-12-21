@@ -352,13 +352,20 @@ describe('candidatos em duas partes (#321): o git grep começa antes do git stat
     }
   });
 
-  it('a página enche antes do binário: ele continua na lista de ignorados, como na busca sem índice', async () => {
-    // "u" casa duas linhas de big.txt (a página de 1 mais a que diz que há mais) e o binário bin.dat vem depois na ordem do Git
+  it('os binários entram na lista de ignorados até o fim da página, com e sem índice; os de depois, não', async () => {
     const later = Promise.resolve({ tracked: [], untracked: [], filesLooked: 2 });
-    const r = await searchRepository(dir, { pattern: 'u', limit: 1 }, { accelerator: accel(['big.txt', 'bin.dat'], later) });
-    expect(r.hits.map((h) => h.file)).toEqual(['big.txt']);
-    expect(r.done.nextOffset).toBe(1);
-    expect(r.done.skipped).toContainEqual({ file: 'bin.dat', reason: 'binary' });
+    // "u" casa duas linhas de big.txt (a página de 1 mais a que diz que há mais) e o binário bin.dat vem depois na ordem do Git: a busca sem índice
+    // para o `git grep` ali, e se o binário aparecia ou não dependia de até onde a saída tinha chegado (a CI pegou)
+    const after = await searchRepository(dir, { pattern: 'u', limit: 1 }, { accelerator: accel(['big.txt', 'bin.dat'], later) });
+    expect(after.hits.map((h) => h.file)).toEqual(['big.txt']);
+    expect(after.done.nextOffset).toBe(1);
+    expect(after.done.skipped).toEqual([]);
+    expect((await search({ pattern: 'u', limit: 1, include: 'big.txt, bin.dat' })).done.skipped).toEqual([]);
+    // o binário antes da página (crlf.txt casa duas linhas): entra nas duas
+    const before = await searchRepository(dir, { pattern: 'u', limit: 1 }, { accelerator: accel(['bin.dat', 'crlf.txt'], later) });
+    expect(before.hits.map((h) => h.file)).toEqual(['crlf.txt']);
+    expect(before.done.skipped).toEqual([{ file: 'bin.dat', reason: 'binary' }]);
+    expect((await search({ pattern: 'u', limit: 1, include: 'bin.dat, crlf.txt' })).done.skipped).toEqual([{ file: 'bin.dat', reason: 'binary' }]);
   });
 
   it('a segunda parte diz que o índice não vale: o que achou é descartado e a busca é refeita sem ele', async () => {

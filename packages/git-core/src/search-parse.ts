@@ -34,6 +34,9 @@ export class GrepParser {
   private file = '';
   private recs: Rec[] = [];
   readonly binaries: string[] = [];
+  /** Para cada binário, quantas ocorrências saíram antes dele: diz se ele vem antes ou depois do fim de uma página. */
+  readonly binaryAt: number[] = [];
+  private hits = 0;
 
   constructor(
     private readonly onHit: (h: RawHit) => void,
@@ -65,7 +68,12 @@ export class GrepParser {
     if (a < 0) {
       const s = raw.toString('utf8').replace(/\r$/, '');
       const m = /^Binary file (.+) matches$/.exec(s);
-      if (m) this.binaries.push(this.name(m[1]!));
+      if (m) {
+        this.flush(); // o arquivo anterior acabou: as ocorrências dele vêm antes deste binário
+        this.file = '';
+        this.binaries.push(this.name(m[1]!));
+        this.binaryAt.push(this.hits);
+      }
       return;
     }
     const b = raw.indexOf(0, a + 1);
@@ -92,6 +100,7 @@ export class GrepParser {
     this.recs = [];
     for (const r of recs) {
       if (!r.match) continue;
+      this.hits++;
       const ctx = (lo: number, hi: number): SearchContextLine[] => recs.filter((x) => !x.match && x.line >= lo && x.line <= hi).map((x) => ({ line: x.line, text: x.text }));
       this.onHit({
         file: this.file,

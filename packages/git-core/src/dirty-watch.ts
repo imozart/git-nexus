@@ -2,7 +2,7 @@
 // seguinte reaproveita o `status` anterior e roda só o `git grep` (um processo do Git em vez de dois).
 //
 // Regras (nenhuma otimização muda um resultado):
-//   - só vale com observação ativa: sem observador (Linux, pasta de rede, WSL) ou depois de um erro dele, a busca roda o `status` sempre;
+//   - só vale com observação ativa: sem observador (macOS, Linux, pasta de rede, WSL) ou depois de um erro dele, a busca roda o `status` sempre;
 //   - qualquer evento na pasta (inclusive `.git/`, que guarda o `index`, o `HEAD` e as regras de exclusão) apaga o que está guardado; só os objetos
 //     (`.git/objects/`) ficam de fora, porque não mudam o `status`;
 //   - um `status` que correu enquanto chegava um evento não é guardado (o resultado pode ser de antes ou de depois da mudança), nem um que começou logo
@@ -24,11 +24,13 @@ export type WatchFn = (dir: string, onEvent: (file: string | null) => void, onLo
 const remote = (dir: string): boolean => /^[\\/]{2}/.test(dir);
 
 /**
- * O observador do sistema, onde ele observa subpastas de verdade: Windows (`ReadDirectoryChangesW`) e macOS (FSEvents). No Linux o Node observa pasta por
- * pasta (um *watch* do inotify para cada uma, com limite do sistema): fica sem cache e roda o `status` sempre.
+ * O observador do sistema, só onde ele observa subpastas de verdade e avisa na hora: Windows (`ReadDirectoryChangesW`). No macOS, o FSEvents entrega os
+ * eventos com dezenas de milissegundos de atraso: uma busca logo depois de criar um arquivo reaproveitava o `status` de antes e não o via (a CI pegou). Ali
+ * o `status` custa menos que esse atraso, então roda sempre. No Linux o Node observa pasta por pasta (um *watch* do inotify para cada uma, com limite do
+ * sistema): também roda o `status` sempre.
  */
 export const systemWatch: WatchFn | null =
-  process.platform === 'win32' || process.platform === 'darwin'
+  process.platform === 'win32'
     ? (dir, onEvent, onLost) => {
         if (remote(dir)) return null;
         try {

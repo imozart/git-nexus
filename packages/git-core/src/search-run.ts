@@ -459,7 +459,7 @@ async function grepSearch(
     // #321: o `git grep` na primeira parte dos candidatos corre JUNTO com o `git status` (que está dentro de `later`); quando o `status` responde,
     // um segundo `git grep`, só nos arquivos que faltavam, e as ocorrências saem mescladas na ordem do Git. De cada lado bastam as primeiras
     // `offset + limit + 1` ocorrências (a página e a que diz que há mais): a ordem de cada lado é a mesma da mescla, então nada depois disso entra na página.
-    // Mas o processo vai até o fim: a busca sem índice lê a saída inteira e lista TODOS os binários que casam, inclusive os depois da página.
+    // Mas o processo vai até o fim, por causa dos binários: os que vêm antes do fim da página são listados, como na busca sem índice.
     const need = q.offset + q.limit + 1;
     const found = new Map<string, RawHit[]>();
     const bins = new Set<string>();
@@ -506,13 +506,17 @@ async function grepSearch(
     }
     // a mescla: os arquivos na ordem do Git (a mesma que uma execução só teria dado), as ocorrências de cada um na ordem do `git grep`
     const order = accelGroups(all, (await untrackedOrder())!).flat();
-    emitting: for (const file of order) {
-      for (const raw of found.get(file) ?? []) {
-        if (stopped() || !(await deliver(raw))) break emitting;
+    let end = order.length; // onde a página acabou (o arquivo da ocorrência que não coube)
+    emitting: for (let i = 0; i < order.length; i++) {
+      for (const raw of found.get(order[i]!) ?? []) {
+        if (stopped() || !(await deliver(raw))) {
+          end = i;
+          break emitting;
+        }
       }
     }
-    // os binários que o `git grep` leu, como na busca sem índice: todos, mesmo os que ficaram depois da página
-    for (const file of order) if (bins.has(file)) skip(file, 'binary');
+    // os binários que casam, na ordem do Git, até o fim da página: os de depois dependeriam de até onde o `git grep` sem índice chegou antes de ser parado
+    for (let i = 0; i < end; i++) if (bins.has(order[i]!)) skip(order[i]!, 'binary');
     return undefined;
   }
 
@@ -523,9 +527,13 @@ async function grepSearch(
     const binaries: string[] = [];
     let pump: Promise<void> = Promise.resolve();
     let open = true;
+    let taken = 0;
+    /** Quantas ocorrências vieram antes da que não coube na página (ou de onde a busca parou). */
+    let cut = Infinity;
     const drain = async (): Promise<void> => {
       while (pending.length && open) {
         const raw = pending.shift()!;
+        const at = taken++;
         const ranges = await rangesFor(raw);
         const clip = clipAround(raw.text, ranges);
         const ok = emit({
@@ -538,7 +546,10 @@ async function grepSearch(
           before: raw.before,
           after: raw.after,
         });
-        if (!ok) open = false;
+        if (!ok) {
+          open = false;
+          cut = at;
+        }
       }
     };
     const parser = new GrepParser((h) => pending.push(h), { before: q.contextBefore, after: q.contextAfter }, q.scope === 'revision' ? `${q.revision}:` : '');
@@ -556,7 +567,11 @@ async function grepSearch(
     parser.end();
     pump = pump.then(drain);
     await pump;
-    binaries.push(...parser.binaries);
+    if (stopped()) cut = Math.min(cut, taken);
+    // só os binários antes do fim da página: depois dele, a lista dependeria de até onde o `git grep` chegou antes de ser parado
+    parser.binaries.forEach((b, i) => {
+      if (parser.binaryAt[i]! <= cut) binaries.push(b);
+    });
     for (const b of binaries) skip(b, 'binary');
     // 0 = achou, 1 = não achou, o resto é erro (expressão inválida, caminho fora do repositório...); encerrar pelo sinal não é erro
     if (!r.aborted && r.code > 1) {
