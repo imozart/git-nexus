@@ -66,7 +66,7 @@ O aplicativo empacota 61 bibliotecas (as dependências de execução do que entr
 | @codemirror/commands | 6.11.2 | MIT |
 | @codemirror/lang-css | 6.3.1 | MIT |
 | @codemirror/lang-html | 6.4.12 | MIT |
-| @codemirror/lang-java | 6.0.2 | MIT |
+| @codemirror/lang-java | 6.0.3 | MIT |
 | @codemirror/lang-javascript | 6.2.5 | MIT |
 | @codemirror/lang-json | 6.0.2 | MIT |
 | @codemirror/lang-markdown | 6.5.3 | MIT |
@@ -79,7 +79,7 @@ O aplicativo empacota 61 bibliotecas (as dependências de execução do que entr
 | @codemirror/state | 6.7.6 | MIT |
 | @codemirror/streamparser | 6.0.0 | MIT |
 | @codemirror/theme-one-dark | 6.1.3 | MIT |
-| @codemirror/view | 6.44.2 | MIT |
+| @codemirror/view | 6.44.3 | MIT |
 | @jridgewell/sourcemap-codec | 1.6.0 | MIT |
 | @lezer/common | 1.5.5 | MIT |
 | @lezer/css | 1.3.9 | MIT |
@@ -345,7 +345,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### @codemirror/lang-java 6.0.2
+### @codemirror/lang-java 6.0.3
 
 Licença: MIT
 
@@ -709,7 +709,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
 THE SOFTWARE.
 ```
 
-### @codemirror/view 6.44.2
+### @codemirror/view 6.44.3
 
 Licença: MIT
 
