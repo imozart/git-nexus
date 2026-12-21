@@ -20,3 +20,8 @@ overrides:
   # @electron/rebuild > node-gyp, que só roda para recompilar módulo nativo (o app não tem nenhum). Nem o node-gyp mais novo aceita a 8, que é a
   # única corrigida; a 8 mantém a entrada CommonJS e a API que ele usa. Pode sair quando o node-gyp passar a pedir tar >= 8.
   "tar@>=7.5.22 <8.0.0": "^8.0.0"
+  # plist < 5.0.1 tem recursão sem limite no leitor de plist binário (GHSA-rwwr-mcmf-whxp, alta). Chega pelo electron-builder (app-builder-lib,
+  # @electron/osx-sign, @electron/universal), que fixa a 3.x e só o usa para empacotar no macOS. A 5 é só ESM, mas mantém parse/build, e o require()
+  # de ESM do Node 24 (o do .node-version) a carrega; sem __esModule, o __importDefault do osx-sign também funciona. Pode sair quando o
+  # electron-builder pedir plist >= 5.0.1.
+  "plist@<5.0.1": "^5.2.2"
