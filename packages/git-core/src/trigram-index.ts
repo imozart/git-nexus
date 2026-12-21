@@ -61,6 +61,10 @@ class Sink {
   n = 0;
   constructor(private readonly fh: FileHandle, public pos: number) {}
 
+  /** Há `k` bytes livres (sem esperar nada: o laço de escrita só espera quando precisa gravar). */
+  fits(k: number): boolean {
+    return this.buf.length - this.n >= k;
+  }
   /** Garante `k` bytes livres; se não cabem, grava o que há (só no começo de um registro). */
   async ensure(k: number): Promise<void> {
     if (this.buf.length - this.n >= k) return;
@@ -94,10 +98,78 @@ class Sink {
   }
 }
 
-/** Escreve um segmento: `pairs` guarda `trigrama * 2^24 + arquivo` (todos distintos); ele é ordenado aqui. Devolve o que o `Segment` precisa. */
-export async function writeSegment(dir: string, id: number, docs: string[], pairs: Float64Array): Promise<Segment> {
+/**
+ * Espaço de trabalho da ordenação, reaproveitado entre os lotes de uma construção: sem ele, cada lote alocava quatro listas novas do tamanho do
+ * lote, e na construção rápida o coletor de lixo não as devolvia a tempo (o pico de memória subia ~150 MB em 100 mil arquivos). Só cresce.
+ */
+export class SortScratch {
+  private bufs: { k1: Uint32Array<ArrayBuffer>; k2: Uint32Array<ArrayBuffer>; d1: Uint32Array<ArrayBuffer>; d2: Uint32Array<ArrayBuffer> } | null = null;
+  private narrow: { d1: Uint16Array<ArrayBuffer>; d2: Uint16Array<ArrayBuffer> } | null = null;
+  take(n: number, wide: boolean): { k1: Uint32Array<ArrayBuffer>; k2: Uint32Array<ArrayBuffer>; d1: Uint16Array<ArrayBuffer> | Uint32Array<ArrayBuffer>; d2: Uint16Array<ArrayBuffer> | Uint32Array<ArrayBuffer> } {
+    if (!this.bufs || this.bufs.k1.length < n) {
+      // 25% de folga: o próximo lote, um pouco maior, não realoca
+      const size = Math.ceil(n * 1.25);
+      this.bufs = { k1: new Uint32Array(size), k2: new Uint32Array(size), d1: new Uint32Array(0), d2: new Uint32Array(0) };
+      this.narrow = null;
+    }
+    const cap = this.bufs.k1.length;
+    if (wide) {
+      if (this.bufs.d1.length < cap) {
+        this.bufs.d1 = new Uint32Array(cap);
+        this.bufs.d2 = new Uint32Array(cap);
+      }
+      return { k1: this.bufs.k1.subarray(0, n), k2: this.bufs.k2.subarray(0, n), d1: this.bufs.d1.subarray(0, n), d2: this.bufs.d2.subarray(0, n) };
+    }
+    if (!this.narrow || this.narrow.d1.length < cap) this.narrow = { d1: new Uint16Array(cap), d2: new Uint16Array(cap) };
+    return { k1: this.bufs.k1.subarray(0, n), k2: this.bufs.k2.subarray(0, n), d1: this.narrow.d1.subarray(0, n), d2: this.narrow.d2.subarray(0, n) };
+  }
+}
+
+/**
+ * Ordena os pares (trigrama, arquivo) por trigrama sem perder a ordem dos arquivos: `keySets[d]` são os trigramas (distintos) do arquivo `d`,
+ * na ordem dos arquivos, e a ordenação por contagem (duas passadas de 12 bits, estável) os deixa por trigrama e, dentro de cada um, por arquivo.
+ * É várias vezes mais rápida que ordenar números com comparação, e era a maior parte do tempo de CPU da construção (#322). A primeira passada lê
+ * direto das listas de cada arquivo e as esvazia (`keySets.length = 0`): quem chama não deve guardar outra referência a elas. As listas devolvidas
+ * são vistas de `scratch` e valem até a próxima ordenação com ele.
+ */
+export function sortKeySets(keySets: Uint32Array[], scratch: SortScratch = new SortScratch()): { keys: Uint32Array<ArrayBuffer>; docs: Uint16Array<ArrayBuffer> | Uint32Array<ArrayBuffer> } {
+  const docCount = keySets.length;
+  const wide = docCount > 0x10000;
+  let n = 0;
+  for (const k of keySets) n += k.length;
+  const { k1: kb, d1: db, k2: ka, d2: da } = scratch.take(n, wide);
+  const count = new Uint32Array(4097);
+  // 1ª passada: os 12 bits de baixo, das listas de cada arquivo
+  for (const ks of keySets) for (let i = 0; i < ks.length; i++) count[(ks[i]! & 4095) + 1]!++;
+  for (let b = 0; b < 4096; b++) count[b + 1]! += count[b]!;
+  for (let d = 0; d < docCount; d++) {
+    const ks = keySets[d]!;
+    for (let i = 0; i < ks.length; i++) {
+      const k = ks[i]!;
+      const at = count[k & 4095]!++;
+      kb[at] = k;
+      db[at] = d;
+    }
+  }
+  keySets.length = 0;
+  // 2ª passada: os 12 bits de cima
+  count.fill(0);
+  for (let i = 0; i < n; i++) count[((kb[i]! >>> 12) & 4095) + 1]!++;
+  for (let b = 0; b < 4096; b++) count[b + 1]! += count[b]!;
+  for (let i = 0; i < n; i++) {
+    const k = kb[i]!;
+    const at = count[(k >>> 12) & 4095]!++;
+    ka[at] = k;
+    da[at] = db[i]!;
+  }
+  return { keys: ka, docs: da };
+}
+
+/** Escreve um segmento: `keySets[d]` são os trigramas (distintos) do arquivo `docs[d]`; a lista é esvaziada aqui (ver `sortKeySets`). Devolve o que o `Segment` precisa. */
+export async function writeSegment(dir: string, id: number, docs: string[], keySets: Uint32Array[], scratch?: SortScratch): Promise<Segment> {
   if (docs.length >= DOC_MAX) throw new Error('segmento com arquivos demais');
-  pairs.sort();
+  if (keySets.length !== docs.length) throw new Error('trigramas e arquivos em número diferente');
+  const { keys, docs: owners } = sortKeySets(keySets, scratch);
   const base = join(dir, `seg-${id}`);
   const post = await open(`${base}.post.tmp`, 'w');
   const dict = await open(`${base}.dict.tmp`, 'w');
@@ -109,23 +181,24 @@ export async function writeSegment(dir: string, id: number, docs: string[], pair
     ps.u32(MAGIC);
     ps.u32(VERSION);
     let i = 0;
-    while (i < pairs.length) {
-      const key = Math.floor(pairs[i]! / DOC_MAX);
+    while (i < keys.length) {
+      const key = keys[i]!;
       let j = i;
-      while (j < pairs.length && Math.floor(pairs[j]! / DOC_MAX) === key) j++;
-      await ps.ensure((j - i) * 5 + 8);
+      while (j < keys.length && keys[j] === key) j++;
+      const need = (j - i) * 5 + 8;
+      if (!ps.fits(need)) await ps.ensure(need);
       const start = ps.n;
       const off = ps.at;
       let prev = 0;
       for (let k = i; k < j; k++) {
-        const d = pairs[k]! - key * DOC_MAX;
+        const d = owners[k]!;
         ps.varint(d - prev);
         prev = d;
       }
       const bytes = ps.bytesFrom(start);
       const crc = checksum(bytes);
       const len = ps.at - off;
-      await ds.ensure(REC);
+      if (!ds.fits(REC)) await ds.ensure(REC);
       ds.u32(key);
       ds.u32(off);
       ds.u32(len);

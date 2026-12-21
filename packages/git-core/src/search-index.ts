@@ -17,7 +17,9 @@ const runGit = (repoPath: string, args: string[], opts?: GitRunOptions) => withG
 import type { NormalizedQuery } from './search-pure.js';
 import { untrackedOrder, type AccelCandidates, type AccelExtra, type SearchAccelerator } from './search-run.js';
 import { INDEX_RULE, suggestIndex, type IndexRule } from './search-index-pure.js';
-import { Segment, clearDictCache, mergeSegments, writeSegment } from './trigram-index.js';
+import { Segment, SortScratch, clearDictCache, mergeSegments, writeSegment } from './trigram-index.js';
+import { ReadPace, runPool } from './read-pace.js';
+import { blobSizes, plainPaths, readBlobs } from './index-blobs.js';
 import {
   CorruptIndexError,
   TrigramCollector,
@@ -39,8 +41,11 @@ const BATCH_FILES = 4000;
 const BATCH_BYTES = 12 * 1024 * 1024;
 const MAX_SEGMENTS = 8;
 const MERGE_COUNT = 4;
-const READ_CONCURRENCY = 8;
 const CHECKPOINT_MS = 10_000;
+/** A gravação no meio da construção não passa de ~5% do tempo: o intervalo cresce com o que a última custou (o manifesto de 100 mil arquivos tem ~15 MB). */
+const CHECKPOINT_SHARE = 20;
+/** A partir de quantos arquivos a ler vale pedir o conteúdo ao Git (#322): são três processos a mais, que numa atualização pequena custam mais que ler do disco. */
+const GIT_READ_MIN = 1000;
 const DEFAULT_LIMIT_MB = 2048;
 /** Mais candidatos que isto (e que a fração abaixo dos arquivos do repositório): o índice não ajuda, a busca roda como sempre. */
 const MAX_CANDIDATES_FLOOR = 3000;
@@ -202,6 +207,8 @@ export function gitBlobId(bytes: Uint8Array, like: string): string | null {
   if (!algo) return null;
   return createHash(algo).update(`blob ${bytes.length}\0`).update(bytes).digest('hex');
 }
+/** O que a leitura de um arquivo dá ao índice: `always` (o Git o confere sempre) ou os trigramas e o resumo do conteúdo. */
+type ReadResult = { always: true } | { always: false; keys: Uint32Array; hash: string; size: number; exact: boolean };
 /** Tamanho, data e número do arquivo `index` do Git: o Git o grava num arquivo novo e o renomeia, então o número muda a cada gravação mesmo quando o tamanho e a data (em sistemas de data grossa) não mudam. */
 interface IndexSig {
   size: number;
@@ -224,6 +231,7 @@ class RepoIndex {
   private progress: { done: number; total: number } | undefined;
   private gitIndex: string | null | undefined;
   private lastCheckpoint = 0;
+  private checkpointCost = 0;
   private lastEmit = 0;
   private lastSample = 0;
   private lastSync = 0;
@@ -484,12 +492,17 @@ class RepoIndex {
   private async finishCheckpoint(manifest: Map<string, Entry>, logBytes: number): Promise<void> {
     this.meta.segs = this.segs.map((s) => s.id);
     this.meta.bytes = this.segs.reduce((n, s) => n + s.bytes, 0) + this.baseBytes + logBytes;
+    this.recount(manifest);
+    await this.writeMeta();
+    this.lastCheckpoint = Date.now();
+  }
+
+  /** Quantos arquivos o índice cobre e quantos o Git confere sempre. */
+  private recount(manifest: Map<string, Entry>): void {
     let always = 0;
     for (const e of manifest.values()) if (e[3]) always++;
     this.meta.files = manifest.size - always;
     this.meta.alwaysChecked = always;
-    await this.writeMeta();
-    this.lastCheckpoint = Date.now();
   }
 
   /** Esquece o índice (arquivos e memória). O modo escolhido fica. */
@@ -809,9 +822,11 @@ class RepoIndex {
     const st: Record<string, number> = {};
     this.lastStages = st;
     const t0 = Date.now();
-    const timed = async <T>(k: string, p: Promise<T>, from = Date.now()): Promise<T> => {
+    // recebe a função, não a promessa: a parte síncrona do trabalho (ordenar, coletar trigramas) também conta na etapa
+    const timed = async <T>(k: string, run: () => Promise<T>): Promise<T> => {
+      const from = Date.now();
       try {
-        return await p;
+        return await run();
       } finally {
         st[k] = (st[k] ?? 0) + Date.now() - from;
       }
@@ -821,8 +836,8 @@ class RepoIndex {
     const sigNow = await this.gitIndexSig();
     st.load = Date.now() - t0;
     // a lista do Git e o `status` correm juntos (cada um é um processo do git)
-    const dirtyP = timed('status', dirtyPaths(this.repoPath, signal));
-    const listed = await timed('list', listIndex(this.repoPath, signal));
+    const dirtyP = timed('status', () => dirtyPaths(this.repoPath, signal));
+    const listed = await timed('list', () => listIndex(this.repoPath, signal));
     if (!listed) {
       await dirtyP;
       if (signal.aborted) return this.finishAborted(signal);
@@ -851,7 +866,19 @@ class RepoIndex {
     this.progress = { done: 0, total: todo.length };
     this.emit(true);
 
+    // o que pode vir direto do Git (#322): limpo, sem conversão nem filtro; o tamanho de cada um, para montar os lotes sem ler nada
+    const run = (args: string[], opts?: GitRunOptions) => runGit(this.repoPath, args, opts);
+    const candidates = todo.filter((p) => {
+      const f = listed.files.get(p)!;
+      return f.mode !== '120000' && !f.flagged;
+    });
+    const plain = this.owner.gitReads && candidates.length >= this.owner.gitReadMin ? await timed('attrs', () => plainPaths(run, candidates, signal)) : new Set<string>();
+    const sizes = plain.size ? await timed('sizes', () => blobSizes(run, [...new Set([...plain].map((p) => listed.files.get(p)!.blob))], signal)) : new Map<string, number>();
+    if (signal.aborted) return this.finishAborted(signal);
+    const fromGit = (p: string): boolean => plain.has(p) && sizes.has(listed.files.get(p)!.blob);
     const collector = new TrigramCollector();
+    const pace = new ReadPace();
+    const scratch = new SortScratch();
     const limit = this.limitMB * 1024 * 1024;
     let item = 0;
     // lidos com conteúdo diferente do blob (filtro, fim de linha convertido, ou editados no meio): precisam do `status` depois da leitura
@@ -862,25 +889,85 @@ class RepoIndex {
       const keySets: Uint32Array[] = [];
       const adds: Array<{ path: string; entry: Entry; doc: number; exact: boolean }> = [];
       let bytes = 0;
-      while (item < todo.length && docs.length < BATCH_FILES && bytes < BATCH_BYTES) {
-        const slice = todo.slice(item, item + READ_CONCURRENCY);
-        item += slice.length;
-        const read = await timed('read', Promise.all(slice.map((p) => this.readForIndex(p, listed.files.get(p)!, collector))));
-        for (let i = 0; i < slice.length; i++) {
-          const r = read[i];
-          if (!r) continue; // sumiu ou mudou durante a leitura: fica de fora, o Git o confere direto
-          const path = slice[i]!;
-          if (r.always) adds.push({ path, entry: [0, -1, listed.files.get(path)!.blob, 1, listed.files.get(path)!.flagged ? FLAG_HASH : ''], doc: -1, exact: true });
-          else {
-            adds.push({ path, entry: [0, docs.length, listed.files.get(path)!.blob, 0, r.hash], doc: docs.length, exact: r.exact });
-            docs.push(path);
-            keySets.push(r.keys);
+      let texts = 0;
+      const first = item;
+      const read: Array<ReadResult | null> = [];
+      const fromDisk = (at: number): Promise<void> => {
+        const path = todo[at]!;
+        return this.readForIndex(path, listed.files.get(path)!, collector).then((r) => {
+          read[at - first] = r;
+          if (r && !r.always) {
+            texts++;
             bytes += r.size;
           }
+          this.progress = { done: item, total: todo.length };
+          this.emit();
+        });
+      };
+      while (item < todo.length && texts < BATCH_FILES && bytes < BATCH_BYTES && !signal.aborted) {
+        if (!fromGit(todo[item]!)) {
+          // do disco: várias filas de leitura ao mesmo tempo (a largura se ajusta ao disco), cada uma pega o próximo arquivo assim que termina o seu
+          const t1 = Date.now();
+          const n0 = item;
+          await timed('read', () =>
+            runPool(pace.width, () => (item >= todo.length || texts >= BATCH_FILES || bytes >= BATCH_BYTES || signal.aborted || fromGit(todo[item]!) ? null : fromDisk(item++))),
+          );
+          pace.observe(item - n0, Date.now() - t1);
+          continue;
         }
+        // do Git: os arquivos seguidos que ele entrega iguais ao disco, num processo só
+        const ids: string[] = [];
+        const slots: number[] = [];
+        while (item < todo.length && texts < BATCH_FILES && bytes < BATCH_BYTES && fromGit(todo[item]!)) {
+          const f = listed.files.get(todo[item]!)!;
+          const size = sizes.get(f.blob)!;
+          if (size > INDEX_MAX_FILE_BYTES) read[item - first] = { always: true };
+          else {
+            ids.push(f.blob);
+            slots.push(item);
+            texts++;
+            bytes += size;
+          }
+          item++;
+        }
+        const got = new Set<number>();
+        await timed('blobs', () =>
+          readBlobs(
+            run,
+            ids,
+            (i, data) => {
+              if (!data) return;
+              got.add(i);
+              read[slots[i]! - first] = { always: false, keys: collector.collect(data), hash: hashOf(data), size: data.length, exact: true };
+            },
+            signal,
+          ),
+        );
+        if (signal.aborted) break;
+        // o que o Git não entregou (faltava, ou o processo falhou) vem do disco
+        const retry = slots.filter((_, i) => !got.has(i));
+        for (const at of retry) {
+          texts--;
+          bytes -= sizes.get(listed.files.get(todo[at]!)!.blob)!;
+        }
+        if (retry.length) await timed('read', () => runPool(pace.width, () => (retry.length ? fromDisk(retry.shift()!) : null)));
         this.progress = { done: item, total: todo.length };
         this.emit();
       }
+      if (signal.aborted) return this.finishAborted(signal);
+      // na ordem da lista (o segmento sai igual em toda construção, qualquer que seja a ordem em que as leituras terminaram)
+      for (let i = 0; i < item - first; i++) {
+        const r = read[i];
+        if (!r) continue; // sumiu ou mudou durante a leitura: fica de fora, o Git o confere direto
+        const path = todo[first + i]!;
+        if (r.always) adds.push({ path, entry: [0, -1, listed.files.get(path)!.blob, 1, listed.files.get(path)!.flagged ? FLAG_HASH : ''], doc: -1, exact: true });
+        else {
+          adds.push({ path, entry: [0, docs.length, listed.files.get(path)!.blob, 0, r.hash], doc: docs.length, exact: r.exact });
+          docs.push(path);
+          keySets.push(r.keys);
+        }
+      }
+      read.length = 0; // os trigramas ficam só em `keySets`, que a ordenação do segmento esvazia
       if (docs.length) {
         const used = this.segs.reduce((n, g) => n + g.bytes, 0);
         if (used + bytes * 1.2 > limit) {
@@ -889,15 +976,8 @@ class RepoIndex {
           await this.checkpoint();
           return;
         }
-        let total = 0;
-        for (const k of keySets) total += k.length;
-        const pairs = new Float64Array(total);
-        let n = 0;
-        keySets.forEach((keys, d) => {
-          for (let i = 0; i < keys.length; i++) pairs[n++] = keys[i]! * 2 ** 24 + d;
-        });
         const id = this.meta.nextSeg++;
-        const seg = await timed('segment', writeSegment(this.dir, id, docs, pairs));
+        const seg = await timed('segment', () => writeSegment(this.dir, id, docs, keySets, scratch));
         this.segs.push(seg);
         for (const a of adds) if (a.doc >= 0) a.entry[0] = id;
       }
@@ -905,15 +985,19 @@ class RepoIndex {
         this.mset(manifest, a.path, a.entry);
         if (!a.exact) fresh.push(a.path);
       }
-      await timed('compact', this.compact());
-      if (Date.now() - this.lastCheckpoint >= CHECKPOINT_MS) await timed('checkpoint', this.checkpoint());
+      await timed('compact', () => this.compact());
+      if (Date.now() - this.lastCheckpoint >= Math.max(CHECKPOINT_MS, this.checkpointCost * CHECKPOINT_SHARE)) {
+        const c0 = Date.now();
+        await timed('checkpoint', () => this.checkpoint());
+        this.checkpointCost = Date.now() - c0;
+      }
     }
 
     // o que estava sujo logo depois de ler pode ter sido lido no meio de uma edição: sai do índice (volta quando estiver limpo). Quem foi lido com o
     // conteúdo exato do blob não precisa (#322): o índice guarda o conteúdo do commit, que é o que o disco terá sempre que o Git o vir limpo. Sem
     // nenhum desses, este segundo `git status` nem roda.
     if (fresh.length) {
-      const after = await timed('recheck', dirtyPaths(this.repoPath, signal));
+      const after = await timed('recheck', () => dirtyPaths(this.repoPath, signal));
       if (after) for (const p of fresh) if (after.tracked.has(p)) this.mdel(manifest, p);
     }
     this.dropEmptySegments();
@@ -924,13 +1008,15 @@ class RepoIndex {
     const complete = stale.length === 0;
     this.meta.stale = stale.slice(0, STALE_CAP);
     this.meta.sig = stale.length <= STALE_CAP && sigNow ? sigNow : undefined;
+    // a contagem vem antes do "pronto": quem pergunta durante a última gravação já vê o número certo, não o da gravação anterior
+    this.recount(manifest);
     this.meta.state = 'ready';
     this.meta.paused = false;
     this.meta.updatedAt = Date.now();
     if (this.meta.builtAt === undefined && complete) this.meta.builtAt = Date.now();
     delete this.meta.message;
     this.progress = undefined;
-    await timed('checkpoint', this.checkpoint());
+    await timed('checkpoint', () => this.checkpoint());
     st.total = Date.now() - t0;
     this.emit(true);
   }
@@ -944,7 +1030,7 @@ class RepoIndex {
   }
 
   /** Lê um arquivo para o índice: os trigramas e o resumo do conteúdo, ou `always` (o Git o confere sempre), ou `null` (sumiu ou mudou durante a leitura). */
-  private async readForIndex(path: string, f: ListedFile, collector: TrigramCollector): Promise<{ always: true } | { always: false; keys: Uint32Array; hash: string; size: number; exact: boolean } | null> {
+  private async readForIndex(path: string, f: ListedFile, collector: TrigramCollector): Promise<ReadResult | null> {
     if (f.mode === '120000' || f.flagged) return { always: true };
     let full: string;
     try {
@@ -1303,6 +1389,10 @@ export class SearchIndexes implements SearchAccelerator {
     readonly syncGapMs: number = SYNC_MIN_GAP_MS,
     /** Como observar a pasta do repositório para guardar o `git status` entre buscas (`null` = sem cache; os testes passam um observador falso). */
     readonly watchFn: WatchFn | null = systemWatch,
+    /** Ler do Git (`cat-file`) os arquivos limpos que ele entrega iguais ao disco (#322); `false` lê tudo do disco (os testes comparam os dois). */
+    readonly gitReads: boolean = true,
+    /** A partir de quantos arquivos a ler (os testes baixam para exercitar o caminho com repositórios pequenos). */
+    readonly gitReadMin: number = GIT_READ_MIN,
   ) {
     let saved: unknown = null;
     try {

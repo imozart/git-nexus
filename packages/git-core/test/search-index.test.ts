@@ -178,7 +178,7 @@ describe('o índice não muda o resultado', () => {
     let used = 0;
     for (const q of QUERIES) if (await same(q)) used++;
     expect(used).toBeGreaterThanOrEqual(25);
-  });
+  }, 60_000); // dezenas de buscas com e sem índice: com as outras suítes em paralelo, ~30 s já no main (#322)
 
   it('mostra o selo "acelerada" com a idade do índice e os candidatos', async () => {
     const r = await fast({ pattern: 'ALVO' });
@@ -799,6 +799,8 @@ describe('atualização do índice (#322)', () => {
     for (const i of [1, 7, 20]) wr(`a/f${i}.txt`, `linha ${i} ATUALIZADO${i}\n`);
     const st = await commitAndSync('edita 3', 'ATUALIZADO');
     expect(st).not.toHaveProperty('recheck');
+    // três arquivos: lidos do disco, sem os processos do Git que só valem na construção grande
+    for (const k of ['attrs', 'sizes', 'blobs']) expect(st).not.toHaveProperty(k);
     expect((await sameU('ATUALIZADO7')).done.accelerated).toBeTruthy();
     await sameU('ATUALIZADO');
   });
@@ -890,4 +892,97 @@ describe('atualização do índice (#322)', () => {
     expect(existsSync(join(udata(), `manifest-${before.rev}.log`))).toBe(false);
     expect(await reopen('MUITOS 2099')).toBe(true);
   }, 120_000);
+});
+
+describe('construção do índice (#322)', () => {
+  it('ler do Git os arquivos limpos dá o mesmo índice que ler tudo do disco; os com conversão ou filtro vêm do disco', async () => {
+    const gdir = join(root, 'blobs');
+    await runGit(root, ['init', '-q', '-b', 'main', gdir]);
+    for (const [k, v] of [['user.name', 'T'], ['user.email', 't@e.com'], ['commit.gpgsign', 'false'], ['core.autocrlf', 'false'], ['core.eol', 'crlf']] as const) await runGit(gdir, ['config', k, v]);
+    const put = (f: string, c: string | Buffer) => {
+      mkdirSync(join(gdir, f, '..'), { recursive: true });
+      writeFileSync(join(gdir, f), c);
+    };
+    for (let i = 0; i < 40; i++) put(`p/f${i}.txt`, `alfa ${i} beta\ngama delta ${i % 7}\n`);
+    for (let i = 0; i < 10; i++) put(`t/c${i}.txt`, `convertido ${i}\nsegunda linha\n`); // `text` + `core.eol=crlf`: o disco tem CRLF, o blob não
+    put('b.bin', Buffer.from([0, 1, 2, 10, 255, 0]));
+    put('vazio.txt', '');
+    put('.gitattributes', 't/* text\n');
+    await runGit(gdir, ['add', '-A']);
+    await runGit(gdir, ['commit', '-qm', 'base']);
+    // o checkout aplica o `text`: o disco passa a ter CRLF
+    for (let i = 0; i < 10; i++) rmSync(join(gdir, 't', `c${i}.txt`));
+    await runGit(gdir, ['checkout', '--', 't']);
+    expect(readFileSync(join(gdir, 't', 'c0.txt'), 'utf8')).toContain('\r\n');
+
+    const build = async (gitReads: boolean) => {
+      const x = new SearchIndexes(join(root, `data-blobs-${gitReads}`), () => undefined, {}, 0, null, gitReads, 1);
+      await x.control(gdir, 'build');
+      expect(await waitFor(async () => (await x.info(gdir)).state === 'ready' && !(await x.info(gdir)).progress)).toBe(true);
+      const ri = (x as unknown as { repo(p: string): { manifest: Map<string, unknown[]>; lastStages: Record<string, number> } }).repo(gdir);
+      expect(await waitFor(async () => 'total' in ri.lastStages)).toBe(true);
+      return { x, manifest: [...ri.manifest].map(([p, e]) => [p, e[1], e[2], e[3], e[4]]).sort(), stages: { ...ri.lastStages } };
+    };
+    const fromGit = await build(true);
+    const fromDisk = await build(false);
+    try {
+      expect(fromGit.manifest).toEqual(fromDisk.manifest);
+      expect(fromGit.stages.blobs).toBeTypeOf('number'); // leu do Git
+      expect(fromGit.stages.read).toBeTypeOf('number'); // e do disco (os 10 com `text`)
+      expect(fromDisk.stages.blobs).toBeUndefined();
+      for (const pattern of ['beta', 'convertido 3', 'linha\r', 'gama delta 5']) {
+        const a = await searchRepository(gdir, { pattern }, { accelerator: fromGit.x });
+        const b = await searchRepository(gdir, { pattern }, { accelerator: fromDisk.x });
+        const c = await searchRepository(gdir, { pattern });
+        expect(shape(a), pattern).toEqual(shape(c));
+        expect(shape(b), pattern).toEqual(shape(c));
+      }
+    } finally {
+      await fromGit.x.disposeAll();
+      await fromDisk.x.disposeAll();
+    }
+  }, 60_000);
+
+  it('quem pergunta durante a última gravação já vê o número de arquivos da construção, não o da gravação anterior', async () => {
+    const cdir = join(root, 'cons');
+    await runGit(root, ['init', '-q', '-b', 'main', cdir]);
+    for (const [k, v] of [['user.name', 'T'], ['user.email', 't@e.com'], ['commit.gpgsign', 'false'], ['core.autocrlf', 'false']] as const) await runGit(cdir, ['config', k, v]);
+    for (let i = 0; i < 25; i++) {
+      mkdirSync(join(cdir, 'd'), { recursive: true });
+      writeFileSync(join(cdir, 'd', `f${i}.txt`), `conteúdo ${i}\n`);
+    }
+    await runGit(cdir, ['add', '-A']);
+    await runGit(cdir, ['commit', '-qm', 'base']);
+    const cx = new SearchIndexes(join(root, 'data-cons'), () => undefined, {}, 0, null);
+    try {
+      const readyNow = async () => {
+        const i = await cx.info(cdir);
+        return i.state === 'ready' && !i.progress;
+      };
+      await cx.control(cdir, 'build');
+      expect(await waitFor(readyNow)).toBe(true);
+      expect((await cx.info(cdir)).files).toBe(25);
+      // mais 5 arquivos, e a gravação do "pronto" fica lenta, como num disco ocupado
+      for (let i = 25; i < 30; i++) writeFileSync(join(cdir, 'd', `f${i}.txt`), `conteúdo ${i}\n`);
+      await runGit(cdir, ['add', '-A']);
+      await runGit(cdir, ['commit', '-qm', 'mais']);
+      const ri = (cx as unknown as { repo(p: string): { checkpoint(): Promise<void> } }).repo(cdir);
+      const write = ri.checkpoint.bind(ri);
+      const seen: number[] = [];
+      ri.checkpoint = async () => {
+        const i = await cx.info(cdir);
+        if (i.state === 'ready' && !i.progress) {
+          seen.push(i.files);
+          await new Promise((r) => setTimeout(r, 300));
+        }
+        await write();
+      };
+      await cx.control(cdir, 'build');
+      expect(await waitFor(async () => (await readyNow()) && seen.length > 0)).toBe(true);
+      expect(seen[0]).toBe(30);
+      expect((await cx.info(cdir)).files).toBe(30);
+    } finally {
+      await cx.disposeAll();
+    }
+  }, 60_000);
 });

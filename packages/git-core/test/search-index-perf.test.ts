@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -93,7 +93,15 @@ function subcommand(command: string): string {
 }
 const mean = (xs: number[]) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : 0);
 const pct = (xs: number[], p: number) => [...xs].sort((a, b) => a - b)[Math.min(xs.length - 1, Math.floor(xs.length * p))]!;
-const dirSize = (d: string): number => readdirSync(d).reduce((n, f) => n + statSync(join(d, f)).size, 0);
+/**
+ * O tamanho do índice em uso: os segmentos que o meta.json lista, o manifesto, o registro de mudanças e o próprio meta. Os segmentos já juntados
+ * esperam um minuto para sair do disco (uma busca pode estar lendo): numa construção de segundos eles ainda estão lá e não fazem parte do índice.
+ */
+const indexSize = (d: string): number => {
+  const meta = JSON.parse(readFileSync(join(d, 'meta.json'), 'utf8')) as { segs: number[]; rev: number };
+  const live = new Set(['meta.json', `manifest-${meta.rev}.json`, `manifest-${meta.rev}.log`, ...meta.segs.flatMap((id) => ['dict', 'post', 'docs'].map((x) => `seg-${id}.${x}`))]);
+  return readdirSync(d).reduce((n, f) => n + (live.has(f) ? statSync(join(d, f)).size : 0), 0);
+};
 
 beforeAll(async () => {
   root = mkdtempSync(join(tmpdir(), 'gitnexus-index-perf-'));
@@ -123,12 +131,35 @@ describe(`índice de busca em ${N} arquivos`, () => {
     let peak = base;
     const timer = setInterval(() => (peak = Math.max(peak, process.memoryUsage().rss)), 100);
     const t0 = Date.now();
+    // o andamento ao longo do tempo: a taxa dos últimos 20% contra a dos primeiros 20% mostra se a construção desacelera no fim (#322)
+    const marks: Array<{ t: number; done: number; total: number }> = [];
+    const sampler = setInterval(() => {
+      void idx.info(repo).then((i) => i.progress && marks.push({ t: Date.now(), ...i.progress }));
+    }, 250);
     const cur = await idx.info(repo);
     if (cur.state !== 'ready') await idx.control(repo, 'build');
     const info = await waitReady();
     clearInterval(timer);
+    clearInterval(sampler);
+    const total = marks.at(-1)?.total ?? 0;
+    const at = (frac: number) => marks.find((m) => m.done >= total * frac);
+    const [a, b, c, d] = [at(0), at(0.2), at(0.8), marks.at(-1)];
+    if (total >= 1000 && a && b && c && d && b.t > a.t && d.t > c.t) {
+      const head = (b.done - a.done) / (b.t - a.t);
+      const tail = (d.done - c.done) / (d.t - c.t);
+      M.tailRate = tail / head;
+      console.log(`INDEX ${N} arquivos: taxa de leitura ${Math.round(head * 1000)} arq/s nos primeiros 20% e ${Math.round(tail * 1000)} arq/s nos últimos 20% (${(tail / head).toFixed(2)}×)`);
+    }
+    // "pronto" aparece antes da última gravação terminar: as etapas só fecham (com o total) quando a construção sai de vez
+    const stagesOf = () => (idx as unknown as { repo(p: string): { lastStages: Record<string, number> } }).repo(repo).lastStages;
+    for (let i = 0; i < 100 && cur.state !== 'ready' && stagesOf().total === undefined; i++) await new Promise((r) => setTimeout(r, 100));
+    const buildStages = stagesOf();
+    if (cur.state !== 'ready') {
+      M.buildStages = { ...buildStages };
+      console.log(`INDEX ${N} arquivos: etapas da construção (ms) ${Object.entries(buildStages).map(([k, v]) => `${k}=${v}`).join(' ')}`);
+    }
     const dir = join(data, indexKey(repo));
-    const size = dirSize(dir);
+    const size = indexSize(dir);
     const ratio = textBytes > 0 ? size / textBytes : NaN;
     Object.assign(M, { buildS: (Date.now() - t0) / 1000, indexMB: size / 1048576, ...(textBytes > 0 ? { ratio } : {}), peakMB: (peak - base) / 1048576 });
     console.log(`INDEX ${N} arquivos: construção ${((Date.now() - t0) / 1000).toFixed(1)} s; índice ${(size / 1048576).toFixed(1)} MB${textBytes > 0 ? ` (${ratio.toFixed(2)}× o texto de ${(textBytes / 1048576).toFixed(0)} MB)` : ''}; pico de memória do processo ${Math.round(peak / 1048576)} MB (${Math.round(base / 1048576)} MB antes de começar, +${Math.round((peak - base) / 1048576)} MB); ${info.files} arquivos`);

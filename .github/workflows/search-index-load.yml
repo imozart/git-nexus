@@ -80,7 +80,7 @@ jobs:
         run: |
           GN_GIT_VERSION="$(git --version | sed 's/^git version //')"
           export GN_GIT_VERSION
-          pnpm exec vitest run packages/git-core/test/search-index-perf.test.ts --silent=false 2>&1 | tee load.log
+          pnpm exec vitest run packages/git-core/test/search-index-perf.test.ts --execArgv=--max-semi-space-size=4 --silent=false 2>&1 | tee load.log
           grep '^INDEXJSON' load.log > index.jsonl || true
           {
             echo "### Índice de busca em $GN_INDEX_FILES arquivos (${RUNNER_OS}, rodada $RUN)"
