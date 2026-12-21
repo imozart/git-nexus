@@ -1,5 +1,5 @@
 // GERADO por scripts/sync-icons.mjs: não edite à mão. Para acrescentar um ícone, ponha o nome em scripts/lib/icons.mjs e rode `pnpm icons`.
-// Desenhos da Tabler Icons 3.55.0 (https://tabler.io/icons), licença MIT; o aviso de copyright e o texto da licença estão no
+// Desenhos da Tabler Icons 3.58.0 (https://tabler.io/icons), licença MIT; o aviso de copyright e o texto da licença estão no
 // THIRD_PARTY_NOTICES.md. Cada ícone é uma lista de caminhos SVG em grade 24x24 (nenhum HTML é interpolado); o GnIcon os desenha com traço 1,75.
 // Única mudança nos desenhos: os pontos viram um círculo pequeno (dotsToCircles), para não sumirem nos ícones de 12 e 16 px.
 
