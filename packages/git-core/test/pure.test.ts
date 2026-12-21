@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { applyChoice, buildGraph, findConflictRegions, hasConflictMarkers } from '../src/pure.js';
 import { parsePorcelainV1 } from '../src/status.js';
-import { parseWslPath } from '../src/wsl.js';
+import { parseWslPath, wslEnvFor, wslFailure } from '../src/wsl.js';
 import { parseLog } from '../src/history.js';
 
 const CONFLICT = ['a', '<<<<<<< HEAD', 'ours1', 'ours2', '=======', 'theirs1', '>>>>>>> feature', 'z', ''].join('\n');
@@ -70,6 +70,20 @@ describe('WSL', () => {
     expect(parseWslPath('\\\\wsl$\\Ubuntu\\home\\me\\app')).toEqual({ distro: 'Ubuntu', linuxPath: '/home/me/app' });
     expect(parseWslPath('\\\\wsl.localhost\\Debian\\srv')).toEqual({ distro: 'Debian', linuxPath: '/srv' });
     expect(parseWslPath('C:\\x')).toBeNull();
+  });
+
+  it('WSLENV: repassa as variáveis do app, nunca PATH nem caminho do Windows, e mantém as que já estavam (#318)', () => {
+    expect(wslEnvFor({ GIT_TERMINAL_PROMPT: '0', GIT_OPTIONAL_LOCKS: '0' })).toBe('GIT_TERMINAL_PROMPT:GIT_OPTIONAL_LOCKS');
+    expect(wslEnvFor({ PATH: '/x', Path: '/y', WSLENV: 'A', GIT_ASKPASS: 'C:\\app\\askpass.exe', HOOK: '\\\\srv\\x', NADA: undefined })).toBe('');
+    expect(wslEnvFor({ GIT_TERMINAL_PROMPT: '0', 'NOME-RUIM': '1' }, 'WT_SESSION:USERPROFILE/p')).toBe('WT_SESSION:USERPROFILE/p:GIT_TERMINAL_PROMPT');
+    expect(wslEnvFor({ wt_session: '1' }, 'WT_SESSION')).toBe('WT_SESSION');
+  });
+
+  it('a falha do próprio wsl.exe vira texto que a pessoa entende (#318)', () => {
+    expect(wslFailure('<3>WSL (338 - Relay) ERROR: CreateProcessCommon:881: execvpe(git) failed: No such file or directory', 'Ubuntu')).toMatch(/Ubuntu/);
+    expect(wslFailure('There is no distribution with the supplied name.\nError code: Wsl/Service/WSL_E_DISTRO_NOT_FOUND', 'Antiga')).toMatch(/Antiga/);
+    expect(wslFailure('fatal: not a git repository', 'Ubuntu')).toBeNull();
+    expect(wslFailure('execvpe(git) failed', 'U')).not.toBe(wslFailure('WSL_E_DISTRO_NOT_FOUND', 'U'));
   });
 });
 

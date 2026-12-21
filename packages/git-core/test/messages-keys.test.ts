@@ -91,7 +91,7 @@ describe('migração de tm(pt, en) para chave (a lista só encolhe)', () => {
     'packages/git-core/src/history-tools.ts': 3,
     'packages/git-core/src/operations.ts': 9,
     'packages/git-core/src/paths.ts': 1,
-    'packages/git-core/src/rebase.ts': 20,
+    'packages/git-core/src/rebase.ts': 19,
     'packages/git-core/src/repo-status.ts': 1,
     'packages/git-core/src/secrets.ts': 1,
     'packages/git-core/src/staging.ts': 3,

@@ -368,6 +368,9 @@ const messages = {
   'branch.rename.missing': 'Não encontrei a branch "{name}".',
   'branch.rename.exists': 'Já existe uma branch chamada "{name}".',
   'branch.rename.failed': 'Não foi possível renomear.',
+  // WSL2 (#318)
+  'wsl.distroMissing': 'A distribuição "{distro}" do WSL não existe mais (removida ou renomeada). Confira com "wsl -l -v" e adicione o repositório de novo pelo caminho novo.',
+  'wsl.gitMissing': 'O Git não está instalado na distribuição "{distro}" do WSL. Instale lá dentro (no Ubuntu e no Debian: "sudo apt install git") e tente de novo.',
   'branch.rename.done': 'Branch "{from}" renomeada para "{name}".',
 } as const;
 

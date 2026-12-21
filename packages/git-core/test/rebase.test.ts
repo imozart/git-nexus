@@ -59,7 +59,7 @@ describe('buildTodo (puro)', () => {
       ],
       f,
     );
-    expect(todo).toEqual(['pick a', 'squash b', 'exec git commit --amend -q -F "/m/0.txt"', 'pick c', 'exec git commit --amend -q -F "/m/2.txt"']);
+    expect(todo).toEqual(['pick a', 'squash b', 'exec git commit --amend --allow-empty -q -F "/m/0.txt"', 'pick c', 'exec git commit --amend --allow-empty -q -F "/m/2.txt"']);
   });
 });
 
@@ -123,6 +123,15 @@ describe('rebase interativo (repositório real)', () => {
     expect(await subjects(repo, `${base}..HEAD`)).toEqual(['c1', 'fix: terceiro reescrito', 'c4']);
     expect(existsSync(join(repo, 'f2.txt'))).toBe(false);
     expect(existsSync(join(repo, 'f3.txt'))).toBe(true);
+  });
+
+  it('reword de um commit vazio (commit --allow-empty) troca a mensagem sem parar o rebase', async () => {
+    const { repo, base } = await setup();
+    await g(repo, 'commit', '-q', '--allow-empty', '-m', 'vazio');
+    const head = (await g(repo, 'rev-parse', 'HEAD')).stdout.trim();
+    const r = await startRebase(repo, 'HEAD~1', [{ hash: head, action: 'reword', message: 'chore: vazio renomeado' }]);
+    expect(r.status, r.message).toBe('done');
+    expect((await subjects(repo, `${base}..HEAD`)).at(-1)).toBe('chore: vazio renomeado');
   });
 
   it('aceita hashes abreviados', async () => {

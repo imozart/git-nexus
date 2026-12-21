@@ -1,0 +1,68 @@
+name: WSL
+
+# WSL de verdade (#318): instala uma distribuição no runner Windows e roda packages/git-core/test/wsl-real.test.ts, o fluxo do app num repositório
+# DENTRO dela aberto pelo caminho \\wsl$ (status, stage, commit com hook, push/fetch/pull, branches, stash, rebase interativo, conflito, busca e o
+# WSLENV, rerere e a distribuição que não existe). WSL2 e WSL1 nas duas distribuições: a virtualização aninhada dos runners do GitHub pode não deixar o WSL2 subir, e a matriz registra isso.
+# Roda nos PRs que mexem no que só o WSL exercita, toda segunda-feira e sob demanda. Na máquina de desenvolvimento: GN_WSL_DISTROS=Debian,Ubuntu.
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'packages/git-core/src/wsl.ts'
+      - 'packages/git-core/src/runner.ts'
+      - 'packages/git-core/src/rebase.ts'
+      - 'packages/git-core/src/rerere.ts'
+      - 'packages/git-core/src/git-scratch.ts'
+      - 'packages/git-core/test/wsl-real.test.ts'
+      - '.github/workflows/wsl.yml'
+  schedule:
+    - cron: '0 7 * * 1'
+  workflow_dispatch:
+
+concurrency:
+  group: wsl-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  wsl:
+    name: WSL${{ matrix.wsl }} (${{ matrix.distribution }})
+    runs-on: windows-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        wsl: [2, 1]
+        distribution: [Debian-13, Ubuntu-24.04]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+      - name: Instalar a distribuição (WSL${{ matrix.wsl }}) com o git
+        uses: Vampire/setup-wsl@4c48163d9f981914dd8caa0fc335fe19cca5bff4 # v7.2.0
+        with:
+          distribution: ${{ matrix.distribution }}
+          wsl-version: ${{ matrix.wsl }}
+          additional-packages: git
+      - name: Versão do WSL e distribuições registradas
+        shell: pwsh
+        env:
+          WSL_UTF8: '1'
+        run: |
+          wsl.exe --version
+          wsl.exe -l -v
+      # A distribuição do runner é descartável: GN_WSL_TERMINATE=1 também a desliga antes de um passo, para conferir que o primeiro comando a liga de novo.
+      - name: Fluxo do app num repositório dentro da distribuição
+        shell: pwsh
+        env:
+          WSL_UTF8: '1'
+          GN_WSL_TERMINATE: '1'
+        run: |
+          $distros = (wsl.exe -l -q) | ForEach-Object { $_.Trim() } | Where-Object { $_ -and $_ -notmatch '^docker' }
+          $env:GN_WSL_DISTROS = ($distros -join ',')
+          Write-Host "Distribuições: $env:GN_WSL_DISTROS"
+          pnpm exec vitest run packages/git-core/test/wsl-real.test.ts --silent=false

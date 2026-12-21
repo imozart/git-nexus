@@ -189,7 +189,7 @@ Monorepo, núcleo Git, build, gerenciador de repositórios, abas (Alterações, 
 Pendências conhecidas:
 
 - **Assinatura de código** no Windows e no macOS (sem certificado; veja [CODE_SIGNING](CODE_SIGNING.md)).
-- **WSL2** testado só por unidade (leitura de caminho), não em distribuição real.
+- **WSL2:** testado com Git de verdade em Debian e Ubuntu (local e no `wsl.yml`, também no WSL1); falta o pedido de senha (askpass) lá dentro. Veja o [roteiro](ROTEIRO-WSL.md).
 - **Flatpak/Flathub** ainda é um rascunho a testar (veja [PACKAGING](PACKAGING.md)).
 - O repositório é **público**: revisão de dependências, proveniência assinada, ruleset, CodeQL e o relato privado de vulnerabilidade (o [SECURITY](../SECURITY.md) manda reportar por ele) estão ligados. O que está configurado e por quê: [REPOSITORIO](REPOSITORIO.md).
 
@@ -200,3 +200,4 @@ Pendências conhecidas:
 - [Labels, issues e PRs](LABELS.md): rótulos automáticos, formulários de issue, ordem de merge.
 - [Configuração do repositório](REPOSITORIO.md): rulesets, checks obrigatórios, token da release, segurança e como aceitar um PR.
 - [Idiomas](I18N.md), [empacotamento](PACKAGING.md) e [assinatura de código](CODE_SIGNING.md).
+- [Roteiro do WSL2](ROTEIRO-WSL.md): o que foi testado numa distribuição real, o que foi corrigido e a medição do 9P.

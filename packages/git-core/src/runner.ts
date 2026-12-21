@@ -2,7 +2,7 @@ import { spawn, type ChildProcess } from 'node:child_process';
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { formatGitCommand, isReadOnlyGit, readOnlyEnv, trimOutput } from './git-command.js';
 import type { GitCommandEvent, GitOrigin } from './types/ipc.js';
-import { parseWslPath } from './wsl.js';
+import { parseWslPath, wslEnvFor, wslFailure } from './wsl.js';
 
 const listeners = new Set<(e: GitCommandEvent) => void>();
 /** Quem pediu o comando que está rodando: vale para tudo o que `fn` inicia (inclusive depois de `await`). Fora de `withGitOrigin`, o comando é de segundo plano. */
@@ -110,11 +110,15 @@ export function runGit(repoPath: string, args: string[], opts: GitRunOptions = {
     ? ['wsl.exe', ['-d', wsl.distro, '--cd', wsl.linuxPath, '--exec', 'git', ...args], undefined]
     : [gitBinary(), args, repoPath];
 
+  // o que o app define para o git; no WSL, só chega lá dentro o que estiver no WSLENV
+  const own = { GIT_TERMINAL_PROMPT: '0', ...readOnlyEnv(args), ...opts.env };
+  // WSL_UTF8: os erros do próprio wsl.exe (distribuição que não existe) vêm em UTF-8, não em UTF-16
+  const env = { ...process.env, ...own, ...(wsl ? { WSLENV: wslEnvFor(own, process.env.WSLENV), WSL_UTF8: '1' } : {}) };
   const startedAt = Date.now();
   return new Promise((resolve, reject) => {
     const child = spawn(cmd, cmdArgs, {
       cwd,
-      env: { ...process.env, GIT_TERMINAL_PROMPT: '0', ...readOnlyEnv(args), ...opts.env },
+      env,
       windowsHide: true,
       // um grupo próprio, para poder encerrar todos de uma vez (no Windows quem faz isso é o taskkill)
       detached: !!opts.killTree && process.platform !== 'win32',
@@ -168,6 +172,9 @@ export function runGit(repoPath: string, args: string[], opts: GitRunOptions = {
         code: aborted ? -1 : (code ?? -1),
         ...(aborted ? { aborted: true } : {}),
       };
+      // a falha foi do wsl.exe (git ausente na distribuição, distribuição removida; ele escreve no stdout): a explicação vai para o stderr
+      const hint = wsl && result.code !== 0 && !aborted ? wslFailure(`${result.stderr}\n${result.stdout}`, wsl.distro) : null;
+      if (hint) result.stderr = `${hint}\n${result.stderr}`;
       emit(repoPath, args, startedAt, result.code, result.stdout, result.stderr);
       if ((opts.check ?? true) && result.code !== 0 && !aborted) {
         reject(new GitError(`git ${args.join(' ')} falhou (${result.code}): ${result.stderr.trim()}`, result, args));

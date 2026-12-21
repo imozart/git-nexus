@@ -9,6 +9,7 @@ export * from './merge3.js';
 export * from './word-diff.js';
 export * from './conflict-class.js';
 export * from './messages.js';
+export { parseWslPath, type WslLocation } from './wsl.js';
 export * from './git-command.js';
 export * from './sync-state.js';
 export * from './progress.js';

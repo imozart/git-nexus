@@ -8,10 +8,10 @@
 
 import { spawn } from 'node:child_process';
 import { existsSync, statSync } from 'node:fs';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile, writeFile } from 'node:fs/promises';
 import { delimiter, dirname, join } from 'node:path';
 import { trimOutput } from './git-command.js';
+import { gitScratch, scratchFile } from './git-scratch.js';
 import { cleanEnv, declaredManager, detectLockfile, formatCommand, parseMajor, regenerateArgs } from './lockfiles-pure.js';
 import { resolveInsideRepo } from './paths.js';
 import { runGit } from './runner.js';
@@ -162,15 +162,17 @@ export async function regenerateLockfile(
 async function diffAgainstStage(repoPath: string, path: string, stage: 2 | 3): Promise<string> {
   const blob = await runGit(repoPath, ['show', `:${stage}:${path}`], { check: false });
   if (blob.code !== 0) return '';
-  const dir = await mkdtemp(join(tmpdir(), 'gnlock-'));
+  resolveInsideRepo(repoPath, path); // recusa caminho fora do repositório
+  // o blob numa pasta que o git enxerga (no WSL2, dentro do `.git`), e o arquivo pelo caminho relativo à raiz do repositório (onde o git roda)
+  const dir = await gitScratch(repoPath, 'gnlock-');
   try {
-    const before = join(dir, 'antes');
-    await writeFile(before, blob.bytes);
-    const r = await runGit(repoPath, ['diff', '--no-index', '--no-color', '--unified=2', '--', before, resolveInsideRepo(repoPath, path)], { check: false });
+    const before = scratchFile(dir, 'antes');
+    await writeFile(before.write, blob.bytes);
+    const r = await runGit(repoPath, ['diff', '--no-index', '--no-color', '--unified=2', '--', before.git, path], { check: false });
     // o cabeçalho traz o caminho temporário: troca pelos nomes que a pessoa entende
     return r.stdout.split('\n').filter((l) => !/^(diff --git|index |--- |\+\+\+ )/.test(l)).join('\n');
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await dir.done();
   }
 }
 
