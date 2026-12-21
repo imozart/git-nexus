@@ -103,10 +103,16 @@ const pending = new Map<number, { resolve: (v: unknown) => void; reject: (e: Err
 /** Progresso no ícone do app (barra de tarefas, Dock). */
 const taskbar = new Taskbar(() => BrowserWindow.getAllWindows(), process.platform);
 
+/** O teste de carga do índice roda com o mesmo valor (`search-index-load.yml`), para medir como o app. */
+const WORKER_V8_FLAGS = '--max-semi-space-size=4';
+
 function startWorker(): UtilityProcess {
   const w = utilityProcess.fork(join(__dirname, 'utility.cjs'), [], {
     env: { ...process.env, GITNEXUS_DATA_DIR: dataDir },
     serviceName: 'gitnexus-git-worker',
+    // geração jovem do V8 pequena: na construção rápida do índice de busca ela crescia até ~200 MB reservados (o pico da construção de 100 mil
+    // arquivos ia de ~300 para ~450 MB), sem ganho de velocidade (#322)
+    execArgv: [WORKER_V8_FLAGS],
   });
   w.on('message', (msg: UtilityResponse | UtilityEvent) => {
     if ('event' in msg) {

@@ -17,6 +17,7 @@ export const METRICS = [
   { key: 'firstWarmMs', label: 'Primeira busca ao abrir (aquecida)', unit: 'ms', digits: 0 },
   { key: 'firstColdMs', label: 'Primeira busca ao abrir (sem aquecer)', unit: 'ms', digits: 0 },
   { key: 'update100', label: 'Atualização de 100 arquivos', unit: 'ms', digits: 0 },
+  { key: 'tailRate', label: 'Taxa no fim da construção ÷ no começo', unit: '×', digits: 2 },
 ];
 /** Só estas entram na comparação com a referência: as que o usuário sente. As outras ajudam a explicar. */
 export const WATCHED = ['buildS', 'queryP50', 'queryP95', 'update100', 'indexMB', 'peakMB'];
