@@ -817,7 +817,7 @@ Em **Ferramentas → Saúde do repositório**, veja quanto o repositório ocupa 
 
 1. **Analisar:** mede a pasta `.git`, o que está compactado e o que está solto, os arquivos e os commits. Nada roda sozinho, e a última medida fica guardada.
 2. **Otimizar…:** roda o `git gc`, que junta e compacta o que está guardado, e mostra quanto economizou.
-3. **Parar:** interrompe a qualquer momento, sem estragar o repositório.
+3. **Parar:** interrompe a qualquer momento, sem estragar o repositório. No Windows, o Git é encerrado à força e às vezes não chega a apagar o próprio `.lock` (o do `packed-refs` ou os de `objects/`). O app espera até 5 s e então apaga só os que apareceram durante esta otimização, nunca o `index.lock` de um commit que esteja aberto. Assim, o próximo comando no repositório não recusa com "Another git process seems to be running".
 
 - **Nada é apagado:** nem commits perdidos, nem stashes jogados fora, nem o histórico de desfazer. A história não muda.
 - **Limite de tempo:** a análise para depois de 1 minuto.

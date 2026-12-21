@@ -1,6 +1,6 @@
 // Saúde do repositório (#310): tamanhos, objetos soltos e pacotes, e a otimização. Só roda quando a pessoa pede; tudo pode ser parado.
 // Otimizar só COMPACTA: não apaga nenhum objeto, nenhum registro de "desfazer" e não reescreve a história.
-import { lstat, readdir } from 'node:fs/promises';
+import { lstat, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { HealthInfo, HealthReason } from './health-pure.js';
 import { tm } from './messages.js';
@@ -140,6 +140,22 @@ export async function waitGcLocks(dir: string, ms = GC_LOCK_WAIT_MS): Promise<bo
 
 const LOCKED = /another git process seems to be running|unable to create '.*\.lock'|\.lock': file exists/i;
 
+/**
+ * Os `.lock` que só o `git gc` cria (e o que ele chama): o `packed-refs`, o registro do gc e os de `objects/`. Nunca o `index.lock` nem o `HEAD.lock`,
+ * que um `git commit` aberto no editor segura por minutos.
+ */
+const ownGcLock = (rel: string): boolean => rel === 'packed-refs.lock' || rel === 'gc.log.lock' || rel.startsWith('objects/');
+
+/**
+ * Parar no Windows encerra o `git gc` à força (`taskkill /F`): se isso acontece enquanto ele segura um `.lock`, o arquivo fica para sempre e o
+ * repositório recusa o próximo comando (#317; a CI do Windows pegou). Os `.lock` próprios do gc que apareceram depois que ele começou e
+ * continuam lá depois da espera são dele: saem.
+ */
+async function clearStaleGcLocks(dir: string, before: Set<string>, seen: string[]): Promise<void> {
+  const left = new Set(await gcLocks(dir));
+  for (const rel of seen) if (left.has(rel) && !before.has(rel) && ownGcLock(rel)) await rm(join(dir, rel), { force: true });
+}
+
 /** Compacta com `git gc`, sem apagar nada. Devolve quanto o `.git` ocupava antes e quanto ocupa agora. */
 export async function optimizeRepo(repoPath: string, signal: AbortSignal): Promise<{ before: number; after: number }> {
   checkStopped(signal);
@@ -147,9 +163,14 @@ export async function optimizeRepo(repoPath: string, signal: AbortSignal): Promi
   const dir = await gitDirOf(repoPath);
   const before = await folderBytes(dir, signal);
   const gc = () => runGit(repoPath, OPTIMIZE_ARGS, { check: false, signal, killTree: true });
+  const prior = new Set(await gcLocks(dir));
   let r = await gc();
-  // parou: só devolve depois que o Git terminou de limpar, para a próxima ação no repositório não esbarrar num `.lock` dele
-  if (signal.aborted) await waitGcLocks(dir);
+  // parou: só devolve depois que o Git terminou de limpar, para a próxima ação no repositório não esbarrar num `.lock` dele; o que ele não
+  // conseguiu limpar (encerrado à força) sai aqui
+  if (signal.aborted) {
+    const seen = await gcLocks(dir);
+    if (!(await waitGcLocks(dir))) await clearStaleGcLocks(dir, prior, seen);
+  }
   checkStopped(signal);
   // um `.lock` de uma otimização parada logo antes ainda está sendo limpo: espera sumir e tenta de novo, uma vez
   if (r.code !== 0 && LOCKED.test(r.stderr) && (await waitGcLocks(dir))) {
