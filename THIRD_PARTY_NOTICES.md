@@ -14,11 +14,11 @@ Quatro faces (400, 500, 600 e 700, sem itálico) em `.woff2`, **distribuídas se
 
 ## Tabler Icons
 
-- **Versão:** 3.55.0
+- **Versão:** 3.58.0
 - **Licença:** MIT
 - **Copyright:** 2020-2026 Paweł Kuna
 - **Projeto:** https://github.com/tabler/tabler-icons
-- **Pacote usado:** `@tabler/icons` 3.55.0 (npm), fixado no `package.json` da raiz só para desenvolvimento
+- **Pacote usado:** `@tabler/icons` 3.58.0 (npm), fixado no `package.json` da raiz só para desenvolvimento
 
 Os desenhos dos ícones do app (os caminhos SVG) são copiados do pacote por `scripts/sync-icons.mjs` para `apps/ui-kit/src/components/icons.ts`; só os que o app usa. **Única modificação:** os pontos (um traço de comprimento quase zero, como o do sinal de alerta) viram um círculo pequeno no mesmo lugar, para não sumirem nos ícones pequenos. O pacote em si não entra no app. Texto da licença:
 
