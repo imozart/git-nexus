@@ -138,7 +138,7 @@ end
 }
 
 /** Todos os manifestos de uma release. `date` no formato AAAA-MM-DD. */
-export function buildPackaging({ version, repo, sumsText, date = new Date().toISOString().slice(0, 10) }) {
+export function buildPackaging({ version, repo, sumsText, iconSha256, date = new Date().toISOString().slice(0, 10) }) {
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error(`Versão inválida: ${version}`);
   if (!/^[\w.-]+\/[\w.-]+$/.test(repo)) throw new Error(`Repositório inválido: ${repo}`);
   const sums = parseSums(sumsText);
@@ -146,6 +146,6 @@ export function buildPackaging({ version, repo, sumsText, date = new Date().toIS
     ...wingetFiles({ version, repo, sums, date }),
     ...scoopFile({ version, repo, sums }),
     ...caskFile({ version, repo, sums }),
-    ...flatpakFiles({ version, repo, sums, date, description: PACKAGE.description }),
+    ...flatpakFiles({ version, repo, sums, date, description: PACKAGE.description, iconSha256 }),
   };
 }

@@ -1,10 +1,10 @@
-import { spawn } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { accessSync, constants, cpSync, existsSync } from 'node:fs';
 import { mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { release as osRelease } from 'node:os';
 import { basename, dirname, join, relative, resolve } from 'node:path';
-import { BrowserWindow, Menu, Notification, app, clipboard, dialog, ipcMain, nativeImage, net, screen, nativeTheme, session, shell, utilityProcess, type UtilityProcess } from 'electron';
+import { BrowserWindow, Menu, Notification, app, clipboard, dialog, ipcMain, nativeImage, net, safeStorage, screen, nativeTheme, session, shell, utilityProcess, type UtilityProcess } from 'electron';
 import { setMessageLocale, tm } from '@git-nexus/git-core';
 import { WORKER_METHODS, channel, type UtilityEvent, type UtilityRequest, type UtilityResponse } from '../shared/channels';
 import { APP_NAMES, EDITION_ARG, editionOf, importedFromStable, isAllowedUpdateUrl, type UpdateChannel } from '../shared/update';
@@ -28,6 +28,7 @@ import { HostingService } from '../worker/hosting-service';
 import { SecureTokenStore } from './hosting-store';
 import { NetworkManager, type NetSession } from './network';
 import { attachSmoke, smokeEnabled } from './smoke';
+import { smokeDeep, smokeDeepEnabled } from './smoke-deep';
 import { Taskbar } from './taskbar';
 import { parseMaterialInput, windowMaterial, type MaterialState, type MaterialTheme } from '../shared/window-material';
 import { parseTaskbarInput } from '../shared/taskbar';
@@ -801,8 +802,23 @@ function createWindow(): void {
     if (!url.startsWith('file:') && !url.startsWith(process.env.VITE_DEV_SERVER_URL ?? 'file:')) ev.preventDefault();
   });
 
-  // Só no CI (GITNEXUS_SMOKE=1): confere que o app empacotado abre e responde, e sai com 0/1 (veja smoke.ts).
-  if (smokeEnabled()) attachSmoke(win, (code) => app.exit(code));
+  // Só no CI (GITNEXUS_SMOKE=1): confere que o app empacotado abre e responde, e sai com 0/1 (veja smoke.ts). Com GITNEXUS_SMOKE_DEEP=1 também roda
+  // o git que o app usa num repositório temporário e guarda um token no cofre (smoke-deep.ts; o flatpak.yml usa isso dentro do sandbox).
+  if (smokeEnabled()) {
+    const deep = smokeDeepEnabled()
+      ? () =>
+          smokeDeep({
+            git: (cwd, args) =>
+              new Promise((ok, fail) =>
+                execFile(process.env.GITNEXUS_GIT_PATH || 'git', args, { cwd, windowsHide: true }, (err, stdout, stderr) => (err ? fail(new Error(stderr || err.message)) : ok(stdout))),
+              ),
+            store: (file) => new SecureTokenStore(file),
+            encrypted: () => safeStorage.isEncryptionAvailable(),
+            backend: () => (process.platform === 'linux' ? safeStorage.getSelectedStorageBackend() : 'sistema'),
+          })
+      : undefined;
+    attachSmoke(win, (code) => app.exit(code), undefined, deep);
+  }
 
   const devUrl = process.env.VITE_DEV_SERVER_URL;
   if (devUrl) void win.loadURL(devUrl);

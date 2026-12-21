@@ -1,0 +1,6 @@
+{
+  "io.github.imozart.git-nexus": {
+    "appstream-external-screenshot-url": "As capturas são espelhadas para dl.flathub.org/media pela construção do próprio Flathub; fora dela (o flatpak.yml) a URL fica relativa.",
+    "appstream-remote-icon-not-mirrored": "O ícone remoto também é espelhado pela construção do Flathub; o motivo é o mesmo das capturas."
+  }
+}

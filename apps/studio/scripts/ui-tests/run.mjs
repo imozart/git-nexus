@@ -7,7 +7,7 @@
 //   pnpm --filter @git-nexus/studio ui-test git-log   # só os que têm "git-log" no nome
 //
 // Variáveis: CHROME_PATH (navegador), GN_UI_OUT (pasta das capturas de tela), GN_UI_APP_PORT / GN_UI_CDP_PORT,
-// GN_UI_SHARD=2/4 (só a parte 2 de 4; é como o CI divide a suíte entre máquinas, ver shard.mjs).
+// GN_UI_SHARD=2/4 (só a parte 2 de 4; é como o CI divide a suíte entre máquinas, ver shard.mjs). GN_WSL_DISTROS=Debian (no Windows) inclui os testes wsl-*.
 // No CI, um arquivo que falha é repetido UMA vez (partida a frio de navegador em máquina lenta dá falso negativo); na máquina local, não (ver LIMIT_S).
 
 import { spawn } from 'node:child_process';
@@ -143,7 +143,11 @@ async function main() {
   if (!existsSync(join(dist, 'index.html'))) throw new Error('dist/renderer não existe: rode `pnpm --filter @git-nexus/studio build` antes.');
   const filter = process.argv[2];
   // "nome.mjs" roda só aquele arquivo; sem a extensão, todos os que têm o trecho no nome
-  const all = readdirSync(join(here, 'tests')).filter((f) => f.endsWith('.mjs') && (!filter || (filter.endsWith('.mjs') ? f === filter : f.includes(filter)))).sort();
+  // `wsl-*`: só com uma distribuição WSL disponível (GN_WSL_DISTROS, no Windows); fora disso nem entram na lista (#318)
+  const wsl = process.platform === 'win32' && !!process.env.GN_WSL_DISTROS;
+  const all = readdirSync(join(here, 'tests'))
+    .filter((f) => f.endsWith('.mjs') && (!filter || (filter.endsWith('.mjs') ? f === filter : f.includes(filter))) && (wsl || !f.startsWith('wsl-')))
+    .sort();
   if (!all.length) throw new Error(`Nenhum teste combina com "${filter}".`);
   const shard = parseShard(process.env.GN_UI_SHARD);
   const tests = shard ? splitByTime(all, shard.total)[shard.index - 1].files : all;

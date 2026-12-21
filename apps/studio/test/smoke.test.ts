@@ -79,6 +79,25 @@ describe('teste de fumaça do app', () => {
     }
   });
 
+  it('com o teste completo: só sai com 0 se ele passar; a falha dele sai com 1 e com o motivo', async () => {
+    const logs: string[] = [];
+    const orig = console.log;
+    console.log = (m: string) => void logs.push(String(m));
+    try {
+      for (const [result, code] of [['', 0], ['o git não roda', 1]] as const) {
+        const codes: number[] = [];
+        const { win, handlers } = fakeWin(async () => 'ok');
+        attachSmoke(win, (c) => codes.push(c), 5_000, async () => result);
+        handlers['did-finish-load']!();
+        await new Promise((r) => setTimeout(r, 30));
+        expect(codes).toEqual([code]);
+      }
+      expect(logs).toContain(`${SMOKE_FAIL}: o git não roda`);
+    } finally {
+      console.log = orig;
+    }
+  });
+
   it('tempo esgotado sai com 2', async () => {
     const orig = console.log;
     console.log = () => undefined;

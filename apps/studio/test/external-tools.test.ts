@@ -10,6 +10,15 @@ describe('terminalLaunches', () => {
     expect(l[1]).toMatchObject({ cwd: 'C:\\repos\\meu repo' });
   });
 
+  it('Windows com repositório no WSL2: o terminal abre dentro da distribuição, na pasta Linux (#318)', () => {
+    const l = terminalLaunches('win32', '\\\\wsl$\\Ubuntu\\home\\ana\\meu app');
+    expect(l.map((x) => x.id)).toEqual(['wt', 'wsl', 'powershell']);
+    expect(l[0]).toMatchObject({ command: 'wt.exe', args: ['wsl.exe', '-d', 'Ubuntu', '--cd', '/home/ana/meu app'] });
+    expect(l[1]).toMatchObject({ command: 'wsl.exe', args: ['-d', 'Ubuntu', '--cd', '/home/ana/meu app'] });
+    // fora do Windows o caminho não é do WSL
+    expect(terminalLaunches('linux', '\\\\wsl$\\Ubuntu\\x')[0]!.command).toBe('x-terminal-emulator');
+  });
+
   it('macOS abre o Terminal na pasta; Linux tenta os terminais comuns', () => {
     expect(terminalLaunches('darwin', '/Users/a/r')[0]).toMatchObject({ command: 'open', args: ['-a', 'Terminal', '/Users/a/r'] });
     const linux = terminalLaunches('linux', '/home/a/r');
@@ -34,6 +43,14 @@ describe('editorLaunches', () => {
     expect(editorLaunches('win32', 'C:\\r', env, (p) => p === porUsuario)).toEqual([{ id: 'vscode', name: 'VS Code', command: porUsuario, args: ['C:\\r'] }]);
     expect(editorLaunches('win32', 'C:\\r', env, () => false)).toEqual([]);
     expect(editorLaunches('win32', 'C:\\r', env, () => true).every((x) => x.command.endsWith('.exe'))).toBe(true);
+  });
+
+  it('Windows com repositório no WSL2: VS Code e VSCodium abrem pela extensão WSL; os outros recebem o caminho \\\\wsl$ (#318)', () => {
+    const repo = '\\\\wsl.localhost\\Debian\\srv\\app';
+    const l = editorLaunches('win32', repo, env, () => true);
+    expect(l.find((x) => x.id === 'vscode')!.args).toEqual(['--remote', 'wsl+Debian', '/srv/app']);
+    expect(l.find((x) => x.id === 'vscodium')!.args).toEqual(['--remote', 'wsl+Debian', '/srv/app']);
+    expect(l.find((x) => x.id === 'sublime')!.args).toEqual([repo]);
   });
 
   it('macOS usa open -a; Linux tenta code e codium', () => {

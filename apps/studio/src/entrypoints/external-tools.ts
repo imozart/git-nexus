@@ -3,7 +3,7 @@
 // não executa nada. Programas que só existem como script (`code.cmd`, no Windows) ficam de fora de propósito: precisariam do shell.
 // Os caminhos do Windows são montados com `win32.join` (e não com o `join` do sistema): assim o resultado é o mesmo em qualquer plataforma, inclusive no teste.
 import { posix, win32 } from 'node:path';
-import type { MergeToolFiles } from '@git-nexus/git-core/pure';
+import { parseWslPath, type MergeToolFiles } from '@git-nexus/git-core/pure';
 import { buildCommand, type ToolChoice, type ToolInfo, type ToolKind } from '../shared/tool-command';
 
 export interface Launch {
@@ -19,6 +19,16 @@ export interface Launch {
 
 /** Terminais a tentar, do mais comum ao menos. O primeiro que iniciar vale. */
 export function terminalLaunches(platform: NodeJS.Platform | string, dir: string): Launch[] {
+  // repositório no WSL2: o terminal abre DENTRO da distribuição, na pasta Linux (o cmd nem entra num caminho \\wsl$; #318)
+  const wsl = platform === 'win32' ? parseWslPath(dir) : null;
+  if (wsl) {
+    const inside = ['-d', wsl.distro, '--cd', wsl.linuxPath];
+    return [
+      { id: 'wt', name: 'Windows Terminal', command: 'wt.exe', args: ['wsl.exe', ...inside] },
+      { id: 'wsl', name: 'WSL', command: 'wsl.exe', args: inside },
+      { id: 'powershell', name: 'PowerShell', command: 'powershell.exe', args: ['-NoExit'], cwd: dir },
+    ];
+  }
   switch (platform) {
     case 'win32':
       return [
@@ -45,6 +55,7 @@ export function terminalLaunches(platform: NodeJS.Platform | string, dir: string
  */
 export function editorLaunches(platform: NodeJS.Platform | string, dir: string, env: Record<string, string | undefined>, exists: (p: string) => boolean): Launch[] {
   if (platform === 'win32') {
+    const wsl = parseWslPath(dir);
     const roots = [env.LOCALAPPDATA && win32.join(env.LOCALAPPDATA, 'Programs'), env.ProgramFiles, env['ProgramFiles(x86)']].filter((r): r is string => !!r);
     const out: Launch[] = [];
     for (const [id, name, folder, exe] of [
@@ -56,7 +67,9 @@ export function editorLaunches(platform: NodeJS.Platform | string, dir: string, 
     ] as const) {
       for (const r of roots) {
         const full = win32.join(r, folder, exe);
-        if (exists(full)) out.push({ id, name, command: full, args: id === 'notepadpp' ? ['-openFoldersAsWorkspace', dir] : [dir] });
+        // VS Code e VSCodium abrem um repositório do WSL2 pela extensão WSL (o editor roda lá dentro, sem o 9P; #318)
+        const args = id === 'notepadpp' ? ['-openFoldersAsWorkspace', dir] : wsl && (id === 'vscode' || id === 'vscodium') ? ['--remote', `wsl+${wsl.distro}`, wsl.linuxPath] : [dir];
+        if (exists(full)) out.push({ id, name, command: full, args });
       }
     }
     return out;

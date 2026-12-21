@@ -1,10 +1,9 @@
 import { existsSync } from 'node:fs';
-import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { readFile, writeFile } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { LOG_FORMAT, parseLog } from './history.js';
 import { unmergedFiles } from './conflicts.js';
-import { isWslPath } from './wsl.js';
+import { gitScratch, scratchFile } from './git-scratch.js';
 import { runGit } from './runner.js';
 import type { RebaseAction, RebaseItem, RebasePlan, RebaseResult, RebaseState } from './types/ipc.js';
 import { tm } from './messages.js';
@@ -14,10 +13,6 @@ const ACTIONS: readonly RebaseAction[] = ['pick', 'reword', 'squash', 'fixup', '
 
 function assertHash(h: string): void {
   if (!HASH.test(h)) throw new Error(tm(`Hash de commit inválido: ${h}`, `Invalid commit hash: ${h}`));
-}
-
-function assertLocal(repoPath: string): void {
-  if (isWslPath(repoPath)) throw new Error(tm('O rebase interativo ainda não é suportado em repositórios WSL2.', 'Interactive rebase is not supported yet in WSL2 repositories.'));
 }
 
 /** Commits que seriam reescritos: de `base` (exclusive) até o HEAD, do mais antigo para o mais novo. */
@@ -67,7 +62,8 @@ export function buildTodo(items: RebaseItem[], msgFile: (i: number) => string): 
   const lines: string[] = [];
   let head = -1; // item que abre o grupo atual (pick/reword) para o qual uma mensagem final se aplica
   const closeGroup = () => {
-    if (head >= 0 && items[head]!.message?.trim()) lines.push(`exec git commit --amend -q -F "${msgFile(head)}"`);
+    // --allow-empty: um commit vazio (ex.: `commit --allow-empty`) também pode ser renomeado; sem ele o `--amend` recusa e o rebase para no meio
+    if (head >= 0 && items[head]!.message?.trim()) lines.push(`exec git commit --amend --allow-empty -q -F "${msgFile(head)}"`);
     head = -1;
   };
   items.forEach((it, i) => {
@@ -108,7 +104,6 @@ function validate(items: RebaseItem[], plan: RebasePlan): void {
  * Se parar por conflito, devolve `stopped`: resolva e use `continueRebase` (ou `abortRebase`).
  */
 export async function startRebase(repoPath: string, base: string, items: RebaseItem[]): Promise<RebaseResult> {
-  assertLocal(repoPath);
   const state = await getRebaseState(repoPath);
   if (state.inProgress) throw new Error(tm('Já existe um rebase em andamento. Continue ou aborte antes de começar outro.', 'A rebase is already in progress. Continue or abort it before starting another.'));
   const dirty = (await runGit(repoPath, ['status', '--porcelain', '--untracked-files=no'])).stdout.trim();
@@ -127,20 +122,19 @@ export async function startRebase(repoPath: string, base: string, items: RebaseI
   const backup = `refs/gitnexus/rebase-backup/${plan.branch}/${stamp}`;
   await runGit(repoPath, ['update-ref', backup, 'HEAD']);
 
-  const dir = await mkdtemp(join(tmpdir(), 'gitnexus-rebase-'));
-  const slash = (p: string) => p.replace(/\\/g, '/');
+  // a lista e as mensagens: o git as lê, inclusive dentro do WSL2 (ver git-scratch.ts)
+  const dir = await gitScratch(repoPath, 'gitnexus-rebase-');
   try {
-    const msgFile = (i: number) => slash(join(dir, `msg-${i}.txt`));
+    const msgFile = (i: number) => scratchFile(dir, `msg-${i}.txt`).git;
     for (let i = 0; i < norm.length; i++) {
       const m = norm[i]!.message?.trim();
-      if (m) await writeFile(join(dir, `msg-${i}.txt`), m + '\n', 'utf8');
+      if (m) await writeFile(scratchFile(dir, `msg-${i}.txt`).write, m + '\n', 'utf8');
     }
-    const todo = join(dir, 'todo.txt');
-    await writeFile(todo, buildTodo(norm, msgFile).join('\n') + '\n', 'utf8');
+    await writeFile(scratchFile(dir, 'todo.txt').write, buildTodo(norm, msgFile).join('\n') + '\n', 'utf8');
 
     const r = await runGit(
       repoPath,
-      ['-c', `sequence.editor=cp "${slash(todo)}"`, '-c', 'core.editor=true', 'rebase', '-i', '--no-autosquash', plan.base],
+      ['-c', `sequence.editor=cp "${scratchFile(dir, 'todo.txt').git}"`, '-c', 'core.editor=true', 'rebase', '-i', '--no-autosquash', plan.base],
       { check: false, env: { GIT_EDITOR: 'true' } },
     );
     const after = await getRebaseState(repoPath);
@@ -149,7 +143,7 @@ export async function startRebase(repoPath: string, base: string, items: RebaseI
     // falhou sem deixar rebase em andamento: nada mudou
     throw new Error((r.stderr || r.stdout).trim().split('\n').slice(-3).join('\n') || 'O rebase falhou.');
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await dir.done();
   }
 }
 

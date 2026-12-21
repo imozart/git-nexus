@@ -1,0 +1,150 @@
+name: Flatpak
+
+# O Flatpak de verdade (#319): constrói o pacote com o flatpak-builder (o do org.flatpak.Builder, como o Flathub), passa o flatpak-builder-lint (manifesto e repositório, que inclui a validação do
+# metainfo pelo appstream), instala e ABRE o app dentro do sandbox num display virtual com o teste de fumaça completo. Esse teste confere que a interface
+# responde, que o git compilado no pacote faz um commit e que um token guardado no cofre (gnome-keyring) volta igual. Depois guarda o .flatpak.
+# Dois modos:
+#   - sem versão (PR e manual): o tar.gz é o desta branch, empacotado aqui, e o manifesto aponta para ele (scripts/flatpak-local.mjs);
+#   - com versão (a release chama este workflow; também manual): o manifesto da release (gen-packaging.mjs), com o
+#     link e o SHA-256 do tar.gz publicado.
+# Localmente, num Linux com flatpak: os mesmos comandos dos passos abaixo (docs/PACKAGING.md).
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'scripts/lib/flatpak.mjs'
+      - 'scripts/flatpak-local.mjs'
+      - 'apps/studio/src/entrypoints/smoke.ts'
+      - 'apps/studio/src/entrypoints/smoke-deep.ts'
+      - 'apps/studio/src/entrypoints/hosting-store.ts'
+      - 'apps/studio/electron-builder.yml'
+      - '.github/workflows/flatpak.yml'
+  workflow_call:
+    inputs:
+      version:
+        description: Versão estável já publicada (X.Y.Z, sem o "v")
+        type: string
+        required: true
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Versão publicada (X.Y.Z); vazio = o código desta branch
+        type: string
+        required: false
+
+concurrency:
+  group: flatpak-${{ github.ref }}-${{ inputs.version || 'branch' }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  APP_ID: io.github.imozart.git-nexus
+  # o mesmo runtime do scripts/lib/flatpak.mjs (o teste de empacotamento confere)
+  FLATPAK_RUNTIME: '26.08'
+
+jobs:
+  flatpak:
+    name: Construir, validar e abrir o Flatpak
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          install: 'false'
+      - name: Cache do Electron
+        if: ${{ !inputs.version }}
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.cache/electron
+            ~/.cache/electron-builder
+          key: electron-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          restore-keys: electron-${{ runner.os }}-
+
+      - name: Empacotar o tar.gz desta branch e gerar o manifesto local
+        if: ${{ !inputs.version }}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm --filter @git-nexus/studio build
+          pnpm --filter @git-nexus/studio exec electron-builder --linux tar.gz --x64 --publish never
+          node scripts/flatpak-local.mjs --archive "$(ls apps/studio/release/GitNexus-*-linux-x64.tar.gz)" --out flatpak-build
+
+      - name: Gerar o manifesto da release publicada
+        if: ${{ inputs.version }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          gh release download "v$VERSION" --repo "$GITHUB_REPOSITORY" -p SHA256SUMS.txt -D dist
+          node scripts/gen-packaging.mjs --version "$VERSION" --repo "$GITHUB_REPOSITORY" --sums dist/SHA256SUMS.txt --out packaging-out
+          mkdir -p flatpak-build && cp packaging-out/flatpak/* flatpak-build/
+
+      - name: Instalar o flatpak, o flatpak-builder e o runtime
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq flatpak xvfb xauth dbus-x11 gnome-keyring
+          flatpak remote-add --user --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo
+          flatpak install --user -y --noninteractive flathub \
+            "org.freedesktop.Platform//$FLATPAK_RUNTIME" "org.freedesktop.Sdk//$FLATPAK_RUNTIME" \
+            "org.electronjs.Electron2.BaseApp//$FLATPAK_RUNTIME" org.flatpak.Builder
+
+      - name: Lint do manifesto
+        working-directory: flatpak-build
+        run: flatpak run --filesystem="$PWD" --command=flatpak-builder-lint org.flatpak.Builder manifest "$APP_ID.yml"
+
+      # o flatpak-builder do org.flatpak.Builder (o mesmo do Flathub, mais novo que o do Ubuntu), com as capturas e o ícone do metainfo espelhados
+      # como na construção do Flathub (sem isso o lint do repositório reprova). Ele roda no sandbox e fala com o flatpak do sistema por D-Bus: o
+      # runner não tem sessão D-Bus, então ela vem do dbus-run-session (sem ela, "Cannot autolaunch D-Bus" e o SDK instalado "não existe"); o runner
+      # também não deixa montar FUSE (--disable-rofiles-fuse)
+      - name: Construir e instalar
+        working-directory: flatpak-build
+        run: |
+          dbus-run-session -- flatpak run --filesystem="$PWD" org.flatpak.Builder --user --force-clean --disable-rofiles-fuse --install --install-deps-from=flathub --repo=repo \
+            --mirror-screenshots-url=https://dl.flathub.org/media/ build "$APP_ID.yml"
+
+      # Só duas regras ficam de fora, e só aqui: o espelhamento das capturas e do ícone para dl.flathub.org/media, que é a construção do Flathub que
+      # faz (o motivo está no scripts/lib/flatpak-lint-exceptions.json). Todo o resto do lint vale.
+      - name: Lint do repositório (inclui o metainfo pelo appstream)
+        working-directory: flatpak-build
+        run: |
+          cp ../scripts/lib/flatpak-lint-exceptions.json .
+          flatpak run --filesystem="$PWD" --command=flatpak-builder-lint org.flatpak.Builder --exceptions --user-exceptions flatpak-lint-exceptions.json repo repo
+
+      # O app dentro do sandbox, com o cofre de segredos de verdade (gnome-keyring numa sessão D-Bus própria, destravado com uma senha de teste) e
+      # o teste completo: interface, git do pacote (commit num repositório temporário) e token cifrado. XDG_CURRENT_DESKTOP=GNOME faz o Electron
+      # usar o libsecret (sem um desktop conhecido ele cairia no basic_text, que o teste reprova). O app sai com 0 (ok), 1 (falha) ou 2 (tempo).
+      - name: Abrir o app no sandbox (teste de fumaça completo)
+        working-directory: flatpak-build
+        run: |
+          # o script vai entre aspas simples de propósito: as variáveis expandem dentro da sessão D-Bus, não aqui
+          # shellcheck disable=SC2016
+          dbus-run-session -- bash -c '
+            printf gitnexus | gnome-keyring-daemon --unlock --components=secrets >/dev/null
+            timeout 180 xvfb-run -a --server-args="-screen 0 1280x800x24" \
+              flatpak run --env=GITNEXUS_SMOKE=1 --env=GITNEXUS_SMOKE_DEEP=1 --env=XDG_CURRENT_DESKTOP=GNOME "$APP_ID" --disable-gpu 2>&1 | tee smoke.log
+            exit "${PIPESTATUS[0]}"'
+          grep -q GITNEXUS_SMOKE_OK smoke.log
+          grep '^\[smoke\]' smoke.log >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Gerar o .flatpak
+        working-directory: flatpak-build
+        run: flatpak build-bundle repo GitNexus.flatpak "$APP_ID"
+
+      - name: Guardar o .flatpak e o manifesto
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: flatpak-${{ inputs.version || github.sha }}
+          path: |
+            flatpak-build/GitNexus.flatpak
+            flatpak-build/*.yml
+            flatpak-build/*.desktop
+            flatpak-build/*.metainfo.xml
+            flatpak-build/flathub.json
+            flatpak-build/smoke.log
+          retention-days: 14

@@ -363,6 +363,9 @@ const messages: Partial<Record<MessageKey, string>> = {
   'branch.rename.missing': 'Could not find the branch "{name}".',
   'branch.rename.exists': 'A branch named "{name}" already exists.',
   'branch.rename.failed': 'Could not rename.',
+  // WSL2 (#318)
+  'wsl.distroMissing': 'The WSL distribution "{distro}" no longer exists (removed or renamed). Check with "wsl -l -v" and add the repository again from its new path.',
+  'wsl.gitMissing': 'Git is not installed in the WSL distribution "{distro}". Install it there (on Ubuntu and Debian: "sudo apt install git") and try again.',
   'branch.rename.done': 'Branch "{from}" renamed to "{name}".',
 };
 

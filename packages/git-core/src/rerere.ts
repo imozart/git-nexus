@@ -9,10 +9,10 @@
 
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { join, relative, resolve } from 'node:path';
 import type { RerereEntry, RerereOverview, RerereState } from './types/ipc.js';
+import { gitScratch, scratchFile } from './git-scratch.js';
 import { resolveInsideRepo } from './paths.js';
 import { runGit } from './runner.js';
 
@@ -45,15 +45,16 @@ export async function setRerereEnabled(repoPath: string, enabled: boolean): Prom
 
 /** O texto do conflito como o Git o escreve (`git merge-file`, o mesmo motor da mesclagem), a partir dos três estágios. */
 async function conflictText(repoPath: string, base: Buffer | null, ours: Buffer, theirs: Buffer): Promise<Buffer | null> {
-  const dir = await mkdtemp(join(tmpdir(), 'gnrr-'));
+  // as três versões numa pasta que o git enxerga (no WSL2, dentro do `.git`; ver git-scratch.ts)
+  const dir = await gitScratch(repoPath, 'gnrr-');
   try {
-    const [b, o, t] = [join(dir, 'base'), join(dir, 'ours'), join(dir, 'theirs')];
-    await Promise.all([writeFile(b, base ?? Buffer.alloc(0)), writeFile(o, ours), writeFile(t, theirs)]);
-    const r = await runGit(repoPath, ['merge-file', '-p', '-L', 'ours', '-L', 'base', '-L', 'theirs', o, b, t], { check: false });
+    const [b, o, t] = [scratchFile(dir, 'base'), scratchFile(dir, 'ours'), scratchFile(dir, 'theirs')];
+    await Promise.all([writeFile(b.write, base ?? Buffer.alloc(0)), writeFile(o.write, ours), writeFile(t.write, theirs)]);
+    const r = await runGit(repoPath, ['merge-file', '-p', '-L', 'ours', '-L', 'base', '-L', 'theirs', o.git, b.git, t.git], { check: false });
     // o código de saída é o número de conflitos (1 a 127); 0 = sem conflito; outro = erro
     return r.code >= 1 && r.code <= 127 ? r.bytes : null;
   } finally {
-    await rm(dir, { recursive: true, force: true });
+    await dir.done();
   }
 }
 
@@ -152,7 +153,9 @@ async function recordedFor(repoPath: string, filePath: string, working?: Buffer,
       const thisimage = join(dir, 'thisimage');
       if (![pre, post, thisimage].every((p) => existsSync(p))) continue;
       // o que o Git fez ao aplicar: a mescla de "o conflito atual" com a mudança preimage → postimage
-      const replay = await runGit(repoPath, ['merge-file', '-p', '-L', '', '-L', '', '-L', '', thisimage, pre, post], { check: false });
+      // os caminhos relativos à raiz (onde o git roda): no WSL2 o git da distribuição não abre o caminho \\wsl$ do rr-cache
+      const rel = (p: string) => relative(repoPath, p).replace(/\\/g, '/');
+      const replay = await runGit(repoPath, ['merge-file', '-p', '-L', '', '-L', '', '-L', '', rel(thisimage), rel(pre), rel(post)], { check: false });
       if (replay.code === 0 && (replay.bytes.equals(working) || stripCr(replay.bytes) === stripCr(working))) return { id, dir, at };
     }
   }

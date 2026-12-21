@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 // @ts-expect-error módulo .mjs sem tipos
 import { buildPackaging, parseSums } from '../lib/packaging.mjs';
+// @ts-expect-error módulo .mjs sem tipos
+import { FLATPAK, flatpakFiles } from '../lib/flatpak.mjs';
 
 const V = '1.3.0';
 const sha = (c: string) => c.repeat(64);
@@ -17,7 +19,7 @@ const SUMS = [
   .map(([n, h]) => `${h}  ${n}`)
   .join('\n');
 
-const gen = () => buildPackaging({ version: V, repo: 'imozart/git-nexus', sumsText: SUMS, date: '2026-11-14' }) as Record<string, string>;
+const gen = () => buildPackaging({ version: V, repo: 'imozart/git-nexus', sumsText: SUMS, date: '2026-11-14', iconSha256: sha('9') }) as Record<string, string>;
 
 describe('parseSums', () => {
   it('lê "<sha>  <arquivo>", com asterisco de modo binário e CRLF', () => {
@@ -31,9 +33,10 @@ describe('parseSums', () => {
 describe('manifestos', () => {
   it('gera os arquivos esperados', () => {
     expect(Object.keys(gen()).sort()).toEqual([
-      'flatpak/dev.gitnexus.studio.desktop',
-      'flatpak/dev.gitnexus.studio.metainfo.xml',
-      'flatpak/dev.gitnexus.studio.yml',
+      'flatpak/flathub.json',
+      'flatpak/io.github.imozart.git-nexus.desktop',
+      'flatpak/io.github.imozart.git-nexus.metainfo.xml',
+      'flatpak/io.github.imozart.git-nexus.yml',
       'homebrew/Casks/gitnexus.rb',
       'scoop/gitnexus.json',
       `winget/manifests/i/Imozart/GitNexus/${V}/Imozart.GitNexus.installer.yaml`,
@@ -81,8 +84,8 @@ describe('manifestos', () => {
 
   it('flatpak: git compilado no sandbox, pacotes por arquitetura e metainfo da versão', () => {
     const f = gen();
-    const m = f['flatpak/dev.gitnexus.studio.yml']!;
-    expect(m).toContain('app-id: dev.gitnexus.studio');
+    const m = f['flatpak/io.github.imozart.git-nexus.yml']!;
+    expect(m).toContain('app-id: io.github.imozart.git-nexus');
     expect(m).toContain('base: org.electronjs.Electron2.BaseApp');
     expect(m).toContain('name: git'); // o app chama "git" pelo PATH: sem ele o sandbox não funciona
     expect(m).toMatch(/git-\d+\.\d+\.\d+\.tar\.xz\n\s+sha256: [0-9a-f]{64}/);
@@ -92,11 +95,44 @@ describe('manifestos', () => {
     expect(m).toContain('only-arches: [aarch64]');
     expect(m).toContain('zypak-wrapper');
     expect(m).toContain('--talk-name=org.freedesktop.secrets');
-    const x = f['flatpak/dev.gitnexus.studio.metainfo.xml']!;
-    expect(x).toContain('<id>dev.gitnexus.studio</id>');
+    const x = f['flatpak/io.github.imozart.git-nexus.metainfo.xml']!;
+    expect(x).toContain('<id>io.github.imozart.git-nexus</id>');
     expect(x).toContain(`<release version="${V}" date="2026-11-14">`);
     expect(x).toContain('<project_license>GPL-3.0-only</project_license>');
-    expect(f['flatpak/dev.gitnexus.studio.desktop']).toContain('Exec=gitnexus %U');
+    expect(f['flatpak/io.github.imozart.git-nexus.desktop']).toContain('Exec=gitnexus %U');
+    // o que o flatpak-builder-lint exige (#319): <developer> com id, nada de x11 junto do wayland
+    expect(x).toMatch(/<developer id="io\.github\.imozart">\s*<name>/);
+    expect(x).not.toContain('<developer_name>');
+    expect(m).toContain('--socket=fallback-x11');
+    expect(m).not.toContain('--socket=x11');
+    // ícone vetorial da tag da release, com hash (o PNG do pacote tem 1024 px, acima do máximo do Flatpak)
+    expect(m).toContain(`url: https://raw.githubusercontent.com/imozart/git-nexus/v${V}/apps/studio/build/icon.svg\n        sha256: ${sha('9')}`);
+    expect(m).toContain('/app/share/icons/hicolor/scalable/apps/');
+    expect(() => buildPackaging({ version: V, repo: 'imozart/git-nexus', sumsText: SUMS })).toThrow('ícone');
+    // o robô do Flathub atualiza sozinho a cada release (x-checker-data), e o flathub.json liga o merge automático dos PRs dele
+    expect(m.match(/x-checker-data:/g)).toHaveLength(4); // git, x64, arm64, ícone
+    expect(m).toContain('url: https://api.github.com/repos/imozart/git-nexus/releases/latest');
+    expect(m).toContain('select(.name == "GitNexus-" + $version + "-linux-x64.tar.gz")');
+    expect(m.match(/is-main-source: true/g)).toHaveLength(1);
+    expect(JSON.parse(f['flatpak/flathub.json']!)).toEqual({ 'automerge-flathubbot-prs': true });
+  });
+
+  it('o flatpak.yml usa o mesmo runtime e o mesmo ID do manifesto', async () => {
+    const { readFileSync } = await import('node:fs');
+    const wf = readFileSync(new URL('../../.github/workflows/flatpak.yml', import.meta.url), 'utf8');
+    expect(wf).toContain(`FLATPAK_RUNTIME: '${FLATPAK.runtime}'`);
+    expect(wf).toContain(`APP_ID: ${FLATPAK.appId}`);
+  });
+
+  it('flatpak local (o flatpak.yml): o pacote do app vem do tar.gz ao lado do manifesto, só na arquitetura dele, sem SHA da release', () => {
+    const m = flatpakFiles({ version: V, repo: 'imozart/git-nexus', sums: new Map(), date: '2026-11-14', description: 'x', local: { x64: `GitNexus-${V}-linux-x64.tar.gz` } })[
+      'flatpak/io.github.imozart.git-nexus.yml'
+    ] as string;
+    expect(m).toContain(`only-arches: [x86_64]\n        path: GitNexus-${V}-linux-x64.tar.gz\n        dest: gitnexus`);
+    expect(m).not.toContain('aarch64');
+    expect(m).not.toContain('releases/download');
+    expect(m).not.toContain('x-checker-data'); // o robô só vale para o manifesto da release
+    expect(m).toMatch(/git-\d+\.\d+\.\d+\.tar\.xz\n\s+sha256: [0-9a-f]{64}/); // o git continua conferido
   });
 
   it('recusa SHA ausente, versão e repositório inválidos', () => {
