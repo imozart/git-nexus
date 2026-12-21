@@ -62,6 +62,19 @@ describe('cache do status sob observação (#321)', () => {
     expect(c.get('k')).toBeNull();
   });
 
+  it('diz quanto falta para poder guardar, contando de quando a observação ligou: esperar isso basta', () => {
+    const { c, clock } = setup();
+    expect(c.settleLeft()).toBe(0); // sem observação, nada a esperar (nem a guardar)
+    c.ensure();
+    expect(c.settleLeft()).toBe(WATCH_SETTLE_MS);
+    clock.advance(WATCH_SETTLE_MS - 1);
+    expect(c.settleLeft()).toBe(1); // o temporizador que disparou um milissegundo antes: falta 1
+    clock.advance(1);
+    expect(c.settleLeft()).toBe(0);
+    c.put(c.ticket('k'), 'a');
+    expect(c.get('k')?.value).toBe('a');
+  });
+
   it('qualquer evento apaga o guardado, inclusive sem nome de arquivo (estouro) e dentro do .git', () => {
     for (const f of ['src/a.ts', null, '.git/index', '.git\\HEAD', '.git/info/exclude', '.gitignore', '.github/x', '.git/objectsX']) {
       const { c, ctl } = stored();

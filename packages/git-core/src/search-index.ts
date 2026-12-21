@@ -31,7 +31,7 @@ import {
 } from './trigram-index-pure.js';
 import { parseWslPath } from './wsl.js';
 import { setTimeout as wait } from 'node:timers/promises';
-import { DirtyCache, WATCH_SETTLE_MS, systemWatch, type WatchFn } from './dirty-watch.js';
+import { DirtyCache, systemWatch, type WatchFn } from './dirty-watch.js';
 import { clampLimitMB, parseIndexDefaults } from './search-index-defaults.js';
 import type { SearchDone, SearchIndexAction, SearchIndexDefaults, SearchIndexInfo, SearchIndexMode, SearchIndexState } from './types/ipc.js';
 
@@ -604,7 +604,6 @@ class RepoIndex {
   }
 
   private async doWarm(): Promise<void> {
-    const t0 = Date.now();
     const watchFn = this.owner.watchFn;
     const cache = watchFn ? (this.dirtyCache ??= new DirtyCache<Dirty>(this.repoPath, watchFn, DIRTY_TTL_MS)) : null;
     const watching = !!cache?.ensure();
@@ -619,11 +618,9 @@ class RepoIndex {
     }
     await order;
     const sig = await this.gitIndexSig();
-    // o `status` só é guardado depois que a observação entra em vigor
-    if (watching) {
-      const left = WATCH_SETTLE_MS - (Date.now() - t0);
-      if (left > 0) await wait(left);
-    }
+    // o `status` só é guardado depois que a observação entra em vigor. Quem diz quanto falta é o próprio cache (conta do momento em que ligou a
+    // observação), e a espera se repete: o temporizador pode disparar um milissegundo antes, e aí o `status` do aquecimento não era guardado
+    if (watching) for (let left = cache!.settleLeft(); left > 0; left = cache!.settleLeft()) await wait(left);
     await this.dirtyNow(sig, new AbortController().signal);
   }
 

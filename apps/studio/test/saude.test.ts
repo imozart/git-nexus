@@ -168,9 +168,13 @@ describe('parar e limite de tempo', () => {
     mkdirSync(join(repo, '.git', 'objects', 'info'), { recursive: true });
     const lock = join(repo, '.git', 'objects', 'info', 'commit-graph.lock');
     writeFileSync(lock, '');
-    setTimeout(() => rmSync(lock, { force: true }), 500);
     const seen: string[] = [];
-    const off = onGitCommand((e) => e.command.includes(' gc ') && seen.push(e.command));
+    // o .lock some pouco depois que o primeiro gc esbarrou nele (com um tempo fixo, num Windows carregado ele sumia antes, e o gc passava de primeira)
+    const off = onGitCommand((e) => {
+      if (!e.command.includes(' gc ')) return;
+      seen.push(e.command);
+      if (seen.length === 1) setTimeout(() => rmSync(lock, { force: true }), 300);
+    });
     const r = await optimizeRepo(repo, new AbortController().signal).finally(off);
     expect(r.after).toBeGreaterThan(0);
     expect(existsSync(lock)).toBe(false);
