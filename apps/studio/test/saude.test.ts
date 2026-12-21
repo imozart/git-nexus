@@ -132,6 +132,36 @@ describe('parar e limite de tempo', () => {
     expect(await gcLocks(join(repo, '.git'))).toEqual([]); // sem a espera de 400 ms do teste de cima
   }, 60_000);
 
+  it('um .lock do gc que ficou para trás (encerrado à força no Windows) sai ao parar; o index.lock e os de antes ficam (#317)', async () => {
+    for (let i = 0; i < 12; i++) commit(`k${i}.txt`, `${Math.random()}\n`.repeat(3000));
+    const git_ = join(repo, '.git');
+    mkdirSync(join(git_, 'objects', 'info'), { recursive: true });
+    const old = join(git_, 'objects', 'info', 'antigo.lock'); // já estava lá: não é desta otimização
+    writeFileSync(old, '');
+    const ctl = new AbortController();
+    const p = optimizeRepo(repo, ctl.signal);
+    // com o gc já rodando (ele escreve o gc.pid ao começar): parar antes disso não chega a ele
+    const end = Date.now() + 20_000;
+    while (!existsSync(join(git_, 'gc.pid')) && Date.now() < end) await new Promise((r) => setTimeout(r, 2));
+    expect(existsSync(join(git_, 'gc.pid'))).toBe(true);
+    // o que o `taskkill /F` deixa: o `.lock` que o gc segurava, que ninguém mais apaga; e um `git commit` aberto no editor ao mesmo tempo
+    writeFileSync(join(git_, 'packed-refs.lock'), '');
+    writeFileSync(join(git_, 'index.lock'), '');
+    ctl.abort('stopped');
+    await expect(p).rejects.toThrow();
+    try {
+      expect(existsSync(join(git_, 'packed-refs.lock'))).toBe(false);
+      expect(existsSync(join(git_, 'index.lock'))).toBe(true);
+      expect(existsSync(old)).toBe(true);
+    } finally {
+      rmSync(join(git_, 'index.lock'), { force: true });
+      rmSync(old, { force: true });
+    }
+    expect(git(repo, 'fsck', '--strict')).toBe('');
+    const r = await optimizeRepo(repo, new AbortController().signal);
+    expect(r.after).toBeGreaterThan(0);
+  }, 60_000);
+
   it('um .lock do gc que some logo depois não derruba a otimização: espera e tenta de novo', async () => {
     commit('h.txt', 'x\n');
     // o do commit-graph: com ele o `git gc` sai com 128 e a mensagem que o macOS mostrou (os de outras etapas só dão aviso, e o gc sai com 0)
