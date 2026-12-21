@@ -14,6 +14,7 @@ export const SECONDS = {
   'search-multi.mjs': 40,
   'detalhe-comparar.mjs': 32,
   'merge-choice.mjs': 30,
+  'search-indice.mjs': 30,
   'rebase-drag.mjs': 29,
   'search-replace.mjs': 29,
   'popovers.mjs': 28,
@@ -28,7 +29,6 @@ export const SECONDS = {
   'button-tones.mjs': 22,
   'dicas-contextuais.mjs': 22,
   'gitlog-origem.mjs': 22,
-  'search-indice.mjs': 22,
   'configuracoes.mjs': 20,
 };
 /** Média dos arquivos que não estão na lista. */

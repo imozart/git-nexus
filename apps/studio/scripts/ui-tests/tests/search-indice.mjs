@@ -1,7 +1,9 @@
 // Índice de busca (fase 10 da #233), com git de verdade: a linha do índice na janela de pesquisa (proposta "Acelerar as buscas neste repositório" com a regra
 // baixada para o teste, "Agora não", criar, pronto, busca acelerada com o número de arquivos conferidos), o diálogo (modo Automático/Sempre/Nunca, limite, criar,
 // apagar), o resultado idêntico com e sem índice (conferido contra `git grep`), um arquivo sujo que o índice ainda não viu, o índice que sobrevive a recarregar a
-// tela, a paleta, e o tema claro em inglês. Rodar com a regra baixada: `GN_INDEX_RULE='{"files":100}'` (a proposta aparece com mais de 100 arquivos).
+// tela, a paleta, uma construção de 6 mil arquivos sem travar a página (nenhuma tarefa longa acima de 50 ms, e o campo de busca aceitando texto no meio), e o tema
+// claro em inglês. Rodar com a regra baixada: `GN_INDEX_RULE='{"files":100}'` (a proposta aparece com mais de 100 arquivos).
+import { execFileSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { connect, git, lit, mkRepo, sleep, tmpRoot } from '../lib.mjs';
@@ -173,6 +175,66 @@ await t.key('Escape');
 await t.until(`!document.querySelector(${lit(D)})`, 4000);
 const s7 = await search('HA-UNICA');
 t.check('sem o índice a busca continua achando, sem selo', s7.n === 1 && s7.badge === null, s7);
+
+// ---- a interface durante uma construção de vários lotes (#322) ---------------------------------------------------------------------------------------------------------
+// 6 mil arquivos (mais de um lote de 4 mil: a coleta vai para os workers do índice): enquanto o índice é construído, a página não tem tarefa longa acima de 50 ms
+// (medida na própria página) e o campo de busca continua aceitando texto. O commit sai do `fast-import` e o disco do `reset` (6 mil `add` levariam minutos no Windows).
+const BIG = join(root, 'si-grande');
+mkdirSync(BIG, { recursive: true });
+git(BIG, 'init', '-q', '-b', 'main');
+for (const [k, v] of [['core.autocrlf', 'false'], ['core.fsmonitor', 'false']]) git(BIG, 'config', k, v);
+const BIG_FILES = 6000;
+let stream = 'commit refs/heads/main\ncommitter T <t@e.com> 1700000000 +0000\ndata 4\nbase\n';
+for (let i = 0; i < BIG_FILES; i++) {
+  const body = `export const grande${i} = ${i};\n// texto do arquivo ${i} na pasta ${i % 60}\n`;
+  stream += `M 100644 inline p${i % 60}/g${i}.ts\ndata ${Buffer.byteLength(body)}\n${body}\n`;
+}
+execFileSync('git', ['fast-import', '--quiet'], { cwd: BIG, input: stream });
+git(BIG, 'reset', '-q', '--hard');
+await t.key('Escape');
+await t.until(`!document.querySelector(${lit(W)})`, 5000);
+await t.ev(`window.gitNexus.addRepositoryPath(${lit(BIG)})`);
+await t.ev('location.reload()');
+await t.until(`[...document.querySelectorAll('li.repo')].some((x) => x.querySelector('strong')?.textContent.trim() === 'si-grande')`, 25000);
+await t.ev(`[...document.querySelectorAll('li.repo')].find((x) => x.querySelector('strong')?.textContent.trim() === 'si-grande').querySelector('.repo__btns button').click()`);
+await t.until(`document.querySelector('.rv__btns')`, 20000);
+await sleep(700);
+await t.key('f', 2);
+await t.until(`document.querySelector(${lit(W)})`, 6000);
+await t.send('Page.bringToFront');
+await clickW('six-manage');
+await t.until(`document.querySelector(${lit(dq('sid-build'))})`, 15000);
+// observa as tarefas longas e se o estado "Construindo" apareceu, desde antes de pedir a construção
+await t.ev(`(() => {
+  window.__long = [];
+  window.__building = 0;
+  try { new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__long.push(Math.round(e.duration)); }).observe({ type: 'longtask', buffered: false }); } catch {}
+  window.__iv = setInterval(() => { if (/^Construindo/.test(document.querySelector('[data-testid="sid-state"]')?.textContent ?? '')) window.__building++; }, 20);
+  return true;
+})()`);
+await clickD('sid-build');
+await t.until(`window.__building > 0 || document.querySelector(${lit(dq('sid-state'))})?.textContent.startsWith('Pronto')`, 30000);
+// durante a construção, o diálogo fecha e o campo de busca recebe texto
+await t.key('Escape');
+await t.until(`!document.querySelector(${lit(D)})`, 4000);
+await t.ev(`(() => { const e = document.querySelector(${lit(`${W} [data-testid="sf-input"]`)}); e.focus(); e.select(); })()`);
+await t.key('Delete'); // a janela guarda o texto da busca anterior
+for (const piece of ['gran', 'de59', '99 =']) {
+  await t.ev(`(() => { const e = document.querySelector(${lit(`${W} [data-testid="sf-input"]`)}); e.focus(); e.setSelectionRange(e.value.length, e.value.length); })()`);
+  await t.send('Input.insertText', { text: piece });
+  await sleep(120);
+}
+const typed = await t.ev(`document.querySelector(${lit(`${W} [data-testid="sf-input"]`)}).value`);
+await waitState('Pronto', 120000);
+await settled(60000);
+const buildLongs = await t.ev('(() => { clearInterval(window.__iv); return window.__long; })()');
+const sawBuilding = await t.ev('window.__building');
+t.check('6 mil arquivos: o índice passa por "Construindo" e fica pronto com todos os arquivos', sawBuilding > 0 && /6\.?000 arquivos/.test(await lineText()), { sawBuilding, line: await lineText() });
+t.check('durante a construção o campo de busca aceitou o texto digitado', typed === 'grande5999 =', typed);
+t.check('durante a construção a página não teve tarefa longa acima de 50 ms', buildLongs.every((ms) => ms <= 50), buildLongs);
+const sBig = await countText();
+t.check('a busca digitada durante a construção acha o arquivo certo', /^1 ocorrência em 1 arquivo/.test(sBig), sBig);
+console.error('tarefas longas durante a construção (ms):', buildLongs.join(', ') || 'nenhuma', '; amostras com "Construindo":', sawBuilding);
 
 // ---- tema claro e inglês ---------------------------------------------------------------------------------------------------------------------------------------------------
 await t.key('Escape');
