@@ -89,6 +89,11 @@ class Sink {
     this.buf.writeUInt32LE(v >>> 0, this.n);
     this.n += 4;
   }
+  /** Copia `src[from..]` como está. */
+  bytes(src: Uint8Array, from: number): void {
+    this.buf.set(src.subarray(from), this.n);
+    this.n += src.length - from;
+  }
   /** Posição, no arquivo, do próximo byte. */
   get at(): number {
     return this.pos + this.n;
@@ -355,6 +360,11 @@ class SequentialPostings {
   private win: Buffer = Buffer.alloc(0);
   private winAt = 0;
   constructor(private readonly fh: FileHandle) {}
+  /** O trecho, se ele já está na janela lida (sem esperar nada: a junção pede milhões deles); senão `null`, e quem chama usa `read`. */
+  peek(off: number, len: number): Buffer | null {
+    if (off < this.winAt || off + len > this.winAt + this.win.length) return null;
+    return this.win.subarray(off - this.winAt, off - this.winAt + len);
+  }
   async read(off: number, len: number): Promise<Buffer> {
     if (off < this.winAt || off + len > this.winAt + this.win.length) {
       const size = Math.max(len, 4 * 1024 * 1024);
@@ -375,15 +385,48 @@ export interface SegmentMergeResult {
 }
 
 /**
+ * O primeiro número de uma lista, o último (a soma das diferenças) e onde começa a segunda diferença, sem montar a lista. Confere como `decodePostings`:
+ * lista cortada, diferença zero (fora de ordem) e número além de `docCount` lançam `CorruptIndexError`.
+ */
+export function spanOf(bytes: Uint8Array, docCount: number): { first: number; last: number; next: number } {
+  if (!bytes.length || bytes[bytes.length - 1]! >= 0x80) throw new CorruptIndexError('lista cortada');
+  let i = 0;
+  let last = 0;
+  let first = -1;
+  let next = 0;
+  while (i < bytes.length) {
+    let v = 0;
+    let mul = 1;
+    for (;;) {
+      const b = bytes[i++]!;
+      v += (b & 0x7f) * mul;
+      if (b < 0x80) break;
+      mul *= 128;
+      if (mul > 128 ** 5) throw new CorruptIndexError('número grande demais');
+    }
+    if (first < 0) {
+      first = v;
+      next = i;
+    } else if (v === 0) throw new CorruptIndexError('lista fora de ordem');
+    last += v;
+  }
+  if (last >= docCount) throw new CorruptIndexError('lista fora de ordem');
+  return { first, last, next };
+}
+
+/**
  * Junta `inputs` num segmento novo `newId`. `live(seg, local, path)` diz se o arquivo ainda vale (o manifesto ainda aponta para aquele segmento): os que não
  * valem somem. Os arquivos são renumerados na ordem das entradas, então as listas continuam crescentes sem reordenar.
  */
 export async function mergeSegments(dir: string, inputs: Segment[], newId: number, live: (seg: Segment, local: number, path: string) => boolean): Promise<SegmentMergeResult> {
   const remap = new Map<number, Int32Array>();
   const docs: string[] = [];
+  /** Por entrada: com todos os arquivos valendo, o número novo é o antigo mais este deslocamento (#322); com algum morto, `null`. */
+  const shift: Array<number | null> = [];
   for (const seg of inputs) {
     const list = await seg.docs();
     const map = new Int32Array(list.length).fill(-1);
+    const first = docs.length;
     list.forEach((p, i) => {
       if (live(seg, i, p)) {
         map[i] = docs.length;
@@ -391,6 +434,7 @@ export async function mergeSegments(dir: string, inputs: Segment[], newId: numbe
       }
     });
     remap.set(seg.id, map);
+    shift.push(docs.length - first === list.length ? first : null);
   }
   const base = join(dir, `seg-${newId}`);
   const post = await open(`${base}.post.tmp`, 'w');
@@ -406,7 +450,6 @@ export async function mergeSegments(dir: string, inputs: Segment[], newId: numbe
       readers.push(new SequentialPostings(fh));
     }
     const at = inputs.map(() => 0);
-    let merged = new Uint32Array(1 << 16);
     const ps = new Sink(post, 0);
     const ds = new Sink(dict, HEADER);
     await ps.ensure(8);
@@ -418,37 +461,50 @@ export async function mergeSegments(dir: string, inputs: Segment[], newId: numbe
         if (at[s]! < inputs[s]!.keyCount) min = Math.min(min, dicts[s]!.readUInt32LE(HEADER + at[s]! * REC));
       }
       if (min === Infinity) break;
-      let count = 0;
+      // a lista nova sai pedaço a pedaço, uma entrada de cada vez (os números novos crescem de uma entrada para a próxima), com a soma de
+      // verificação feita junto
+      const off = ps.at;
+      let prev = 0;
+      let wrote = false;
+      let crc = checksum(new Uint8Array(0)); // a soma de uma lista vazia: o ponto de partida
       for (let s = 0; s < inputs.length; s++) {
         if (at[s]! >= inputs[s]!.keyCount) continue;
         const rec = Segment.record(dicts[s]!, at[s]!);
         if (rec.key !== min) continue;
         at[s] = at[s]! + 1;
-        const ids = inputs[s]!.decode(await readers[s]!.read(rec.off, rec.len), rec);
-        const map = remap.get(inputs[s]!.id)!;
-        if (count + ids.length > merged.length) {
-          const bigger = new Uint32Array(Math.max(merged.length * 2, count + ids.length));
-          bigger.set(merged.subarray(0, count));
-          merged = bigger;
+        const seg = inputs[s]!;
+        const buf = readers[s]!.peek(rec.off, rec.len) ?? (await readers[s]!.read(rec.off, rec.len));
+        if (checksum(buf) !== rec.crc) throw new CorruptIndexError('soma de verificação');
+        const base = shift[s]!;
+        if (base !== null) {
+          // todos valem (#322): só o primeiro número muda (as diferenças seguintes são as mesmas), então o resto é copiado como está. Basta
+          // somar as diferenças para saber o último, que é de onde parte a entrada seguinte
+          const { first, last, next } = spanOf(buf, seg.docCount);
+          if (!ps.fits(5 + buf.length - next)) await ps.ensure(5 + buf.length - next);
+          const start = ps.n;
+          ps.varint(first + base - prev);
+          ps.bytes(buf, next);
+          crc = checksum(ps.bytesFrom(start), 0, ps.n - start, crc);
+          prev = last + base;
+          wrote = true;
+          continue;
         }
+        const ids = decodePostings(buf, seg.docCount);
+        const map = remap.get(seg.id)!;
+        if (!ps.fits(ids.length * 5)) await ps.ensure(ids.length * 5);
+        const start = ps.n;
         for (let k = 0; k < ids.length; k++) {
           const n = map[ids[k]!]!;
-          if (n >= 0) merged[count++] = n;
+          if (n < 0) continue;
+          ps.varint(n - prev);
+          prev = n;
+          wrote = true;
         }
+        if (ps.n > start) crc = checksum(ps.bytesFrom(start), 0, ps.n - start, crc);
       }
-      if (!count) continue; // todos os arquivos desse trigrama morreram
-      await ps.ensure(count * 5 + 8);
-      const start = ps.n;
-      const off = ps.at;
-      let prev = 0;
-      for (let k = 0; k < count; k++) {
-        const d = merged[k]!;
-        ps.varint(d - prev);
-        prev = d;
-      }
-      const crc = checksum(ps.bytesFrom(start));
+      if (!wrote) continue; // todos os arquivos desse trigrama morreram
       const len = ps.at - off;
-      await ds.ensure(REC);
+      if (!ds.fits(REC)) await ds.ensure(REC);
       ds.u32(min);
       ds.u32(off);
       ds.u32(len);

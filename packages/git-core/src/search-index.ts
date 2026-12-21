@@ -41,6 +41,13 @@ const BATCH_FILES = 4000;
 const BATCH_BYTES = 12 * 1024 * 1024;
 const MAX_SEGMENTS = 8;
 const MERGE_COUNT = 4;
+/**
+ * Construção em vários lotes (#322): nenhuma junção no meio, o que regravava os mesmos dados várias vezes. Só um teto, para um repositório enorme não
+ * acumular centenas de segmentos (ao bater nele, os menores viram um)...
+ */
+const BULK_MAX_SEGMENTS = 48;
+/** ... e, no fim, tudo vira no máximo isto, numa passada só (cada byte regravado uma vez): sobram vagas para as atualizações antes da próxima junção. */
+const BULK_TARGET = 4;
 const CHECKPOINT_MS = 10_000;
 /** A gravação no meio da construção não passa de ~5% do tempo: o intervalo cresce com o que a última custou (o manifesto de 100 mil arquivos tem ~15 MB). */
 const CHECKPOINT_SHARE = 20;
@@ -887,6 +894,8 @@ class RepoIndex {
     const scratch = new SortScratch();
     const limit = this.limitMB * 1024 * 1024;
     let item = 0;
+    // vários lotes: junta só no fim (o teto à parte)
+    const bulk = todo.length > BATCH_FILES;
     // lidos com conteúdo diferente do blob (filtro, fim de linha convertido, ou editados no meio): precisam do `status` depois da leitura
     const fresh: string[] = [];
     while (item < todo.length) {
@@ -1000,7 +1009,7 @@ class RepoIndex {
         this.mset(manifest, a.path, a.entry);
         if (!a.exact) fresh.push(a.path);
       }
-      await timed('compact', () => this.compact());
+      await timed('compact', () => (bulk ? this.compactBulk() : this.compact()));
       if (Date.now() - this.lastCheckpoint >= Math.max(CHECKPOINT_MS, this.checkpointCost * CHECKPOINT_SHARE)) {
         const c0 = Date.now();
         await timed('checkpoint', () => this.checkpoint());
@@ -1016,6 +1025,7 @@ class RepoIndex {
       if (after) for (const p of fresh) if (after.tracked.has(p)) this.mdel(manifest, p);
     }
     this.dropEmptySegments();
+    if (bulk) await timed('compact', () => this.compactEnd());
 
     // o que o manifesto ainda não cobre fica anotado: a busca o confere direto até a próxima atualização
     const stale: string[] = [];
@@ -1067,33 +1077,54 @@ class RepoIndex {
 
   /** Junta segmentos pequenos quando há segmentos demais (cada busca consulta todos). */
   private async compact(): Promise<void> {
-    const manifest = this.manifest!;
     while (this.segs.length > MAX_SEGMENTS) {
-      const pick = [...this.segs].sort((a, b) => a.bytes - b.bytes).slice(0, MERGE_COUNT);
-      pick.sort((a, b) => a.id - b.id);
-      const id = this.meta.nextSeg++;
-      const { segment, remap } = await mergeSegments(this.dir, pick, id, (seg, local, path) => {
-        const e = manifest.get(path);
-        return !!e && e[0] === seg.id && e[1] === local;
-      });
-      for (const e of manifest.values()) {
-        const map = remap.get(e[0]);
-        if (map && e[1] >= 0) {
-          const n = map[e[1]]!;
-          if (n >= 0) {
-            e[0] = id;
-            e[1] = n;
-          }
-        }
-      }
-      this.segs = this.segs.filter((s) => !pick.includes(s));
-      this.segs.push(segment);
-      this.docs.clear();
-      this.gen++;
-      this.full = true; // renumerou o manifesto inteiro: a próxima gravação é completa
-      this.retire(pick);
+      await this.mergeGroup([...this.segs].sort((a, b) => a.bytes - b.bytes).slice(0, MERGE_COUNT));
       await this.checkpoint();
     }
+  }
+
+  /** No meio de uma construção em vários lotes: só junta ao bater no teto, e aí os menores (metade do teto) viram um. */
+  private async compactBulk(): Promise<void> {
+    if (this.segs.length <= BULK_MAX_SEGMENTS) return;
+    await this.mergeGroup([...this.segs].sort((a, b) => a.bytes - b.bytes).slice(0, BULK_MAX_SEGMENTS / 2));
+    await this.checkpoint();
+  }
+
+  /**
+   * No fim de uma construção em vários lotes: no máximo `BULK_TARGET` segmentos, numa passada só. Os segmentos, em ordem, são divididos em grupos seguidos
+   * de tamanho parecido; um que já é grande sozinho fica como está. A gravação vem logo depois, no fim da construção.
+   */
+  private async compactEnd(): Promise<void> {
+    if (this.segs.length <= BULK_TARGET) return;
+    const segs = [...this.segs].sort((a, b) => a.id - b.id);
+    for (const g of mergeGroups(segs.map((s) => s.bytes), BULK_TARGET)) if (g.length > 1) await this.mergeGroup(g.map((i) => segs[i]!));
+  }
+
+  /** Junta estes segmentos num só (`mergeSegments`, em fluxo) e renumera o manifesto. Quem chama grava depois. */
+  private async mergeGroup(group: Segment[]): Promise<void> {
+    const manifest = this.manifest!;
+    const pick = [...group].sort((a, b) => a.id - b.id);
+    const id = this.meta.nextSeg++;
+    const { segment, remap } = await mergeSegments(this.dir, pick, id, (seg, local, path) => {
+      const e = manifest.get(path);
+      return !!e && e[0] === seg.id && e[1] === local;
+    });
+    for (const e of manifest.values()) {
+      const map = remap.get(e[0]);
+      if (map && e[1] >= 0) {
+        const n = map[e[1]]!;
+        if (n >= 0) {
+          e[0] = id;
+          e[1] = n;
+        }
+      }
+    }
+    this.segs = this.segs.filter((s) => !pick.includes(s));
+    this.segs.push(segment);
+    this.docs.clear();
+    this.gen++;
+    this.full = true; // renumerou o manifesto inteiro: a próxima gravação é completa
+    this.retire(pick);
   }
 
   /** Segmentos em que nenhum arquivo vale mais saem. */
@@ -1376,6 +1407,29 @@ class RepoIndex {
       return;
     }
   }
+}
+
+/**
+ * Divide segmentos (os tamanhos, na ordem) em no máximo `target` grupos seguidos de tamanho parecido: cada grupo fecha quando a soma até ali chega à sua
+ * parte do total, ou quando só resta um segmento para cada grupo que falta. Um segmento que já é grande sozinho fica num grupo só dele.
+ */
+export function mergeGroups(sizes: number[], target: number): number[][] {
+  const total = sizes.reduce((n, s) => n + s, 0);
+  const groups: number[][] = [];
+  let cur: number[] = [];
+  let sum = 0;
+  for (let i = 0; i < sizes.length; i++) {
+    cur.push(i);
+    sum += sizes[i]!;
+    const left = sizes.length - i - 1;
+    const slots = target - groups.length - 1; // grupos que ainda cabem depois deste
+    if (slots > 0 && left > 0 && (sum >= (total * (groups.length + 1)) / target || left <= slots)) {
+      groups.push(cur);
+      cur = [];
+    }
+  }
+  if (cur.length) groups.push(cur);
+  return groups;
 }
 
 function medianOf(list: number[]): number | undefined {

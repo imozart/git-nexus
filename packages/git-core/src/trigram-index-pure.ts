@@ -279,9 +279,12 @@ export function decodePostings(bytes: Uint8Array, docCount: number): Uint32Array
   return out;
 }
 
-/** Soma de verificação (FNV-1a de 32 bits) de uma lista: pega bit trocado que ainda decodificaria como outra lista válida. */
-export function checksum(bytes: Uint8Array, from = 0, to = bytes.length): number {
-  let h = 0x811c9dc5;
+/**
+ * Soma de verificação (FNV-1a de 32 bits) de uma lista: pega bit trocado que ainda decodificaria como outra lista válida. `seed` continua uma soma
+ * anterior: a lista pode ser somada em pedaços.
+ */
+export function checksum(bytes: Uint8Array, from = 0, to = bytes.length, seed = 0x811c9dc5): number {
+  let h = seed;
   for (let i = from; i < to; i++) {
     h ^= bytes[i]!;
     h = Math.imul(h, 0x01000193);
