@@ -105,6 +105,11 @@ export class DirtyCache<T> {
     this.stop = null;
   }
 
+  /** Quanto falta (ms) para um `status` que comece agora poder ser guardado; 0 = já pode. */
+  settleLeft(): number {
+    return this.watching ? Math.max(0, WATCH_SETTLE_MS - (this.now() - this.since)) : 0;
+  }
+
   /** O guardado para esta chave, se ainda vale, com a idade dele. */
   get(key: string): { value: T; age: number } | null {
     const s = this.saved;
