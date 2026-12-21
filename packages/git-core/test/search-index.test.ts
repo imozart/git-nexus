@@ -800,7 +800,7 @@ describe('atualização do índice (#322)', () => {
     const st = await commitAndSync('edita 3', 'ATUALIZADO');
     expect(st).not.toHaveProperty('recheck');
     // três arquivos: lidos do disco, sem os processos do Git que só valem na construção grande
-    for (const k of ['attrs', 'sizes', 'blobs']) expect(st).not.toHaveProperty(k);
+    for (const k of ['attrs', 'stat', 'sizes', 'blobs']) expect(st).not.toHaveProperty(k);
     expect((await sameU('ATUALIZADO7')).done.accelerated).toBeTruthy();
     await sameU('ATUALIZADO');
   });
@@ -895,7 +895,7 @@ describe('atualização do índice (#322)', () => {
 });
 
 describe('construção do índice (#322)', () => {
-  it('ler do Git os arquivos limpos dá o mesmo índice que ler tudo do disco; os com conversão ou filtro vêm do disco', async () => {
+  it('ler do Git os arquivos limpos dá o mesmo índice que ler tudo do disco; os com filtro vêm do disco', async () => {
     const gdir = join(root, 'blobs');
     await runGit(root, ['init', '-q', '-b', 'main', gdir]);
     for (const [k, v] of [['user.name', 'T'], ['user.email', 't@e.com'], ['commit.gpgsign', 'false'], ['core.autocrlf', 'false'], ['core.eol', 'crlf']] as const) await runGit(gdir, ['config', k, v]);
@@ -905,9 +905,10 @@ describe('construção do índice (#322)', () => {
     };
     for (let i = 0; i < 40; i++) put(`p/f${i}.txt`, `alfa ${i} beta\ngama delta ${i % 7}\n`);
     for (let i = 0; i < 10; i++) put(`t/c${i}.txt`, `convertido ${i}\nsegunda linha\n`); // `text` + `core.eol=crlf`: o disco tem CRLF, o blob não
+    put('f/x.txt', 'filtrado\n'); // um filtro, só o Git sabe refazer: do disco
     put('b.bin', Buffer.from([0, 1, 2, 10, 255, 0]));
     put('vazio.txt', '');
-    put('.gitattributes', 't/* text\n');
+    put('.gitattributes', 't/* text\nf/* filter=nenhum\n');
     await runGit(gdir, ['add', '-A']);
     await runGit(gdir, ['commit', '-qm', 'base']);
     // o checkout aplica o `text`: o disco passa a ter CRLF
@@ -928,7 +929,7 @@ describe('construção do índice (#322)', () => {
     try {
       expect(fromGit.manifest).toEqual(fromDisk.manifest);
       expect(fromGit.stages.blobs).toBeTypeOf('number'); // leu do Git
-      expect(fromGit.stages.read).toBeTypeOf('number'); // e do disco (os 10 com `text`)
+      expect(fromGit.stages.read).toBeTypeOf('number'); // e do disco (o do filtro)
       expect(fromDisk.stages.blobs).toBeUndefined();
       for (const pattern of ['beta', 'convertido 3', 'linha\r', 'gama delta 5']) {
         const a = await searchRepository(gdir, { pattern }, { accelerator: fromGit.x });
@@ -936,6 +937,65 @@ describe('construção do índice (#322)', () => {
         const c = await searchRepository(gdir, { pattern });
         expect(shape(a), pattern).toEqual(shape(c));
         expect(shape(b), pattern).toEqual(shape(c));
+      }
+    } finally {
+      await fromGit.x.disposeAll();
+      await fromDisk.x.disposeAll();
+    }
+  }, 60_000);
+
+  it('com core.autocrlf=true, o arquivo em CRLF ou em LF vem do Git; o de fim de linha misturado e o com filtro vêm do disco; o índice é o mesmo', async () => {
+    const gdir = join(root, 'crlf');
+    await runGit(root, ['init', '-q', '-b', 'main', gdir]);
+    for (const [k, v] of [['user.name', 'T'], ['user.email', 't@e.com'], ['commit.gpgsign', 'false'], ['core.autocrlf', 'true']] as const) await runGit(gdir, ['config', k, v]);
+    const put = (f: string, c: string | Buffer) => {
+      mkdirSync(join(gdir, f, '..'), { recursive: true });
+      writeFileSync(join(gdir, f), c);
+    };
+    for (let i = 0; i < 30; i++) put(`l/f${i}.txt`, `alfa ${i}\nbeta ${i % 5}\n`);
+    put('m/lf.txt', 'só lf\noutra\n');
+    put('m/misto.txt', 'um\ndois\ntrês\n');
+    put('f/x.txt', 'filtrado\n');
+    put('b.bin', Buffer.from([0, 10, 10, 255]));
+    put('.gitattributes', 'f/* filter=nenhum\n');
+    await runGit(gdir, ['add', '-A']);
+    await runGit(gdir, ['commit', '-qm', 'base']);
+    // o checkout grava CRLF; depois, um volta a LF e outro fica misturado, e o `add` os deixa limpos (o blob é o mesmo; o Git anota o tamanho novo)
+    rmSync(join(gdir, 'l'), { recursive: true });
+    rmSync(join(gdir, 'm'), { recursive: true });
+    await runGit(gdir, ['checkout', '--', 'l', 'm']);
+    expect(readFileSync(join(gdir, 'l', 'f0.txt'), 'utf8')).toBe('alfa 0\r\nbeta 0\r\n');
+    put('m/lf.txt', 'só lf\noutra\n');
+    put('m/misto.txt', 'um\r\ndois\ntrês\r\n');
+    await new Promise((r) => setTimeout(r, 1100)); // longe da última gravação: o Git não marca a entrada como "talvez mexida" (tamanho 0)
+    await runGit(gdir, ['add', 'm']);
+    expect((await runGit(gdir, ['status', '--porcelain'])).stdout).toBe('');
+
+    const build = async (gitReads: boolean) => {
+      const x = new SearchIndexes(join(root, `data-crlf-${gitReads}`), () => undefined, {}, 0, null, gitReads, 1);
+      const ri = (x as unknown as { repo(p: string): { manifest: Map<string, unknown[]>; lastStages: Record<string, number>; readForIndex(p: string, ...a: unknown[]): Promise<unknown> } }).repo(gdir);
+      const disk: string[] = [];
+      const read = ri.readForIndex.bind(ri);
+      ri.readForIndex = (p, ...a) => {
+        disk.push(p);
+        return read(p, ...a);
+      };
+      await x.control(gdir, 'build');
+      expect(await waitFor(async () => (await x.info(gdir)).state === 'ready' && !(await x.info(gdir)).progress)).toBe(true);
+      expect(await waitFor(async () => 'total' in ri.lastStages)).toBe(true);
+      return { x, disk: disk.sort(), manifest: [...ri.manifest].map(([p, e]) => [p, e[1], e[2], e[3], e[4]]).sort(), stages: { ...ri.lastStages } };
+    };
+    const fromGit = await build(true);
+    const fromDisk = await build(false);
+    try {
+      expect(fromGit.disk).toEqual(['f/x.txt', 'm/misto.txt']);
+      expect(fromGit.stages.stat).toBeTypeOf('number');
+      expect(fromDisk.disk.length).toBe(35);
+      expect(fromGit.manifest).toEqual(fromDisk.manifest);
+      for (const pattern of ['alfa 3', 'beta 2\r', 'outra', 'dois', 'filtrado']) {
+        const a = await searchRepository(gdir, { pattern }, { accelerator: fromGit.x });
+        const c = await searchRepository(gdir, { pattern });
+        expect(shape(a), pattern).toEqual(shape(c));
       }
     } finally {
       await fromGit.x.disposeAll();

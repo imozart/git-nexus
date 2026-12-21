@@ -19,7 +19,7 @@ import { untrackedOrder, type AccelCandidates, type AccelExtra, type SearchAccel
 import { INDEX_RULE, suggestIndex, type IndexRule } from './search-index-pure.js';
 import { Segment, SortScratch, clearDictCache, mergeSegments, writeSegment } from './trigram-index.js';
 import { ReadPace, runPool } from './read-pace.js';
-import { blobSizes, plainPaths, readBlobs } from './index-blobs.js';
+import { asOnDisk, blobSizes, gitReadable, indexSizes, readBlobs, type GitReadable } from './index-blobs.js';
 import {
   CorruptIndexError,
   TrigramCollector,
@@ -243,6 +243,8 @@ class RepoIndex {
   private gen = 0;
   private rebuildPending = false;
   private rebuilding: Promise<void> | null = null;
+  /** Depois de um índice que não conferia com o disco, as próximas construções leem tudo do disco (#322): se o defeito veio da leitura pelo Git, não se repete. */
+  private diskOnly = false;
   /** Apagamentos em andamento: até acabar, a memória ainda mostra o índice velho e a pasta está pela metade, então ninguém o consulta nem começa a atualizá-lo. */
   private erasing = 0;
   /** Sobe cada vez que o índice é apagado: o defeito achado por uma consulta que começou ANTES (com os arquivos velhos) não é do índice novo e não o apaga. */
@@ -872,10 +874,17 @@ class RepoIndex {
       const f = listed.files.get(p)!;
       return f.mode !== '120000' && !f.flagged;
     });
-    const plain = this.owner.gitReads && candidates.length >= this.owner.gitReadMin ? await timed('attrs', () => plainPaths(run, candidates, signal)) : new Set<string>();
-    const sizes = plain.size ? await timed('sizes', () => blobSizes(run, [...new Set([...plain].map((p) => listed.files.get(p)!.blob))], signal)) : new Map<string, number>();
+    const usable: GitReadable =
+      this.owner.gitReads && !this.diskOnly && candidates.length >= this.owner.gitReadMin
+        ? await timed('attrs', () => gitReadable(run, candidates, signal))
+        : { raw: new Set(), eol: new Set() };
+    // com o fim de linha convertido, o tamanho do arquivo no disco (anotado pelo Git) diz se ele está como o blob ou todo em CRLF
+    const onDisk = usable.eol.size ? await timed('stat', () => indexSizes(run, signal)) : new Map<string, number>();
+    for (const p of usable.eol) if (!onDisk.has(p)) usable.eol.delete(p);
+    const viaGit = [...usable.raw, ...usable.eol];
+    const sizes = viaGit.length ? await timed('sizes', () => blobSizes(run, [...new Set(viaGit.map((p) => listed.files.get(p)!.blob))], signal)) : new Map<string, number>();
     if (signal.aborted) return this.finishAborted(signal);
-    const fromGit = (p: string): boolean => plain.has(p) && sizes.has(listed.files.get(p)!.blob);
+    const fromGit = (p: string): boolean => (usable.raw.has(p) || usable.eol.has(p)) && sizes.has(listed.files.get(p)!.blob);
     const collector = new TrigramCollector();
     const pace = new ReadPace();
     const scratch = new SortScratch();
@@ -915,7 +924,7 @@ class RepoIndex {
           pace.observe(item - n0, Date.now() - t1);
           continue;
         }
-        // do Git: os arquivos seguidos que ele entrega iguais ao disco, num processo só
+        // do Git: os arquivos seguidos que ele entrega iguais ao disco (ou com o fim de linha que o disco tem), num processo só
         const ids: string[] = [];
         const slots: number[] = [];
         while (item < todo.length && texts < BATCH_FILES && bytes < BATCH_BYTES && fromGit(todo[item]!)) {
@@ -937,14 +946,23 @@ class RepoIndex {
             ids,
             (i, data) => {
               if (!data) return;
+              const path = todo[slots[i]!]!;
+              let bytes = data;
+              let exact = true;
+              if (!usable.raw.has(path)) {
+                const disk = asOnDisk(data, onDisk.get(path)!);
+                if (!disk) return; // fim de linha misturado (ou o Git não sabe o tamanho): vem do disco
+                bytes = disk.bytes;
+                exact = !disk.converted; // em CRLF, o disco pode voltar a LF sem o Git ver: confere no `status` do fim, como quem veio do disco
+              }
               got.add(i);
-              read[slots[i]! - first] = { always: false, keys: collector.collect(data), hash: hashOf(data), size: data.length, exact: true };
+              read[slots[i]! - first] = { always: false, keys: collector.collect(bytes), hash: hashOf(bytes), size: bytes.length, exact };
             },
             signal,
           ),
         );
         if (signal.aborted) break;
-        // o que o Git não entregou (faltava, ou o processo falhou) vem do disco
+        // o que o Git não entregou (faltava, ou o processo falhou) ou cujo fim de linha o tamanho não confirmou vem do disco
         const retry = slots.filter((_, i) => !got.has(i));
         for (const at of retry) {
           texts--;
@@ -1263,6 +1281,7 @@ class RepoIndex {
     if (this.task) await this.stopAndWait('cancel');
     // a atualização que estava rodando achou o mesmo defeito e já apagou e recomeçou: apagar de novo jogaria fora a reconstrução em andamento
     if (epoch !== this.epoch) return;
+    this.diskOnly = true;
     await this.reset('corrupt');
     if (this.mode !== 'never') {
       this.start();

@@ -8,9 +8,12 @@ import { clearDictCache } from '../src/trigram-index';
 
 // Medição do índice de busca (fase 10 da #233). Padrão: um repositório pequeno (rápido na CI). `GN_INDEX_FILES=100000` mede o tamanho que a issue pede.
 // `GN_INDEX_KEEP=1` guarda o repositório em <TEMP>/gitnexus-index-<N> (e o índice em <TEMP>/gitnexus-index-<N>-data) para repetir (apague depois).
+// `GN_INDEX_AUTOCRLF=1` liga o `core.autocrlf` no repositório, como o Git para Windows faz: o disco fica em CRLF e o blob em LF (pasta `…-<N>-crlf`).
 // Imprime linhas `INDEX <o que> <valor>` (para gente) e, no fim, uma `INDEXJSON {…}` com os mesmos números (para o resumo do workflow, #320). O repositório é de texto de código: ~2 KB por arquivo, 60 palavras de um vocabulário de 8 mil, e poucas palavras raras.
 const N = Number(process.env.GN_INDEX_FILES ?? 2000);
 const KEEP = process.env.GN_INDEX_KEEP === '1';
+const CRLF = process.env.GN_INDEX_AUTOCRLF === '1';
+const KEPT = `gitnexus-index-${N}${CRLF ? '-crlf' : ''}`;
 const SMALL = N < 20_000;
 let root: string;
 let repo: string;
@@ -48,7 +51,7 @@ async function build(dir: string): Promise<void> {
   mkdirSync(dir, { recursive: true });
   await runGit(dir, ['init', '-q', '-b', 'main']);
   await runGit(dir, ['config', 'core.fsmonitor', 'false']);
-  await runGit(dir, ['config', 'core.autocrlf', 'false']);
+  await runGit(dir, ['config', 'core.autocrlf', CRLF ? 'true' : 'false']);
   await runGit(dir, ['config', 'user.name', 'P']);
   await runGit(dir, ['config', 'user.email', 'p@e.com']);
   const fi = spawn('git', ['fast-import', '--quiet', '--force'], { cwd: dir, stdio: ['pipe', 'ignore', 'inherit'] });
@@ -105,7 +108,7 @@ const indexSize = (d: string): number => {
 
 beforeAll(async () => {
   root = mkdtempSync(join(tmpdir(), 'gitnexus-index-perf-'));
-  const kept = join(tmpdir(), `gitnexus-index-${N}`);
+  const kept = join(tmpdir(), KEPT);
   if (KEEP && existsSync(join(kept, '.git'))) {
     repo = kept;
     textBytes = -1;
@@ -115,7 +118,7 @@ beforeAll(async () => {
     await build(repo);
     console.log(`INDEX ${N} arquivos: repositório gerado em ${Math.round((Date.now() - t0) / 1000)} s (${Math.round(textBytes / 1048576)} MB de texto)`);
   }
-  data = KEEP ? join(tmpdir(), `gitnexus-index-${N}-data`) : join(root, 'data');
+  data = KEEP ? join(tmpdir(), `${KEPT}-data`) : join(root, 'data');
   idx = new SearchIndexes(data);
 }, 3_600_000);
 
