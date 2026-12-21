@@ -103,7 +103,7 @@ jobs:
       - name: Construir e instalar
         working-directory: flatpak-build
         run: |
-          flatpak run --filesystem="$PWD" org.flatpak.Builder --user --force-clean --install --repo=repo \
+          flatpak run --filesystem="$PWD" org.flatpak.Builder --user --force-clean --install --install-deps-from=flathub --repo=repo \
             --mirror-screenshots-url=https://dl.flathub.org/media/ build "$APP_ID.yml"
 
       # Só duas regras ficam de fora, e só aqui: o espelhamento das capturas e do ícone para dl.flathub.org/media, que é a construção do Flathub que
@@ -120,6 +120,8 @@ jobs:
       - name: Abrir o app no sandbox (teste de fumaça completo)
         working-directory: flatpak-build
         run: |
+          # o script vai entre aspas simples de propósito: as variáveis expandem dentro da sessão D-Bus, não aqui
+          # shellcheck disable=SC2016
           dbus-run-session -- bash -c '
             printf gitnexus | gnome-keyring-daemon --unlock --components=secrets >/dev/null
             timeout 180 xvfb-run -a --server-args="-screen 0 1280x800x24" \
