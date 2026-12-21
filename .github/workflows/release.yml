@@ -416,7 +416,7 @@ jobs:
     secrets:
       RELEASE_PUSH_TOKEN: ${{ secrets.RELEASE_PUSH_TOKEN }}
 
-  # 5b) O Flatpak da release (#319): o manifesto que vai para o Flathub, com o tar.gz publicado, construído, validado pelo lint e aberto no sandbox
+  # 5b) O Flatpak da release (#319): o manifesto da release, com o tar.gz publicado, construído, validado pelo lint e aberto no sandbox
   # (flatpak.yml). Não bloqueia nada: fica fora do `needs` do notify-failure, e uma falha aqui não desfaz a release.
   flatpak:
     name: Flatpak da release

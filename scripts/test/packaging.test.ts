@@ -131,7 +131,7 @@ describe('manifestos', () => {
     expect(m).toContain(`only-arches: [x86_64]\n        path: GitNexus-${V}-linux-x64.tar.gz\n        dest: gitnexus`);
     expect(m).not.toContain('aarch64');
     expect(m).not.toContain('releases/download');
-    expect(m).not.toContain('x-checker-data'); // o robô só vale para o manifesto do Flathub
+    expect(m).not.toContain('x-checker-data'); // o robô só vale para o manifesto da release
     expect(m).toMatch(/git-\d+\.\d+\.\d+\.tar\.xz\n\s+sha256: [0-9a-f]{64}/); // o git continua conferido
   });
 

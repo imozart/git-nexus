@@ -1,4 +1,5 @@
-// Manifesto do Flathub (Flatpak) de uma release. Função pura: devolve { caminho: conteúdo }.
+// Manifesto do Flatpak de uma release, para o teste da CI e o .flatpak de cada versão (flatpak.yml). Função pura: devolve { caminho: conteúdo }.
+// NÃO é o manifesto enviado ao Flathub: a política de IA deles exige que esse seja escrito à mão (docs/PACKAGING.md, "Envio ao Flathub").
 // O app executa o `git` do sistema e dentro do sandbox do Flatpak ele não existe; por isso o manifesto compila o próprio git
 // como um módulo (em /app/bin, que já está no PATH do Flatpak). Veja docs/PACKAGING.md.
 // `local` (só o flatpak.yml, #319): o pacote do app vem de um tar.gz ao lado do manifesto (o do PR), e não da release publicada.
@@ -47,7 +48,7 @@ export function flatpakFiles({ version, repo, sums, date, description, local, ic
     .map(appSource)
     .join('');
 
-  const manifest = `# Manifesto do Flathub para o GitNexus ${version} (gerado por scripts/gen-packaging.mjs; veja docs/PACKAGING.md).
+  const manifest = `# Manifesto do Flatpak do GitNexus ${version} (gerado por scripts/gen-packaging.mjs; veja docs/PACKAGING.md).
 app-id: ${id}
 runtime: org.freedesktop.Platform
 runtime-version: '${FLATPAK.runtime}'

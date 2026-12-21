@@ -114,36 +114,38 @@ GITNEXUS_SMOKE=1 GITNEXUS_SMOKE_DEEP=1 flatpak run io.github.imozart.git-nexus
 
 ### Envio ao Flathub
 
-O Flathub recebe um app novo por **pull request** num repositório dele, o [`flathub/flathub`](https://github.com/flathub/flathub), aberto pela conta
-de quem mantém o app (a `imozart`, a mesma do ID). Guia oficial: [submission](https://docs.flathub.org/docs/for-app-authors/submission).
+> [!IMPORTANT]
+> **O envio ao Flathub é manual, por uma pessoa, e sem ferramentas de IA.** A
+> [política de IA generativa do Flathub](https://docs.flathub.org/docs/for-app-authors/requirements#generative-ai-policy) e o
+> [`AGENTS.md`](https://github.com/flathub/flathub/blob/master/AGENTS.md) deles proíbem que um agente:
+>
+> - gere ou edite o manifesto enviado (ele não pode conter conteúdo gerado ou assistido por IA, nem com aviso);
+> - abra ou automatize o pull request do envio, ou escreva o commit, a descrição, os comentários e as respostas da revisão.
+>
+> O modelo do pull request pede para **declarar** o material gerado por IA no app e no empacotamento, com as partes e a proporção. Este
+> repositório tem código, testes e docs escritos com IA (os commits com o trailer `Co-Authored-By: Claude (IA)` dizem quais), e o manifesto que o
+> `scripts/lib/flatpak.mjs` gera também foi escrito com IA. Envio com IA não declarada pode ser recusado, e repetir a violação pode levar a
+> banimento.
 
-**O que já está feito:** o fork completo (`imozart/flathub`, com a branch `new-pr`) e o clone em `C:\desenvolvimento\mozart\flathub`, com a branch
-`io.github.imozart.git-nexus` criada.
+O que o `scripts/lib/flatpak.mjs` e o `flatpak.yml` fazem é **testar** o app no Flatpak e gerar o `.flatpak` de cada release (artefato
+`flatpak-<versão>`). O manifesto que vai para o Flathub precisa ser escrito à mão pela pessoa mantenedora. As decisões já testadas aqui servem de
+referência para ela:
 
-**O envio (uma vez só)** depende de uma release estável publicada depois deste ID, com o job "Flatpak da release" verde, porque o manifesto aponta
-para o `tar.gz` e o ícone daquela tag:
+- o ID `io.github.imozart.git-nexus`;
+- o runtime;
+- o git como módulo, com `NO_RUST=1`;
+- o ícone vetorial;
+- as permissões e o porquê delas.
 
-1. **Arquivos:** do artefato `flatpak-<versão>` da execução da release, os quatro arquivos `io.github.imozart.git-nexus.yml`, `.desktop`,
-   `.metainfo.xml` e `flathub.json` vão para a raiz da branch `io.github.imozart.git-nexus` do clone. Commit `Add io.github.imozart.git-nexus` e push.
-2. **Pull request:** base `flathub/flathub`, branch **`new-pr`** (não `master`), título `Add io.github.imozart.git-nexus`, com o checklist do modelo.
-3. **Construção de teste:** um comentário `bot, build` no pull request. O Flathub responde com o resultado e um link para instalar a versão
-   de teste. Se falhar, a correção vai na mesma branch, e o comentário se repete.
+O caminho, todo feito pela pessoa (guia oficial: [submission](https://docs.flathub.org/docs/for-app-authors/submission)):
 
-O Claude faz os passos 1 a 3 pela conta `imozart`, quando autorizado. Ficam com a pessoa:
+1. Fork completo de <https://github.com/flathub/flathub>, com a branch `new-pr`. Já existe: `imozart/flathub`, clonado em
+   `C:\desenvolvimento\mozart\flathub`, com a branch `io.github.imozart.git-nexus`, ainda sem nenhum commit.
+2. Na branch, o manifesto `io.github.imozart.git-nexus.yml`, o `.desktop`, o `.metainfo.xml` e, se quiser, o `flathub.json`, escritos à mão.
+3. Pull request para a branch **`new-pr`** do `flathub/flathub`, com o checklist do modelo (inclusive a declaração de IA), e o comentário
+   `bot, build` para a construção de teste.
+4. Revisão, aceite do convite de mantenedor (exige o 2FA do GitHub) e o selo de verificado em <https://flathub.org> com a conta `imozart`.
 
-4. **Revisão:** os revisores do Flathub comentam no pull request. O `--filesystem=home` costuma ser questionado; a justificativa está na tabela
-   de permissões acima. O Claude pode preparar as respostas.
-5. **Aceite:** o Flathub cria o repositório `flathub/io.github.imozart.git-nexus` e convida a conta como mantenedora. Aceitar exige o 2FA do
-   GitHub.
-6. **Selo de verificado:** entrar em <https://flathub.org> com a conta `imozart` do GitHub e confirmar o app no painel de desenvolvedor.
-
-**Depois do aceite, nada é manual.** O manifesto leva o `x-checker-data` do
-[flatpak-external-data-checker](https://github.com/flathub-infra/flatpak-external-data-checker), o robô do próprio Flathub:
-
-- Ele consulta a última release estável pela API do GitHub (`releases/latest`, que ignora as betas) e, quando sai uma, abre sozinho no
-  repositório do app no Flathub o pull request que troca o `url` e o `sha256` do `tar.gz` (x64 e arm64) e do ícone, e acrescenta o `<release>`
-  no metainfo. O mesmo vale para um git novo no kernel.org.
-- O `flathub.json` (`"automerge-flathubbot-prs": true`) faz o Flathub mergear esse pull request **sozinho** quando a construção dele passa, e a
-  versão nova chega à loja. Se a construção quebrar, o pull request fica aberto, e o Flathub avisa por e-mail.
-
-Testado em 2026-12-21: o robô, rodado sobre um manifesto da 1.34.0, achou a 1.35.0, trocou os três `url`/`sha256` e acrescentou o `<release>`.
+**Depois do aceite:** o robô do próprio Flathub ([flatpak-external-data-checker](https://github.com/flathub-infra/flatpak-external-data-checker))
+atualiza o app a cada release, se o manifesto da pessoa tiver o `x-checker-data`. Com o `"automerge-flathubbot-prs": true` no `flathub.json`, o
+PR dele é mergeado sozinho quando a construção passa. O monitor da #512 avisa aqui se o Flathub ficar para trás.

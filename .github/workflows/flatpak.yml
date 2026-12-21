@@ -5,7 +5,7 @@ name: Flatpak
 # responde, que o git compilado no pacote faz um commit e que um token guardado no cofre (gnome-keyring) volta igual. Depois guarda o .flatpak.
 # Dois modos:
 #   - sem versão (PR e manual): o tar.gz é o desta branch, empacotado aqui, e o manifesto aponta para ele (scripts/flatpak-local.mjs);
-#   - com versão (a release chama este workflow; também manual): o manifesto é exatamente o que vai para o Flathub (gen-packaging.mjs), com o
+#   - com versão (a release chama este workflow; também manual): o manifesto da release (gen-packaging.mjs), com o
 #     link e o SHA-256 do tar.gz publicado.
 # Localmente, num Linux com flatpak: os mesmos comandos dos passos abaixo (docs/PACKAGING.md).
 
@@ -75,7 +75,7 @@ jobs:
           pnpm --filter @git-nexus/studio exec electron-builder --linux tar.gz --x64 --publish never
           node scripts/flatpak-local.mjs --archive "$(ls apps/studio/release/GitNexus-*-linux-x64.tar.gz)" --out flatpak-build
 
-      - name: Gerar o manifesto da release publicada (o mesmo do Flathub)
+      - name: Gerar o manifesto da release publicada
         if: ${{ inputs.version }}
         env:
           GH_TOKEN: ${{ github.token }}
