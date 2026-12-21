@@ -7,7 +7,7 @@
 /** Trigrama = 3 bytes (24 bits) do conteúdo CRU do arquivo, com A–Z dobrado para a–z: é o que o `git grep` compara (ele não decodifica nada). */
 export const TRIGRAM_BITS = 24;
 /** Tamanho da tabela de bits que serve para tirar os trigramas repetidos de um arquivo (um bit por trigrama possível). */
-const BITSET_BYTES = 1 << (TRIGRAM_BITS - 3);
+export const BITSET_BYTES = 1 << (TRIGRAM_BITS - 3);
 
 const fold = (b: number): number => (b >= 65 && b <= 90 ? b + 32 : b);
 
@@ -20,44 +20,50 @@ export const trigramKey = (a: number, b: number, c: number): number => (fold(a) 
  */
 export class TrigramCollector {
   private readonly bits = new Uint8Array(BITSET_BYTES);
-  private out = new Uint32Array(1 << 14);
+  private readonly box = { out: new Uint32Array(1 << 14) };
 
   collect(bytes: Uint8Array): Uint32Array {
-    let n = 0;
-    let run = 0;
-    let b0 = 0;
-    let b1 = 0;
-    const bits = this.bits;
-    for (let i = 0; i < bytes.length; i++) {
-      const c = bytes[i]!;
-      if (c === 10 || c === 13) {
-        run = 0;
-        continue;
-      }
-      const f = c >= 65 && c <= 90 ? c + 32 : c;
-      if (++run >= 3) {
-        const k = (b0 << 16) | (b1 << 8) | f;
-        const w = k >>> 3;
-        const m = 1 << (k & 7);
-        if ((bits[w]! & m) === 0) {
-          bits[w] = bits[w]! | m;
-          if (n === this.out.length) {
-            const bigger = new Uint32Array(this.out.length * 2);
-            bigger.set(this.out);
-            this.out = bigger;
-          }
-          this.out[n++] = k;
-        }
-      }
-      b0 = b1;
-      b1 = f;
-    }
-    for (let i = 0; i < n; i++) {
-      const k = this.out[i]!;
-      bits[k >>> 3] = 0;
-    }
-    return this.out.slice(0, n);
+    return collectTrigrams(bytes, this.bits, this.box);
   }
+}
+
+/**
+ * O laço do `TrigramCollector`, sem nada de fora (nem constantes, nem outras funções): os workers da construção (`trigram-workers.ts`) recebem o texto desta
+ * função. `bits` tem `BITSET_BYTES` zerados e volta zerado; `box.out` é a área de trabalho (cresce quando falta).
+ */
+export function collectTrigrams(bytes: Uint8Array, bits: Uint8Array, box: { out: Uint32Array }): Uint32Array {
+  let out = box.out;
+  let n = 0;
+  let run = 0;
+  let b0 = 0;
+  let b1 = 0;
+  for (let i = 0; i < bytes.length; i++) {
+    const c = bytes[i]!;
+    if (c === 10 || c === 13) {
+      run = 0;
+      continue;
+    }
+    const f = c >= 65 && c <= 90 ? c + 32 : c;
+    if (++run >= 3) {
+      const k = (b0 << 16) | (b1 << 8) | f;
+      const w = k >>> 3;
+      const m = 1 << (k & 7);
+      if ((bits[w]! & m) === 0) {
+        bits[w] = bits[w]! | m;
+        if (n === out.length) {
+          const bigger = new Uint32Array(out.length * 2);
+          bigger.set(out);
+          out = bigger;
+          box.out = out;
+        }
+        out[n++] = k;
+      }
+    }
+    b0 = b1;
+    b1 = f;
+  }
+  for (let i = 0; i < n; i++) bits[out[i]! >>> 3] = 0;
+  return out.slice(0, n);
 }
 
 // ---------------------------------------------------------------- o que a expressão exige

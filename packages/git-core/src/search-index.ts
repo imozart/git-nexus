@@ -19,6 +19,7 @@ import { untrackedOrder, type AccelCandidates, type AccelExtra, type SearchAccel
 import { INDEX_RULE, suggestIndex, type IndexRule } from './search-index-pure.js';
 import { Segment, SortScratch, clearDictCache, mergeSegments, writeSegment } from './trigram-index.js';
 import { ReadPace, runPool } from './read-pace.js';
+import { CollectPool } from './trigram-workers.js';
 import { asOnDisk, blobSizes, gitReadable, indexSizes, readBlobs, type GitReadable } from './index-blobs.js';
 import {
   CorruptIndexError,
@@ -894,127 +895,143 @@ class RepoIndex {
     const scratch = new SortScratch();
     const limit = this.limitMB * 1024 * 1024;
     let item = 0;
-    // vários lotes: junta só no fim (o teto à parte)
+    // vários lotes: junta só no fim (o teto à parte), e a coleta dos trigramas vai para workers (numa atualização pequena, subir os workers custa mais)
     const bulk = todo.length > BATCH_FILES;
+    const pool = bulk ? new CollectPool() : undefined;
+    const collect = pool ? (b: Uint8Array) => pool.collect(b) : (b: Uint8Array) => Promise.resolve(collector.collect(b));
     // lidos com conteúdo diferente do blob (filtro, fim de linha convertido, ou editados no meio): precisam do `status` depois da leitura
     const fresh: string[] = [];
-    while (item < todo.length) {
-      if (signal.aborted) return this.finishAborted(signal);
-      const docs: string[] = [];
-      const keySets: Uint32Array[] = [];
-      const adds: Array<{ path: string; entry: Entry; doc: number; exact: boolean }> = [];
-      let bytes = 0;
-      let texts = 0;
-      const first = item;
-      const read: Array<ReadResult | null> = [];
-      const fromDisk = (at: number): Promise<void> => {
-        const path = todo[at]!;
-        return this.readForIndex(path, listed.files.get(path)!, collector).then((r) => {
-          read[at - first] = r;
-          if (r && !r.always) {
-            texts++;
-            bytes += r.size;
+    try {
+      while (item < todo.length) {
+        if (signal.aborted) return this.finishAborted(signal);
+        const docs: string[] = [];
+        const keySets: Uint32Array[] = [];
+        const adds: Array<{ path: string; entry: Entry; doc: number; exact: boolean }> = [];
+        let bytes = 0;
+        let texts = 0;
+        const first = item;
+        const read: Array<ReadResult | null> = [];
+        // coletas que ainda estão nos workers (o lote só fecha depois delas)
+        const collecting: Array<Promise<void>> = [];
+        const fromDisk = (at: number): Promise<void> => {
+          const path = todo[at]!;
+          return this.readForIndex(path, listed.files.get(path)!, collect).then((r) => {
+            read[at - first] = r;
+            if (r && !r.always) {
+              texts++;
+              bytes += r.size;
+            }
+            this.progress = { done: item, total: todo.length };
+            this.emit();
+          });
+        };
+        while (item < todo.length && texts < BATCH_FILES && bytes < BATCH_BYTES && !signal.aborted) {
+          if (!fromGit(todo[item]!)) {
+            // do disco: várias filas de leitura ao mesmo tempo (a largura se ajusta ao disco), cada uma pega o próximo arquivo assim que termina o seu
+            const t1 = Date.now();
+            const n0 = item;
+            await timed('read', () =>
+              runPool(pace.width, () => (item >= todo.length || texts >= BATCH_FILES || bytes >= BATCH_BYTES || signal.aborted || fromGit(todo[item]!) ? null : fromDisk(item++))),
+            );
+            pace.observe(item - n0, Date.now() - t1);
+            continue;
           }
+          // do Git: os arquivos seguidos que ele entrega iguais ao disco (ou com o fim de linha que o disco tem), num processo só
+          const ids: string[] = [];
+          const slots: number[] = [];
+          while (item < todo.length && texts < BATCH_FILES && bytes < BATCH_BYTES && fromGit(todo[item]!)) {
+            const f = listed.files.get(todo[item]!)!;
+            const size = sizes.get(f.blob)!;
+            if (size > INDEX_MAX_FILE_BYTES) read[item - first] = { always: true };
+            else {
+              ids.push(f.blob);
+              slots.push(item);
+              texts++;
+              bytes += size;
+            }
+            item++;
+          }
+          const got = new Set<number>();
+          await timed('blobs', () =>
+            readBlobs(
+              run,
+              ids,
+              (i, data) => {
+                if (!data) return;
+                const path = todo[slots[i]!]!;
+                let bytes = data;
+                let exact = true;
+                if (!usable.raw.has(path)) {
+                  const disk = asOnDisk(data, onDisk.get(path)!);
+                  if (!disk) return; // fim de linha misturado (ou o Git não sabe o tamanho): vem do disco
+                  bytes = disk.bytes;
+                  exact = !disk.converted; // em CRLF, o disco pode voltar a LF sem o Git ver: confere no `status` do fim, como quem veio do disco
+                }
+                got.add(i);
+                const at = slots[i]! - first;
+                const hash = hashOf(bytes);
+                const size = bytes.length;
+                collecting.push(
+                  collect(bytes).then((keys) => {
+                    read[at] = { always: false, keys, hash, size, exact };
+                  }),
+                );
+              },
+              signal,
+            ),
+          );
+          if (signal.aborted) break;
+          // o que o Git não entregou (faltava, ou o processo falhou) ou cujo fim de linha o tamanho não confirmou vem do disco
+          const retry = slots.filter((_, i) => !got.has(i));
+          for (const at of retry) {
+            texts--;
+            bytes -= sizes.get(listed.files.get(todo[at]!)!.blob)!;
+          }
+          if (retry.length) await timed('read', () => runPool(pace.width, () => (retry.length ? fromDisk(retry.shift()!) : null)));
           this.progress = { done: item, total: todo.length };
           this.emit();
-        });
-      };
-      while (item < todo.length && texts < BATCH_FILES && bytes < BATCH_BYTES && !signal.aborted) {
-        if (!fromGit(todo[item]!)) {
-          // do disco: várias filas de leitura ao mesmo tempo (a largura se ajusta ao disco), cada uma pega o próximo arquivo assim que termina o seu
-          const t1 = Date.now();
-          const n0 = item;
-          await timed('read', () =>
-            runPool(pace.width, () => (item >= todo.length || texts >= BATCH_FILES || bytes >= BATCH_BYTES || signal.aborted || fromGit(todo[item]!) ? null : fromDisk(item++))),
-          );
-          pace.observe(item - n0, Date.now() - t1);
-          continue;
         }
-        // do Git: os arquivos seguidos que ele entrega iguais ao disco (ou com o fim de linha que o disco tem), num processo só
-        const ids: string[] = [];
-        const slots: number[] = [];
-        while (item < todo.length && texts < BATCH_FILES && bytes < BATCH_BYTES && fromGit(todo[item]!)) {
-          const f = listed.files.get(todo[item]!)!;
-          const size = sizes.get(f.blob)!;
-          if (size > INDEX_MAX_FILE_BYTES) read[item - first] = { always: true };
+        if (collecting.length) await timed('collect', () => Promise.all(collecting));
+        if (signal.aborted) return this.finishAborted(signal);
+        // na ordem da lista (o segmento sai igual em toda construção, qualquer que seja a ordem em que as leituras terminaram)
+        for (let i = 0; i < item - first; i++) {
+          const r = read[i];
+          if (!r) continue; // sumiu ou mudou durante a leitura: fica de fora, o Git o confere direto
+          const path = todo[first + i]!;
+          if (r.always) adds.push({ path, entry: [0, -1, listed.files.get(path)!.blob, 1, listed.files.get(path)!.flagged ? FLAG_HASH : ''], doc: -1, exact: true });
           else {
-            ids.push(f.blob);
-            slots.push(item);
-            texts++;
-            bytes += size;
+            adds.push({ path, entry: [0, docs.length, listed.files.get(path)!.blob, 0, r.hash], doc: docs.length, exact: r.exact });
+            docs.push(path);
+            keySets.push(r.keys);
           }
-          item++;
         }
-        const got = new Set<number>();
-        await timed('blobs', () =>
-          readBlobs(
-            run,
-            ids,
-            (i, data) => {
-              if (!data) return;
-              const path = todo[slots[i]!]!;
-              let bytes = data;
-              let exact = true;
-              if (!usable.raw.has(path)) {
-                const disk = asOnDisk(data, onDisk.get(path)!);
-                if (!disk) return; // fim de linha misturado (ou o Git não sabe o tamanho): vem do disco
-                bytes = disk.bytes;
-                exact = !disk.converted; // em CRLF, o disco pode voltar a LF sem o Git ver: confere no `status` do fim, como quem veio do disco
-              }
-              got.add(i);
-              read[slots[i]! - first] = { always: false, keys: collector.collect(bytes), hash: hashOf(bytes), size: bytes.length, exact };
-            },
-            signal,
-          ),
-        );
-        if (signal.aborted) break;
-        // o que o Git não entregou (faltava, ou o processo falhou) ou cujo fim de linha o tamanho não confirmou vem do disco
-        const retry = slots.filter((_, i) => !got.has(i));
-        for (const at of retry) {
-          texts--;
-          bytes -= sizes.get(listed.files.get(todo[at]!)!.blob)!;
+        read.length = 0; // os trigramas ficam só em `keySets`, que a ordenação do segmento esvazia
+        if (docs.length) {
+          const used = this.segs.reduce((n, g) => n + g.bytes, 0);
+          if (used + bytes * 1.2 > limit) {
+            this.meta.state = 'error';
+            this.meta.message = tm('searchIndex.limit', { mb: this.limitMB });
+            await this.checkpoint();
+            return;
+          }
+          const id = this.meta.nextSeg++;
+          const seg = await timed('segment', () => writeSegment(this.dir, id, docs, keySets, scratch));
+          this.segs.push(seg);
+          for (const a of adds) if (a.doc >= 0) a.entry[0] = id;
         }
-        if (retry.length) await timed('read', () => runPool(pace.width, () => (retry.length ? fromDisk(retry.shift()!) : null)));
-        this.progress = { done: item, total: todo.length };
-        this.emit();
-      }
-      if (signal.aborted) return this.finishAborted(signal);
-      // na ordem da lista (o segmento sai igual em toda construção, qualquer que seja a ordem em que as leituras terminaram)
-      for (let i = 0; i < item - first; i++) {
-        const r = read[i];
-        if (!r) continue; // sumiu ou mudou durante a leitura: fica de fora, o Git o confere direto
-        const path = todo[first + i]!;
-        if (r.always) adds.push({ path, entry: [0, -1, listed.files.get(path)!.blob, 1, listed.files.get(path)!.flagged ? FLAG_HASH : ''], doc: -1, exact: true });
-        else {
-          adds.push({ path, entry: [0, docs.length, listed.files.get(path)!.blob, 0, r.hash], doc: docs.length, exact: r.exact });
-          docs.push(path);
-          keySets.push(r.keys);
+        for (const a of adds) {
+          this.mset(manifest, a.path, a.entry);
+          if (!a.exact) fresh.push(a.path);
+        }
+        await timed('compact', () => (bulk ? this.compactBulk() : this.compact()));
+        if (Date.now() - this.lastCheckpoint >= Math.max(CHECKPOINT_MS, this.checkpointCost * CHECKPOINT_SHARE)) {
+          const c0 = Date.now();
+          await timed('checkpoint', () => this.checkpoint());
+          this.checkpointCost = Date.now() - c0;
         }
       }
-      read.length = 0; // os trigramas ficam só em `keySets`, que a ordenação do segmento esvazia
-      if (docs.length) {
-        const used = this.segs.reduce((n, g) => n + g.bytes, 0);
-        if (used + bytes * 1.2 > limit) {
-          this.meta.state = 'error';
-          this.meta.message = tm('searchIndex.limit', { mb: this.limitMB });
-          await this.checkpoint();
-          return;
-        }
-        const id = this.meta.nextSeg++;
-        const seg = await timed('segment', () => writeSegment(this.dir, id, docs, keySets, scratch));
-        this.segs.push(seg);
-        for (const a of adds) if (a.doc >= 0) a.entry[0] = id;
-      }
-      for (const a of adds) {
-        this.mset(manifest, a.path, a.entry);
-        if (!a.exact) fresh.push(a.path);
-      }
-      await timed('compact', () => (bulk ? this.compactBulk() : this.compact()));
-      if (Date.now() - this.lastCheckpoint >= Math.max(CHECKPOINT_MS, this.checkpointCost * CHECKPOINT_SHARE)) {
-        const c0 = Date.now();
-        await timed('checkpoint', () => this.checkpoint());
-        this.checkpointCost = Date.now() - c0;
-      }
+    } finally {
+      await pool?.close(); // os workers saem assim que a leitura acaba (e numa interrupção)
     }
 
     // o que estava sujo logo depois de ler pode ter sido lido no meio de uma edição: sai do índice (volta quando estiver limpo). Quem foi lido com o
@@ -1055,7 +1072,7 @@ class RepoIndex {
   }
 
   /** Lê um arquivo para o índice: os trigramas e o resumo do conteúdo, ou `always` (o Git o confere sempre), ou `null` (sumiu ou mudou durante a leitura). */
-  private async readForIndex(path: string, f: ListedFile, collector: TrigramCollector): Promise<ReadResult | null> {
+  private async readForIndex(path: string, f: ListedFile, collect: (bytes: Uint8Array) => Promise<Uint32Array>): Promise<ReadResult | null> {
     if (f.mode === '120000' || f.flagged) return { always: true };
     let full: string;
     try {
@@ -1069,7 +1086,7 @@ class RepoIndex {
       const bytes = await readFile(full);
       const st2 = await lstat(full);
       if (st2.size !== st.size || st2.mtimeMs !== st.mtimeMs || bytes.length !== st.size) return null;
-      return { always: false, keys: collector.collect(bytes), hash: hashOf(bytes), size: bytes.length, exact: gitBlobId(bytes, f.blob) === f.blob };
+      return { always: false, keys: await collect(bytes), hash: hashOf(bytes), size: bytes.length, exact: gitBlobId(bytes, f.blob) === f.blob };
     } catch {
       return null;
     }

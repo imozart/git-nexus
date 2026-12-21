@@ -36,6 +36,22 @@ describe('ordenação dos pares (trigrama, arquivo) do segmento (#322)', () => {
     expect([...got.docs]).toEqual([0, 3, 2, 2, 0]);
   });
 
+  it('baldes pequenos (ordenados por inserção) e grandes (por contagem) mantêm os arquivos em ordem dentro de cada trigrama', () => {
+    // balde b (12 bits de cima): 3 trigramas repetidos em todos os arquivos; com 8 arquivos o balde tem 24 pares (inserção), com 40, 120 (contagem)
+    for (const files of [8, 40]) {
+      const sets: number[][] = [];
+      for (let d = 0; d < files; d++) {
+        const mine: number[] = [];
+        for (let b = 0; b < 50; b++) for (const low of d % 2 ? [7, 3, 4095] : [4095, 3, 7]) mine.push(b * 4096 + low);
+        sets.push(mine);
+      }
+      const got = sortKeySets(sets.map((ks) => Uint32Array.from(ks)));
+      const want = pairsOf(sets);
+      expect([...got.keys]).toEqual(want.map((p) => p[0]));
+      expect([...got.docs]).toEqual(want.map((p) => p[1]));
+    }
+  });
+
   it('mais de 65.536 arquivos: o número do arquivo vai em 32 bits', () => {
     const sets = Array.from({ length: 70_000 }, (_, d) => Uint32Array.from([d % 5]));
     const got = sortKeySets(sets);
