@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { gitFalse, blobSizes, plainPaths, readBlobs, type RunGit } from '../src/index-blobs.js';
+import { asOnDisk, gitFalse, blobSizes, gitReadable, indexSizes, readBlobs, type RunGit } from '../src/index-blobs.js';
 import { runGit } from '../src/runner.js';
 
 let root: string;
@@ -47,24 +47,58 @@ describe('ler do Git o que ele entrega igual ao disco (#322)', () => {
     for (const v of ['true', 'input', 'yes', '1']) expect(gitFalse(v), v).toBe(false);
   });
 
-  it('fica de fora quem tem atributo que converte o conteúdo; `-text` não converte', async () => {
-    const all = [...blobs.keys()];
-    const plain = await plainPaths(run, all);
-    expect([...plain].sort()).toEqual(['.gitattributes', 'a.txt', 'bin.dat', 'sem/x.txt', 'vazio.txt', 'ç/ação.txt'].sort());
+  const OPAQUE = ['f/lfs.bin', 'i/id.txt'];
+  const RAW = ['.gitattributes', 'a.txt', 'bin.dat', 'sem/x.txt', 'vazio.txt', 'ç/ação.txt'];
+  const sorted = (s: Set<string>) => [...s].sort();
+
+  it('sem conversão vem do Git como está; `text` e `eol` só mudam o fim de linha; filtro e `ident` ficam no disco; `-text` não converte', async () => {
+    const got = await gitReadable(run, [...blobs.keys()]);
+    expect(sorted(got.raw)).toEqual([...RAW].sort());
+    expect(sorted(got.eol)).toEqual(['e/fim.txt', 't/texto.txt']);
   });
 
-  it('com autocrlf ligado ou num clone parcial, nada vem do Git', async () => {
+  it('com autocrlf ligado, tudo o que não tem filtro nem `ident` passa a ser de fim de linha; num clone parcial, nada vem do Git', async () => {
     const all = [...blobs.keys()];
-    for (const [k, v] of [['core.autocrlf', 'true'], ['core.autocrlf', 'input'], ['extensions.partialClone', 'origin'], ['remote.origin.promisor', 'true']] as const) {
-      await run(['config', k, v]);
+    for (const v of ['true', 'input']) {
+      await run(['config', 'core.autocrlf', v]);
       try {
-        expect((await plainPaths(run, all)).size, `${k}=${v}`).toBe(0);
+        const got = await gitReadable(run, all);
+        expect(got.raw.size, v).toBe(0);
+        expect(sorted(got.eol), v).toEqual(all.filter((p) => !OPAQUE.includes(p)).sort());
       } finally {
-        if (k === 'core.autocrlf') await run(['config', k, 'false']);
-        else await run(['config', '--unset', k]);
+        await run(['config', 'core.autocrlf', 'false']);
       }
     }
-    expect((await plainPaths(run, all)).size).toBeGreaterThan(0);
+    for (const [k, v] of [['extensions.partialClone', 'origin'], ['remote.origin.promisor', 'true']] as const) {
+      await run(['config', k, v]);
+      try {
+        const got = await gitReadable(run, all);
+        expect(got.raw.size + got.eol.size, `${k}=${v}`).toBe(0);
+      } finally {
+        await run(['config', '--unset', k]);
+      }
+    }
+    expect((await gitReadable(run, all)).raw.size).toBeGreaterThan(0);
+  });
+
+  it('o tamanho que o Git anotou de cada arquivo é o do disco, com acento e com fim de linha convertido', async () => {
+    await new Promise((r) => setTimeout(r, 1100)); // longe da última gravação: o Git não marca a entrada como "talvez mexida" (tamanho 0)
+    await run(['update-index', '-q', '--refresh']);
+    const sizes = await indexSizes(run);
+    expect(sizes.size).toBe(blobs.size);
+    for (const p of blobs.keys()) expect(sizes.get(p), p).toBe(readFileSync(join(repo, p)).length);
+  });
+
+  it('o disco a partir do blob: o tamanho diz se é LF, tudo em CRLF ou misturado', () => {
+    const blob = Buffer.from('a\nb\r\nc\n'); // dois `\n` sozinhos e um que já é CRLF
+    expect(asOnDisk(blob, blob.length)).toEqual({ bytes: blob, converted: false });
+    expect(asOnDisk(blob, blob.length + 2)!.bytes.toString()).toBe('a\r\nb\r\nc\r\n');
+    expect(asOnDisk(blob, blob.length + 2)!.converted).toBe(true);
+    expect(asOnDisk(blob, blob.length + 1)).toBeNull(); // misturado: vem do disco
+    expect(asOnDisk(blob, 0)).toBeNull(); // o Git não sabe o tamanho
+    expect(asOnDisk(Buffer.from('\n\n'), 4)!.bytes.toString()).toBe('\r\n\r\n');
+    expect(asOnDisk(Buffer.from('sem fim'), 8)).toBeNull();
+    expect(asOnDisk(Buffer.alloc(0), 0)!.bytes.length).toBe(0);
   });
 
   it('o tamanho e o conteúdo de cada blob, na ordem pedida, com o vazio, o binário e o que falta', async () => {
