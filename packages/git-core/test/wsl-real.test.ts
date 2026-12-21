@@ -46,10 +46,16 @@ const join = win32.join;
 /** Um comando de shell dentro da distribuição (fora do app: só para montar e desmontar o cenário). */
 const sh = (distro: string, script: string): string => execFileSync('wsl.exe', ['-d', distro, '--exec', 'sh', '-c', script], { encoding: 'utf8' });
 
+// sem distribuição (Linux, macOS ou Windows sem GN_WSL_DISTROS) o arquivo ainda precisa de uma suíte, senão o vitest acusa "No test suite found"
+describe.skipIf(enabled)('WSL2 de verdade (#318)', () => {
+  it.skip('precisa do Windows com GN_WSL_DISTROS=<distro>[,...] (ver docs/ROTEIRO-WSL.md)', () => {});
+});
+
 describe.skipIf(!enabled).each(DISTROS)('WSL2 de verdade: %s (#318)', (distro) => {
   const name = `gn-wsl-${process.pid}-${Date.now().toString(36)}`;
-  const linuxRoot = `/tmp/${name}`;
-  const root = `\\\\wsl$\\${distro}\\tmp\\${name}`;
+  // /var/tmp e não /tmp: o /tmp da distribuição é apagado quando ela desliga (o teste da distribuição desligada precisa do repositório depois)
+  const linuxRoot = `/var/tmp/${name}`;
+  const root = `\\\\wsl$\\${distro}\\var\\tmp\\${name}`;
   // espaço e acento no caminho: passam pelo `--cd` do wsl.exe e pelo 9P
   const repo = join(root, 'projetos', 'app ação');
   const git = (...a: string[]) => runGit(repo, a);

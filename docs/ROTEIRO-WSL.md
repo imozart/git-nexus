@@ -34,7 +34,7 @@ Windows 11 Pro (26300), Git do Windows 2.56.1. **Debian 13** com Git 2.47.3 (usu
 | Distribuição que não existe: a mensagem explica | 176 ms | 195 ms | ok (era o texto cru do `wsl.exe`) |
 | Interface: lista com o selo WSL2, diff, stage, commit com o ticket da branch, busca | 34 s | 25 s | ok |
 | Terminal e editor | n/a | n/a | corrigido; teste de unidade (abrir janelas fica fora do teste) |
-| Push por SSH/HTTPS com pedido de senha | n/a | n/a | **não funciona** ainda: issue própria |
+| Push por SSH/HTTPS com pedido de senha | n/a | n/a | **não funciona** ainda: #509 |
 
 ### Capturas (Ubuntu)
 
@@ -54,7 +54,7 @@ Windows 11 Pro (26300), Git do Windows 2.56.1. **Debian 13** com Git 2.47.3 (usu
 
 ## O que fica para depois
 
-- **Pedido de senha no WSL:** a ponte de senhas do app (`askpass`) usa um *named pipe* do Windows, e o `GIT_ASKPASS` é um caminho do Windows, que o git da distribuição não executa. Um push por HTTPS ou SSH que peça senha **falha na hora** com "terminal prompts disabled" (antes, ficava parado). Com credencial já guardada na distribuição (*credential helper*, chave SSH sem frase-senha ou com `ssh-agent`), funciona. A correção tem issue própria.
+- **Pedido de senha no WSL:** a ponte de senhas do app (`askpass`) usa um *named pipe* do Windows, e o `GIT_ASKPASS` é um caminho do Windows, que o git da distribuição não executa. Um push por HTTPS ou SSH que peça senha **falha na hora** com "terminal prompts disabled" (antes, ficava parado). Com credencial já guardada na distribuição (*credential helper*, chave SSH sem frase-senha ou com `ssh-agent`), funciona. A correção está na #509.
 - **Índice de busca no WSL:** continua desligado. O índice fica na pasta de dados do app no Windows e seria construído lendo os arquivos pelo 9P, que é o caminho lento da medição abaixo. A busca sem índice (`git grep` dentro da distribuição) deu o mesmo resultado, e no repositório do teste respondeu em menos de 2 s. Só vale levar o índice para dentro da distribuição se aparecer um repositório WSL grande o bastante para a busca sem índice incomodar. Até lá, não há issue.
 
 ## Status de 20 mil arquivos: dentro da distribuição × pelo 9P
