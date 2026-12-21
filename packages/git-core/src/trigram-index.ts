@@ -104,68 +104,108 @@ class Sink {
 }
 
 /**
- * Espaço de trabalho da ordenação, reaproveitado entre os lotes de uma construção: sem ele, cada lote alocava quatro listas novas do tamanho do
- * lote, e na construção rápida o coletor de lixo não as devolvia a tempo (o pico de memória subia ~150 MB em 100 mil arquivos). Só cresce.
+ * Espaço de trabalho da ordenação, reaproveitado entre os lotes de uma construção: sem ele, cada lote alocava listas novas do tamanho do lote, e na
+ * construção rápida o coletor de lixo não as devolvia a tempo (o pico de memória subia ~150 MB em 100 mil arquivos). Só cresce. São duas listas do
+ * tamanho do lote (trigramas e arquivos) e duas do tamanho do maior balde (a 2ª passada), não quatro do tamanho do lote: a diferença paga a memória dos
+ * workers da coleta (`trigram-workers.ts`).
  */
 export class SortScratch {
-  private bufs: { k1: Uint32Array<ArrayBuffer>; k2: Uint32Array<ArrayBuffer>; d1: Uint32Array<ArrayBuffer>; d2: Uint32Array<ArrayBuffer> } | null = null;
-  private narrow: { d1: Uint16Array<ArrayBuffer>; d2: Uint16Array<ArrayBuffer> } | null = null;
-  take(n: number, wide: boolean): { k1: Uint32Array<ArrayBuffer>; k2: Uint32Array<ArrayBuffer>; d1: Uint16Array<ArrayBuffer> | Uint32Array<ArrayBuffer>; d2: Uint16Array<ArrayBuffer> | Uint32Array<ArrayBuffer> } {
-    if (!this.bufs || this.bufs.k1.length < n) {
-      // 25% de folga: o próximo lote, um pouco maior, não realoca
-      const size = Math.ceil(n * 1.25);
-      this.bufs = { k1: new Uint32Array(size), k2: new Uint32Array(size), d1: new Uint32Array(0), d2: new Uint32Array(0) };
-      this.narrow = null;
-    }
-    const cap = this.bufs.k1.length;
+  private k: Uint32Array<ArrayBuffer> = new Uint32Array(0);
+  private d16: Uint16Array<ArrayBuffer> = new Uint16Array(0);
+  private d32: Uint32Array<ArrayBuffer> = new Uint32Array(0);
+  private tk: Uint32Array<ArrayBuffer> = new Uint32Array(0);
+  private td: Uint32Array<ArrayBuffer> = new Uint32Array(0);
+
+  /** As listas do resultado, com `n` posições (o arquivo em 16 bits enquanto couber). */
+  take(n: number, wide: boolean): { keys: Uint32Array<ArrayBuffer>; docs: Uint16Array<ArrayBuffer> | Uint32Array<ArrayBuffer> } {
+    // 25% de folga: o próximo lote, um pouco maior, não realoca
+    if (this.k.length < n) this.k = new Uint32Array(Math.ceil(n * 1.25));
     if (wide) {
-      if (this.bufs.d1.length < cap) {
-        this.bufs.d1 = new Uint32Array(cap);
-        this.bufs.d2 = new Uint32Array(cap);
-      }
-      return { k1: this.bufs.k1.subarray(0, n), k2: this.bufs.k2.subarray(0, n), d1: this.bufs.d1.subarray(0, n), d2: this.bufs.d2.subarray(0, n) };
+      if (this.d32.length < n) this.d32 = new Uint32Array(this.k.length);
+      return { keys: this.k.subarray(0, n), docs: this.d32.subarray(0, n) };
     }
-    if (!this.narrow || this.narrow.d1.length < cap) this.narrow = { d1: new Uint16Array(cap), d2: new Uint16Array(cap) };
-    return { k1: this.bufs.k1.subarray(0, n), k2: this.bufs.k2.subarray(0, n), d1: this.narrow.d1.subarray(0, n), d2: this.narrow.d2.subarray(0, n) };
+    if (this.d16.length < n) this.d16 = new Uint16Array(this.k.length);
+    return { keys: this.k.subarray(0, n), docs: this.d16.subarray(0, n) };
+  }
+
+  /** A área de um balde na 2ª passada. */
+  temp(n: number): { tk: Uint32Array<ArrayBuffer>; td: Uint32Array<ArrayBuffer> } {
+    if (this.tk.length < n) {
+      this.tk = new Uint32Array(Math.ceil(n * 1.25));
+      this.td = new Uint32Array(this.tk.length);
+    }
+    return { tk: this.tk, td: this.td };
   }
 }
 
+/** Balde até este tamanho: ordenação por inserção (estável), sem zerar a contagem de 4096 posições. */
+const SMALL_BUCKET = 32;
+
 /**
  * Ordena os pares (trigrama, arquivo) por trigrama sem perder a ordem dos arquivos: `keySets[d]` são os trigramas (distintos) do arquivo `d`,
- * na ordem dos arquivos, e a ordenação por contagem (duas passadas de 12 bits, estável) os deixa por trigrama e, dentro de cada um, por arquivo.
- * É várias vezes mais rápida que ordenar números com comparação, e era a maior parte do tempo de CPU da construção (#322). A primeira passada lê
- * direto das listas de cada arquivo e as esvazia (`keySets.length = 0`): quem chama não deve guardar outra referência a elas. As listas devolvidas
- * são vistas de `scratch` e valem até a próxima ordenação com ele.
+ * na ordem dos arquivos, e a ordenação por contagem (estável) os deixa por trigrama e, dentro de cada um, por arquivo. A 1ª passada separa pelos
+ * 12 bits de cima, lendo direto das listas de cada arquivo; a 2ª ordena cada balde pelos 12 bits de baixo, numa área do tamanho do balde.
+ * É várias vezes mais rápida que ordenar números com comparação, e era a maior parte do tempo de CPU da construção (#322). A primeira passada
+ * esvazia as listas (`keySets.length = 0`): quem chama não deve guardar outra referência a elas. As listas devolvidas são vistas de `scratch` e
+ * valem até a próxima ordenação com ele.
  */
 export function sortKeySets(keySets: Uint32Array[], scratch: SortScratch = new SortScratch()): { keys: Uint32Array<ArrayBuffer>; docs: Uint16Array<ArrayBuffer> | Uint32Array<ArrayBuffer> } {
   const docCount = keySets.length;
   const wide = docCount > 0x10000;
   let n = 0;
   for (const k of keySets) n += k.length;
-  const { k1: kb, d1: db, k2: ka, d2: da } = scratch.take(n, wide);
-  const count = new Uint32Array(4097);
-  // 1ª passada: os 12 bits de baixo, das listas de cada arquivo
-  for (const ks of keySets) for (let i = 0; i < ks.length; i++) count[(ks[i]! & 4095) + 1]!++;
-  for (let b = 0; b < 4096; b++) count[b + 1]! += count[b]!;
+  const { keys: ka, docs: da } = scratch.take(n, wide);
+  // 1ª passada: os 12 bits de cima, das listas de cada arquivo (na ordem dos arquivos: cada balde já sai com os arquivos em ordem)
+  const start = new Uint32Array(4097);
+  for (const ks of keySets) for (let i = 0; i < ks.length; i++) start[(ks[i]! >>> 12) + 1]!++;
+  for (let b = 0; b < 4096; b++) start[b + 1]! += start[b]!;
+  const at = start.slice(0, 4096);
   for (let d = 0; d < docCount; d++) {
     const ks = keySets[d]!;
     for (let i = 0; i < ks.length; i++) {
       const k = ks[i]!;
-      const at = count[k & 4095]!++;
-      kb[at] = k;
-      db[at] = d;
+      const p = at[k >>> 12]!++;
+      ka[p] = k;
+      da[p] = d;
     }
   }
   keySets.length = 0;
-  // 2ª passada: os 12 bits de cima
-  count.fill(0);
-  for (let i = 0; i < n; i++) count[((kb[i]! >>> 12) & 4095) + 1]!++;
-  for (let b = 0; b < 4096; b++) count[b + 1]! += count[b]!;
-  for (let i = 0; i < n; i++) {
-    const k = kb[i]!;
-    const at = count[(k >>> 12) & 4095]!++;
-    ka[at] = k;
-    da[at] = db[i]!;
+  // 2ª passada: cada balde pelos 12 bits de baixo (os de cima são iguais dentro dele)
+  let biggest = 0;
+  for (let b = 0; b < 4096; b++) biggest = Math.max(biggest, start[b + 1]! - start[b]!);
+  const { tk, td } = scratch.temp(biggest);
+  const count = new Uint32Array(4097);
+  for (let b = 0; b < 4096; b++) {
+    const s = start[b]!;
+    const e = start[b + 1]!;
+    const len = e - s;
+    if (len < 2) continue;
+    if (len <= SMALL_BUCKET) {
+      for (let i = s + 1; i < e; i++) {
+        const k = ka[i]!;
+        const d = da[i]!;
+        let j = i - 1;
+        while (j >= s && ka[j]! > k) {
+          ka[j + 1] = ka[j]!;
+          da[j + 1] = da[j]!;
+          j--;
+        }
+        ka[j + 1] = k;
+        da[j + 1] = d;
+      }
+      continue;
+    }
+    count.fill(0);
+    for (let i = s; i < e; i++) count[(ka[i]! & 4095) + 1]!++;
+    for (let c = 0; c < 4096; c++) count[c + 1]! += count[c]!;
+    for (let i = s; i < e; i++) {
+      const k = ka[i]!;
+      const p = count[k & 4095]!++;
+      tk[p] = k;
+      td[p] = da[i]!;
+    }
+    ka.set(tk.subarray(0, len), s);
+    da.set(td.subarray(0, len), s);
   }
   return { keys: ka, docs: da };
 }

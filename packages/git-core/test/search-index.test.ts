@@ -1,11 +1,13 @@
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, symlinkSync, truncateSync, unlinkSync, writeFileSync } from 'node:fs';
+import { spawn } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { CorruptIndexError } from '../src/trigram-index-pure';
 import { SearchIndexes, gitBlobId, indexKey, runGit, searchRepository, type SearchDone, type SearchHit, type SearchIndexInfo, type SearchQuery } from '../src/index.js';
 import { WATCH_SETTLE_MS, type WatchFn } from '../src/dirty-watch';
 import { onGitCommand } from '../src/runner';
+import { CollectPool } from '../src/trigram-workers';
 
 // Oráculo da fase 10 da #233: com o índice o resultado tem de ser IDÊNTICO ao da busca sem ele (e, por consequência, ao do `git grep`): mesmos acertos, mesma ordem,
 // mesmas colunas, mesma lista de ignorados. Aqui o Git é de verdade, e o repositório muda entre uma conferência e outra (edição, commit, renomeação, apagar,
@@ -943,6 +945,45 @@ describe('construção do índice (#322)', () => {
       await fromDisk.x.disposeAll();
     }
   }, 60_000);
+
+  it('mais de um lote (4.000 arquivos): a coleta vai para os workers, do que vem do Git e do que vem do disco, e o resultado é o da busca sem índice', async () => {
+    const gdir = join(root, 'lotes');
+    await runGit(root, ['init', '-q', '-b', 'main', gdir]);
+    for (const [k, v] of [['user.name', 'T'], ['user.email', 't@e.com'], ['commit.gpgsign', 'false'], ['core.autocrlf', 'false']] as const) await runGit(gdir, ['config', k, v]);
+    // o commit sai do `fast-import` e o disco do `reset` (criar 4.100 arquivos e um `git add` leva ~45 s no Windows); os de `f/` têm filtro: vêm do disco
+    let stream = 'commit refs/heads/main\ncommitter T <t@e.com> 1700000000 +0000\ndata 4\nbase\n';
+    const add = (path: string, body: string) => (stream += `M 100644 inline ${path}\ndata ${Buffer.byteLength(body)}\n${body}\n`);
+    add('.gitattributes', 'f/* filter=nenhum\n');
+    for (let d = 0; d < 41; d++) for (let i = 0; i < 100; i++) add(`d${d}/f${i}.txt`, `Arquivo ${d}-${i}\nchave${(d * 100 + i) % 997} comum\n`);
+    for (let i = 0; i < 50; i++) add(`f/g${i}.txt`, `Filtrado ${i}\nchave${i * 7} comum\n`);
+    await new Promise<void>((res, rej) => {
+      const fi = spawn('git', ['fast-import', '--quiet'], { cwd: gdir, stdio: ['pipe', 'ignore', 'inherit'] });
+      fi.on('error', rej);
+      fi.on('close', (c) => (c === 0 ? res() : rej(new Error(`fast-import ${c}`))));
+      fi.stdin.end(stream);
+    });
+    await runGit(gdir, ['reset', '-q', '--hard']);
+    const calls = vi.spyOn(CollectPool.prototype, 'collect');
+    const x = new SearchIndexes(join(root, 'data-lotes'), () => undefined, {}, 0, null);
+    try {
+      await x.control(gdir, 'build');
+      expect(await waitFor(async () => (await x.info(gdir)).state === 'ready' && !(await x.info(gdir)).progress, 60_000)).toBe(true);
+      const ri = (x as unknown as { repo(p: string): { lastStages: Record<string, number> } }).repo(gdir);
+      expect(await waitFor(async () => 'total' in ri.lastStages)).toBe(true);
+      expect(calls.mock.calls.length).toBe(4151); // todos os textos, inclusive o `.gitattributes`
+      expect(ri.lastStages.collect).toBeTypeOf('number'); // do Git: o lote esperou os workers
+      expect(ri.lastStages.read).toBeTypeOf('number'); // e do disco (os com filtro)
+      expect((await x.info(gdir)).files).toBe(4151);
+      for (const pattern of ['chave996 comum', 'arquivo 40-99', 'filtrado 4']) {
+        const a = await searchRepository(gdir, { pattern, limit: 5000 }, { accelerator: x });
+        expect(a.done.accelerated, pattern).toBeTruthy();
+        expect(shape(a), pattern).toEqual(shape(await searchRepository(gdir, { pattern, limit: 5000 })));
+      }
+    } finally {
+      calls.mockRestore();
+      await x.disposeAll();
+    }
+  }, 120_000);
 
   it('com core.autocrlf=true, o arquivo em CRLF ou em LF vem do Git; o de fim de linha misturado e o com filtro vêm do disco; o índice é o mesmo', async () => {
     const gdir = join(root, 'crlf');
