@@ -114,41 +114,36 @@ GITNEXUS_SMOKE=1 GITNEXUS_SMOKE_DEEP=1 flatpak run io.github.imozart.git-nexus
 
 ### Envio ao Flathub
 
-O Flathub recebe um app novo por **pull request** num repositório dele, o [`flathub/flathub`](https://github.com/flathub/flathub). Quem abre é uma
-pessoa mantenedora, com a própria conta do GitHub (a mesma `imozart` do ID ajuda na verificação). Guia oficial:
-[submission](https://docs.flathub.org/docs/for-app-authors/submission).
+O Flathub recebe um app novo por **pull request** num repositório dele, o [`flathub/flathub`](https://github.com/flathub/flathub), aberto pela conta
+de quem mantém o app (a `imozart`, a mesma do ID). Guia oficial: [submission](https://docs.flathub.org/docs/for-app-authors/submission).
 
-**Antes:** uma release estável publicada **depois** deste ID (`io.github.imozart.git-nexus`), com o job "Flatpak da release" verde. O manifesto
-dela aponta para o `tar.gz` e para o ícone daquela tag.
+**O que já está feito:** o fork completo (`imozart/flathub`, com a branch `new-pr`) e o clone em `C:\desenvolvimento\mozart\flathub`, com a branch
+`io.github.imozart.git-nexus` criada.
 
-1. **Pegue os arquivos.** Na página da execução da release (Actions → Release → a execução da versão), baixe o artefato
-   `flatpak-<versão>`. Dele você usa três arquivos: `io.github.imozart.git-nexus.yml`, `io.github.imozart.git-nexus.desktop` e
-   `io.github.imozart.git-nexus.metainfo.xml`.
-2. **Faça um fork** de <https://github.com/flathub/flathub>. Na tela do fork, **desmarque** "Copy the `master` branch only": o pedido é
-   feito contra a branch `new-pr`, que só vem com o fork completo.
-3. **Crie a branch e ponha os arquivos** na raiz do fork:
+**O envio (uma vez só)** depende de uma release estável publicada depois deste ID, com o job "Flatpak da release" verde, porque o manifesto aponta
+para o `tar.gz` e o ícone daquela tag:
 
-   ```sh
-   git clone --branch=new-pr https://github.com/imozart/flathub.git
-   cd flathub
-   git checkout -b io.github.imozart.git-nexus
-   cp <pasta do artefato>/io.github.imozart.git-nexus.{yml,desktop,metainfo.xml} .
-   git add . && git commit -m "Add io.github.imozart.git-nexus" && git push -u origin io.github.imozart.git-nexus
-   ```
+1. **Arquivos:** do artefato `flatpak-<versão>` da execução da release, os quatro arquivos `io.github.imozart.git-nexus.yml`, `.desktop`,
+   `.metainfo.xml` e `flathub.json` vão para a raiz da branch `io.github.imozart.git-nexus` do clone. Commit `Add io.github.imozart.git-nexus` e push.
+2. **Pull request:** base `flathub/flathub`, branch **`new-pr`** (não `master`), título `Add io.github.imozart.git-nexus`, com o checklist do modelo.
+3. **Construção de teste:** um comentário `bot, build` no pull request. O Flathub responde com o resultado e um link para instalar a versão
+   de teste. Se falhar, a correção vai na mesma branch, e o comentário se repete.
 
-4. **Abra o pull request** no GitHub: base `flathub/flathub` **`new-pr`** (não `master`) ← a sua branch. Título: `Add io.github.imozart.git-nexus`.
-   Preencha o checklist do modelo; ele pede para confirmar que você leu as regras e que o app é seu.
-5. **Construção de teste:** comente `bot, build` no pull request. O Flathub constrói o pacote na infraestrutura dele e responde com o
-   resultado e um link para instalar a versão de teste. Se falhar, ajuste os arquivos na mesma branch (um push atualiza o pull request) e
-   comente `bot, build` de novo.
-6. **Revisão:** revisores do Flathub comentam (permissões, metainfo, ícone). Responda no próprio pull request. O `--filesystem=home` costuma
-   ser questionado; a justificativa está na tabela de permissões acima.
-7. **Aceito:** o Flathub cria o repositório `flathub/io.github.imozart.git-nexus` e convida você como mantenedor (o GitHub exige 2FA para
-   aceitar). A partir daí, a publicação no Flathub sai de lá, e o pull request inicial é fechado.
-8. **Verificação** (o selo "verificado" na loja): entre em <https://flathub.org> com a conta `imozart` do GitHub e confirme o app no painel
-   de desenvolvedor. Para IDs `io.github.imozart.*`, a conta do GitHub é a prova.
+O Claude faz os passos 1 a 3 pela conta `imozart`, quando autorizado. Ficam com a pessoa:
 
-**A cada release depois disso:** no repositório `flathub/io.github.imozart.git-nexus`, troque o `url` e o `sha256` do `tar.gz` e do ícone
-pelos do manifesto novo (artefato `flatpak-<versão>`), num pull request lá. O Flathub constrói e publica depois do merge. Isso pode ser
-automatizado com o `x-checker-data` do [flatpak-external-data-checker](https://github.com/flathub-infra/flatpak-external-data-checker),
-que abre esse pull request sozinho quando sai uma release.
+4. **Revisão:** os revisores do Flathub comentam no pull request. O `--filesystem=home` costuma ser questionado; a justificativa está na tabela
+   de permissões acima. O Claude pode preparar as respostas.
+5. **Aceite:** o Flathub cria o repositório `flathub/io.github.imozart.git-nexus` e convida a conta como mantenedora. Aceitar exige o 2FA do
+   GitHub.
+6. **Selo de verificado:** entrar em <https://flathub.org> com a conta `imozart` do GitHub e confirmar o app no painel de desenvolvedor.
+
+**Depois do aceite, nada é manual.** O manifesto leva o `x-checker-data` do
+[flatpak-external-data-checker](https://github.com/flathub-infra/flatpak-external-data-checker), o robô do próprio Flathub:
+
+- Ele consulta a última release estável pela API do GitHub (`releases/latest`, que ignora as betas) e, quando sai uma, abre sozinho no
+  repositório do app no Flathub o pull request que troca o `url` e o `sha256` do `tar.gz` (x64 e arm64) e do ícone, e acrescenta o `<release>`
+  no metainfo. O mesmo vale para um git novo no kernel.org.
+- O `flathub.json` (`"automerge-flathubbot-prs": true`) faz o Flathub mergear esse pull request **sozinho** quando a construção dele passa, e a
+  versão nova chega à loja. Se a construção quebrar, o pull request fica aberto, e o Flathub avisa por e-mail.
+
+Testado em 2026-12-21: o robô, rodado sobre um manifesto da 1.34.0, achou a 1.35.0, trocou os três `url`/`sha256` e acrescentou o `<release>`.

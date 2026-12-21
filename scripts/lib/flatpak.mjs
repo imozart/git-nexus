@@ -26,10 +26,22 @@ export function flatpakFiles({ version, repo, sums, date, description, local, ic
   const dl = (file) => `https://github.com/${repo}/releases/download/v${version}/${file}`;
   const id = FLATPAK.appId;
   const arches = { x64: 'x86_64', arm64: 'aarch64' };
+  // x-checker-data: o robô do Flathub (flatpak-external-data-checker) acha a release nova pela API do GitHub e abre sozinho o PR que troca o url e o
+  // sha256 no repositório do app no Flathub; o x64 é a fonte principal (atualiza a versão e o <release> do metainfo). Com o flathub.json, o PR
+  // é mergeado sozinho quando a construção dele passa. Assim cada release chega ao Flathub sem ninguém mexer (docs/PACKAGING.md).
+  const api = `https://api.github.com/repos/${repo}/releases/latest`;
+  // o git novo do kernel.org também chega por PR do robô (se a construção quebrar, o PR não é mergeado)
+  const gitChecker =
+    '\n        x-checker-data:\n          type: html\n          url: https://mirrors.edge.kernel.org/pub/software/scm/git/\n' +
+    '          version-pattern: git-(\\d+\\.\\d+\\.\\d+)\\.tar\\.xz\n          url-template: https://mirrors.edge.kernel.org/pub/software/scm/git/git-$version.tar.xz';
+  const checker = (arch) =>
+    `        x-checker-data:\n          type: json\n          url: ${api}\n          version-query: .tag_name | sub("^v"; "")\n` +
+    `          url-query: .assets[] | select(.name == "GitNexus-" + $version + "-linux-${arch}.tar.gz") | .browser_download_url\n` +
+    (arch === 'x64' ? '          is-main-source: true\n' : '');
   const appSource = (arch) =>
     local
       ? `      - type: archive\n        only-arches: [${arches[arch]}]\n        path: ${local[arch]}\n        dest: gitnexus\n`
-      : `      - type: archive\n        only-arches: [${arches[arch]}]\n        url: ${dl(tgz(arch))}\n        sha256: ${need(sums, tgz(arch))}\n        dest: gitnexus\n`;
+      : `      - type: archive\n        only-arches: [${arches[arch]}]\n        url: ${dl(tgz(arch))}\n        sha256: ${need(sums, tgz(arch))}\n        dest: gitnexus\n${checker(arch)}`;
   const appSources = Object.keys(arches)
     .filter((a) => !local || local[a])
     .map(appSource)
@@ -67,7 +79,7 @@ modules:
     sources:
       - type: archive
         url: https://mirrors.edge.kernel.org/pub/software/scm/git/git-${FLATPAK.git.version}.tar.xz
-        sha256: ${FLATPAK.git.sha256}
+        sha256: ${FLATPAK.git.sha256}${local ? '' : gitChecker}
 
   - name: gitnexus
     buildsystem: simple
@@ -83,7 +95,7 @@ ${appSources}      - type: script
         commands:
           - exec zypak-wrapper /app/gitnexus/gitnexus "$@"
       - type: file
-${local ? '        path: icon.svg' : `        url: https://raw.githubusercontent.com/${repo}/v${version}/${ICON_SVG}\n        sha256: ${iconSha256}\n        dest-filename: icon.svg`}
+${local ? '        path: icon.svg' : `        url: https://raw.githubusercontent.com/${repo}/v${version}/${ICON_SVG}\n        sha256: ${iconSha256}\n        dest-filename: icon.svg\n        x-checker-data:\n          type: json\n          url: ${api}\n          version-query: .tag_name | sub("^v"; "")\n          url-query: '"https://raw.githubusercontent.com/${repo}/v" + $version + "/${ICON_SVG}"'`}
       - type: file
         path: ${id}.desktop
       - type: file
@@ -151,6 +163,8 @@ StartupWMClass=GitNexus
 `;
 
   return {
+    // vai junto no repositório do app no Flathub: os PRs do robô de atualização (x-checker-data) são mergeados sozinhos quando a construção passa
+    ...(local ? {} : { 'flatpak/flathub.json': JSON.stringify({ 'automerge-flathubbot-prs': true }, null, 2) + '\n' }),
     [`flatpak/${id}.yml`]: manifest,
     [`flatpak/${id}.desktop`]: desktop,
     [`flatpak/${id}.metainfo.xml`]: metainfo,

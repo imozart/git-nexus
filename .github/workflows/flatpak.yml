@@ -100,11 +100,12 @@ jobs:
 
       # o flatpak-builder do org.flatpak.Builder (o mesmo do Flathub, mais novo que o do Ubuntu), com as capturas e o ícone do metainfo espelhados
       # como na construção do Flathub (sem isso o lint do repositório reprova). Ele roda no sandbox e fala com o flatpak do sistema por D-Bus: o
-      # runner não tem sessão D-Bus, então ela vem do dbus-run-session (sem ela, "Cannot autolaunch D-Bus" e o SDK instalado "não existe")
+      # runner não tem sessão D-Bus, então ela vem do dbus-run-session (sem ela, "Cannot autolaunch D-Bus" e o SDK instalado "não existe"); o runner
+      # também não deixa montar FUSE (--disable-rofiles-fuse)
       - name: Construir e instalar
         working-directory: flatpak-build
         run: |
-          dbus-run-session -- flatpak run --filesystem="$PWD" org.flatpak.Builder --user --force-clean --install --install-deps-from=flathub --repo=repo \
+          dbus-run-session -- flatpak run --filesystem="$PWD" org.flatpak.Builder --user --force-clean --disable-rofiles-fuse --install --install-deps-from=flathub --repo=repo \
             --mirror-screenshots-url=https://dl.flathub.org/media/ build "$APP_ID.yml"
 
       # Só duas regras ficam de fora, e só aqui: o espelhamento das capturas e do ícone para dl.flathub.org/media, que é a construção do Flathub que
@@ -144,5 +145,6 @@ jobs:
             flatpak-build/*.yml
             flatpak-build/*.desktop
             flatpak-build/*.metainfo.xml
+            flatpak-build/flathub.json
             flatpak-build/smoke.log
           retention-days: 14

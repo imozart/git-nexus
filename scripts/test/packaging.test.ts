@@ -33,6 +33,7 @@ describe('parseSums', () => {
 describe('manifestos', () => {
   it('gera os arquivos esperados', () => {
     expect(Object.keys(gen()).sort()).toEqual([
+      'flatpak/flathub.json',
       'flatpak/io.github.imozart.git-nexus.desktop',
       'flatpak/io.github.imozart.git-nexus.metainfo.xml',
       'flatpak/io.github.imozart.git-nexus.yml',
@@ -108,6 +109,12 @@ describe('manifestos', () => {
     expect(m).toContain(`url: https://raw.githubusercontent.com/imozart/git-nexus/v${V}/apps/studio/build/icon.svg\n        sha256: ${sha('9')}`);
     expect(m).toContain('/app/share/icons/hicolor/scalable/apps/');
     expect(() => buildPackaging({ version: V, repo: 'imozart/git-nexus', sumsText: SUMS })).toThrow('ícone');
+    // o robô do Flathub atualiza sozinho a cada release (x-checker-data), e o flathub.json liga o merge automático dos PRs dele
+    expect(m.match(/x-checker-data:/g)).toHaveLength(4); // git, x64, arm64, ícone
+    expect(m).toContain('url: https://api.github.com/repos/imozart/git-nexus/releases/latest');
+    expect(m).toContain('select(.name == "GitNexus-" + $version + "-linux-x64.tar.gz")');
+    expect(m.match(/is-main-source: true/g)).toHaveLength(1);
+    expect(JSON.parse(f['flatpak/flathub.json']!)).toEqual({ 'automerge-flathubbot-prs': true });
   });
 
   it('o flatpak.yml usa o mesmo runtime e o mesmo ID do manifesto', async () => {
@@ -124,6 +131,7 @@ describe('manifestos', () => {
     expect(m).toContain(`only-arches: [x86_64]\n        path: GitNexus-${V}-linux-x64.tar.gz\n        dest: gitnexus`);
     expect(m).not.toContain('aarch64');
     expect(m).not.toContain('releases/download');
+    expect(m).not.toContain('x-checker-data'); // o robô só vale para o manifesto do Flathub
     expect(m).toMatch(/git-\d+\.\d+\.\d+\.tar\.xz\n\s+sha256: [0-9a-f]{64}/); // o git continua conferido
   });
 
