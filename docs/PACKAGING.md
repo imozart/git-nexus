@@ -114,13 +114,41 @@ GITNEXUS_SMOKE=1 GITNEXUS_SMOKE_DEEP=1 flatpak run io.github.imozart.git-nexus
 
 ### Envio ao Flathub
 
-O envio é feito por uma pessoa mantenedora, com a conta do GitHub dela:
+O Flathub recebe um app novo por **pull request** num repositório dele, o [`flathub/flathub`](https://github.com/flathub/flathub). Quem abre é uma
+pessoa mantenedora, com a própria conta do GitHub (a mesma `imozart` do ID ajuda na verificação). Guia oficial:
+[submission](https://docs.flathub.org/docs/for-app-authors/submission).
 
-1. Escolha uma release estável cujo `flatpak.yml` passou (a primeira com o ID novo e o ícone vetorial na tag).
-2. Abra o pedido em <https://github.com/flathub/flathub> (branch `new-pull-request`), conforme o
-   [guia de submissão](https://docs.flathub.org/docs/for-app-authors/submission), com o manifesto do artefato `packaging-manifests`
-   (ou `flatpak-<versão>`) e os arquivos `.desktop` e `.metainfo.xml`.
-3. Depois de aceito, o Flathub cria o repositório `flathub/io.github.imozart.git-nexus`. A cada release, troque nele o `url`/`sha256` do
-   `tar.gz` e do ícone pelos do manifesto novo. Isso pode ser automatizado com o `x-checker-data` do
-   [flatpak-external-data-checker](https://github.com/flathub-infra/flatpak-external-data-checker), que abre o PR de atualização sozinho.
+**Antes:** uma release estável publicada **depois** deste ID (`io.github.imozart.git-nexus`), com o job "Flatpak da release" verde. O manifesto
+dela aponta para o `tar.gz` e para o ícone daquela tag.
 
+1. **Pegue os arquivos.** Na página da execução da release (Actions → Release → a execução da versão), baixe o artefato
+   `flatpak-<versão>`. Dele você usa três arquivos: `io.github.imozart.git-nexus.yml`, `io.github.imozart.git-nexus.desktop` e
+   `io.github.imozart.git-nexus.metainfo.xml`.
+2. **Faça um fork** de <https://github.com/flathub/flathub>. Na tela do fork, **desmarque** "Copy the `master` branch only": o pedido é
+   feito contra a branch `new-pr`, que só vem com o fork completo.
+3. **Crie a branch e ponha os arquivos** na raiz do fork:
+
+   ```sh
+   git clone --branch=new-pr https://github.com/imozart/flathub.git
+   cd flathub
+   git checkout -b io.github.imozart.git-nexus
+   cp <pasta do artefato>/io.github.imozart.git-nexus.{yml,desktop,metainfo.xml} .
+   git add . && git commit -m "Add io.github.imozart.git-nexus" && git push -u origin io.github.imozart.git-nexus
+   ```
+
+4. **Abra o pull request** no GitHub: base `flathub/flathub` **`new-pr`** (não `master`) ← a sua branch. Título: `Add io.github.imozart.git-nexus`.
+   Preencha o checklist do modelo; ele pede para confirmar que você leu as regras e que o app é seu.
+5. **Construção de teste:** comente `bot, build` no pull request. O Flathub constrói o pacote na infraestrutura dele e responde com o
+   resultado e um link para instalar a versão de teste. Se falhar, ajuste os arquivos na mesma branch (um push atualiza o pull request) e
+   comente `bot, build` de novo.
+6. **Revisão:** revisores do Flathub comentam (permissões, metainfo, ícone). Responda no próprio pull request. O `--filesystem=home` costuma
+   ser questionado; a justificativa está na tabela de permissões acima.
+7. **Aceito:** o Flathub cria o repositório `flathub/io.github.imozart.git-nexus` e convida você como mantenedor (o GitHub exige 2FA para
+   aceitar). A partir daí, a publicação no Flathub sai de lá, e o pull request inicial é fechado.
+8. **Verificação** (o selo "verificado" na loja): entre em <https://flathub.org> com a conta `imozart` do GitHub e confirme o app no painel
+   de desenvolvedor. Para IDs `io.github.imozart.*`, a conta do GitHub é a prova.
+
+**A cada release depois disso:** no repositório `flathub/io.github.imozart.git-nexus`, troque o `url` e o `sha256` do `tar.gz` e do ícone
+pelos do manifesto novo (artefato `flatpak-<versão>`), num pull request lá. O Flathub constrói e publica depois do merge. Isso pode ser
+automatizado com o `x-checker-data` do [flatpak-external-data-checker](https://github.com/flathub-infra/flatpak-external-data-checker),
+que abre esse pull request sozinho quando sai uma release.
